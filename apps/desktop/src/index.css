@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+/* Dark-first design tokens (shadcn/ui convention). Light theme can be added later
+   by defining the same variables under :root without .dark. */
+@custom-variant dark (&:is(.dark *));
+
+:root,
+.dark {
+  --background: oklch(0.16 0.006 285);
+  --foreground: oklch(0.96 0.003 285);
+  --card: oklch(0.2 0.006 285);
+  --card-foreground: oklch(0.96 0.003 285);
+  --muted: oklch(0.26 0.006 285);
+  --muted-foreground: oklch(0.7 0.012 285);
+  --border: oklch(0.3 0.008 285);
+  --input: oklch(0.3 0.008 285);
+  --ring: oklch(0.7 0.17 50);
+  --primary: oklch(0.7 0.18 48);
+  --primary-foreground: oklch(0.16 0.006 285);
+  --secondary: oklch(0.27 0.006 285);
+  --secondary-foreground: oklch(0.96 0.003 285);
+  --accent: oklch(0.28 0.01 285);
+  --accent-foreground: oklch(0.96 0.003 285);
+  --destructive: oklch(0.62 0.21 25);
+  --destructive-foreground: oklch(0.98 0 0);
+  --warning: oklch(0.8 0.15 85);
+  --success: oklch(0.72 0.17 150);
+  --radius: 0.6rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Code", Consolas, monospace;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html,
+  body,
+  #root {
+    @apply h-full;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+    color-scheme: dark;
+  }
+}

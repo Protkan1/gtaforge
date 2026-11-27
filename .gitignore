@@ -1,0 +1,38 @@
+# Rust
+/target/
+**/target/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# .NET
+engine/**/bin/
+engine/**/obj/
+*.user
+TestResults/
+
+# Tauri sidecar build output (produced by scripts/build-engine.ps1)
+apps/desktop/src-tauri/binaries/
+
+# Editors / OS
+.vs/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+Thumbs.db
+.DS_Store
+
+# Local secrets / config — never commit
+.env
+.env.*
+.claude/settings.local.json
+
+# Never commit game files, keys or third-party binaries
+*.rpf
+!fixtures/**/*.rpf.placeholder
+gtav_*keys*.dat
+
+# Tauri generated schemas
+apps/desktop/src-tauri/gen/

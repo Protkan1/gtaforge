@@ -1,0 +1,125 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  engine:
+    name: Engine (.NET)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Format check
+        run: dotnet format engine/RpfEngine.slnx --verify-no-changes
+      - name: Build
+        run: dotnet build engine/RpfEngine.slnx -c Release
+      - name: Test
+        run: dotnet test --solution engine/RpfEngine.slnx -c Release --no-build
+      - name: Publish sidecar
+        shell: pwsh
+        run: ./scripts/build-engine.ps1 -Configuration Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpf-engine
+          path: apps/desktop/src-tauri/binaries/
+          if-no-files-found: error
+
+  frontend:
+    name: Frontend
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+
+  rust:
+    name: Rust
+    runs-on: windows-latest
+    needs: engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/download-artifact@v4
+        with:
+          name: rpf-engine
+          path: apps/desktop/src-tauri/binaries/
+      - name: rustfmt
+        run: cargo fmt --all --check
+      - name: clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: test (incl. end-to-end against the real engine)
+        shell: pwsh
+        run: |
+          $env:GTAFORGE_ENGINE_EXE = (Resolve-Path apps/desktop/src-tauri/binaries/RpfEngine-x86_64-pc-windows-msvc.exe).Path
+          cargo test --workspace
+
+  bundle:
+    name: Installer
+    runs-on: windows-latest
+    needs: [engine, frontend, rust]
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: rpf-engine
+          path: apps/desktop/src-tauri/binaries/
+      - run: npm ci
+        working-directory: apps/desktop
+      - name: Build unsigned installers (NSIS + MSI)
+        run: npx tauri build
+        working-directory: apps/desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers
+          path: |
+            target/release/bundle/nsis/*.exe
+            target/release/bundle/msi/*.msi
+          if-no-files-found: error
+      - name: Draft GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: |
+            target/release/bundle/nsis/*.exe
+            target/release/bundle/msi/*.msi

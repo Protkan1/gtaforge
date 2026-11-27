@@ -1,0 +1,26 @@
+// Components shipped inside the installer. Keep in sync with THIRD_PARTY_NOTICES.md
+// (full texts live there). Only list what is actually bundled.
+export interface ThirdParty {
+  name: string;
+  license: string;
+  url: string;
+}
+
+export const THIRD_PARTY: readonly ThirdParty[] = [
+  { name: "Tauri", license: "MIT OR Apache-2.0", url: "https://tauri.app" },
+  { name: ".NET Runtime", license: "MIT", url: "https://github.com/dotnet/runtime" },
+  { name: "React", license: "MIT", url: "https://react.dev" },
+  { name: "React Router", license: "MIT", url: "https://reactrouter.com" },
+  { name: "TanStack Query", license: "MIT", url: "https://tanstack.com/query" },
+  { name: "Zustand", license: "MIT", url: "https://github.com/pmndrs/zustand" },
+  { name: "i18next / react-i18next", license: "MIT", url: "https://www.i18next.com" },
+  { name: "Tailwind CSS", license: "MIT", url: "https://tailwindcss.com" },
+  { name: "shadcn/ui", license: "MIT", url: "https://ui.shadcn.com" },
+  { name: "Radix UI", license: "MIT", url: "https://www.radix-ui.com" },
+  { name: "Lucide", license: "ISC", url: "https://lucide.dev" },
+  {
+    name: "tokio, serde, tracing, thiserror",
+    license: "MIT OR Apache-2.0",
+    url: "https://crates.io",
+  },
+];

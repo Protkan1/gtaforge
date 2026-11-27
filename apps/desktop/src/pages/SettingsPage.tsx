@@ -1,0 +1,72 @@
+import { useTranslation } from "react-i18next";
+import { ComingIn, PageHeader } from "@/components/PageHeader";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LANGUAGES, type Language } from "@/i18n";
+import { cn } from "@/lib/utils";
+import { useSettings } from "@/store/settings";
+
+const LANGUAGE_LABELS: Record<Language, string> = { tr: "Türkçe", en: "English" };
+
+export function SettingsPage() {
+  const { t, i18n } = useTranslation();
+  const language = useSettings((s) => s.language);
+  const setLanguage = useSettings((s) => s.setLanguage);
+
+  const choose = (lng: Language) => {
+    setLanguage(lng);
+    void i18n.changeLanguage(lng);
+  };
+
+  return (
+    <>
+      <PageHeader title={t("settings.title")} />
+      <div className="grid max-w-3xl gap-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("settings.language")}</CardTitle>
+            <CardDescription>{t("settings.languageHint")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div role="radiogroup" aria-label={t("settings.language")} className="flex gap-2">
+              {LANGUAGES.map((lng) => (
+                <button
+                  key={lng}
+                  role="radio"
+                  aria-checked={language === lng}
+                  onClick={() => {
+                    choose(lng);
+                  }}
+                  className={cn(
+                    "rounded-md border px-4 py-2 text-sm transition-colors",
+                    language === lng
+                      ? "border-primary bg-primary/15 text-foreground"
+                      : "text-muted-foreground hover:bg-accent",
+                  )}
+                >
+                  {LANGUAGE_LABELS[lng]}
+                </button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle>{t("settings.rollback")}</CardTitle>
+              <ComingIn milestone="M2" />
+            </div>
+            <CardDescription>{t("settings.rollbackHint")}</CardDescription>
+          </CardHeader>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("settings.logs")}</CardTitle>
+            <CardDescription>{t("settings.logsHint")}</CardDescription>
+          </CardHeader>
+        </Card>
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="RpfEngine.Tests/RpfEngine.Tests.csproj" />
+  <Project Path="RpfEngine/RpfEngine.csproj" />
+</Solution>

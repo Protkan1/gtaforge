@@ -1,0 +1,47 @@
+import { useTranslation } from "react-i18next";
+import { NavLink, Outlet } from "react-router";
+import { cn } from "@/lib/utils";
+import { NAV_ITEMS } from "./nav";
+import { SafetyBanner } from "./SafetyBanner";
+
+export function Layout() {
+  const { t } = useTranslation();
+  return (
+    <div className="flex h-full">
+      <aside className="flex w-56 shrink-0 flex-col border-r bg-card/40">
+        <div className="px-5 py-5">
+          <div className="text-lg font-bold tracking-tight">
+            <span className="text-primary">GTA</span>Forge
+          </div>
+          <div className="text-xs text-muted-foreground">{t("app.tagline")}</div>
+        </div>
+        <nav className="flex flex-col gap-0.5 px-2">
+          {NAV_ITEMS.map(({ to, key, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === "/"}
+              className={({ isActive }) =>
+                cn(
+                  "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                  isActive
+                    ? "bg-accent font-medium text-foreground"
+                    : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                )
+              }
+            >
+              <Icon className="size-4" aria-hidden />
+              {t(key)}
+            </NavLink>
+          ))}
+        </nav>
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <SafetyBanner />
+        <main className="flex-1 overflow-y-auto p-6">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}

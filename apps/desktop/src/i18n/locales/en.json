@@ -1,0 +1,88 @@
+{
+  "app": {
+    "name": "GTAForge",
+    "tagline": "One-click mod installer for GTA V Legacy"
+  },
+  "nav": {
+    "install": "Install",
+    "installed": "Installed Mods",
+    "packs": "Packs",
+    "doctor": "Doctor",
+    "settings": "Settings",
+    "about": "About"
+  },
+  "banner": {
+    "online": "Mods are for story mode only; joining GTA Online with a modded game risks a ban.",
+    "backup": "A backup is taken before every install; if anything goes wrong, use Settings → Rollback."
+  },
+  "common": {
+    "comingIn": "Coming in {{milestone}}",
+    "yes": "Yes",
+    "no": "No",
+    "unknown": "Unknown"
+  },
+  "install": {
+    "title": "Install Mods",
+    "description": "Drop downloaded mod archives (zip / 7z / rar) or folders here. A report is shown before anything is installed; no file is touched until you confirm.",
+    "dropzone": "Drag and drop mods here"
+  },
+  "installed": {
+    "title": "Installed Mods",
+    "description": "Installed mods, the files they added and uninstall options will be listed here."
+  },
+  "packs": {
+    "title": "Mod Packs",
+    "description": "Create, share and one-click install .gfpack packs."
+  },
+  "doctor": {
+    "title": "Doctor / Prerequisites",
+    "description": "Checks the engine, the game install and required plugins (ASI loader, OpenIV.asi, ScriptHookV).",
+    "gameChecks": "Game checks"
+  },
+  "engine": {
+    "title": "RPF Engine",
+    "status": "Status",
+    "running": "Running",
+    "stopped": "Stopped",
+    "notChecked": "Not checked",
+    "version": "Engine version",
+    "protocol": "Protocol",
+    "protocolMismatch": "Mismatch (app v{{expected}}, engine v{{actual}})",
+    "latency": "Latency",
+    "pid": "Process ID",
+    "restarts": "Automatic restarts",
+    "ping": "Ping",
+    "selftest": "Progress test",
+    "restart": "Restart",
+    "selftestDone": "Progress test finished ({{steps}} steps)",
+    "pong": "Response received"
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "languageHint": "Interface language. Default: Turkish.",
+    "rollback": "Rollback",
+    "rollbackHint": "Undo the last install or restore everything to a clean state.",
+    "logs": "Logs",
+    "logsHint": "Log files are kept under %APPDATA%\\app.gtaforge.desktop\\logs."
+  },
+  "about": {
+    "title": "About / Licenses",
+    "versions": "Versions",
+    "appVersion": "App",
+    "coreVersion": "Core",
+    "protocolVersion": "Engine protocol",
+    "thirdParty": "Third-party components",
+    "thirdPartyHint": "Full license texts are in THIRD_PARTY_NOTICES.md.",
+    "disclaimer": "GTAForge is not affiliated with Rockstar Games or Take-Two Interactive. Grand Theft Auto and related marks belong to their owners."
+  },
+  "errors": {
+    "E_NO_TAURI": "This feature only works inside the desktop app.",
+    "E_ENGINE_SPAWN": "The RPF engine could not be started. The installation may be damaged.",
+    "E_ENGINE_CRASHED": "The RPF engine exited unexpectedly; it will be restarted on the next operation.",
+    "E_ENGINE_TIMEOUT": "The RPF engine did not respond in time.",
+    "E_ENGINE_RESTART_LIMIT": "The RPF engine crashed too many times in a short period. Use the Restart button.",
+    "E_ENGINE_PROTOCOL": "Protocol error while talking to the RPF engine.",
+    "generic": "Unexpected error: {{message}}"
+  }
+}

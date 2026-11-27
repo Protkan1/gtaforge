@@ -1,0 +1,88 @@
+{
+  "app": {
+    "name": "GTAForge",
+    "tagline": "GTA V Legacy için tek tık mod yükleyici"
+  },
+  "nav": {
+    "install": "Kurulum",
+    "installed": "Kurulu Modlar",
+    "packs": "Paketler",
+    "doctor": "Doctor",
+    "settings": "Ayarlar",
+    "about": "Hakkında"
+  },
+  "banner": {
+    "online": "Modlar sadece hikâye modu içindir; modlu oyunla GTA Online'a girmek ban riski taşır.",
+    "backup": "Kurulumdan önce yedek alınır; sorun olursa Ayarlar → Geri Al'dan geri dönebilirsin."
+  },
+  "common": {
+    "comingIn": "{{milestone}} ile gelecek",
+    "yes": "Evet",
+    "no": "Hayır",
+    "unknown": "Bilinmiyor"
+  },
+  "install": {
+    "title": "Mod Kurulumu",
+    "description": "İndirdiğin mod arşivlerini (zip / 7z / rar) veya klasörlerini buraya bırak. Kurulumdan önce bir rapor gösterilir; onaylamadan hiçbir dosyaya dokunulmaz.",
+    "dropzone": "Modları buraya sürükle-bırak"
+  },
+  "installed": {
+    "title": "Kurulu Modlar",
+    "description": "Kurulu modlar, ekledikleri dosyalar ve kaldırma seçenekleri burada listelenecek."
+  },
+  "packs": {
+    "title": "Mod Paketleri",
+    "description": ".gfpack paketleri oluştur, paylaş ve tek tıkla kur."
+  },
+  "doctor": {
+    "title": "Doctor / Ön Koşullar",
+    "description": "Motor, oyun kurulumu ve gerekli eklentiler (ASI loader, OpenIV.asi, ScriptHookV) burada kontrol edilir.",
+    "gameChecks": "Oyun kontrolleri"
+  },
+  "engine": {
+    "title": "RPF Motoru",
+    "status": "Durum",
+    "running": "Çalışıyor",
+    "stopped": "Durdu",
+    "notChecked": "Kontrol edilmedi",
+    "version": "Motor sürümü",
+    "protocol": "Protokol",
+    "protocolMismatch": "Uyumsuz (uygulama v{{expected}}, motor v{{actual}})",
+    "latency": "Gecikme",
+    "pid": "Süreç kimliği",
+    "restarts": "Otomatik yeniden başlatma",
+    "ping": "Ping at",
+    "selftest": "İlerleme testi",
+    "restart": "Yeniden başlat",
+    "selftestDone": "İlerleme testi tamamlandı ({{steps}} adım)",
+    "pong": "Yanıt alındı"
+  },
+  "settings": {
+    "title": "Ayarlar",
+    "language": "Dil",
+    "languageHint": "Arayüz dili. Varsayılan: Türkçe.",
+    "rollback": "Geri Al",
+    "rollbackHint": "Son kurulumu geri al veya her şeyi temiz duruma döndür.",
+    "logs": "Loglar",
+    "logsHint": "Log dosyaları %APPDATA%\\app.gtaforge.desktop\\logs altında tutulur."
+  },
+  "about": {
+    "title": "Hakkında / Lisanslar",
+    "versions": "Sürümler",
+    "appVersion": "Uygulama",
+    "coreVersion": "Çekirdek",
+    "protocolVersion": "Motor protokolü",
+    "thirdParty": "Üçüncü parti bileşenler",
+    "thirdPartyHint": "Tam lisans metinleri THIRD_PARTY_NOTICES.md dosyasındadır.",
+    "disclaimer": "GTAForge, Rockstar Games veya Take-Two Interactive ile bağlantılı değildir. Grand Theft Auto ve ilgili markalar sahiplerine aittir."
+  },
+  "errors": {
+    "E_NO_TAURI": "Bu özellik yalnızca masaüstü uygulamasında çalışır.",
+    "E_ENGINE_SPAWN": "RPF motoru başlatılamadı. Kurulum bozulmuş olabilir.",
+    "E_ENGINE_CRASHED": "RPF motoru beklenmedik şekilde kapandı; bir sonraki işlemde yeniden başlatılacak.",
+    "E_ENGINE_TIMEOUT": "RPF motoru zamanında yanıt vermedi.",
+    "E_ENGINE_RESTART_LIMIT": "RPF motoru kısa sürede çok kez çöktü. Yeniden başlat düğmesini kullan.",
+    "E_ENGINE_PROTOCOL": "RPF motoruyla iletişimde protokol hatası.",
+    "generic": "Beklenmeyen hata: {{message}}"
+  }
+}
