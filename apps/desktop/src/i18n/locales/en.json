@@ -36,26 +36,20 @@
   },
   "doctor": {
     "title": "Doctor / Prerequisites",
-    "description": "Checks the engine, the game install and required plugins (ASI loader, OpenIV.asi, ScriptHookV).",
+    "description": "Checks the RPF library, the game install and required plugins (ASI loader, OpenIV.asi, ScriptHookV).",
     "gameChecks": "Game checks"
   },
-  "engine": {
-    "title": "RPF Engine",
-    "status": "Status",
-    "running": "Running",
-    "stopped": "Stopped",
-    "notChecked": "Not checked",
-    "version": "Engine version",
-    "protocol": "Protocol",
-    "protocolMismatch": "Mismatch (app v{{expected}}, engine v{{actual}})",
-    "latency": "Latency",
-    "pid": "Process ID",
-    "restarts": "Automatic restarts",
-    "ping": "Ping",
-    "selftest": "Progress test",
-    "restart": "Restart",
-    "selftestDone": "Progress test finished ({{steps}} steps)",
-    "pong": "Response received"
+  "system": {
+    "title": "RPF library and game",
+    "rpfVersion": "RPF library version",
+    "gameBuild": "Game build",
+    "gameNotDetected": "Not detected yet",
+    "capabilities": {
+      "readOpen": "Read unencrypted RPF",
+      "writeOpen": "Write unencrypted RPF",
+      "readEncrypted": "Read encrypted RPF",
+      "writeEncrypted": "Write encrypted RPF"
+    }
   },
   "settings": {
     "title": "Settings",
@@ -71,18 +65,12 @@
     "versions": "Versions",
     "appVersion": "App",
     "coreVersion": "Core",
-    "protocolVersion": "Engine protocol",
     "thirdParty": "Third-party components",
     "thirdPartyHint": "Full license texts are in THIRD_PARTY_NOTICES.md.",
     "disclaimer": "GTAForge is not affiliated with Rockstar Games or Take-Two Interactive. Grand Theft Auto and related marks belong to their owners."
   },
   "errors": {
     "E_NO_TAURI": "This feature only works inside the desktop app.",
-    "E_ENGINE_SPAWN": "The RPF engine could not be started. The installation may be damaged.",
-    "E_ENGINE_CRASHED": "The RPF engine exited unexpectedly; it will be restarted on the next operation.",
-    "E_ENGINE_TIMEOUT": "The RPF engine did not respond in time.",
-    "E_ENGINE_RESTART_LIMIT": "The RPF engine crashed too many times in a short period. Use the Restart button.",
-    "E_ENGINE_PROTOCOL": "Protocol error while talking to the RPF engine.",
     "generic": "Unexpected error: {{message}}"
   }
 }

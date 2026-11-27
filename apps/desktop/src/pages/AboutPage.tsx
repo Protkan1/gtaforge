@@ -2,20 +2,18 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { engine } from "@/lib/engine";
+import { api, SYSTEM_INFO_KEY } from "@/lib/api";
 import { THIRD_PARTY } from "@/lib/licenses";
 
 export function AboutPage() {
   const { t } = useTranslation();
-  const info = useQuery({ queryKey: ["appInfo"], queryFn: engine.appInfo, retry: false });
-  const ping = useQuery({ queryKey: ["engine", "ping"], queryFn: engine.ping, retry: false });
+  const info = useQuery({ queryKey: SYSTEM_INFO_KEY, queryFn: api.systemInfo, retry: false });
   const dash = "—";
 
   const versions: [string, string][] = [
     [t("about.appVersion"), info.data?.appVersion ?? dash],
     [t("about.coreVersion"), info.data?.coreVersion ?? dash],
-    [t("engine.version"), ping.data?.engineVersion ?? dash],
-    [t("about.protocolVersion"), info.data ? `v${info.data.protocolVersion}` : dash],
+    [t("system.rpfVersion"), info.data?.rpfVersion ?? dash],
   ];
 
   return (

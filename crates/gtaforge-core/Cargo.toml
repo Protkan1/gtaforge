@@ -1,6 +1,6 @@
 [package]
 name = "gtaforge-core"
-description = "GTAForge core library: game detection, mod analysis, install planning, engine client"
+description = "GTAForge core library: game detection, mod analysis, install planning, rollback"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,19 +9,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
-[[bin]]
-# Test-only stand-in for the C# RpfEngine sidecar. Speaks the same JSON-Lines
-# protocol; used by integration tests. Never shipped with the desktop app.
-name = "gtaforge-mock-engine"
-path = "src/bin/mock_engine.rs"
-test = false
-doc = false
-
 [dependencies]
+gtaforge-rpf = { path = "../gtaforge-rpf" }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
 thiserror = "2.0.21"
-tokio = { version = "1.54.1", features = ["process", "io-util", "sync", "time", "rt", "rt-multi-thread", "macros"] }
 tracing = "0.1.44"
 tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }

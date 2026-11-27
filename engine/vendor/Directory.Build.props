@@ -1,4 +1,0 @@
-<Project>
-  <!-- Stops engine/Directory.Build.props (nullable, warnings-as-errors, analyzers)
-       from applying to third-party code under vendor/. -->
-</Project>

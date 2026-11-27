@@ -8,7 +8,6 @@ export interface ThirdParty {
 
 export const THIRD_PARTY: readonly ThirdParty[] = [
   { name: "Tauri", license: "MIT OR Apache-2.0", url: "https://tauri.app" },
-  { name: ".NET Runtime", license: "MIT", url: "https://github.com/dotnet/runtime" },
   { name: "React", license: "MIT", url: "https://react.dev" },
   { name: "React Router", license: "MIT", url: "https://reactrouter.com" },
   { name: "TanStack Query", license: "MIT", url: "https://tanstack.com/query" },

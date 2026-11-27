@@ -1,5 +1,5 @@
-import { useTranslation } from "react-i18next";
-import { isCommandError } from "./engine";
+﻿import { useTranslation } from "react-i18next";
+import { isCommandError } from "./api";
 
 /** Maps a command error to a localized message (by `code`), with a generic fallback. */
 export function useErrorText(): (e: unknown) => string {

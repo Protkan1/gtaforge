@@ -12,8 +12,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "tauri": "tauri",
-    "engine": "powershell -NoProfile -ExecutionPolicy Bypass -File ../../scripts/build-engine.ps1"
+    "tauri": "tauri"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.5.0",

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/gtaforge-core", "apps/desktop/src-tauri"]
+members = ["crates/gtaforge-rpf", "crates/gtaforge-core", "apps/desktop/src-tauri"]
 
 [workspace.package]
 version = "0.1.0"
@@ -9,7 +9,8 @@ rust-version = "1.90"
 publish = false
 
 [workspace.lints.rust]
-unsafe_code = "deny"
+# No unsafe anywhere in our code. Windows APIs only through safe wrapper crates.
+unsafe_code = "forbid"
 missing_debug_implementations = "warn"
 
 [workspace.lints.clippy]

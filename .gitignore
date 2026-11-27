@@ -7,15 +7,6 @@ node_modules/
 dist/
 *.tsbuildinfo
 
-# .NET
-engine/**/bin/
-engine/**/obj/
-*.user
-TestResults/
-
-# Tauri sidecar build output (produced by scripts/build-engine.ps1)
-apps/desktop/src-tauri/binaries/
-
 # Editors / OS
 .vs/
 .vscode/*

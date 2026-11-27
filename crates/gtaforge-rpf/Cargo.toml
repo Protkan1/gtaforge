@@ -1,0 +1,13 @@
+[package]
+name = "gtaforge-rpf"
+description = "Clean-room RPF7 archive library for GTA V (Legacy). See docs/rpf-format.md."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }

@@ -13,33 +13,8 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-  DOTNET_NOLOGO: "1"
 
 jobs:
-  engine:
-    name: Engine (.NET)
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-      - name: Format check
-        run: dotnet format engine/RpfEngine.slnx --verify-no-changes
-      - name: Build
-        run: dotnet build engine/RpfEngine.slnx -c Release
-      - name: Test
-        run: dotnet test --solution engine/RpfEngine.slnx -c Release --no-build
-      - name: Publish sidecar
-        shell: pwsh
-        run: ./scripts/build-engine.ps1 -Configuration Release
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rpf-engine
-          path: apps/desktop/src-tauri/binaries/
-          if-no-files-found: error
-
   frontend:
     name: Frontend
     runs-on: windows-latest
@@ -62,31 +37,23 @@ jobs:
   rust:
     name: Rust
     runs-on: windows-latest
-    needs: engine
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - uses: actions/download-artifact@v4
-        with:
-          name: rpf-engine
-          path: apps/desktop/src-tauri/binaries/
       - name: rustfmt
         run: cargo fmt --all --check
       - name: clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
-      - name: test (incl. end-to-end against the real engine)
-        shell: pwsh
-        run: |
-          $env:GTAFORGE_ENGINE_EXE = (Resolve-Path apps/desktop/src-tauri/binaries/RpfEngine-x86_64-pc-windows-msvc.exe).Path
-          cargo test --workspace
+      - name: test
+        run: cargo test --workspace
 
   bundle:
     name: Installer
     runs-on: windows-latest
-    needs: [engine, frontend, rust]
+    needs: [frontend, rust]
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     permissions:
       contents: write
@@ -99,10 +66,6 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
-      - uses: actions/download-artifact@v4
-        with:
-          name: rpf-engine
-          path: apps/desktop/src-tauri/binaries/
       - run: npm ci
         working-directory: apps/desktop
       - name: Build unsigned installers (NSIS + MSI)
