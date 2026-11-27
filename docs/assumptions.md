@@ -63,7 +63,20 @@ not ask for permission. The RPF7 library is written from scratch in Rust,
 clean-room, from public documentation only. The rules and the disclosure are in
 `docs/rpf-format.md`. The submodule and every reference to it have been removed.
 
-## A10 — Registering dlcpacks without editing `update.rpf` · O (research 3b)
+## A10 — Registering dlcpacks without editing `update.rpf` · O (report done, decision pending)
+
+**Result (2026-11-27), see `docs/rpf-options.md`.** Lenny's Mod Loader says it
+can do three things without editing `update.rpf`:
+
+- load `dlc.rpf` packs;
+- load loose add-on vehicles;
+- replace `gameconfig.xml`.
+
+None of this has been tested yet, and LML's license is not stated. Next steps:
+the owner runs tests T1–T8, then decides whether to adopt LML as a backend. NG
+work (step (c)) stays on hold.
+
+Original question:
 
 Question: can extra dlcpacks be loaded without changing
 `update.rpf/common/data/dlclist.xml`? For example, an ASI loader that registers
