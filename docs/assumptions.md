@@ -63,6 +63,40 @@ not ask for permission. The RPF7 library is written from scratch in Rust,
 clean-room, from public documentation only. The rules and the disclosure are in
 `docs/rpf-format.md`. The submodule and every reference to it have been removed.
 
+## A11 — Enhanced Steam app id and Rockstar registry key · V (partly)
+
+- Steam app id **3240220** for Enhanced was confirmed on the owner's machine
+  (2026-11-28). Discovery found and rejected the Enhanced install.
+- The Rockstar Launcher key `SOFTWARE\WOW6432Node\Rockstar Games\GTAV Enhanced`
+  is still an assumption. The Legacy key `...\Grand Theft Auto V` is the
+  well-known one.
+- The Epic manifest match uses `DisplayName` / `LaunchExecutable` and is not
+  yet verified on a real Epic install.
+
+## A12 — Exe version numbers · D (verified 2026-11-28)
+
+- `GTA5.exe` FileVersion is `1.0.<build>.0`, and the build is the third
+  number: 3889 on the owner's machine.
+- `ScriptHookV.dll` FileVersion is
+  `<legacy build>.<rev>.<enhanced build>.<rev>`: `3889.0.1158.13` for release
+  "v3889.0 / 1158.13". For Legacy, the first number must equal the game build.
+- pelite word order: see `docs/game-detection.md`.
+
+## A13 — Dependencies without a known hash are never installed · D (proposed)
+
+LML and Script Hook V publish no checksum. GTAForge therefore cannot install
+them until a hash is pinned. The owner downloads the official file once, and
+we add its sha256 to `data/dependencies.json`. Until then GTAForge only links
+to the official page. LML's install file layout is also unknown (test T1 in
+`docs/rpf-options.md`).
+
+## A14 — HeapAdjuster / Packfile Limit Adjuster hashes come from VirusTotal links · V
+
+The only hash shown on these pages is inside the VirusTotal link. We assume it
+is the hash of the uploaded archive. If the file the owner downloads does not
+match, the install is refused, and the hash will be corrected from that
+download.
+
 ## A10 — Registering dlcpacks without editing `update.rpf` · O (report done, decision pending)
 
 **Result (2026-11-27), see `docs/rpf-options.md`.** Lenny's Mod Loader says it

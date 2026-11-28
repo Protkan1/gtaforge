@@ -28,21 +28,28 @@ from M0 was removed after M0 (see "History" below).
 
 | Area | Where | Notes |
 |---|---|---|
-| RPF library | `crates/gtaforge-rpf/` | skeleton: version and capability flags (all off) |
-| Path masking | `crates/gtaforge-core/src/mask.rs` | used by bug reports (M1+) |
+| RPF library | `crates/gtaforge-rpf/` | skeleton: version and capability flags, all off (RPF-a is built in a separate clean-room session) |
+| Game detection | `crates/gtaforge-core/src/game/` | `GameEdition`/`EditionLayout`, `GameFs`, `Registry`, `VersionReader`, VDF parser, Steam/Epic/Rockstar discovery (`docs/game-detection.md`) |
+| Write policy | `crates/gtaforge-core/src/policy.rs` | which game paths may be written; protected original files |
+| Journal | `crates/gtaforge-core/src/journal.rs` | **the only code that writes into the game folder**: validate-all → backup → tmp + rename → verify → record; rollback, crash recovery, revert |
+| Database | `crates/gtaforge-core/src/db.rs` | SQLite schema v1 (`meta`, `tx`, `tx_step`, `tx_dir`, `installed_dep`) with migrations |
+| Dependencies | `crates/gtaforge-core/src/deps/` | manifest (`data/dependencies.json`), status, safe zip extraction, verified download, journaled install/uninstall (`docs/dependencies.md`) |
+| Doctor | `crates/gtaforge-core/src/doctor.rs` | environment checks with i18n codes and fix actions; build-change tracking |
+| mods folder | `crates/gtaforge-core/src/mods_folder.rs` | copy `update.rpf` → `mods/update/update.rpf` (OpenIV backend) |
+| Path masking | `crates/gtaforge-core/src/mask.rs` | used by bug reports |
 | Logging | `crates/gtaforge-core/src/logging.rs` | daily rolling files, 14 kept, `GTAFORGE_LOG` filter |
 | App data layout | `crates/gtaforge-core/src/paths.rs` | `%APPDATA%\app.gtaforge.desktop\{logs,cache,backups,gtaforge.sqlite}` |
-| UI | `apps/desktop/src/` | 6 screens, persistent safety banner, tr/en i18n, RPF library + game build card |
+| Shell | `apps/desktop/src-tauri/src/commands.rs` | thin commands; blocking work in `spawn_blocking`; writes refused while the game runs |
+| UI | `apps/desktop/src/` | Doctor (game picker, checks, Dependencies tab), safety and build-change banners, first-run redirect, tr/en |
 
 ## Planned seams (from the spec)
 
-- **M1:** a `GameEdition` enum with an edition-specific layout (Legacy only for now).
-- **M1:** a `GameFs` trait, so code runs against the real filesystem or a fake game folder in tests.
-- **M2+:** a `ModHandler` trait, one handler per mod type, each following `detect → analyze → plan`.
-- **M1/M2:** `InstallPlan` + journal + backups. This is the only code path allowed to modify game files.
-- **Long-running work:** runs on a worker thread (`tauri::async_runtime::spawn_blocking`).
-  It reports progress through a callback that the shell forwards as events, and
-  takes a cancellation token so the user can cancel safely.
+- **M2+:** a `ModHandler` trait, one handler per mod type, each following
+  `detect → analyze → plan`. A plan becomes a `journal::Plan`.
+- **Install backend:** LML (`lml/<mod>/install.xml`) or the OpenIV `mods/`
+  folder, as decided in `docs/rpf-options.md`.
+- **Long-running work:** runs in `spawn_blocking` with progress events. A
+  cancellation token is added together with the first batch install (M2).
 
 ## History
 

@@ -1,4 +1,4 @@
-# GTAForge
+﻿# GTAForge
 
 GTAForge is a one-click mod installer for **GTA V Legacy (PC), story mode only**.
 It analyses add-on vehicles and other mod archives, shows a report before it
@@ -33,5 +33,5 @@ npx tauri dev
 | Milestone | Scope | State |
 |---|---|---|
 | M0 | Skeleton, CI | done; architecture changed afterwards ([docs/milestones/M0.md](docs/milestones/M0.md)) |
-| M1 | Game detection, Doctor | planned ([docs/milestones/M1.md](docs/milestones/M1.md)) |
+| M1 | Game detection, Doctor, Dependencies screen | done ([docs/milestones/M1.md](docs/milestones/M1.md)) |
 | RPF a/b | OPEN read/write; research on registering dlcpacks without editing update.rpf | planned ([docs/rpf-format.md](docs/rpf-format.md)) |
