@@ -1,0 +1,367 @@
+//! Doctor: checks the environment before anything is installed.
+//!
+//! Each check returns a severity, an i18n code with parameters, and an
+//! optional fix the UI can offer. Probes for processes and disks are traits,
+//! so tests do not depend on the machine.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use serde::Serialize;
+
+use crate::db::{Db, DbError, keys};
+use crate::deps::{DepState, DepStatus};
+use crate::game::{GameEdition, GameFs, GameInstall};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Severity {
+    Ok,
+    Info,
+    Warning,
+    Error,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Fix {
+    CloseGame,
+    OpenDependencies,
+    PrepareModsFolder,
+    AcknowledgeBuildChange,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Check {
+    /// Stable id; also the i18n key: `doctor.check.<id>.<code>`.
+    pub id: &'static str,
+    pub code: &'static str,
+    pub severity: Severity,
+    pub params: BTreeMap<&'static str, String>,
+    pub fix: Option<Fix>,
+}
+
+fn check(id: &'static str, code: &'static str, severity: Severity) -> Check {
+    Check {
+        id,
+        code,
+        severity,
+        params: BTreeMap::new(),
+        fix: None,
+    }
+}
+
+impl Check {
+    #[must_use]
+    fn param(mut self, k: &'static str, v: impl ToString) -> Self {
+        self.params.insert(k, v.to_string());
+        self
+    }
+    #[must_use]
+    fn fix(mut self, f: Fix) -> Self {
+        self.fix = Some(f);
+        self
+    }
+}
+
+/// Lists running processes.
+pub trait ProcessProbe {
+    /// The names (case-insensitive) from `names` that are currently running.
+    fn running(&self, names: &[&str]) -> Vec<String>;
+}
+
+/// Free space on the volume that holds a path.
+pub trait DiskProbe {
+    fn free_bytes(&self, path: &Path) -> Option<u64>;
+}
+
+/// Real probes, using `sysinfo`.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct SystemProbes;
+
+impl ProcessProbe for SystemProbes {
+    fn running(&self, names: &[&str]) -> Vec<String> {
+        let mut sys = sysinfo::System::new();
+        sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+        let mut out: Vec<String> = sys
+            .processes()
+            .values()
+            .map(|p| p.name().to_string_lossy().into_owned())
+            .filter(|n| names.iter().any(|w| w.eq_ignore_ascii_case(n)))
+            .collect();
+        out.sort();
+        out.dedup();
+        out
+    }
+}
+
+impl DiskProbe for SystemProbes {
+    fn free_bytes(&self, path: &Path) -> Option<u64> {
+        let disks = sysinfo::Disks::new_with_refreshed_list();
+        let path = path.to_string_lossy().to_ascii_lowercase();
+        disks
+            .list()
+            .iter()
+            .filter(|d| path.starts_with(&d.mount_point().to_string_lossy().to_ascii_lowercase()))
+            .max_by_key(|d| d.mount_point().as_os_str().len())
+            .map(sysinfo::Disk::available_space)
+    }
+}
+
+/// Processes that mean the game (or its launcher) is running.
+pub const GAME_PROCESSES: &[&str] = &[
+    "GTA5.exe",
+    "GTA5_Enhanced.exe",
+    "PlayGTAV.exe",
+    "GTAVLauncher.exe",
+    "RAGEPluginHook.exe",
+];
+
+const GB: u64 = 1024 * 1024 * 1024;
+pub const DISK_ERROR_BELOW: u64 = 2 * GB;
+pub const DISK_WARN_BELOW: u64 = 10 * GB;
+
+/// Record the game build and report whether it changed since the last run.
+/// The change stays flagged until [`acknowledge_build_change`] is called.
+pub fn track_build(db: &Db, build: u32) -> Result<Option<(u32, u32)>, DbError> {
+    let last = db
+        .get_meta(keys::LAST_SEEN_BUILD)?
+        .and_then(|s| s.parse::<u32>().ok());
+    if let Some(old) = last
+        && old != build
+    {
+        db.set_meta(keys::BUILD_CHANGED_FROM, &old.to_string())?;
+    }
+    db.set_meta(keys::LAST_SEEN_BUILD, &build.to_string())?;
+    let from = db
+        .get_meta(keys::BUILD_CHANGED_FROM)?
+        .and_then(|s| s.parse::<u32>().ok());
+    Ok(from.filter(|f| *f != build).map(|f| (f, build)))
+}
+
+pub fn acknowledge_build_change(db: &Db) -> Result<(), DbError> {
+    db.delete_meta(keys::BUILD_CHANGED_FROM)
+}
+
+#[derive(Debug)]
+pub struct DoctorInput<'a> {
+    pub game: &'a GameInstall,
+    pub fs: &'a dyn GameFs,
+    pub deps: &'a [DepStatus],
+    pub build_change: Option<(u32, u32)>,
+}
+
+impl std::fmt::Debug for dyn GameFs + '_ {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "GameFs({})", self.root().display())
+    }
+}
+
+/// Run all checks. Order = display order.
+pub fn run(input: &DoctorInput<'_>, procs: &dyn ProcessProbe, disks: &dyn DiskProbe) -> Vec<Check> {
+    let mut out = Vec::new();
+    let g = input.game;
+
+    out.push(match (g.edition, g.build) {
+        (GameEdition::Enhanced, _) => check("game", "enhanced", Severity::Error),
+        (GameEdition::Legacy, Some(b)) => check("game", "legacy", Severity::Ok).param("build", b),
+        (GameEdition::Legacy, None) => check("game", "noBuild", Severity::Warning),
+    });
+
+    if let Some((from, to)) = input.build_change {
+        out.push(
+            check("buildChange", "changed", Severity::Warning)
+                .param("from", from)
+                .param("to", to)
+                .fix(Fix::AcknowledgeBuildChange),
+        );
+    }
+
+    let running = procs.running(GAME_PROCESSES);
+    out.push(if running.is_empty() {
+        check("gameRunning", "no", Severity::Ok)
+    } else {
+        check("gameRunning", "yes", Severity::Error)
+            .param("processes", running.join(", "))
+            .fix(Fix::CloseGame)
+    });
+
+    out.push(match disks.free_bytes(&g.root) {
+        Some(free) if free < DISK_ERROR_BELOW => {
+            check("disk", "low", Severity::Error).param("freeGb", free / GB)
+        }
+        Some(free) if free < DISK_WARN_BELOW => {
+            check("disk", "tight", Severity::Warning).param("freeGb", free / GB)
+        }
+        Some(free) => check("disk", "ok", Severity::Ok).param("freeGb", free / GB),
+        None => check("disk", "unknown", Severity::Info),
+    });
+
+    let missing_required = input
+        .deps
+        .iter()
+        .filter(|d| {
+            d.requirement == crate::deps::Requirement::Required
+                && matches!(d.state, DepState::Missing | DepState::Incompatible)
+        })
+        .map(|d| d.name.clone())
+        .collect::<Vec<_>>();
+    out.push(if missing_required.is_empty() {
+        check("dependencies", "ok", Severity::Ok)
+    } else {
+        check("dependencies", "missing", Severity::Error)
+            .param("names", missing_required.join(", "))
+            .fix(Fix::OpenDependencies)
+    });
+
+    // OpenIV mods-folder backend (optional; LML does not need it).
+    let layout = g.edition.layout();
+    let has_openiv = input.fs.is_file("OpenIV.asi");
+    let has_mods_rpf = input.fs.is_file(layout.mods_update_rpf);
+    out.push(match (has_openiv, has_mods_rpf) {
+        (true, true) => check("openivBackend", "ready", Severity::Ok),
+        (true, false) => {
+            check("openivBackend", "noModsCopy", Severity::Info).fix(Fix::PrepareModsFolder)
+        }
+        (false, _) => check("openivBackend", "notInstalled", Severity::Info),
+    });
+
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::deps::{InstalledMap, Manifest, statuses};
+    use crate::game::{FakeVersionReader, FileVersion, InstallSource, MemGameFs};
+
+    struct Procs(Vec<&'static str>);
+    impl ProcessProbe for Procs {
+        fn running(&self, names: &[&str]) -> Vec<String> {
+            self.0
+                .iter()
+                .filter(|p| names.iter().any(|n| n.eq_ignore_ascii_case(p)))
+                .map(|s| (*s).to_owned())
+                .collect()
+        }
+    }
+    struct Disk(Option<u64>);
+    impl DiskProbe for Disk {
+        fn free_bytes(&self, _: &Path) -> Option<u64> {
+            self.0
+        }
+    }
+
+    fn game(edition: GameEdition, build: Option<u32>) -> GameInstall {
+        GameInstall {
+            root: r"C:\FakeGame".into(),
+            edition,
+            sources: vec![InstallSource::Manual],
+            exe_version: build.map(|b| FileVersion::new(1, 0, u16::try_from(b).unwrap_or(0), 0)),
+            build,
+        }
+    }
+
+    fn by_id<'a>(c: &'a [Check], id: &str) -> &'a Check {
+        c.iter().find(|x| x.id == id).expect(id)
+    }
+
+    fn run_with(
+        fs: &MemGameFs,
+        g: &GameInstall,
+        procs: Vec<&'static str>,
+        free: Option<u64>,
+    ) -> Vec<Check> {
+        let deps = statuses(
+            &Manifest::embedded().expect("m"),
+            fs,
+            &FakeVersionReader::default(),
+            g.build,
+            &InstalledMap::new(),
+        );
+        run(
+            &DoctorInput {
+                game: g,
+                fs,
+                deps: &deps,
+                build_change: None,
+            },
+            &Procs(procs),
+            &Disk(free),
+        )
+    }
+
+    #[test]
+    fn healthy_setup() {
+        let fs = MemGameFs::new()
+            .with_file("GTA5.exe", b"x")
+            .with_file("dinput8.dll", b"x")
+            .with_file("lml/x", b"x")
+            .with_file("HeapAdjuster.asi", b"x")
+            .with_file("PackfileLimitAdjuster.asi", b"x");
+        let c = run_with(
+            &fs,
+            &game(GameEdition::Legacy, Some(3889)),
+            vec![],
+            Some(100 * GB),
+        );
+        assert_eq!(by_id(&c, "game").params["build"], "3889");
+        for id in ["game", "gameRunning", "disk", "dependencies"] {
+            assert_eq!(by_id(&c, id).severity, Severity::Ok, "{id}");
+        }
+        assert_eq!(by_id(&c, "openivBackend").code, "notInstalled");
+    }
+
+    #[test]
+    fn problems_are_reported_with_fixes() {
+        let fs = MemGameFs::new()
+            .with_file("GTA5.exe", b"x")
+            .with_file("OpenIV.asi", b"x");
+        let c = run_with(
+            &fs,
+            &game(GameEdition::Legacy, Some(3889)),
+            vec!["PlayGTAV.exe"],
+            Some(GB),
+        );
+        assert_eq!(by_id(&c, "gameRunning").severity, Severity::Error);
+        assert_eq!(by_id(&c, "gameRunning").fix, Some(Fix::CloseGame));
+        assert_eq!(by_id(&c, "disk").code, "low");
+        assert_eq!(by_id(&c, "dependencies").fix, Some(Fix::OpenDependencies));
+        assert!(by_id(&c, "dependencies").params["names"].contains("Lenny"));
+        assert_eq!(by_id(&c, "openivBackend").fix, Some(Fix::PrepareModsFolder));
+    }
+
+    #[test]
+    fn enhanced_is_an_error() {
+        let c = run_with(
+            &MemGameFs::new(),
+            &game(GameEdition::Enhanced, Some(1158)),
+            vec![],
+            Some(5 * GB),
+        );
+        assert_eq!(by_id(&c, "game").severity, Severity::Error);
+        assert_eq!(by_id(&c, "disk").code, "tight");
+    }
+
+    #[test]
+    fn build_change_is_tracked_until_acknowledged() {
+        let db = Db::open_in_memory().expect("db");
+        assert_eq!(track_build(&db, 3788).expect("t"), None, "first run");
+        assert_eq!(track_build(&db, 3788).expect("t"), None);
+        assert_eq!(track_build(&db, 3889).expect("t"), Some((3788, 3889)));
+        assert_eq!(
+            track_build(&db, 3889).expect("t"),
+            Some((3788, 3889)),
+            "persists"
+        );
+        acknowledge_build_change(&db).expect("ack");
+        assert_eq!(track_build(&db, 3889).expect("t"), None);
+    }
+
+    #[test]
+    fn system_probes_do_not_panic() {
+        let _ = SystemProbes.running(GAME_PROCESSES);
+        let _ = SystemProbes.free_bytes(Path::new(r"C:\"));
+    }
+}

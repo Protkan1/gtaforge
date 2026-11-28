@@ -13,6 +13,7 @@
 
 pub mod db;
 pub mod deps;
+pub mod doctor;
 pub mod game;
 pub mod hash;
 pub mod journal;
