@@ -7,7 +7,9 @@ export function useErrorText(): (e: unknown) => string {
   return (e) => {
     if (isCommandError(e)) {
       const key = `errors.${e.code}`;
-      return i18n.exists(key) ? t(key) : t("errors.generic", { message: e.message });
+      return i18n.exists(key)
+        ? t(key, { message: e.message })
+        : t("errors.generic", { message: e.message });
     }
     return t("errors.generic", { message: e instanceof Error ? e.message : String(e) });
   };

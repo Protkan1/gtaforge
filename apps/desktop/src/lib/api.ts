@@ -1,5 +1,6 @@
 // Typed wrappers around the Tauri commands in src-tauri/src/commands.rs.
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export interface RpfCapabilities {
   readOpen: boolean;
@@ -8,9 +9,22 @@ export interface RpfCapabilities {
   writeEncrypted: boolean;
 }
 
-export interface GameInfo {
-  edition: string;
+export type GameEdition = "legacy" | "enhanced";
+export type InstallSource = "steam" | "epic" | "rockstar" | "manual";
+
+export interface FileVersion {
+  major: number;
+  minor: number;
   build: number;
+  revision: number;
+}
+
+export interface GameInstall {
+  root: string;
+  edition: GameEdition;
+  sources: InstallSource[];
+  exeVersion: FileVersion | null;
+  build: number | null;
 }
 
 export interface SystemInfo {
@@ -18,8 +32,71 @@ export interface SystemInfo {
   coreVersion: string;
   rpfVersion: string;
   rpfCapabilities: RpfCapabilities;
-  /** null until game detection (M1) finds an install. */
-  game: GameInfo | null;
+  game: GameInstall | null;
+  buildChange: { from: number; to: number } | null;
+}
+
+export type Severity = "ok" | "info" | "warning" | "error";
+export type Fix = "closeGame" | "openDependencies" | "prepareModsFolder" | "acknowledgeBuildChange";
+
+export interface Check {
+  id: string;
+  code: string;
+  severity: Severity;
+  params: Record<string, string>;
+  fix: Fix | null;
+}
+
+export interface DoctorReport {
+  game: GameInstall | null;
+  checks: Check[];
+}
+
+export type DepState = "installed" | "missing" | "outdated" | "incompatible" | "unverified";
+export type DepReason =
+  "detectUnverified" | "buildNotListed" | "shvdnTooOld" | "shvBuildMismatch" | "newerRelease";
+
+export interface DepStatus {
+  id: string;
+  name: string;
+  requirement: "required" | "optional";
+  requirementNote: string;
+  officialPage: string;
+  installKind: "copyFiles" | "ownInstaller" | "pageOnly";
+  state: DepState;
+  reasons: DepReason[];
+  detectedFiles: string[];
+  installedVersion: string | null;
+  installedByGtaforge: boolean;
+  latestVersion: string | null;
+  canDownload: boolean;
+  canInstallFromFile: boolean;
+  canUninstall: boolean;
+}
+
+export interface Preview {
+  depId: string;
+  version: string;
+  sha256: string;
+  items: { path: string; replaces: boolean }[];
+  runsInstaller: boolean;
+}
+
+export interface InstallOutcome {
+  txId: string | null;
+  launchedInstaller: boolean;
+}
+
+export interface FirstRun {
+  hasGame: boolean;
+  missingRequired: string[];
+  showDependencies: boolean;
+}
+
+export interface DownloadProgress {
+  id: string;
+  received: number;
+  total: number | null;
 }
 
 /** Error shape returned by every command (`CommandError` in Rust). */
@@ -60,6 +137,35 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
 
 export const api = {
   systemInfo: () => call<SystemInfo>("system_info"),
+  detectGames: () => call<GameInstall[]>("detect_games"),
+  selectGame: (root: string) => call<GameInstall>("select_game", { root }),
+  pickGameFolder: () => call<GameInstall | null>("pick_game_folder"),
+  doctorRun: () => call<DoctorReport>("doctor_run"),
+  ackBuildChange: () => call<null>("ack_build_change"),
+  prepareModsFolder: () => call<string>("prepare_mods_folder"),
+  depsStatus: () => call<DepStatus[]>("deps_status"),
+  depsOpenPage: (id: string) => call<null>("deps_open_page", { id }),
+  depsDownload: (id: string) => call<Preview>("deps_download", { id }),
+  depsPickFile: (id: string) => call<Preview | null>("deps_pick_file", { id }),
+  depsConfirmInstall: (id: string) => call<InstallOutcome>("deps_confirm_install", { id }),
+  depsCancel: (id: string) => call<null>("deps_cancel", { id }),
+  depsUninstall: (id: string) => call<string>("deps_uninstall", { id }),
+  firstRunCheck: () => call<FirstRun>("first_run_check"),
+  dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),
+  onDownloadProgress: (handler: (p: DownloadProgress) => void): Promise<UnlistenFn> =>
+    inTauri()
+      ? listen<DownloadProgress>("deps://progress", (ev) => {
+          handler(ev.payload);
+        })
+      : Promise.resolve(() => undefined),
 };
 
-export const SYSTEM_INFO_KEY = ["systemInfo"] as const;
+export const QK = {
+  systemInfo: ["systemInfo"] as const,
+  games: ["games"] as const,
+  doctor: ["doctor"] as const,
+  deps: ["deps"] as const,
+  firstRun: ["firstRun"] as const,
+};
+
+export const SYSTEM_INFO_KEY = QK.systemInfo;

@@ -78,7 +78,11 @@ impl VersionReader for PeVersionReader {
         };
         Ok(info.fixed().map(|f| {
             let v = f.dwFileVersion;
-            FileVersion::new(v.Major, v.Minor, v.Build, v.Patch)
+            // pelite names the low word of dwFileVersionLS `Build` and the
+            // high word `Patch`. In "a.b.c.d" notation the high word is the
+            // third number. Verified against GTA5.exe 1.0.3889.0 and
+            // GTA5_Enhanced.exe on the owner's machine (assumption A12).
+            FileVersion::new(v.Major, v.Minor, v.Patch, v.Build)
         }))
     }
 }
@@ -137,6 +141,13 @@ mod tests {
             .expect("parse")
             .expect("has version");
         assert!(v.major >= 6, "{v}");
+        // Windows system files are versioned 10.0.<OS build>.<revision>; the
+        // OS build (e.g. 26100) must land in the third position. This catches
+        // a swapped word order.
+        assert!(
+            v.build >= 10_000,
+            "third component should be the OS build: {v}"
+        );
     }
 
     #[test]

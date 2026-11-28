@@ -131,12 +131,14 @@ fn status_of(
             reasons.push(Reason::ShvdnTooOld);
             incompatible = true;
         }
-        // Assumption A12: ScriptHookV.dll's FileVersion build matches the game
-        // build it supports.
+        // ScriptHookV.dll's FileVersion is "<legacy build>.<rev>.<enhanced
+        // build>.<rev>", e.g. 3889.0.1158.13 for "v3889.0 / 1158.13"
+        // (observed on the owner's install; assumption A12). For Legacy, the
+        // first number must equal the game build.
         if d.id == "scripthookv"
             && let (Some(b), Some(fv)) = (build, file_version)
-            && fv.game_build() != 0
-            && fv.game_build() != b
+            && fv.major != 0
+            && u32::from(fv.major) != b
         {
             reasons.push(Reason::ShvBuildMismatch);
             incompatible = true;
@@ -312,12 +314,12 @@ mod tests {
     #[test]
     fn script_hook_v_for_another_build_is_incompatible() {
         let fs = MemGameFs::new().with_file("ScriptHookV.dll", b"x");
-        let v =
-            FakeVersionReader::default().with("ScriptHookV.dll", FileVersion::new(1, 0, 3788, 0));
+        let v = FakeVersionReader::default()
+            .with("ScriptHookV.dll", FileVersion::new(3788, 0, 1013, 34));
         let s = statuses(&m(), &fs, &v, Some(3889), &InstalledMap::new());
         assert_eq!(find(&s, "scripthookv").state, DepState::Incompatible);
-        let v =
-            FakeVersionReader::default().with("ScriptHookV.dll", FileVersion::new(1, 0, 3889, 0));
+        let v = FakeVersionReader::default()
+            .with("ScriptHookV.dll", FileVersion::new(3889, 0, 1158, 13));
         let s = statuses(&m(), &fs, &v, Some(3889), &InstalledMap::new());
         assert_eq!(find(&s, "scripthookv").state, DepState::Installed);
     }

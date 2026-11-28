@@ -4,39 +4,114 @@
 
 mod commands;
 
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+use gtaforge_core::db::{Db, keys};
+use gtaforge_core::deps::Manifest;
+use gtaforge_core::deps::install::Prepared;
+use gtaforge_core::game::{GameInstall, InstallSource, PeVersionReader, inspect};
+use gtaforge_core::journal::Journal;
 use gtaforge_core::paths::AppPaths;
 use tauri::Manager;
 
 /// State shared across the app.
-#[derive(Debug)]
 pub struct AppState {
     pub paths: AppPaths,
+    pub db: Mutex<Db>,
+    pub manifest: Manifest,
+    pub game: Mutex<Option<GameInstall>>,
+    /// Verified, prepared installs waiting for the user's confirmation, keyed
+    /// by dependency id.
+    pub pending: Mutex<HashMap<String, Prepared>>,
     _log_guard: Option<gtaforge_core::logging::LogGuard>,
+}
+
+impl std::fmt::Debug for AppState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AppState")
+            .field("paths", &self.paths)
+            .finish_non_exhaustive()
+    }
+}
+
+fn setup_state(app: &tauri::App) -> Result<AppState, Box<dyn std::error::Error>> {
+    let paths = AppPaths::new(app.path().app_data_dir()?);
+    let log_guard = match gtaforge_core::logging::init(&paths.logs()) {
+        Ok(g) => Some(g),
+        Err(e) => {
+            eprintln!("logging disabled: {e}");
+            None
+        }
+    };
+    tracing::info!(
+        version = env!("CARGO_PKG_VERSION"),
+        rpf = gtaforge_core::rpf::VERSION,
+        "GTAForge starting"
+    );
+
+    let db = Db::open(&paths.database())?;
+    // Roll back anything a previous crash left half-done, before any new work.
+    match Journal::new(&db, paths.backups()).recover() {
+        Ok(0) => {}
+        Ok(n) => tracing::warn!(count = n, "rolled back unfinished transactions"),
+        Err(e) => tracing::error!(error = %e, "journal recovery failed"),
+    }
+
+    let manifest = Manifest::embedded().map_err(|e| format!("dependencies.json: {e}"))?;
+
+    let game = db.get_meta(keys::SELECTED_GAME)?.and_then(|root| {
+        inspect(
+            std::path::Path::new(&root),
+            &PeVersionReader,
+            InstallSource::Manual,
+        )
+        .ok()
+    });
+    if let Some(g) = &game
+        && let Some(b) = g.build
+        && let Err(e) = gtaforge_core::doctor::track_build(&db, b)
+    {
+        tracing::warn!(error = %e, "could not record build");
+    }
+
+    Ok(AppState {
+        paths,
+        db: Mutex::new(db),
+        manifest,
+        game: Mutex::new(game),
+        pending: Mutex::new(HashMap::new()),
+        _log_guard: log_guard,
+    })
 }
 
 pub fn run() {
     let result = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            let paths = AppPaths::new(app.path().app_data_dir()?);
-            let log_guard = match gtaforge_core::logging::init(&paths.logs()) {
-                Ok(g) => Some(g),
-                Err(e) => {
-                    eprintln!("logging disabled: {e}");
-                    None
-                }
-            };
-            tracing::info!(
-                version = env!("CARGO_PKG_VERSION"),
-                rpf = gtaforge_core::rpf::VERSION,
-                "GTAForge starting"
-            );
-            app.manage(AppState {
-                paths,
-                _log_guard: log_guard,
-            });
+            let state = setup_state(app)?;
+            app.manage(state);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![commands::system_info])
+        .invoke_handler(tauri::generate_handler![
+            commands::system_info,
+            commands::detect_games,
+            commands::select_game,
+            commands::pick_game_folder,
+            commands::doctor_run,
+            commands::ack_build_change,
+            commands::prepare_mods_folder,
+            commands::deps_status,
+            commands::deps_open_page,
+            commands::deps_download,
+            commands::deps_pick_file,
+            commands::deps_confirm_install,
+            commands::deps_cancel,
+            commands::deps_uninstall,
+            commands::first_run_check,
+            commands::dismiss_deps_prompt,
+        ])
         .run(tauri::generate_context!());
 
     if let Err(e) = result {

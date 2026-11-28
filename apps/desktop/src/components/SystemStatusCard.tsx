@@ -51,7 +51,7 @@ export function SystemStatusCard() {
               label={t("system.gameBuild")}
               value={
                 data.game ? (
-                  `${data.game.edition} · ${data.game.build}`
+                  `${data.game.edition} · ${data.game.build !== null ? String(data.game.build) : "?"}`
                 ) : (
                   <Badge variant="outline">{t("system.gameNotDetected")}</Badge>
                 )

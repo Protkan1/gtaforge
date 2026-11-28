@@ -1,0 +1,229 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import type { DepStatus, Preview } from "@/lib/api";
+import { makeQueryClient } from "@/lib/queryClient";
+import { routes } from "@/router";
+
+const base: Omit<DepStatus, "id" | "name" | "requirement" | "state"> = {
+  requirementNote: "",
+  officialPage: "https://example.invalid",
+  installKind: "copyFiles",
+  reasons: [],
+  detectedFiles: [],
+  installedVersion: null,
+  installedByGtaforge: false,
+  latestVersion: "1.0",
+  canDownload: false,
+  canInstallFromFile: false,
+  canUninstall: false,
+};
+
+const statuses: DepStatus[] = [
+  {
+    ...base,
+    id: "asi-loader",
+    name: "Ultimate ASI Loader",
+    requirement: "required",
+    state: "missing",
+    canDownload: true,
+  },
+  {
+    ...base,
+    id: "packfile-limit-adjuster",
+    name: "Packfile Limit Adjuster",
+    requirement: "required",
+    state: "unverified",
+    reasons: ["buildNotListed"],
+    detectedFiles: ["PackfileLimitAdjuster.asi"],
+    canInstallFromFile: true,
+  },
+  {
+    ...base,
+    id: "shvdn",
+    name: "ScriptHookVDotNet",
+    requirement: "optional",
+    state: "incompatible",
+    reasons: ["shvdnTooOld"],
+  },
+];
+
+const preview: Preview = {
+  depId: "asi-loader",
+  version: "10.0.5",
+  sha256: "0".repeat(64),
+  items: [{ path: "dinput8.dll", replaces: true }],
+  runsInstaller: false,
+};
+
+const api = vi.hoisted(() => ({
+  systemInfo: vi.fn(),
+  firstRunCheck: vi.fn(),
+  depsStatus: vi.fn(),
+  depsDownload: vi.fn(),
+  depsConfirmInstall: vi.fn(),
+  depsCancel: vi.fn(),
+  depsOpenPage: vi.fn(),
+  depsPickFile: vi.fn(),
+  depsUninstall: vi.fn(),
+  dismissDepsPrompt: vi.fn(),
+  doctorRun: vi.fn(),
+  detectGames: vi.fn(),
+  ackBuildChange: vi.fn(),
+  onDownloadProgress: vi.fn(() => Promise.resolve(() => undefined)),
+}));
+
+vi.mock("@/lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api")>();
+  return { ...actual, api };
+});
+
+function renderAt(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(
+    <QueryClientProvider client={makeQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return router;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  api.systemInfo.mockResolvedValue({
+    appVersion: "0.1.0",
+    coreVersion: "0.1.0",
+    rpfVersion: "0.1.0",
+    rpfCapabilities: {
+      readOpen: false,
+      writeOpen: false,
+      readEncrypted: false,
+      writeEncrypted: false,
+    },
+    game: {
+      root: "C:\\Games\\GTAV",
+      edition: "legacy",
+      sources: ["steam"],
+      exeVersion: null,
+      build: 3889,
+    },
+    buildChange: null,
+  });
+  api.firstRunCheck.mockResolvedValue({
+    hasGame: true,
+    missingRequired: [],
+    showDependencies: false,
+  });
+  api.depsStatus.mockResolvedValue(statuses);
+  api.doctorRun.mockResolvedValue({ game: null, checks: [] });
+});
+
+describe("dependencies tab", () => {
+  it("lists every dependency with purpose, requirement and state", async () => {
+    renderAt("/doctor?tab=deps");
+    const row = await screen.findByText("Ultimate ASI Loader");
+    const li = row.closest("li");
+    expect(li).not.toBeNull();
+    const scope = within(li as HTMLElement);
+    expect(scope.getByText("Zorunlu")).toBeInTheDocument();
+    expect(scope.getByText("Eksik")).toBeInTheDocument();
+    expect(scope.getByText(/\.asi eklentilerinin/)).toBeInTheDocument();
+    expect(screen.getByText("Bu build ile uyumsuz")).toBeInTheDocument();
+    expect(screen.getByText("Doğrulanamadı")).toBeInTheDocument();
+    expect(screen.getByText(/desteklenen sürümler arasında listelemiyor/)).toBeInTheDocument();
+  });
+
+  it("only offers Download where allowed, and always offers the official page", async () => {
+    renderAt("/doctor?tab=deps");
+    await screen.findByText("Ultimate ASI Loader");
+    expect(screen.getAllByRole("button", { name: "İndir" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Resmî sayfayı aç" })).toHaveLength(3);
+    expect(screen.getAllByRole("button", { name: "İndirdiğim dosyayı seç…" })).toHaveLength(1);
+  });
+
+  it("download → verified preview → confirm installs", async () => {
+    api.depsDownload.mockResolvedValue(preview);
+    api.depsConfirmInstall.mockResolvedValue({ txId: "tx1", launchedInstaller: false });
+    renderAt("/doctor?tab=deps");
+    fireEvent.click(await screen.findByRole("button", { name: "İndir" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("dinput8.dll")).toBeInTheDocument();
+    expect(within(dialog).getByText(/değiştirilecek/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/hash'i resmî sürümle eşleşti/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kur" }));
+    await waitFor(() => {
+      expect(api.depsConfirmInstall).toHaveBeenCalledWith("asi-loader");
+    });
+    expect(await screen.findByText("Ultimate ASI Loader kuruldu.")).toBeInTheDocument();
+  });
+
+  it("a refused direct download falls back to the official page", async () => {
+    api.depsDownload.mockRejectedValue({ code: "E_DL_HOTLINK", message: "html" });
+    api.depsOpenPage.mockResolvedValue(null);
+    renderAt("/doctor?tab=deps");
+    fireEvent.click(await screen.findByRole("button", { name: "İndir" }));
+    await waitFor(() => {
+      expect(api.depsOpenPage).toHaveBeenCalledWith("asi-loader");
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Resmî sayfayı aç");
+  });
+
+  it("a hash mismatch is shown and nothing is installed", async () => {
+    api.depsPickFile.mockRejectedValue({ code: "E_HASH_MISMATCH", message: "x" });
+    renderAt("/doctor?tab=deps");
+    fireEvent.click(await screen.findByRole("button", { name: "İndirdiğim dosyayı seç…" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("hash farklı");
+    expect(api.depsConfirmInstall).not.toHaveBeenCalled();
+  });
+});
+
+describe("first run", () => {
+  it("redirects to the dependencies tab when required ones are missing", async () => {
+    api.firstRunCheck.mockResolvedValue({
+      hasGame: true,
+      missingRequired: ["lml"],
+      showDependencies: true,
+    });
+    const router = renderAt("/");
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/doctor");
+    });
+    expect(router.state.location.search).toBe("?tab=deps");
+    expect(
+      await screen.findByRole("tab", { name: "Gerekli Bağımlılıklar", selected: true }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/zorunlu bağımlılıklar eksik/)).toBeInTheDocument();
+  });
+
+  it("stays put when nothing is missing", async () => {
+    const router = renderAt("/");
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(router.state.location.pathname).toBe("/");
+  });
+
+  it("shows the build-change banner until acknowledged", async () => {
+    api.systemInfo.mockResolvedValue({
+      appVersion: "0.1.0",
+      coreVersion: "0.1.0",
+      rpfVersion: "0.1.0",
+      rpfCapabilities: {
+        readOpen: false,
+        writeOpen: false,
+        readEncrypted: false,
+        writeEncrypted: false,
+      },
+      game: null,
+      buildChange: { from: 3788, to: 3889 },
+    });
+    api.ackBuildChange.mockResolvedValue(null);
+    renderAt("/");
+    const banner = await screen.findByRole("status", { name: "build-change" });
+    expect(banner).toHaveTextContent("3788 → 3889");
+    fireEvent.click(within(banner).getByRole("button", { name: "Anladım" }));
+    await waitFor(() => {
+      expect(api.ackBuildChange).toHaveBeenCalled();
+    });
+  });
+});

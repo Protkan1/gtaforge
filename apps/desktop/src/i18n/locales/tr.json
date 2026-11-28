@@ -13,13 +13,18 @@
   },
   "banner": {
     "online": "Modlar sadece hikâye modu içindir; modlu oyunla GTA Online'a girmek ban riski taşır.",
-    "backup": "Kurulumdan önce yedek alınır; sorun olursa Ayarlar → Geri Al'dan geri dönebilirsin."
+    "backup": "Kurulumdan önce yedek alınır; sorun olursa Ayarlar → Geri Al'dan geri dönebilirsin.",
+    "buildChanged": "Oyun güncellendi (build {{from}} → {{to}}). ScriptHookV, gameconfig ve limit eklentileri bu build ile uyumsuz olabilir; Doctor'da kontrol et.",
+    "buildChangedAck": "Anladım"
   },
   "common": {
     "comingIn": "{{milestone}} ile gelecek",
     "yes": "Evet",
     "no": "Hayır",
-    "unknown": "Bilinmiyor"
+    "unknown": "Bilinmiyor",
+    "cancel": "Vazgeç",
+    "refresh": "Yenile",
+    "working": "Çalışıyor…"
   },
   "install": {
     "title": "Mod Kurulumu",
@@ -36,8 +41,123 @@
   },
   "doctor": {
     "title": "Doctor / Ön Koşullar",
-    "description": "RPF kütüphanesi, oyun kurulumu ve gerekli eklentiler (ASI loader, OpenIV.asi, ScriptHookV) burada kontrol edilir.",
-    "gameChecks": "Oyun kontrolleri"
+    "description": "Oyun kurulumu, gerekli bağımlılıklar ve ortam burada kontrol edilir.",
+    "gameChecks": "Oyun kontrolleri",
+    "tabs": {
+      "checks": "Kontroller",
+      "deps": "Gerekli Bağımlılıklar"
+    },
+    "game": {
+      "title": "Oyun",
+      "none": "Henüz oyun seçilmedi.",
+      "detect": "Kurulumları bul",
+      "detected": "Bulunan kurulumlar",
+      "noneFound": "Otomatik olarak kurulum bulunamadı. Klasörü elle seçebilirsin.",
+      "select": "Bunu kullan",
+      "selected": "Seçili",
+      "pickFolder": "Klasör seç…",
+      "build": "Build {{build}}",
+      "enhancedUnsupported": "Enhanced desteklenmiyor",
+      "sources": {
+        "steam": "Steam",
+        "epic": "Epic Games",
+        "rockstar": "Rockstar Launcher",
+        "manual": "Elle seçildi"
+      }
+    },
+    "check": {
+      "game": {
+        "legacy": "GTA V Legacy bulundu, build {{build}}.",
+        "enhanced": "Bu GTA V Enhanced. GTAForge şimdilik sadece Legacy'yi destekler.",
+        "noBuild": "Oyun bulundu ama build numarası okunamadı."
+      },
+      "buildChange": {
+        "changed": "Oyun güncellendi: build {{from}} → {{to}}. Eklentilerin yeni build ile uyumunu kontrol et."
+      },
+      "gameRunning": {
+        "no": "Oyun çalışmıyor.",
+        "yes": "Oyun çalışıyor ({{processes}}). Kurulumdan önce oyunu kapat."
+      },
+      "disk": {
+        "ok": "Yeterli disk alanı var ({{freeGb}} GB boş).",
+        "tight": "Disk alanı az ({{freeGb}} GB boş). Büyük kurulumlar için yer açmanı öneririz.",
+        "low": "Disk alanı çok az ({{freeGb}} GB boş). Kurulum güvenli değil.",
+        "unknown": "Boş disk alanı okunamadı."
+      },
+      "dependencies": {
+        "ok": "Zorunlu bağımlılıklar kurulu.",
+        "missing": "Eksik zorunlu bağımlılıklar: {{names}}."
+      },
+      "openivBackend": {
+        "ready": "OpenIV yöntemi hazır (OpenIV.asi ve mods/update/update.rpf var).",
+        "noModsCopy": "OpenIV.asi var ama mods/update/update.rpf yok. OpenIV yöntemini kullanacaksan hazırlayabilirim.",
+        "notInstalled": "OpenIV yöntemi kurulu değil (LML yöntemi için gerekmez)."
+      }
+    },
+    "fix": {
+      "closeGame": "Oyunu kapattıktan sonra Yenile'ye bas.",
+      "openDependencies": "Bağımlılıklara git",
+      "prepareModsFolder": "mods/update/update.rpf'yi hazırla",
+      "acknowledgeBuildChange": "Anladım"
+    },
+    "prepareConfirm": "Orijinal update/update.rpf, mods/update/update.rpf olarak kopyalanacak. Orijinal dosyaya dokunulmaz, işlem geri alınabilir. Devam edilsin mi?",
+    "prepareDone": "mods/update/update.rpf hazırlandı."
+  },
+  "deps": {
+    "description": "Hiçbir üçüncü parti dosya GTAForge'un içinde gelmez. Sadece kaynağın izin verdiği ve hash'i bilinen dosyalar otomatik indirilir; diğerleri için resmî sayfa açılır.",
+    "noGame": "Bağımlılıkları görmek için önce oyunu seç.",
+    "firstRun": "Bazı zorunlu bağımlılıklar eksik. Mod kurmadan önce bunları tamamla.",
+    "dismiss": "Bir daha gösterme",
+    "required": "Zorunlu",
+    "optional": "Opsiyonel",
+    "installedVersion": "Kurulu sürüm",
+    "latestVersion": "Bilinen son sürüm",
+    "byGtaforge": "GTAForge kurdu",
+    "detected": "Bulunan dosyalar",
+    "state": {
+      "installed": "Kurulu",
+      "missing": "Eksik",
+      "outdated": "Güncel değil",
+      "incompatible": "Bu build ile uyumsuz",
+      "unverified": "Doğrulanamadı"
+    },
+    "reason": {
+      "detectUnverified": "Bu bağımlılığın hangi dosyaları kurduğu henüz doğrulanmadı.",
+      "buildNotListed": "Yazarı bu oyun build'ini desteklenen sürümler arasında listelemiyor.",
+      "shvdnTooOld": "ScriptHookVDotNet 3.6.0 ve öncesi bu build ile uyumsuz; nightly sürümünü kur.",
+      "shvBuildMismatch": "Kurulu Script Hook V başka bir oyun build'i için.",
+      "newerRelease": "Daha yeni bir sürüm var."
+    },
+    "purpose": {
+      "lml": "Modları RPF dosyalarını ve dlclist.xml'i düzenlemeden oyuna yükler.",
+      "asi-loader": ".asi eklentilerinin (limit ayarlayıcılar, OpenIV.asi) yüklenmesini sağlar.",
+      "heap-adjuster": "Oyunun bellek yığınını büyütür; çok sayıda add-on ile çökmeleri önler.",
+      "packfile-limit-adjuster": "Yüklenebilecek RPF sayısı sınırını kaldırır (ERR_FIL_PACK_1 hatası).",
+      "scripthookv": "Script modlarının oyun fonksiyonlarını çağırmasını sağlar.",
+      "shvdn": ".NET ile yazılmış script modlarını çalıştırır.",
+      "openiv": "OpenIV'nin mods klasörü yöntemi için OpenIV.asi'yi sağlar (ileride)."
+    },
+    "actions": {
+      "download": "İndir",
+      "openPage": "Resmî sayfayı aç",
+      "pickFile": "İndirdiğim dosyayı seç…",
+      "uninstall": "Kaldır"
+    },
+    "downloading": "İndiriliyor… {{percent}}",
+    "confirm": {
+      "title": "{{name}} {{version}} kurulsun mu?",
+      "verified": "Dosyanın SHA-256 hash'i resmî sürümle eşleşti.",
+      "creates": "eklenecek",
+      "replaces": "değiştirilecek (yedeği alınır, kaldırınca geri gelir)",
+      "runsInstaller": "Bağımlılığın kendi kurulum programı normal modda başlatılacak; kurulumu sen yapacaksın.",
+      "install": "Kur",
+      "launch": "Kurulum programını başlat"
+    },
+    "done": {
+      "installed": "{{name}} kuruldu.",
+      "launched": "{{name}} kurulum programı başlatıldı.",
+      "uninstalled": "{{name}} kaldırıldı."
+    }
   },
   "system": {
     "title": "RPF kütüphanesi ve oyun",
@@ -71,6 +191,35 @@
   },
   "errors": {
     "E_NO_TAURI": "Bu özellik yalnızca masaüstü uygulamasında çalışır.",
+    "E_NO_GAME": "Önce oyun klasörünü seç.",
+    "E_GAME_NOT_FOUND": "Bu klasörde GTA V bulunamadı (GTA5.exe yok).",
+    "E_GAME_NOT_LEGACY": "Bu GTA V Enhanced. Şimdilik sadece Legacy destekleniyor.",
+    "E_GAME_VERSION": "GTA5.exe sürüm bilgisi okunamadı.",
+    "E_GAME_RUNNING": "Oyun çalışıyor ({{message}}). Önce oyunu kapat.",
+    "E_HASH_MISMATCH": "Dosya resmî sürümle eşleşmiyor (hash farklı). Güvenlik için kurulmadı.",
+    "E_NO_HASH": "Bu dosyanın doğrulanmış hash'i bilinmiyor; GTAForge kurmuyor. Resmî sayfadaki talimatlarla elle kurabilirsin.",
+    "E_NO_DIRECT_DOWNLOAD": "Bu kaynak otomatik indirmeye izin vermiyor. Resmî sayfayı açıyorum.",
+    "E_DL_HOTLINK": "Kaynak doğrudan indirmeye izin vermedi (bir web sayfası döndü). Resmî sayfayı aç.",
+    "E_DL_HTTP": "İndirme başarısız oldu: {{message}}",
+    "E_DL_INSECURE": "Güvenli olmayan (https olmayan) indirme reddedildi.",
+    "E_DL_TOO_LARGE": "İndirilen dosya beklenenden çok büyük; durduruldu.",
+    "E_ARCHIVE_UNSAFE": "Arşivde güvensiz bir dosya yolu var; açılmadı.",
+    "E_ARCHIVE_LIMITS": "Arşiv güvenlik sınırlarını aşıyor; açılmadı.",
+    "E_ARCHIVE_INVALID": "Dosya geçerli bir zip arşivi değil.",
+    "E_ARCHIVE_AMBIGUOUS": "Arşivde aynı adlı birden fazla dosya var; hangisinin kurulacağı belirsiz.",
+    "E_FILE_NOT_IN_ARCHIVE": "Beklenen dosya arşivde yok: {{message}}",
+    "E_NOT_INSTALLABLE": "Bu bağımlılık GTAForge tarafından kurulamıyor; resmî sayfayı kullan.",
+    "E_NOT_INSTALLED": "Bu bağımlılık GTAForge tarafından kurulmadı; kaldırma yapılamaz.",
+    "E_TX_MODIFIED": "Dosya kurulumdan sonra değiştirilmiş; güvenlik için kaldırılmadı.",
+    "E_ROLLBACK_FAILED": "Geri alma tamamlanamadı! Yedekler korunuyor. Ayrıntılar log dosyasında.",
+    "E_POLICY_PROTECTED": "Orijinal oyun dosyasına dokunulmaz.",
+    "E_POLICY_AREA": "Bu konuma yazmaya izin verilmiyor.",
+    "E_POLICY_OVERWRITE": "Var olan bir dosyanın üzerine izinsiz yazılmaz.",
+    "E_ALREADY_PREPARED": "mods/update/update.rpf zaten var.",
+    "E_ORIGINAL_MISSING": "Orijinal update/update.rpf bulunamadı; oyun kurulumu eksik olabilir.",
+    "E_OPEN_URL": "Tarayıcı açılamadı.",
+    "E_IO": "Dosya işlemi başarısız: {{message}}",
+    "E_DB": "Veritabanı hatası: {{message}}",
     "generic": "Beklenmeyen hata: {{message}}"
   }
 }

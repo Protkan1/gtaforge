@@ -13,13 +13,18 @@
   },
   "banner": {
     "online": "Mods are for story mode only; joining GTA Online with a modded game risks a ban.",
-    "backup": "A backup is taken before every install; if anything goes wrong, use Settings → Rollback."
+    "backup": "A backup is taken before every install; if anything goes wrong, use Settings → Rollback.",
+    "buildChanged": "The game was updated (build {{from}} → {{to}}). ScriptHookV, gameconfig and limit plugins may not work with this build; check Doctor.",
+    "buildChangedAck": "Got it"
   },
   "common": {
     "comingIn": "Coming in {{milestone}}",
     "yes": "Yes",
     "no": "No",
-    "unknown": "Unknown"
+    "unknown": "Unknown",
+    "cancel": "Cancel",
+    "refresh": "Refresh",
+    "working": "Working…"
   },
   "install": {
     "title": "Install Mods",
@@ -36,8 +41,123 @@
   },
   "doctor": {
     "title": "Doctor / Prerequisites",
-    "description": "Checks the RPF library, the game install and required plugins (ASI loader, OpenIV.asi, ScriptHookV).",
-    "gameChecks": "Game checks"
+    "description": "Checks the game install, required dependencies and the environment.",
+    "gameChecks": "Game checks",
+    "tabs": {
+      "checks": "Checks",
+      "deps": "Required Dependencies"
+    },
+    "game": {
+      "title": "Game",
+      "none": "No game selected yet.",
+      "detect": "Find installs",
+      "detected": "Installs found",
+      "noneFound": "No install was found automatically. You can pick the folder yourself.",
+      "select": "Use this",
+      "selected": "Selected",
+      "pickFolder": "Pick folder…",
+      "build": "Build {{build}}",
+      "enhancedUnsupported": "Enhanced is not supported",
+      "sources": {
+        "steam": "Steam",
+        "epic": "Epic Games",
+        "rockstar": "Rockstar Launcher",
+        "manual": "Picked manually"
+      }
+    },
+    "check": {
+      "game": {
+        "legacy": "GTA V Legacy found, build {{build}}.",
+        "enhanced": "This is GTA V Enhanced. GTAForge currently supports Legacy only.",
+        "noBuild": "Game found, but its build number could not be read."
+      },
+      "buildChange": {
+        "changed": "The game was updated: build {{from}} → {{to}}. Check that your plugins support the new build."
+      },
+      "gameRunning": {
+        "no": "The game is not running.",
+        "yes": "The game is running ({{processes}}). Close it before installing."
+      },
+      "disk": {
+        "ok": "Enough free disk space ({{freeGb}} GB free).",
+        "tight": "Disk space is low ({{freeGb}} GB free). Free some space before large installs.",
+        "low": "Disk space is very low ({{freeGb}} GB free). Installing is not safe.",
+        "unknown": "Free disk space could not be read."
+      },
+      "dependencies": {
+        "ok": "Required dependencies are installed.",
+        "missing": "Missing required dependencies: {{names}}."
+      },
+      "openivBackend": {
+        "ready": "OpenIV method ready (OpenIV.asi and mods/update/update.rpf present).",
+        "noModsCopy": "OpenIV.asi is present but mods/update/update.rpf is not. I can prepare it if you use the OpenIV method.",
+        "notInstalled": "OpenIV method not set up (not needed for the LML method)."
+      }
+    },
+    "fix": {
+      "closeGame": "Close the game, then press Refresh.",
+      "openDependencies": "Go to dependencies",
+      "prepareModsFolder": "Prepare mods/update/update.rpf",
+      "acknowledgeBuildChange": "Got it"
+    },
+    "prepareConfirm": "The original update/update.rpf will be copied to mods/update/update.rpf. The original is not touched and this can be undone. Continue?",
+    "prepareDone": "mods/update/update.rpf prepared."
+  },
+  "deps": {
+    "description": "GTAForge ships no third-party files. Only files whose source allows it and whose hash is known are downloaded automatically; for everything else the official page is opened.",
+    "noGame": "Select the game first to see dependencies.",
+    "firstRun": "Some required dependencies are missing. Complete them before installing mods.",
+    "dismiss": "Don't show again",
+    "required": "Required",
+    "optional": "Optional",
+    "installedVersion": "Installed version",
+    "latestVersion": "Latest known version",
+    "byGtaforge": "Installed by GTAForge",
+    "detected": "Files found",
+    "state": {
+      "installed": "Installed",
+      "missing": "Missing",
+      "outdated": "Outdated",
+      "incompatible": "Incompatible with this build",
+      "unverified": "Unverified"
+    },
+    "reason": {
+      "detectUnverified": "Which files this dependency installs has not been verified yet.",
+      "buildNotListed": "The author does not list this game build as supported.",
+      "shvdnTooOld": "ScriptHookVDotNet 3.6.0 and older do not work with this build; install the nightly.",
+      "shvBuildMismatch": "The installed Script Hook V is for a different game build.",
+      "newerRelease": "A newer release is available."
+    },
+    "purpose": {
+      "lml": "Loads mods into the game without editing RPF files or dlclist.xml.",
+      "asi-loader": "Loads .asi plugins (limit adjusters, OpenIV.asi).",
+      "heap-adjuster": "Enlarges the game's memory heap to prevent crashes with many add-ons.",
+      "packfile-limit-adjuster": "Removes the limit on loaded RPF files (ERR_FIL_PACK_1).",
+      "scripthookv": "Lets script mods call game functions.",
+      "shvdn": "Runs script mods written in .NET.",
+      "openiv": "Provides OpenIV.asi for OpenIV's mods-folder method (later)."
+    },
+    "actions": {
+      "download": "Download",
+      "openPage": "Open official page",
+      "pickFile": "Select downloaded file…",
+      "uninstall": "Uninstall"
+    },
+    "downloading": "Downloading… {{percent}}",
+    "confirm": {
+      "title": "Install {{name}} {{version}}?",
+      "verified": "The file's SHA-256 hash matches the official release.",
+      "creates": "will be added",
+      "replaces": "will be replaced (backed up, restored on uninstall)",
+      "runsInstaller": "The dependency's own installer will be started in normal mode; you complete the setup yourself.",
+      "install": "Install",
+      "launch": "Start installer"
+    },
+    "done": {
+      "installed": "{{name}} installed.",
+      "launched": "{{name}} installer started.",
+      "uninstalled": "{{name}} uninstalled."
+    }
   },
   "system": {
     "title": "RPF library and game",
@@ -71,6 +191,35 @@
   },
   "errors": {
     "E_NO_TAURI": "This feature only works inside the desktop app.",
+    "E_NO_GAME": "Select the game folder first.",
+    "E_GAME_NOT_FOUND": "No GTA V found in this folder (GTA5.exe missing).",
+    "E_GAME_NOT_LEGACY": "This is GTA V Enhanced. Only Legacy is supported for now.",
+    "E_GAME_VERSION": "Could not read GTA5.exe version information.",
+    "E_GAME_RUNNING": "The game is running ({{message}}). Close it first.",
+    "E_HASH_MISMATCH": "The file does not match the official release (hash differs). It was not installed, for your safety.",
+    "E_NO_HASH": "No verified hash is known for this file, so GTAForge will not install it. You can install it manually following the official page.",
+    "E_NO_DIRECT_DOWNLOAD": "This source does not allow automatic downloads. Opening the official page.",
+    "E_DL_HOTLINK": "The source refused a direct download (it returned a web page). Open the official page.",
+    "E_DL_HTTP": "Download failed: {{message}}",
+    "E_DL_INSECURE": "Insecure (non-https) download refused.",
+    "E_DL_TOO_LARGE": "The download is far larger than expected; stopped.",
+    "E_ARCHIVE_UNSAFE": "The archive contains an unsafe file path; it was not extracted.",
+    "E_ARCHIVE_LIMITS": "The archive exceeds safety limits; it was not extracted.",
+    "E_ARCHIVE_INVALID": "The file is not a valid zip archive.",
+    "E_ARCHIVE_AMBIGUOUS": "The archive contains several files with the same name; unclear which to install.",
+    "E_FILE_NOT_IN_ARCHIVE": "An expected file is missing from the archive: {{message}}",
+    "E_NOT_INSTALLABLE": "GTAForge cannot install this dependency; use the official page.",
+    "E_NOT_INSTALLED": "This dependency was not installed by GTAForge, so it cannot be uninstalled here.",
+    "E_TX_MODIFIED": "The file was changed after installation; it was not removed, for your safety.",
+    "E_ROLLBACK_FAILED": "Rollback could not complete! Backups are kept. See the log file for details.",
+    "E_POLICY_PROTECTED": "Original game files are never modified.",
+    "E_POLICY_AREA": "Writing to this location is not allowed.",
+    "E_POLICY_OVERWRITE": "An existing file is not overwritten without permission.",
+    "E_ALREADY_PREPARED": "mods/update/update.rpf already exists.",
+    "E_ORIGINAL_MISSING": "The original update/update.rpf is missing; the game install may be incomplete.",
+    "E_OPEN_URL": "Could not open the browser.",
+    "E_IO": "File operation failed: {{message}}",
+    "E_DB": "Database error: {{message}}",
     "generic": "Unexpected error: {{message}}"
   }
 }

@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet } from "react-router";
 import { cn } from "@/lib/utils";
+import { BuildChangeBanner } from "./BuildChangeBanner";
+import { FirstRunRedirect } from "./FirstRunRedirect";
 import { NAV_ITEMS } from "./nav";
 import { SafetyBanner } from "./SafetyBanner";
 
@@ -38,6 +40,8 @@ export function Layout() {
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <SafetyBanner />
+        <BuildChangeBanner />
+        <FirstRunRedirect />
         <main className="flex-1 overflow-y-auto p-6">
           <Outlet />
         </main>

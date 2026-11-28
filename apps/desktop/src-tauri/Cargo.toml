@@ -18,6 +18,8 @@ gtaforge-core = { version = "0.1.0", path = "../../../crates/gtaforge-core" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 tauri = { version = "2.12.7", features = [] }
+tauri-plugin-dialog = "2.8.4"
+tauri-plugin-opener = "2.7.3"
 tracing = "0.1.44"
 
 [build-dependencies]

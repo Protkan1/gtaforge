@@ -1,24 +1,87 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ComingIn, PageHeader } from "@/components/PageHeader";
+import { useSearchParams } from "react-router";
+import { ChecksPanel } from "@/components/ChecksPanel";
+import { DependenciesPanel } from "@/components/DependenciesPanel";
+import { GameCard } from "@/components/GameCard";
+import { PageHeader } from "@/components/PageHeader";
 import { SystemStatusCard } from "@/components/SystemStatusCard";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { api, QK } from "@/lib/api";
+import { cn } from "@/lib/utils";
+
+type Tab = "checks" | "deps";
 
 export function DoctorPage() {
   const { t } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = params.get("tab") === "deps" ? "deps" : "checks";
+  const setTab = (next: Tab) => {
+    setParams(next === "deps" ? { tab: "deps" } : {});
+  };
+
+  const qc = useQueryClient();
+  const firstRun = useQuery({ queryKey: QK.firstRun, queryFn: api.firstRunCheck, retry: false });
+  const dismiss = useMutation({
+    mutationFn: api.dismissDepsPrompt,
+    onSuccess: () => qc.invalidateQueries({ queryKey: QK.firstRun }),
+  });
+
   return (
     <>
       <PageHeader title={t("doctor.title")} description={t("doctor.description")} />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <SystemStatusCard />
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>{t("doctor.gameChecks")}</CardTitle>
-              <ComingIn milestone="M1" />
-            </div>
-          </CardHeader>
-        </Card>
+
+      <div role="tablist" aria-label={t("doctor.title")} className="mb-4 flex gap-1 border-b">
+        {(["checks", "deps"] as const).map((id) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => {
+              setTab(id);
+            }}
+            className={cn(
+              "-mb-px border-b-2 px-4 py-2 text-sm transition-colors",
+              tab === id
+                ? "border-primary font-medium text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t(`doctor.tabs.${id}`)}
+          </button>
+        ))}
       </div>
+
+      {tab === "deps" && firstRun.data?.showDependencies && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-md border border-warning/40 bg-warning/10 px-4 py-2 text-sm text-warning">
+          <span>{t("deps.firstRun")}</span>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              dismiss.mutate();
+            }}
+          >
+            {t("deps.dismiss")}
+          </Button>
+        </div>
+      )}
+
+      {tab === "checks" ? (
+        <div className="grid gap-4 xl:grid-cols-2">
+          <div className="space-y-4">
+            <GameCard />
+            <SystemStatusCard />
+          </div>
+          <ChecksPanel
+            onOpenDependencies={() => {
+              setTab("deps");
+            }}
+          />
+        </div>
+      ) : (
+        <DependenciesPanel />
+      )}
     </>
   );
 }
