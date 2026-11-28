@@ -12,6 +12,7 @@
 //! as [`rpf`]).
 
 pub mod db;
+pub mod deps;
 pub mod game;
 pub mod hash;
 pub mod journal;
