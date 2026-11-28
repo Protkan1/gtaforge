@@ -139,12 +139,19 @@ pub fn extract_zip(
 /// any folder). Returns `Ok(None)` if there is none, and an error if there
 /// are several.
 pub fn find_unique<'a>(files: &'a [String], name: &str) -> Result<Option<&'a str>, String> {
+    // A plain name matches the last path component in any folder. A name
+    // with `/` matches a path suffix on component boundaries, so
+    // `ModLoader/NLog.dll` picks one of two same-named files.
+    let want = name.to_ascii_lowercase();
     let hits: Vec<&String> = files
         .iter()
         .filter(|f| {
-            f.rsplit('/')
-                .next()
-                .is_some_and(|n| n.eq_ignore_ascii_case(name))
+            let f = f.to_ascii_lowercase();
+            if want.contains('/') {
+                f == want || f.ends_with(&format!("/{want}"))
+            } else {
+                f.rsplit('/').next().is_some_and(|n| n == want)
+            }
         })
         .collect();
     match hits.as_slice() {
@@ -266,5 +273,23 @@ mod tests {
         let files = vec!["a/x.dll".to_owned(), "b/X.dll".to_owned()];
         assert!(find_unique(&files, "x.dll").is_err());
         assert_eq!(find_unique(&files, "y.dll").expect("none"), None);
+    }
+
+    #[test]
+    fn path_suffix_resolves_duplicates() {
+        let files = vec![
+            "ModLoader/NLog.dll".to_owned(),
+            "ModManager/NLog.dll".to_owned(),
+            "xModLoader/vfs.dll".to_owned(),
+        ];
+        assert_eq!(
+            find_unique(&files, "modloader/nlog.dll").expect("find"),
+            Some("ModLoader/NLog.dll")
+        );
+        // Suffixes match whole components only.
+        assert_eq!(
+            find_unique(&files, "ModLoader/vfs.dll").expect("none"),
+            None
+        );
     }
 }

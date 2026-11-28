@@ -253,7 +253,7 @@ mod tests {
         let fs = MemGameFs::new()
             .with_file("dinput8.dll", b"x")
             .with_file("HeapAdjuster.asi", b"x")
-            .with_file("lml/readme.txt", b"x");
+            .with_file("vfs.dll", b"x");
         let s = statuses(
             &m(),
             &fs,
@@ -268,9 +268,8 @@ mod tests {
             find(&s, "heap-adjuster").reasons,
             vec![Reason::BuildNotListed]
         );
-        // LML detection is an assumption.
-        assert_eq!(find(&s, "lml").state, DepState::Unverified);
-        assert!(find(&s, "lml").reasons.contains(&Reason::DetectUnverified));
+        // LML: detected by vfs.dll (verified in T1) and listed for 3889.
+        assert_eq!(find(&s, "lml").state, DepState::Installed);
     }
 
     #[test]
@@ -348,8 +347,8 @@ mod tests {
         assert!(find(&s, "shvdn").can_download);
         assert!(!find(&s, "scripthookv").can_download, "no pinned hash");
         assert!(
-            !find(&s, "lml").can_install_from_file,
-            "no hash and no file map yet"
+            find(&s, "lml").can_install_from_file,
+            "hash pinned and file map known since T1"
         );
         assert!(find(&s, "heap-adjuster").can_install_from_file);
         assert!(!find(&s, "openiv").can_install_from_file);

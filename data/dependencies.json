@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-11-28",
+  "checkedAt": "2026-11-29",
   "notes": "Sources and terms: docs/licenses.md. A sha256 is only listed if it comes from the source itself (GitHub release digest) or is clearly marked otherwise in sha256Source. Nothing without a listed sha256 is ever downloaded, installed or executed by GTAForge.",
   "dependencies": [
     {
@@ -12,16 +12,25 @@
       "install": "copyFiles",
       "directDownload": false,
       "directDownloadReason": "LCPDFR download goes through a site page; terms state nothing about automated downloads.",
-      "detect": { "anyOf": ["lml"], "verified": false },
+      "detect": { "anyOf": ["vfs.dll"], "verified": true },
       "releases": [
         {
           "version": "0.4 Build 9692",
           "date": "2026-07-16",
           "builds": { "listed": [3889] },
           "downloadUrl": null,
-          "archive": null,
-          "sha256": null,
-          "files": []
+          "archive": "zip",
+          "sha256": "dcfd796079b202f0cd12362244c8af6e8f2d8a90e50095fdbdd8060ebc815dfb",
+          "sha256Source": "Owner's download of lml_beta_0414.zip from https://www.lcpdfr.com/downloads/gta5mods/misc/25437-lennys-mod-loader/ on 2026-11-28 (LCPDFR publishes no checksum). Tested in game: docs/manual-tests/T1-lml-install.md",
+          "files": [
+            { "match": "ModLoader/version.dll", "to": "version.dll" },
+            { "match": "ModLoader/vfs.dll", "to": "vfs.dll" },
+            { "match": "ModLoader/EasyHookPatch.dll", "to": "EasyHookPatch.dll" },
+            { "match": "ModLoader/ModManager.Core.dll", "to": "ModManager.Core.dll" },
+            { "match": "ModLoader/ModManager.NativeInterop.dll", "to": "ModManager.NativeInterop.dll" },
+            { "match": "ModLoader/NLog.dll", "to": "NLog.dll" },
+            { "match": "ModLoader/Microsoft.Extensions.FileSystemGlobbing.dll", "to": "Microsoft.Extensions.FileSystemGlobbing.dll" }
+          ]
         }
       ]
     },
@@ -143,6 +152,29 @@
             { "match": "ScriptHookVDotNet2.dll", "to": "ScriptHookVDotNet2.dll" },
             { "match": "ScriptHookVDotNet3.dll", "to": "ScriptHookVDotNet3.dll" }
           ]
+        }
+      ]
+    },
+    {
+      "id": "menyoo",
+      "name": "Menyoo PC (trainer)",
+      "requirement": "optional",
+      "requirementNote": "Not needed by GTAForge. Used in manual tests to spawn add-on cars. GPL-3.0. Needs Script Hook V. Also needs the menyooStuff folder, which GTAForge's file mapping cannot copy yet, so it is page only.",
+      "officialPage": "https://www.gta5-mods.com/scripts/menyoo-pc-sp",
+      "install": "pageOnly",
+      "directDownload": false,
+      "directDownloadReason": "gta5-mods download goes through a site page. The maintainer's GitHub (https://github.com/itsjustcurtis/MenyooSP) is not checked yet.",
+      "detect": { "anyOf": ["Menyoo.asi"], "verified": true },
+      "releases": [
+        {
+          "version": "2.0",
+          "date": "2026-09-12",
+          "builds": { "listed": [3889], "note": "Readme: Menyoo 2.0, Enhanced and Legacy. Date = file dates in the zip. Runs on 3889 (owner's machine)." },
+          "downloadUrl": null,
+          "archive": "zip",
+          "sha256": "2a870cca448a204a2c21b8090a23f010497d215e435bbe229852670a6718163a",
+          "sha256Source": "Owner's download of 6f8580-MenyooSP.zip from gta5-mods on 2026-11-28 (no published checksum). Its Menyoo.asi equals the one already installed on the owner's machine.",
+          "files": [{ "match": "Menyoo.asi", "to": "Menyoo.asi" }]
         }
       ]
     },

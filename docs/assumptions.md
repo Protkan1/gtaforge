@@ -16,7 +16,14 @@ key material is extracted at runtime from the user's `GTA5.exe` and cached
 in AppData, keyed by the exe hash. No key or key-derived table goes into the
 repo or the installer.
 
-## A2 — OPEN-encrypted add-on `dlc.rpf` loads via OpenIV.asi · V
+## A2 — OPEN-encrypted add-on `dlc.rpf` loads via OpenIV.asi · D (verified 2026-11-29, via LML)
+
+**Result:** a GTAForge-built OPEN `dlc.rpf` (stored and deflated) loads and
+the car spawns, through LML `<DlcRpf>` and **without** OpenIV.asi
+(`docs/manual-tests/A2-gtaforge-dlcrpf.md`). The OpenIV.asi path itself was
+not tested (OpenIV.asi is not installed).
+
+Original text:
 
 We assume a `dlc.rpf` that GTAForge builds with **OPEN** encryption (no AES/NG)
 and puts under `mods/update/x64/dlcpacks/<name>/` is loaded by the game through
@@ -94,7 +101,13 @@ clean-room, from public documentation only. The rules and the disclosure are in
   "v3889.0 / 1158.13". For Legacy, the first number must equal the game build.
 - pelite word order: see `docs/game-detection.md`.
 
-## A13 — Dependencies without a known hash are never installed · D (proposed)
+## A13 — Dependencies without a known hash are never installed · D (proposed; LML pinned 2026-11-29)
+
+LML 0.4 Build 9692 is now pinned (`lml_beta_0414.zip`, owner download) and
+its file layout is recorded (`docs/manual-tests/T1-lml-install.md`):
+the `ModLoader\` folder goes into the game root; the entry point is
+`version.dll`. Script Hook V is still unpinned.
+
 
 LML and Script Hook V publish no checksum. GTAForge therefore cannot install
 them until a hash is pinned. The owner downloads the official file once, and
@@ -109,7 +122,14 @@ is the hash of the uploaded archive. If the file the owner downloads does not
 match, the install is refused, and the hash will be corrected from that
 download.
 
-## A10 — Registering dlcpacks without editing `update.rpf` · O (report done, decision pending)
+## A10 — Registering dlcpacks without editing `update.rpf` · O (T1–T3, T5 passed; decision pending)
+
+**Update 2026-11-29:** T1, T2, T3 and T5 passed on Legacy 3889
+(`docs/manual-tests/`). LML loads add-on `dlc.rpf` packs and loose add-on
+cars without touching `update.rpf` and without OpenIV.asi. Still open: T4
+(gameconfig), T6, T7, T8 (scale), and the LML licence terms
+(`docs/licenses.md`).
+
 
 **Result (2026-11-27), see `docs/rpf-options.md`.** Lenny's Mod Loader says it
 can do three things without editing `update.rpf`:
@@ -131,7 +151,12 @@ dlcpacks itself. If so, add-on installs need neither NG decryption nor any
 licenses and compatibility with the latest Legacy build. No code is written
 until the owner has seen the report.
 
-## A15 — RPF7 layout details our writer chooses · V
+## A15 — RPF7 layout details our writer chooses · D (verified in game 2026-11-29)
+
+Verified by A2: the game loads archives with this layout
+(`docs/manual-tests/A2-gtaforge-dlcrpf.md`). A pack made by another tool
+also has root 0 / empty name and a name table padded to 16.
+
 
 Not stated in any source we could read (`docs/rpf-format.md`, S1–S5):
 
@@ -144,7 +169,12 @@ Not stated in any source we could read (`docs/rpf-format.md`, S1–S5):
 Our reader also treats data that overlaps the header/TOC/name table as
 corrupt. Checked by the in-game test in A2.
 
-## A16 — Entry order and nested archives · V
+## A16 — Entry order and nested archives · D (verified in game 2026-11-29)
+
+Verified by A2. A third-party pack sorts children too but does not lay
+runs out breadth-first; the game accepts both, so only "children
+contiguous, sorted by lower-cased name" matters as far as we know.
+
 
 We assume the game accepts children of a directory as one contiguous run,
 sorted by lower-cased name, laid out breadth-first, and nested `.rpf` files
@@ -158,7 +188,14 @@ Names are UTF-8, at most 1024 bytes, no `/`, `\`, NUL, `.` or `..`. Paths are
 unique ignoring ASCII case. These are our own safety rules, not documented
 format limits.
 
-## A18 — Compression default · O
+## A18 — Compression default · O (both options work in game)
+
+**Update 2026-11-29:** both stored (A2a) and deflated `.meta`/`.xml` (A2b)
+load in the game. The third-party pack also deflates its `.meta`/`.xml`.
+Still the owner's choice; proposal: make `Deflate` the default for add-on
+packs (smaller, same as common tools), keep nested `.rpf` and resources
+stored.
+
 
 The format allows raw-DEFLATE binary entries (S3), but we do not know which
 file types the game accepts compressed inside an add-on `dlc.rpf`. The
@@ -167,6 +204,12 @@ builder therefore stores everything uncompressed by default;
 as the default for add-on packs, or test compressed packs in the game?
 
 ## A19 — Resources of 16 MiB or more · O
+
+**2026-11-29:** no sample yet. The avantcps car (LEGACY and ENHANCED) has no
+resource of 16 MiB or more (largest 11 099 575 bytes). `rpftool inspect`
+prints the raw size field and first 16 bytes of every resource and flags
+`size=0xFFFFFF` entries, ready for the next large car.
+
 
 The 24-bit size field of a resource entry is a sentinel at `0xFFFFFF`. S3
 says the real size is then rebuilt from bytes 7, 14, 5 and 2 of the data,

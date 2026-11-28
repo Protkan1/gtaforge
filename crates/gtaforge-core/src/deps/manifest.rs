@@ -193,6 +193,7 @@ mod tests {
             "packfile-limit-adjuster",
             "scripthookv",
             "shvdn",
+            "menyoo",
             "openiv",
         ] {
             assert!(m.get(id).is_some(), "{id} missing");

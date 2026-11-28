@@ -297,7 +297,7 @@ mod tests {
         let fs = MemGameFs::new()
             .with_file("GTA5.exe", b"x")
             .with_file("dinput8.dll", b"x")
-            .with_file("lml/x", b"x")
+            .with_file("vfs.dll", b"x")
             .with_file("HeapAdjuster.asi", b"x")
             .with_file("PackfileLimitAdjuster.asi", b"x");
         let c = run_with(

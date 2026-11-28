@@ -150,6 +150,10 @@ root-level `.asi`/`.dll` files). Test with Story Mode only.
 
 | # | Test | Pass criterion |
 |---|---|---|
+Results so far (2026-11-29, `docs/manual-tests/`): **T1, T2, T3, T5 pass.**
+LML starts through `version.dll` with the game; it finds `lml\<mod>\install.xml`
+by itself; an OPEN `dlc.rpf` loads without OpenIV.asi.
+
 | T1 | Install LML 0.4 Build 9692 from LCPDFR [src 9]. Note **how it launches**: an ASI in the game folder, its own launcher, or RAGE Plugin Hook. Note what it adds to the game folder. | The game reaches Story Mode with LML active. Write down the launch method and files for us. |
 | T2 | Take one known-good add-on car that ships as a `dlc.rpf`. Remove its line from `dlclist.xml`, or use a clean `mods\`. Put it in `lml\testcar\dlc.rpf` with an `install.xml` that contains `<DlcRpf>dlc.rpf</DlcRpf>`. | The car spawns (trainer or RPH console `spawn <model>`). `dlclist.xml` is unchanged. |
 | T3 | Same car as loose files: `lml\testcar2\stream\*.yft/*.ytd`, `data\*.meta`, `<StreamingFiles>stream</StreamingFiles><DataFiles>data</DataFiles>` [src 12]. | The car spawns with correct handling and its name. |
