@@ -29,6 +29,38 @@ will decide on a license later.
 | `unsafe` | `forbid` for the whole workspace | Windows APIs only through safe wrapper crates |
 | UI kit | shadcn/ui component source copied in (MIT) | It is not a runtime dependency |
 
+## Game prerequisites (Dependencies screen)
+
+GTAForge does **not** bundle any of these and never commits them to the repo.
+`data/dependencies.json` stores only metadata: URLs, versions, hashes and file
+mappings.
+
+Download policy:
+- GTAForge downloads a file itself only when **both** of these hold:
+  1. Automated download is allowed (GitHub release assets).
+  2. A sha256 is listed for it.
+- Otherwise GTAForge opens the official page in the user's browser. The user
+  downloads the file and picks it in GTAForge. The file is installed only if its
+  sha256 matches a listed hash.
+- Nothing without a matching hash is installed or executed.
+
+Terms checked 2026-11-28 (official pages; "not stated" means the page says nothing):
+
+| Dependency | License / terms | Automated download / hotlinking | Checksum source | Our policy |
+|---|---|---|---|---|
+| Ultimate ASI Loader (ThirteenAG) | MIT ([repo](https://github.com/ThirteenAG/Ultimate-ASI-Loader)) | GitHub release assets are meant for direct download | GitHub asset digest | Direct download v10.0.5 x64 zip, pinned sha256 |
+| ScriptHookVDotNet | zlib ([README](https://github.com/scripthookvdotnet/scripthookvdotnet)) | GitHub release assets | GitHub asset digest | Direct download nightly.206 (README: stable 3.6.0 is incompatible with 3258+) |
+| Script Hook V (Alexander Blade) | not stated; "(C) Alexander Blade" ([dev-c.com](http://www.dev-c.com/gtav/scripthookv/)) | Direct HTTP file link exists; terms not stated | none published | Page only, until the owner pins a hash |
+| Lenny's Mod Loader (LMS) | not stated ([LCPDFR file page](https://www.lcpdfr.com/downloads/gta5mods/misc/25437-lennys-mod-loader/)); [LCPDFR terms](https://www.lcpdfr.com/terms/) cover user uploads and interference, nothing about automated downloads | Download goes through a site page | none published | Page only, until the owner pins a hash and records the file layout (test T1) |
+| HeapAdjuster (Dilapidated) | page says "Thanks to the FiveM team for permissions to release this to the public"; no license text ([gta5-mods](https://www.gta5-mods.com/tools/heapadjuster)) | Site page; [gta5-mods terms](https://www.gta5-mods.com/terms) say nothing about hotlinking or automation | VirusTotal link on the page (unverified) | Page only; user-selected file is checked against that hash |
+| Packfile Limit Adjuster (alloc8or) | not stated ([gta5-mods](https://www.gta5-mods.com/tools/packfile-limit-adjuster)) | Same as above | VirusTotal link on the page (unverified) | Page only; same check. Support listed up to build 2699; 3889 not stated |
+| OpenIV | not checked: openiv.com was unreachable (DNS) on 2026-11-28 | — | — | Page only (own installer); re-check terms later |
+
+Open items:
+- Hashes for Script Hook V and LML can only be pinned after someone downloads
+  the official file once, with owner approval.
+- The OpenIV terms still need to be read.
+
 ## Upcoming (checked when added)
 
 | Component | Milestone | License note |

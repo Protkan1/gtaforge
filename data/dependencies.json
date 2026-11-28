@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-11-28",
+  "notes": "Sources and terms: docs/licenses.md. A sha256 is only listed if it comes from the source itself (GitHub release digest) or is clearly marked otherwise in sha256Source. Nothing without a listed sha256 is ever downloaded, installed or executed by GTAForge.",
+  "dependencies": [
+    {
+      "id": "lml",
+      "name": "Lenny's Mod Loader (LML)",
+      "requirement": "required",
+      "requirementNote": "Required for the LML install backend (docs/rpf-options.md). Backend adoption pending owner tests T1-T8.",
+      "officialPage": "https://www.lcpdfr.com/downloads/gta5mods/misc/25437-lennys-mod-loader/",
+      "install": "copyFiles",
+      "directDownload": false,
+      "directDownloadReason": "LCPDFR download goes through a site page; terms state nothing about automated downloads.",
+      "detect": { "anyOf": ["lml"], "verified": false },
+      "releases": [
+        {
+          "version": "0.4 Build 9692",
+          "date": "2026-07-16",
+          "builds": { "listed": [3889] },
+          "downloadUrl": null,
+          "archive": null,
+          "sha256": null,
+          "files": []
+        }
+      ]
+    },
+    {
+      "id": "asi-loader",
+      "name": "Ultimate ASI Loader",
+      "requirement": "required",
+      "requirementNote": "Loads .asi plugins (Heap Adjuster, Packfile Limit Adjuster, OpenIV.asi).",
+      "officialPage": "https://github.com/ThirteenAG/Ultimate-ASI-Loader",
+      "install": "copyFiles",
+      "directDownload": true,
+      "detect": { "anyOf": ["dinput8.dll"], "verified": true },
+      "releases": [
+        {
+          "version": "10.0.5",
+          "date": "2026-11-23",
+          "builds": { "any": true },
+          "downloadUrl": "https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/download/v10.0.5/Ultimate-ASI-Loader_x64.zip",
+          "archive": "zip",
+          "sha256": "0da70825976f4b051e45de10adffcea35e952b8ac58bfda4f5b9e4bef1d9ba4b",
+          "sha256Source": "GitHub release asset digest",
+          "files": [{ "match": "dinput8.dll", "to": "dinput8.dll" }]
+        }
+      ]
+    },
+    {
+      "id": "heap-adjuster",
+      "name": "HeapAdjuster",
+      "requirement": "required",
+      "requirementNote": "Raises the game heap; listed as required next to the 3889 gameconfig.",
+      "officialPage": "https://www.gta5-mods.com/tools/heapadjuster",
+      "install": "copyFiles",
+      "directDownload": false,
+      "directDownloadReason": "gta5-mods download goes through a site page; terms state nothing about automated downloads.",
+      "detect": { "anyOf": ["HeapAdjuster.asi", "GTAV.HeapAdjuster.asi"], "verified": true },
+      "releases": [
+        {
+          "version": "1.0",
+          "date": "2019-08-03",
+          "builds": { "listed": [] },
+          "downloadUrl": null,
+          "archive": "zip",
+          "sha256": "a7f8ca3d265305a6e42e80e29f5a072fd2c26446414042497a5d2d4c4a5f2524",
+          "sha256Source": "Embedded in the VirusTotal link on the official page (not a published checksum; unverified)",
+          "files": [{ "match": "HeapAdjuster.asi", "to": "HeapAdjuster.asi" }]
+        }
+      ]
+    },
+    {
+      "id": "packfile-limit-adjuster",
+      "name": "Packfile Limit Adjuster",
+      "requirement": "required",
+      "requirementNote": "Raises the RPF (packfile) count limit; fixes ERR_FIL_PACK_1.",
+      "officialPage": "https://www.gta5-mods.com/tools/packfile-limit-adjuster",
+      "install": "copyFiles",
+      "directDownload": false,
+      "directDownloadReason": "gta5-mods download goes through a site page; terms state nothing about automated downloads.",
+      "detect": { "anyOf": ["PackfileLimitAdjuster.asi"], "verified": true },
+      "releases": [
+        {
+          "version": "1.2",
+          "date": "2022-07-27",
+          "builds": { "listed": [2699], "note": "Author lists support up to build 2699; 3889 not stated." },
+          "downloadUrl": null,
+          "archive": "zip",
+          "sha256": "b3d17fc935265e38a2567e77d9beebbde035558d4a5d1a81f951a4a1d2a05479",
+          "sha256Source": "Embedded in the VirusTotal link on the official page (not a published checksum; unverified)",
+          "files": [
+            { "match": "PackfileLimitAdjuster.asi", "to": "PackfileLimitAdjuster.asi" },
+            { "match": "PackfileLimitAdjuster.ini", "to": "PackfileLimitAdjuster.ini" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "scripthookv",
+      "name": "Script Hook V",
+      "requirement": "optional",
+      "requirementNote": "Needed only by script mods (.asi scripts, ScriptHookVDotNet).",
+      "officialPage": "http://www.dev-c.com/gtav/scripthookv/",
+      "install": "copyFiles",
+      "directDownload": false,
+      "directDownloadReason": "A direct file URL exists, but no checksum is published, so GTAForge cannot verify it. The site states no download terms.",
+      "detect": { "anyOf": ["ScriptHookV.dll"], "verified": true },
+      "releases": [
+        {
+          "version": "3889.0",
+          "date": "2026-07-15",
+          "builds": { "listed": [3889] },
+          "downloadUrl": "http://www.dev-c.com/files/ScriptHookV_3889.0_1158.13.zip",
+          "archive": "zip",
+          "sha256": null,
+          "files": [{ "match": "ScriptHookV.dll", "to": "ScriptHookV.dll" }]
+        }
+      ]
+    },
+    {
+      "id": "shvdn",
+      "name": "ScriptHookVDotNet",
+      "requirement": "optional",
+      "requirementNote": "Needed only by .NET script mods. Requires Script Hook V, .NET Framework 4.8 and VC++ v14 redistributable.",
+      "officialPage": "https://github.com/scripthookvdotnet/scripthookvdotnet",
+      "install": "copyFiles",
+      "directDownload": true,
+      "detect": { "anyOf": ["ScriptHookVDotNet-Loader.asi", "ScriptHookVDotNet.asi"], "verified": true },
+      "incompatibleBelow": { "minBuild": 3258, "maxVersion": "3.6.0", "note": "README: v3.6.0 and v3.5.1 are incompatible with game 1.0.3258.0+; use nightly.89 or later." },
+      "releases": [
+        {
+          "version": "3.7.0-nightly.206",
+          "date": "2026-11-15",
+          "builds": { "minBuild": 3258 },
+          "downloadUrl": "https://github.com/scripthookvdotnet/scripthookvdotnet-nightly/releases/download/v3.7.0-nightly.206/ScriptHookVDotNet-v3.7.0-nightly.206.zip",
+          "archive": "zip",
+          "sha256": "a5fb7dcb7e981eeec2a9885cfdb02ef6fb7a09b64e9dd59ec23fe746499b922a",
+          "sha256Source": "GitHub release asset digest",
+          "files": [
+            { "match": "ScriptHookVDotNet-Loader.asi", "to": "ScriptHookVDotNet-Loader.asi" },
+            { "match": "ScriptHookVDotNet.dll", "to": "ScriptHookVDotNet.dll", "optional": true },
+            { "match": "ScriptHookVDotNet2.dll", "to": "ScriptHookVDotNet2.dll" },
+            { "match": "ScriptHookVDotNet3.dll", "to": "ScriptHookVDotNet3.dll" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "openiv",
+      "name": "OpenIV (OpenIV.asi)",
+      "requirement": "optional",
+      "requirementNote": "Only for the future OpenIV mods-folder backend. OpenIV.asi is installed from inside OpenIV.",
+      "officialPage": "https://openiv.com/",
+      "install": "ownInstaller",
+      "directDownload": false,
+      "directDownloadReason": "openiv.com was unreachable (DNS) on 2026-11-28; terms not checked. Page only.",
+      "detect": { "anyOf": ["OpenIV.asi"], "verified": true },
+      "releases": []
+    }
+  ]
+}
