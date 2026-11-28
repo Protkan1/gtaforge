@@ -1,0 +1,237 @@
+//! Rules about where in the game folder GTAForge may write.
+//!
+//! Spec §8: never touch original game files. Writes are allowed only:
+//! - under `mods/`, `lml/` or `scripts/`, or
+//! - as `.asi` / `.dll` / `.ini` files directly in the game root.
+//!
+//! Replacing a root file that already exists is allowed only when the caller
+//! says it is expected (e.g. `dinput8.dll` for an ASI loader), and protected
+//! game files can never be written.
+
+use std::fmt;
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum PolicyError {
+    #[error("invalid path {0:?}")]
+    InvalidPath(String),
+    #[error(
+        "{0:?} is outside the folders GTAForge may change (mods/, lml/, scripts/, root .asi/.dll/.ini)"
+    )]
+    OutsideAllowedArea(String),
+    #[error("{0:?} is an original game file and is never modified")]
+    Protected(String),
+    #[error("{0:?} already exists and was not expected to be replaced")]
+    UnexpectedOverwrite(String),
+}
+
+impl PolicyError {
+    pub fn code(&self) -> &'static str {
+        match self {
+            PolicyError::InvalidPath(_) => "E_POLICY_PATH",
+            PolicyError::OutsideAllowedArea(_) => "E_POLICY_AREA",
+            PolicyError::Protected(_) => "E_POLICY_PROTECTED",
+            PolicyError::UnexpectedOverwrite(_) => "E_POLICY_OVERWRITE",
+        }
+    }
+}
+
+/// A validated, normalised path relative to the game root (`a/b/c`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct RelPath(String);
+
+impl RelPath {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+    pub fn first_component(&self) -> &str {
+        self.0.split('/').next().unwrap_or_default()
+    }
+    pub fn is_root_file(&self) -> bool {
+        !self.0.contains('/')
+    }
+    pub fn file_name(&self) -> &str {
+        self.0.rsplit('/').next().unwrap_or_default()
+    }
+}
+
+impl fmt::Display for RelPath {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+const RESERVED: &[&str] = &[
+    "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
+    "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+];
+
+/// Parse and normalise an untrusted relative path. Rejects absolute paths,
+/// drive letters, `..`, alternate data streams, control characters and
+/// Windows reserved names.
+pub fn rel_path(raw: &str) -> Result<RelPath, PolicyError> {
+    let bad = || PolicyError::InvalidPath(raw.to_owned());
+    let s = raw.replace('\\', "/");
+    if s.is_empty() || s.starts_with('/') || s.contains(':') || s.len() > 400 {
+        return Err(bad());
+    }
+    let mut parts = Vec::new();
+    for part in s.split('/') {
+        if part.is_empty() || part == "." || part == ".." {
+            return Err(bad());
+        }
+        if part.ends_with('.') || part.ends_with(' ') {
+            return Err(bad());
+        }
+        if part
+            .chars()
+            .any(|c| c.is_control() || "<>\"|?*".contains(c))
+        {
+            return Err(bad());
+        }
+        let stem = part
+            .split('.')
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        if RESERVED.contains(&stem.as_str()) {
+            return Err(bad());
+        }
+        parts.push(part);
+    }
+    Ok(RelPath(parts.join("/")))
+}
+
+/// Top-level folders GTAForge may write anything into.
+const ALLOWED_DIRS: &[&str] = &["mods", "lml", "scripts"];
+/// Extensions GTAForge may place directly in the game root.
+const ALLOWED_ROOT_EXT: &[&str] = &["asi", "dll", "ini"];
+/// Original root files that are never written, even if a caller asks.
+const PROTECTED_ROOT: &[&str] = &[
+    "gta5.exe",
+    "gta5_enhanced.exe",
+    "playgtav.exe",
+    "gtavlauncher.exe",
+    "bink2w64.dll",
+    "d3dcompiler_46.dll",
+    "d3dcsx_46.dll",
+    "gfsdk_shadowlib.win64.dll",
+    "gfsdk_txaa.win64.dll",
+    "gfsdk_txaa_alpharesolve.win64.dll",
+    "gpuperfapidx11-x64.dll",
+    "nvpmapi.core.win64.dll",
+    "steam_api64.dll",
+    "eossdk-win64-shipping.dll",
+];
+
+/// May GTAForge write to (create, replace or delete) `rel`?
+/// `exists`: whether the target currently exists. `expected_replace`: the
+/// caller declared this file as one it replaces.
+pub fn check_write(rel: &RelPath, exists: bool, expected_replace: bool) -> Result<(), PolicyError> {
+    let lower = rel.as_str().to_ascii_lowercase();
+    if rel.is_root_file() {
+        if PROTECTED_ROOT.contains(&lower.as_str()) {
+            return Err(PolicyError::Protected(rel.to_string()));
+        }
+        let ext = lower.rsplit('.').next().unwrap_or_default();
+        if !lower.contains('.') || !ALLOWED_ROOT_EXT.contains(&ext) {
+            return Err(PolicyError::OutsideAllowedArea(rel.to_string()));
+        }
+        if exists && !expected_replace {
+            return Err(PolicyError::UnexpectedOverwrite(rel.to_string()));
+        }
+        return Ok(());
+    }
+    let first = rel.first_component().to_ascii_lowercase();
+    if ALLOWED_DIRS.contains(&first.as_str()) {
+        return Ok(());
+    }
+    Err(PolicyError::OutsideAllowedArea(rel.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ok(p: &str) -> RelPath {
+        rel_path(p).expect(p)
+    }
+
+    #[test]
+    fn normalises_separators() {
+        assert_eq!(
+            ok(r"mods\update\update.rpf").as_str(),
+            "mods/update/update.rpf"
+        );
+    }
+
+    #[test]
+    fn rejects_traversal_absolute_and_odd_paths() {
+        for bad in [
+            "",
+            "/abs",
+            r"\abs",
+            r"C:\x",
+            "a/../b",
+            "..",
+            "./a",
+            "a//b",
+            "mods/x.asi:stream",
+            "a/b.",
+            "a/b ",
+            "con.txt",
+            "mods/NUL",
+            "a\u{0}b",
+            "a/b?",
+        ] {
+            assert!(rel_path(bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn mods_lml_scripts_are_writable() {
+        for p in [
+            "mods/update/update.rpf",
+            "lml/car/install.xml",
+            "scripts/x.dll",
+            "MODS/x",
+        ] {
+            assert!(check_write(&ok(p), true, false).is_ok(), "{p}");
+        }
+    }
+
+    #[test]
+    fn root_plugins_allowed_but_existing_ones_need_consent() {
+        assert!(check_write(&ok("HeapAdjuster.asi"), false, false).is_ok());
+        assert!(check_write(&ok("dinput8.dll"), false, false).is_ok());
+        assert_eq!(
+            check_write(&ok("dinput8.dll"), true, false).map_err(|e| e.code()),
+            Err("E_POLICY_OVERWRITE")
+        );
+        assert!(check_write(&ok("dinput8.dll"), true, true).is_ok());
+    }
+
+    #[test]
+    fn original_files_and_other_areas_are_refused() {
+        for p in ["GTA5.exe", "bink2w64.dll", "steam_api64.dll"] {
+            assert_eq!(
+                check_write(&ok(p), true, true).map_err(|e| e.code()),
+                Err("E_POLICY_PROTECTED"),
+                "{p}"
+            );
+        }
+        for p in [
+            "update/update.rpf",
+            "x64a.rpf",
+            "common.rpf",
+            "readme.txt",
+            "x64/audio/sfx/a.rpf",
+            "noext",
+        ] {
+            assert_eq!(
+                check_write(&ok(p), false, true).map_err(|e| e.code()),
+                Err("E_POLICY_AREA"),
+                "{p}"
+            );
+        }
+    }
+}

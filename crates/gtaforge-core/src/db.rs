@@ -1,0 +1,203 @@
+//! GTAForge's own SQLite database (in AppData).
+//!
+//! It stores settings, the install journal and the list of installed
+//! dependencies. The schema is versioned with `PRAGMA user_version`;
+//! `MIGRATIONS[i]` upgrades version `i` to `i + 1`.
+
+use std::path::Path;
+
+use rusqlite::{Connection, OptionalExtension, params};
+
+#[derive(Debug, thiserror::Error)]
+pub enum DbError {
+    #[error("database error: {0}")]
+    Sqlite(#[from] rusqlite::Error),
+    #[error("database schema version {found} is newer than this app supports ({supported})")]
+    TooNew { found: i64, supported: i64 },
+}
+
+const MIGRATIONS: &[&str] = &[
+    // v1
+    "CREATE TABLE meta (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    );
+    CREATE TABLE tx (
+        id         TEXT PRIMARY KEY,
+        kind       TEXT NOT NULL,
+        label      TEXT NOT NULL,
+        game_root  TEXT NOT NULL,
+        state      TEXT NOT NULL CHECK (state IN ('pending', 'committed', 'rolled_back', 'reverted')),
+        created_at INTEGER NOT NULL
+    );
+    CREATE TABLE tx_step (
+        tx_id    TEXT NOT NULL REFERENCES tx(id),
+        idx      INTEGER NOT NULL,
+        op       TEXT NOT NULL CHECK (op IN ('put', 'remove')),
+        rel_path TEXT NOT NULL,
+        source   TEXT,
+        backup   TEXT,
+        new_sha  TEXT,
+        existed  INTEGER NOT NULL DEFAULT 0,
+        state    TEXT NOT NULL CHECK (state IN ('planned', 'started', 'done', 'undone')),
+        PRIMARY KEY (tx_id, idx)
+    );
+    CREATE TABLE tx_dir (
+        tx_id    TEXT NOT NULL REFERENCES tx(id),
+        rel_path TEXT NOT NULL,
+        PRIMARY KEY (tx_id, rel_path)
+    );
+    CREATE TABLE installed_dep (
+        dep_id       TEXT PRIMARY KEY,
+        version      TEXT NOT NULL,
+        tx_id        TEXT NOT NULL REFERENCES tx(id),
+        installed_at INTEGER NOT NULL
+    );",
+];
+
+pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
+
+#[derive(Debug)]
+pub struct Db {
+    pub(crate) conn: Connection,
+}
+
+pub(crate) fn now_unix() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
+}
+
+impl Db {
+    pub fn open(path: &Path) -> Result<Self, DbError> {
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        Self::init(Connection::open(path)?)
+    }
+
+    pub fn open_in_memory() -> Result<Self, DbError> {
+        Self::init(Connection::open_in_memory()?)
+    }
+
+    fn init(conn: Connection) -> Result<Self, DbError> {
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        // Journal rows must survive a crash or power loss.
+        conn.pragma_update(None, "synchronous", "FULL")?;
+        conn.pragma_update(None, "foreign_keys", "ON")?;
+        let mut db = Self { conn };
+        db.migrate()?;
+        Ok(db)
+    }
+
+    fn migrate(&mut self) -> Result<(), DbError> {
+        let found: i64 = self
+            .conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))?;
+        if found > SCHEMA_VERSION {
+            return Err(DbError::TooNew {
+                found,
+                supported: SCHEMA_VERSION,
+            });
+        }
+        for (i, sql) in MIGRATIONS
+            .iter()
+            .enumerate()
+            .skip(usize::try_from(found).unwrap_or(0))
+        {
+            let tx = self.conn.transaction()?;
+            tx.execute_batch(sql)?;
+            tx.pragma_update(
+                None,
+                "user_version",
+                i64::try_from(i + 1).unwrap_or(i64::MAX),
+            )?;
+            tx.commit()?;
+        }
+        Ok(())
+    }
+
+    pub fn schema_version(&self) -> Result<i64, DbError> {
+        Ok(self
+            .conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))?)
+    }
+
+    pub fn get_meta(&self, key: &str) -> Result<Option<String>, DbError> {
+        Ok(self
+            .conn
+            .query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0))
+            .optional()?)
+    }
+
+    pub fn set_meta(&self, key: &str, value: &str) -> Result<(), DbError> {
+        self.conn.execute(
+            "INSERT INTO meta (key, value) VALUES (?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            params![key, value],
+        )?;
+        Ok(())
+    }
+
+    pub fn delete_meta(&self, key: &str) -> Result<(), DbError> {
+        self.conn
+            .execute("DELETE FROM meta WHERE key = ?1", [key])?;
+        Ok(())
+    }
+}
+
+/// Well-known `meta` keys.
+pub mod keys {
+    pub const SELECTED_GAME: &str = "selected_game_root";
+    pub const LAST_SEEN_BUILD: &str = "last_seen_build";
+    pub const BUILD_CHANGED_FROM: &str = "build_changed_from";
+    pub const DEPS_PROMPT_DISMISSED: &str = "deps_prompt_dismissed";
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migrates_fresh_db_to_current_version() {
+        let db = Db::open_in_memory().expect("open");
+        assert_eq!(db.schema_version().expect("version"), SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn meta_roundtrip_and_upsert() {
+        let db = Db::open_in_memory().expect("open");
+        assert_eq!(db.get_meta("x").expect("get"), None);
+        db.set_meta("x", "1").expect("set");
+        db.set_meta("x", "2").expect("set");
+        assert_eq!(db.get_meta("x").expect("get").as_deref(), Some("2"));
+        db.delete_meta("x").expect("del");
+        assert_eq!(db.get_meta("x").expect("get"), None);
+    }
+
+    #[test]
+    fn reopening_a_file_db_keeps_data_and_does_not_remigrate() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let path = dir.path().join("g.sqlite");
+        Db::open(&path)
+            .expect("open")
+            .set_meta("k", "v")
+            .expect("set");
+        let db = Db::open(&path).expect("reopen");
+        assert_eq!(db.get_meta("k").expect("get").as_deref(), Some("v"));
+    }
+
+    #[test]
+    fn refuses_newer_schema() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let path = dir.path().join("g.sqlite");
+        drop(Db::open(&path).expect("open"));
+        let conn = Connection::open(&path).expect("raw");
+        conn.pragma_update(None, "user_version", 99).expect("bump");
+        drop(conn);
+        assert!(matches!(
+            Db::open(&path),
+            Err(DbError::TooNew { found: 99, .. })
+        ));
+    }
+}
