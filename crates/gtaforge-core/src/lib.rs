@@ -11,6 +11,7 @@
 //! RPF archive access lives in the separate `gtaforge-rpf` crate (re-exported
 //! as [`rpf`]).
 
+pub mod game;
 pub mod logging;
 pub mod mask;
 pub mod paths;
