@@ -22,6 +22,18 @@ We assume a `dlc.rpf` that GTAForge builds with **OPEN** encryption (no AES/NG)
 and puts under `mods/update/x64/dlcpacks/<name>/` is loaded by the game through
 OpenIV.asi. **This is the first item on the M2 manual test list.**
 
+Since RPF-a the owner can check this before M2 with the example tool:
+
+1. Take a working add-on car pack (a `dlc.rpf` that already loads in the
+   game). Extract it with OpenIV into a folder, keeping `vehicles.rpf` etc.
+   as **folders** named `*.rpf`.
+2. `cargo run -p gtaforge-rpf --example rpftool -- pack <folder> dlc.rpf`
+3. `cargo run -p gtaforge-rpf --example rpftool -- list dlc.rpf` and compare
+   with OpenIV's view of the original.
+4. Replace the original `dlc.rpf` in `mods/update/x64/dlcpacks/<name>/` with
+   ours (keep a copy of the original), start story mode and spawn the car.
+5. Repeat with `--deflate`. Results also settle A15, A16 and A18.
+
 ## A3 — gameconfig.xml is produced by patching the user's own file · D
 
 We read the original `gameconfig.xml` from the user's own `update.rpf` and raise
@@ -118,3 +130,56 @@ dlcpacks itself. If so, add-on installs need neither NG decryption nor any
 `update.rpf` edits. The findings go into `docs/rpf-options.md`, covering
 licenses and compatibility with the latest Legacy build. No code is written
 until the owner has seen the report.
+
+## A15 — RPF7 layout details our writer chooses · V
+
+Not stated in any source we could read (`docs/rpf-format.md`, S1–S5):
+
+- the root is entry 0 with name offset 0 and an empty name;
+- the name table is padded to 16 bytes and the header stores the padded length;
+- data starts at the first 512-byte block after the name table, and each file
+  is zero-padded to a block boundary;
+- a nested archive's offsets are relative to its own start.
+
+Our reader also treats data that overlaps the header/TOC/name table as
+corrupt. Checked by the in-game test in A2.
+
+## A16 — Entry order and nested archives · V
+
+We assume the game accepts children of a directory as one contiguous run,
+sorted by lower-cased name, laid out breadth-first, and nested `.rpf` files
+stored as uncompressed binary entries. The sort order matters if the game
+looks names up by binary search; no source says which order it expects.
+Checked by the in-game test in A2.
+
+## A17 — Name rules · D (proposed)
+
+Names are UTF-8, at most 1024 bytes, no `/`, `\`, NUL, `.` or `..`. Paths are
+unique ignoring ASCII case. These are our own safety rules, not documented
+format limits.
+
+## A18 — Compression default · O
+
+The format allows raw-DEFLATE binary entries (S3), but we do not know which
+file types the game accepts compressed inside an add-on `dlc.rpf`. The
+builder therefore stores everything uncompressed by default;
+`Compression::Deflate` is opt-in. Question for the owner: keep "uncompressed"
+as the default for add-on packs, or test compressed packs in the game?
+
+## A19 — Resources of 16 MiB or more · O
+
+The 24-bit size field of a resource entry is a sentinel at `0xFFFFFF`. S3
+says the real size is then rebuilt from bytes 7, 14, 5 and 2 of the data,
+but byte 2 is inside the `"RSC7"` magic, so the claim looks incomplete. Our
+reader implements S3's formula (a wrong size fails the bounds check, it does
+not panic). Our writer **refuses** resources of 16 MiB or more until this is
+confirmed. Large HD `.ytd`/`.yft` files hit this limit, so it needs a
+decision: the owner could check an existing large resource in a real
+add-on `dlc.rpf` (size field and first 16 bytes) for us.
+
+## A20 — Documentation sources derived from CodeWalker · O
+
+S2 and S3 say they were written with help from CodeWalker's source code. We
+read only their prose and field tables, never code, and copied nothing. Under
+clean-room practice, facts from a spec someone else wrote are allowed, but the
+owner should confirm this is acceptable.

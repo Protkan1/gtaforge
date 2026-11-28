@@ -12,6 +12,17 @@
 //!    read/write. Keys are extracted at runtime from the user's own `GTA5.exe`
 //!    and are never stored in the repo or the installer.
 
+mod builder;
+mod error;
+pub mod format;
+mod names;
+mod reader;
+
+pub use builder::{Builder, Compression, FileSource};
+pub use error::{Error, Result};
+pub use names::MAX_NAME_LEN;
+pub use reader::{Archive, Entry, EntryId, EntryKind, Limits, NestedSource, ReadSeek};
+
 use serde::Serialize;
 
 /// Library version, shown in the UI.
@@ -32,8 +43,9 @@ pub struct Capabilities {
 /// Capabilities of this build.
 pub const fn capabilities() -> Capabilities {
     Capabilities {
-        read_open: false,
-        write_open: false,
+        // OPEN read/write: covered by tests/roundtrip.rs and tests/corrupt.rs.
+        read_open: true,
+        write_open: true,
         read_encrypted: false,
         write_encrypted: false,
     }
@@ -46,6 +58,12 @@ mod tests {
     #[test]
     fn version_is_set() {
         assert!(!VERSION.is_empty());
+    }
+
+    #[test]
+    fn open_support_is_on() {
+        let c = capabilities();
+        assert!(c.read_open && c.write_open);
     }
 
     #[test]

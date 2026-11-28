@@ -124,7 +124,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | File | What |
 |---|---|
 | `docs/architecture.md` | Module map, current state, history |
-| `docs/assumptions.md` | Every assumption and decision (A1–A14); status D/V/O/X |
+| `docs/assumptions.md` | Every assumption and decision (A1–A20); status D/V/O/X |
 | `docs/rpf-format.md` | Clean-room rules, disclosure, sources, RPF roadmap (a)/(b)/(c) |
 | `docs/rpf-options.md` | RPF-b research: LML can load dlcpacks and replace gameconfig without touching update.rpf; owner test plan T1–T8 |
 | `docs/dependencies.md` | Dependencies screen rules and states |
@@ -141,16 +141,13 @@ builds unsigned installers on `v*` tags and on manual runs.
   are done.
 - **RPF-b** research is done; the owner decides about the LML backend after
   running tests T1–T8.
-- **RPF-a is next**, in a new clean-room session:
-  - Scope: RPF7 **OPEN** (unencrypted) read and write in `crates/gtaforge-rpf`.
-    That covers nested RPFs, binary and resource entries, compression,
-    round-trip tests and corrupt-input tests (no panics on untrusted bytes).
-  - Write it only from public documentation, and record every source in
-    `docs/rpf-format.md`.
-  - Turn on `capabilities().read_open` / `write_open` only once the tests pass.
-  - NG stays off.
+- **RPF-a** is done: RPF7 **OPEN** read/write in `crates/gtaforge-rpf`
+  (`Archive`, `Builder`), sources and format notes in `docs/rpf-format.md`,
+  `read_open` / `write_open` on. NG stays off. Not yet checked in the game (A2).
 - Open items for the owner:
   - decide on the LML backend;
   - pin hashes for LML and Script Hook V, and record LML's file layout (A13);
   - say whether the HeapAdjuster/PLA hashes match (A14);
-  - OpenIV terms are not checked yet.
+  - OpenIV terms are not checked yet;
+  - RPF-a questions A18 (compression default), A19 (resources of 16 MiB or
+    more) and A20 (sources derived from CodeWalker); in-game test A2.

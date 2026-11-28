@@ -72,6 +72,7 @@ Open items:
 | `rusqlite` (bundled SQLite) | M1 | MIT; SQLite is public domain |
 | `sha2` | M1 | MIT OR Apache-2.0 |
 | `zip` | M2 | MIT |
+| `flate2` with the `zlib-rs` backend (raw DEFLATE for RPF) | RPF-a | MIT OR Apache-2.0 / Zlib; already pulled in by `zip` |
 | `sevenz-rust2` | M2 | Apache-2.0 / MIT |
 | `unrar` (UnRAR library) | M2 | **UnRAR license**: extraction only, may not be used to build a RAR compressor, not OSI-approved. Allowed to ship; must be listed |
 | `quick-xml` | M3 | MIT |

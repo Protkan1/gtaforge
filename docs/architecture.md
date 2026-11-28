@@ -28,7 +28,7 @@ from M0 was removed after M0 (see "History" below).
 
 | Area | Where | Notes |
 |---|---|---|
-| RPF library | `crates/gtaforge-rpf/` | skeleton: version and capability flags, all off (RPF-a is built in a separate clean-room session) |
+| RPF library | `crates/gtaforge-rpf/` | RPF7 OPEN read/write (RPF-a, 2026-11-28): `format` (header, 16-byte entries), `reader` (`Archive`: list, find, read, nested archives, `extract_all`, bounded by `Limits`), `builder` (`Builder`: from memory or a folder tree, nested archives, optional raw DEFLATE). `read_open`/`write_open` on; encrypted off. Tests: `tests/roundtrip.rs`, `tests/corrupt.rs` |
 | Game detection | `crates/gtaforge-core/src/game/` | `GameEdition`/`EditionLayout`, `GameFs`, `Registry`, `VersionReader`, VDF parser, Steam/Epic/Rockstar discovery (`docs/game-detection.md`) |
 | Write policy | `crates/gtaforge-core/src/policy.rs` | which game paths may be written; protected original files |
 | Journal | `crates/gtaforge-core/src/journal.rs` | **the only code that writes into the game folder**: validate-all → backup → tmp + rename → verify → record; rollback, crash recovery, revert |

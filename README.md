@@ -34,4 +34,4 @@ npx tauri dev
 |---|---|---|
 | M0 | Skeleton, CI | done; architecture changed afterwards ([docs/milestones/M0.md](docs/milestones/M0.md)) |
 | M1 | Game detection, Doctor, Dependencies screen | done ([docs/milestones/M1.md](docs/milestones/M1.md)) |
-| RPF a/b | OPEN read/write; research on registering dlcpacks without editing update.rpf | planned ([docs/rpf-format.md](docs/rpf-format.md)) |
+| RPF a/b | OPEN read/write; research on registering dlcpacks without editing update.rpf | done, in-game check pending ([docs/rpf-format.md](docs/rpf-format.md)) |
