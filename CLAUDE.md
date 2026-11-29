@@ -151,7 +151,8 @@ builds unsigned installers on `v*` tags and on manual runs.
 | `docs/dev-setup.md` | Toolchain, checks, apostrophe-path issue |
 | `docs/milestones/M0.md`, `M1.md` | Acceptance criteria and manual test lists |
 | `THIRD_PARTY_NOTICES.md` | What ships in the installer |
-| Original spec | In the owner's first message, not in the repo. Milestones M0–M7 are summarised in `README.md` and in each `docs/milestones/*.md` |
+| `docs/spec-original.md` | The owner's original spec (Turkish). Later decisions in `docs/` replace parts of it (no C# sidecar / CodeWalker, no `dlclist.xml` / `update.rpf` editing, LML backend). Milestone mapping: `docs/milestones/M2.md` |
+| `docs/milestones/M2.md` | Approved M2 plan, later milestones, spec check |
 
 ## Current state (2026-11-29)
 
@@ -165,7 +166,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 - Prototypes for M2: `gtaforge-core::vehicle_rename` (conflict renaming),
   `crates/gtaforge-core/examples/stress.rs` (merged packs, journaled
   install/revert).
-- Next: the M2 plan, waiting for owner approval.
+- **M2 approved** (`docs/milestones/M2.md`); in progress.
 - Open items for the owner: A18 (compression default), A19 (resources of
   16 MiB or more, no sample yet), A20 (sources derived from CodeWalker),
   Script Hook V hash, OpenIV terms.
