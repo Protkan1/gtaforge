@@ -349,5 +349,11 @@
     "copiedShort": "Kopyalandı",
     "copyHint": "Spawn adını kopyala",
     "copyLabel": "{{name}} spawn adını kopyala"
+  },
+  "strip": {
+    "running": "{{done}} / {{total}} arşiv analiz ediliyor",
+    "summary": "{{count}} arşiv analiz edildi",
+    "seconds": "{{s}} sn",
+    "failed": "{{count}} hatalı"
   }
 }

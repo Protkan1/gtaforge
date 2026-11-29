@@ -219,9 +219,10 @@ describe("install progress", () => {
       push({ ...base, index: 0, name: "a.zip", stage: "done", report: report.mods[0] ?? null });
       push({ ...base, index: 1, name: "b.7z", stage: "unpacking" });
     });
-    const rows = await screen.findByTestId("progress");
-    expect(within(rows).getByText("bitti")).toBeInTheDocument();
-    expect(within(rows).getByText("açılıyor")).toBeInTheDocument();
+    const strip = await screen.findByTestId("analysis-strip");
+    expect(strip).toHaveTextContent("1 / 2 arşiv analiz ediliyor");
+    expect(within(strip).getByLabelText("a.zip · bitti")).toHaveAttribute("data-stage", "done");
+    expect(within(strip).getByLabelText("b.7z · açılıyor")).toBeInTheDocument();
     expect(await screen.findByTestId("mod-report")).toHaveTextContent("BMW M3 test");
 
     fireEvent.click(screen.getByRole("button", { name: "İptal" }));
@@ -238,12 +239,17 @@ describe("install progress", () => {
         message: "x",
       });
     });
-    expect(await within(rows).findByText("Arşiv şifreli.")).toBeInTheDocument();
+    expect(await screen.findByTestId("failed-archive")).toHaveTextContent("Arşiv şifreli.");
 
     act(() => {
       finish({ ...report, failures: [{ path: "b.7z", code: "E_INTAKE_ENCRYPTED", message: "x" }] });
     });
     expect(await screen.findByRole("button", { name: "Onayla ve kur" })).toBeEnabled();
+    // The strip closes into a one-line summary that opens the details.
+    const summary = await screen.findByTestId("analysis-summary", {}, { timeout: 2000 });
+    expect(summary).toHaveTextContent(/2 arşiv analiz edildi · [\d,]+ sn · 1 hatalı/);
+    fireEvent.click(summary);
+    expect(screen.getByTestId("analysis-strip")).toHaveTextContent("b.7z");
   });
 });
 

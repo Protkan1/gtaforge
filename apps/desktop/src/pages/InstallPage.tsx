@@ -1,12 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { FileArchive, FolderOpen, UploadCloud, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { FileArchive } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { AnalysisStrip } from "@/components/AnalysisStrip";
+import { Dropzone } from "@/components/Dropzone";
 import { EditableThumb } from "@/components/EditableThumb";
 import { PageHeader } from "@/components/PageHeader";
 import { Plate } from "@/components/Plate";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -165,37 +167,22 @@ function ModCard({ mod }: { mod: ModReport }) {
   );
 }
 
-const STAGE_VARIANT: Record<ItemProgress["stage"], NonNullable<BadgeProps["variant"]>> = {
-  queued: "outline",
-  unpacking: "warning",
-  analysing: "warning",
-  done: "success",
-  failed: "destructive",
-  cancelled: "outline",
-};
-
-/** One row per dropped item, live while the analysis runs. */
-function ProgressList({ items }: { items: ItemProgress[] }) {
-  const { t } = useTranslation();
+/** An archive that could not be analysed keeps its own red-edged row. */
+function FailedRow({ item }: { item: ItemProgress }) {
   const errorText = useErrorText();
   return (
-    <ul className="space-y-1" data-testid="progress">
-      {items.map((it) => (
-        <li
-          key={it.index}
-          className="flex flex-wrap items-center gap-2 text-sm"
-          data-stage={it.stage}
-        >
-          <Badge variant={STAGE_VARIANT[it.stage]}>{t(`install.stage.${it.stage}`)}</Badge>
-          <span className="font-mono text-xs">{it.name}</span>
-          {it.stage === "failed" && (
-            <span className="text-xs text-destructive">
-              {errorText({ code: it.code ?? "E_INSTALL", message: it.message ?? "" })}
-            </span>
-          )}
-        </li>
-      ))}
-    </ul>
+    <div
+      className="flex items-center gap-4 rounded-md border-l-2 border-destructive bg-card px-4 py-3"
+      data-testid="failed-archive"
+    >
+      <FileArchive className="size-5 shrink-0 text-destructive" aria-hidden />
+      <div className="min-w-0">
+        <p className="truncate font-medium">{item.name}</p>
+        <p className="text-sm text-destructive">
+          {errorText({ code: item.code ?? "E_INSTALL", message: item.message ?? "" })}
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -233,6 +220,10 @@ export function InstallPage() {
   const [done, setDone] = useState<ModsInstallOutcome | null>(null);
   const [dragging, setDragging] = useState(false);
   const [items, setItems] = useState<ItemProgress[]>([]);
+  const [drops, setDrops] = useState(0);
+  const [runs, setRuns] = useState(0);
+  const startedAt = useRef(0);
+  const [elapsed, setElapsed] = useState<number | null>(null);
 
   // Live progress of the running analysis.
   useEffect(() => {
@@ -256,9 +247,15 @@ export function InstallPage() {
       setDone(null);
       setReport(null);
       setItems([]);
+      setElapsed(null);
+      setRuns((n) => n + 1);
+      startedAt.current = Date.now();
     },
     onSuccess: (r) => {
       setReport(r);
+    },
+    onSettled: () => {
+      setElapsed(Date.now() - startedAt.current);
     },
   });
   const install = useMutation({
@@ -289,7 +286,10 @@ export function InstallPage() {
           else if (ev.payload.type === "leave") setDragging(false);
           else {
             setDragging(false);
-            if (ev.payload.paths.length > 0) analyze.mutate(ev.payload.paths);
+            if (ev.payload.paths.length > 0) {
+              setDrops((n) => n + 1);
+              analyze.mutate(ev.payload.paths);
+            }
           }
         })
         .then((f) => {
@@ -300,6 +300,7 @@ export function InstallPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- subscribe once
   }, []);
 
+  const failedItems = items.filter((it) => it.stage === "failed");
   const busy = analyze.isPending || install.isPending || pick.isPending;
   const error = analyze.error ?? install.error ?? pick.error;
   // Finished items are shown at once, before the whole batch is done.
@@ -310,54 +311,36 @@ export function InstallPage() {
   return (
     <>
       <PageHeader title={t("install.title")} description={t("install.description")} />
-      <div
-        data-testid="dropzone"
-        className={`flex h-40 flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed text-muted-foreground ${dragging ? "border-primary" : "border-border"}`}
-      >
-        <UploadCloud className="size-8" aria-hidden />
-        <p className="text-sm">{busy ? t("install.working") : t("install.dropzone")}</p>
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={busy}
-            onClick={() => {
-              pick.mutate(false);
-            }}
-          >
-            <FileArchive aria-hidden />
-            {t("install.pickFiles")}
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={busy}
-            onClick={() => {
-              pick.mutate(true);
-            }}
-          >
-            <FolderOpen aria-hidden />
-            {t("install.pickFolder")}
-          </Button>
-          {analyze.isPending && (
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={cancel.isPending}
-              onClick={() => {
-                cancel.mutate();
-              }}
-            >
-              <X aria-hidden />
-              {t("install.cancel")}
-            </Button>
-          )}
-        </div>
-      </div>
+      <Dropzone
+        dragging={dragging}
+        busy={busy}
+        drops={drops}
+        onPickFiles={() => {
+          pick.mutate(false);
+        }}
+        onPickFolder={() => {
+          pick.mutate(true);
+        }}
+      />
 
       {items.length > 0 && (
-        <div className="mt-4">
-          <ProgressList items={items} />
+        <AnalysisStrip
+          key={runs}
+          items={items}
+          running={analyze.isPending}
+          elapsedMs={elapsed}
+          cancelling={cancel.isPending}
+          onCancel={() => {
+            cancel.mutate();
+          }}
+        />
+      )}
+
+      {failedItems.length > 0 && (
+        <div className="mt-4 space-y-2">
+          {failedItems.map((it) => (
+            <FailedRow key={it.index} item={it} />
+          ))}
         </div>
       )}
 

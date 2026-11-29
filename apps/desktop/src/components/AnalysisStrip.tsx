@@ -1,0 +1,204 @@
+import { ChevronDown, CircleCheck, X } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
+import type { ItemProgress } from "@/lib/api";
+import { useMotionOff } from "@/lib/motion";
+import { useErrorText } from "@/lib/useErrorText";
+import { cn } from "@/lib/utils";
+
+type Stage = ItemProgress["stage"];
+const FINISHED: readonly Stage[] = ["done", "failed", "cancelled"];
+
+const SEGMENT: Record<Stage, string> = {
+  queued: "bg-border",
+  unpacking: "bg-primary/35",
+  analysing: "bg-primary/35",
+  done: "bg-primary",
+  failed: "bg-destructive",
+  cancelled: "bg-muted-foreground/40",
+};
+
+/** One archive: a street lamp that lights up when its analysis is done. */
+function Segment({ item }: { item: ItemProgress }) {
+  const { t } = useTranslation();
+  const off = useMotionOff();
+  const working = item.stage === "unpacking" || item.stage === "analysing";
+  const label = `${item.name} · ${t(`install.stage.${item.stage}`)}`;
+  return (
+    <div
+      className="group/seg relative h-2 min-w-3 flex-1 rounded-full bg-border outline-offset-4"
+      tabIndex={0}
+      aria-label={label}
+      data-stage={item.stage}
+      data-testid="segment"
+    >
+      <motion.div
+        key={item.stage}
+        className={cn("absolute inset-0 rounded-full", SEGMENT[item.stage])}
+        initial={item.stage === "done" && !off ? { opacity: 0.3 } : false}
+        animate={
+          item.stage === "done" && !off
+            ? { opacity: [0.3, 1, 0.55, 1] }
+            : working && !off
+              ? { opacity: [0.5, 1, 0.5] }
+              : { opacity: 1 }
+        }
+        transition={
+          working
+            ? { duration: 1.4, repeat: Infinity, ease: "easeInOut" }
+            : { duration: 0.35, times: [0, 0.35, 0.55, 1] }
+        }
+      />
+      {item.stage === "done" && (
+        // sodium glow
+        <motion.div
+          aria-hidden
+          className="pointer-events-none absolute -inset-1.5 rounded-full bg-primary blur-md"
+          initial={{ opacity: off ? 0.25 : 0 }}
+          animate={{ opacity: off ? 0.25 : [0, 0.55, 0.25] }}
+          transition={{ duration: 0.4 }}
+        />
+      )}
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 -translate-x-1/2 rounded-md bg-raised px-2.5 py-1.5 text-xs whitespace-nowrap text-foreground opacity-0 shadow-lg shadow-black/30 transition-opacity duration-150 group-hover/seg:opacity-100 group-focus/seg:opacity-100"
+      >
+        {label}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The analysis progress strip under the drop zone: one segment per
+ * archive, a count on the left and Cancel on the right. When everything is
+ * finished a light sweep closes it into a one-line summary that can be
+ * opened for the per-archive details.
+ */
+export function AnalysisStrip({
+  items,
+  running,
+  elapsedMs,
+  onCancel,
+  cancelling,
+}: {
+  items: ItemProgress[];
+  running: boolean;
+  elapsedMs: number | null;
+  onCancel: () => void;
+  cancelling: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+  const errorText = useErrorText();
+  const off = useMotionOff();
+  // The parent remounts the strip (key) for every new analysis run.
+  const [swept, setSwept] = useState(false);
+  const [open, setOpen] = useState(false);
+  const phase = running ? "strip" : off || swept ? "summary" : "sweep";
+
+  useEffect(() => {
+    if (running || off || swept) return;
+    const id = setTimeout(() => {
+      setSwept(true);
+    }, 420);
+    return () => {
+      clearTimeout(id);
+    };
+  }, [running, off, swept]);
+
+  const total = items[0]?.total ?? items.length;
+  const finished = items.filter((i) => FINISHED.includes(i.stage)).length;
+  const failed = items.filter((i) => i.stage === "failed").length;
+  const seconds =
+    elapsedMs === null
+      ? null
+      : (elapsedMs / 1000).toLocaleString(i18n.language, {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        });
+
+  return (
+    <div className="mt-3" data-testid="analysis-strip" data-phase={phase}>
+      <AnimatePresence mode="wait" initial={false}>
+        {phase !== "summary" ? (
+          <motion.div
+            key="strip"
+            className="relative flex items-center gap-4 overflow-hidden rounded-md bg-card px-4 py-2.5"
+            exit={{ opacity: 0, scaleY: 0.6 }}
+            transition={{ duration: 0.15 }}
+          >
+            <p className="shrink-0 text-sm tabular-nums" aria-live="polite">
+              {t("strip.running", { done: finished, total })}
+            </p>
+            <div className="flex flex-1 items-center gap-1.5">
+              {items.map((it) => (
+                <Segment key={it.index} item={it} />
+              ))}
+            </div>
+            <Button size="sm" variant="ghost" disabled={!running || cancelling} onClick={onCancel}>
+              <X aria-hidden />
+              {t("install.cancel")}
+            </Button>
+            {phase === "sweep" && (
+              <motion.div
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-primary/25 to-transparent"
+                initial={{ x: "-100%" }}
+                animate={{ x: "300%" }}
+                transition={{ duration: 0.4, ease: "easeInOut" }}
+              />
+            )}
+          </motion.div>
+        ) : (
+          <motion.div
+            key="summary"
+            initial={{ opacity: 0, y: -2 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18 }}
+          >
+            <button
+              type="button"
+              className="flex w-full items-center gap-2 rounded-md px-1 py-1.5 text-left text-sm text-muted-foreground hover:text-foreground"
+              aria-expanded={open}
+              onClick={() => {
+                setOpen(!open);
+              }}
+              data-testid="analysis-summary"
+            >
+              <CircleCheck className="size-4 text-success" aria-hidden />
+              <span>
+                {t("strip.summary", { count: finished })}
+                {seconds !== null && ` · ${t("strip.seconds", { s: seconds })}`}
+                {failed > 0 && ` · ${t("strip.failed", { count: failed })}`}
+              </span>
+              <ChevronDown
+                className={cn("ml-auto size-4 transition-transform", open && "rotate-180")}
+                aria-hidden
+              />
+            </button>
+            {open && (
+              <ul className="mt-1 space-y-1 rounded-md bg-card px-4 py-3 text-sm">
+                {items.map((it) => (
+                  <li key={it.index} className="flex flex-wrap items-baseline gap-x-3">
+                    <span
+                      className={cn("size-2 shrink-0 self-center rounded-full", SEGMENT[it.stage])}
+                      aria-hidden
+                    />
+                    <span className="min-w-0 truncate">{it.name}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {it.stage === "failed"
+                        ? errorText({ code: it.code ?? "E_INSTALL", message: it.message ?? "" })
+                        : t(`install.stage.${it.stage}`)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

@@ -349,5 +349,11 @@
     "copiedShort": "Copied",
     "copyHint": "Copy the spawn name",
     "copyLabel": "Copy spawn name {{name}}"
+  },
+  "strip": {
+    "running": "Analysing archives: {{done}} / {{total}}",
+    "summary": "{{count}} archives analysed",
+    "seconds": "{{s}} s",
+    "failed": "{{count}} failed"
   }
 }
