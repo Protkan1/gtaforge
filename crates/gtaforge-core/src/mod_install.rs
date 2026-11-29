@@ -1,0 +1,784 @@
+//! Batch install and per-mod uninstall of add-on vehicles (M2, first
+//! end-to-end version).
+//!
+//! Install: every vehicle part of the batch is loaded as [`CarFiles`], the
+//! user's resolutions (renames, id changes, skips) are applied, cars are put
+//! into merged packs (`lml/gtaforge_gfvehNNN/`), and everything becomes
+//! **one** journal transaction. Cars with a resource of 16 MiB or more are
+//! never merged (A19 rule): a ready pack is copied unchanged, loose files
+//! stay loose, each in its own `lml/gtaforge_<name>/` folder.
+//!
+//! Uninstall: one journal transaction per mod. Its merged packs are rebuilt
+//! from the other cars' stored files (or removed when empty), its separate
+//! folders are removed, and `lml/mods.xml` loses the stale entries.
+//!
+//! The unpacked mod stays in the mod store (`AppPaths::mod_store`) while it
+//! is installed, because pack rebuilds need it.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use rusqlite::params;
+
+use crate::conflicts::{self, ConflictKind, Resolution};
+use crate::db::{Db, DbError, now_unix};
+use crate::engine::{Analysis, CONFIDENT, PartDetail};
+use crate::handlers::vehicle::{VehicleDetail, VehicleSource};
+use crate::journal::{Journal, JournalError, Op, Plan};
+use crate::modtree::ModTree;
+use crate::rpf::Archive;
+use crate::vehicle_pack::{self, CarFiles, PackError};
+use crate::vehicle_rename;
+
+pub const PACK_PREFIX: &str = "gfveh";
+pub const FOLDER_PREFIX: &str = "gtaforge_";
+pub const DEFAULT_CARS_PER_PACK: usize = 10;
+
+#[derive(Debug, thiserror::Error)]
+pub enum InstallError {
+    #[error(transparent)]
+    Pack(#[from] PackError),
+    #[error(transparent)]
+    Db(#[from] DbError),
+    #[error("database: {0}")]
+    Sql(#[from] rusqlite::Error),
+    #[error(transparent)]
+    Journal(#[from] JournalError),
+    #[error("I/O: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("RPF: {0}")]
+    Rpf(#[from] crate::rpf::Error),
+    #[error("rename failed: {0}")]
+    Rename(String),
+    #[error("{0} is already installed")]
+    AlreadyInstalled(String),
+    #[error("{0} is not installed")]
+    NotInstalled(String),
+    #[error("nothing to install")]
+    Nothing,
+    #[error("stored data is damaged: {0}")]
+    Corrupt(String),
+}
+
+impl InstallError {
+    pub fn code(&self) -> &str {
+        match self {
+            InstallError::Journal(e) => e.code(),
+            InstallError::AlreadyInstalled(_) => "E_MOD_ALREADY_INSTALLED",
+            InstallError::NotInstalled(_) => "E_MOD_NOT_INSTALLED",
+            InstallError::Nothing => "E_NOTHING_TO_INSTALL",
+            _ => "E_INSTALL",
+        }
+    }
+}
+
+/// One analysed mod of a batch.
+#[derive(Debug, Clone)]
+pub struct BatchMod {
+    pub tree: ModTree,
+    pub analysis: Analysis,
+}
+
+/// A rename applied to a part, stored so rebuilds repeat it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct AppliedChange {
+    pub kind: String,
+    pub from: String,
+    pub to: String,
+}
+
+/// Key of a part in conflicts and resolutions: `<mod id>#<claim index>`.
+pub fn part_key(mod_id: &str, index: usize) -> String {
+    format!("{mod_id}#{index}")
+}
+
+#[derive(Debug, Clone)]
+struct PartRow {
+    index: usize,
+    title: String,
+    detail: VehicleDetail,
+    changes: Vec<AppliedChange>,
+    car_key: Option<String>,
+    pack: Option<String>,
+    folder: Option<String>,
+    files: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+struct ModRow {
+    id: String,
+    name: String,
+    store_dir: PathBuf,
+    parts: Vec<PartRow>,
+}
+
+/// A batch ready to be written. Nothing has touched the game yet.
+#[derive(Debug)]
+pub struct PreparedInstall {
+    pub plan: Plan,
+    /// Parts left out (blocked, unanswered question, skipped by the user).
+    pub skipped: Vec<String>,
+    /// Merged packs this batch creates.
+    pub packs: Vec<String>,
+    mods: Vec<ModRow>,
+    work: PathBuf,
+}
+
+/// Loads one vehicle part as `CarFiles`, with `changes` applied.
+fn load_car(
+    tree: &ModTree,
+    detail: &VehicleDetail,
+    changes: &[AppliedChange],
+) -> Result<CarFiles, InstallError> {
+    let mut files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    let is_pack = match &detail.source {
+        VehicleSource::Pack { rel } => {
+            let mut a = Archive::open(fs::File::open(tree.path(rel))?)?;
+            vehicle_pack::read_tree(&mut a, "", &mut files)?;
+            true
+        }
+        VehicleSource::Loose { dir } => {
+            for f in &tree.files {
+                let inner = if dir.is_empty() {
+                    Some(f.rel.as_str())
+                } else {
+                    f.rel.strip_prefix(&format!("{dir}/"))
+                };
+                if let Some(inner) = inner {
+                    files.insert(inner.to_string(), fs::read(tree.path(&f.rel))?);
+                }
+            }
+            false
+        }
+    };
+    let mut key = detail
+        .models
+        .first()
+        .map(|m| m.model_name.to_ascii_lowercase())
+        .unwrap_or_else(|| "car".into());
+    for c in changes {
+        match c.kind.as_str() {
+            "rename" => {
+                let is_model = detail
+                    .models
+                    .iter()
+                    .any(|m| m.model_name.eq_ignore_ascii_case(&c.from));
+                files = if is_model && vehicle_rename::validate_model_name(&c.from).is_ok() {
+                    vehicle_rename::rename_pack(&files, &c.from, &c.to)
+                        .map_err(|e| InstallError::Rename(e.to_string()))?
+                        .0
+                } else {
+                    conflicts::rename_token(&files, &c.from, &c.to)
+                };
+                if key.eq_ignore_ascii_case(&c.from) {
+                    key = c.to.to_ascii_lowercase();
+                }
+            }
+            kind => {
+                let k = match kind {
+                    "modkitId" => ConflictKind::ModkitId,
+                    "sirenId" => ConflictKind::SirenId,
+                    "lightId" => ConflictKind::LightId,
+                    _ => return Err(InstallError::Corrupt(format!("unknown change {kind}"))),
+                };
+                let (from, to) = (c.from.parse().unwrap_or(0), c.to.parse().unwrap_or(0));
+                conflicts::reassign_carcols_id(&mut files, k, from, to);
+            }
+        }
+    }
+    Ok(if is_pack {
+        vehicle_pack::car_from_pack(&key, &files)
+    } else {
+        vehicle_pack::car_from_loose_map(&key, &files).0
+    })
+}
+
+fn changes_for(key: &str, resolutions: &[Resolution]) -> (bool, Vec<AppliedChange>) {
+    let mut skip = false;
+    let mut out = Vec::new();
+    for r in resolutions {
+        match r {
+            Resolution::Skip { part } if part == key => skip = true,
+            Resolution::Rename { part, from, to } if part == key => {
+                out.push(AppliedChange {
+                    kind: "rename".into(),
+                    from: from.clone(),
+                    to: to.clone(),
+                });
+            }
+            Resolution::ReassignId {
+                part,
+                kind,
+                from,
+                to,
+            } if part == key => {
+                let k = match kind {
+                    ConflictKind::ModkitId => "modkitId",
+                    ConflictKind::SirenId => "sirenId",
+                    _ => "lightId",
+                };
+                out.push(AppliedChange {
+                    kind: k.into(),
+                    from: from.to_string(),
+                    to: to.to_string(),
+                });
+            }
+            _ => {}
+        }
+    }
+    (skip, out)
+}
+
+fn used_names(db: &Db) -> Result<(BTreeSet<String>, BTreeSet<String>), InstallError> {
+    let mut packs = BTreeSet::new();
+    let mut stmt = db.conn.prepare("SELECT name FROM gf_pack")?;
+    for n in stmt.query_map([], |r| r.get::<_, String>(0))? {
+        packs.insert(n?);
+    }
+    let mut folders = BTreeSet::new();
+    let mut stmt = db.conn.prepare("SELECT folder FROM gf_pack UNION SELECT folder FROM installed_part WHERE folder IS NOT NULL")?;
+    for n in stmt.query_map([], |r| r.get::<_, String>(0))? {
+        folders.insert(n?.to_ascii_lowercase());
+    }
+    Ok((packs, folders))
+}
+
+fn next_pack(used: &mut BTreeSet<String>) -> String {
+    let mut n = 1;
+    loop {
+        let name = format!("{PACK_PREFIX}{n:03}");
+        if used.insert(name.clone()) {
+            return name;
+        }
+        n += 1;
+    }
+}
+
+fn pack_folder(pack: &str) -> String {
+    format!("lml/{FOLDER_PREFIX}{pack}")
+}
+
+fn safe_folder_name(s: &str) -> String {
+    let cleaned: String = s
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if cleaned.is_empty() {
+        "mod".into()
+    } else {
+        cleaned.to_ascii_lowercase()
+    }
+}
+
+/// Builds everything for a batch in `work_root` and returns the journal plan.
+pub fn prepare_install(
+    db: &Db,
+    game_root: &Path,
+    work_root: &Path,
+    batch: &[BatchMod],
+    resolutions: &[Resolution],
+    cars_per_pack: usize,
+) -> Result<PreparedInstall, InstallError> {
+    let mut ids = BTreeSet::new();
+    for m in batch {
+        if !ids.insert(m.analysis.mod_id.clone()) {
+            return Err(InstallError::AlreadyInstalled(format!(
+                "{} (twice in this batch)",
+                m.analysis.mod_name
+            )));
+        }
+        let n: i64 = db.conn.query_row(
+            "SELECT COUNT(*) FROM installed_mod WHERE id = ?1",
+            params![m.analysis.mod_id],
+            |r| r.get(0),
+        )?;
+        if n > 0 {
+            return Err(InstallError::AlreadyInstalled(m.analysis.mod_name.clone()));
+        }
+    }
+    let work = work_root.join(uuid::Uuid::new_v4().to_string());
+    fs::create_dir_all(&work)?;
+    let (mut packs_used, mut folders_used) = used_names(db)?;
+
+    let mut ops: Vec<Op> = Vec::new();
+    let mut skipped = Vec::new();
+    let mut mods: Vec<ModRow> = Vec::new();
+    // (mod index, part row index, car)
+    let mut merged: Vec<(usize, usize, CarFiles)> = Vec::new();
+
+    for m in batch {
+        let mut row = ModRow {
+            id: m.analysis.mod_id.clone(),
+            name: m.analysis.mod_name.clone(),
+            store_dir: m.tree.root.clone(),
+            parts: Vec::new(),
+        };
+        for (i, claim) in m.analysis.claims.iter().enumerate() {
+            let key = part_key(&m.analysis.mod_id, i);
+            let PartDetail::Vehicle(detail) = &claim.detail else {
+                continue;
+            };
+            let (skip, changes) = changes_for(&key, resolutions);
+            if skip
+                || claim.blocker.is_some()
+                || claim.question.is_some()
+                || claim.score < CONFIDENT
+            {
+                skipped.push(format!("{}: {}", m.analysis.mod_name, claim.title));
+                continue;
+            }
+            let mut part = PartRow {
+                index: i,
+                title: claim.title.clone(),
+                detail: (**detail).clone(),
+                changes: changes.clone(),
+                car_key: None,
+                pack: None,
+                folder: None,
+                files: Vec::new(),
+            };
+            if detail.large_resources.is_empty() {
+                let car = load_car(&m.tree, detail, &changes)?;
+                part.car_key = Some(car.key.clone());
+                row.parts.push(part);
+                merged.push((mods.len(), row.parts.len() - 1, car));
+            } else {
+                // A19 rule: install as shipped, in a folder of its own.
+                let base = detail
+                    .dlc_name
+                    .clone()
+                    .unwrap_or_else(|| claim.title.clone());
+                let mut folder_name = format!("{FOLDER_PREFIX}{}", safe_folder_name(&base));
+                while folders_used.contains(&format!("lml/{folder_name}").to_ascii_lowercase())
+                    || game_root.join("lml").join(&folder_name).exists()
+                {
+                    folder_name.push('_');
+                }
+                let folder = format!("lml/{folder_name}");
+                folders_used.insert(folder.to_ascii_lowercase());
+                let install = work.join(&folder_name).join("install.xml");
+                fs::create_dir_all(install.parent().unwrap_or(&work))?;
+                match &detail.source {
+                    VehicleSource::Pack { rel } => {
+                        ops.push(Op::Put {
+                            rel: format!("{folder}/dlc.rpf"),
+                            source: m.tree.path(rel),
+                            expected_replace: false,
+                        });
+                        part.files.push(format!("{folder}/dlc.rpf"));
+                        fs::write(&install, vehicle_pack::lml_install_xml(&folder_name))?;
+                    }
+                    VehicleSource::Loose { dir } => {
+                        let car = load_car(&m.tree, detail, &changes)?;
+                        for (name, data) in &car.resources {
+                            let p = work.join(&folder_name).join("stream").join(name);
+                            fs::create_dir_all(p.parent().unwrap_or(&work))?;
+                            fs::write(&p, data)?;
+                            ops.push(Op::Put {
+                                rel: format!("{folder}/stream/{name}"),
+                                source: p,
+                                expected_replace: false,
+                            });
+                            part.files.push(format!("{folder}/stream/{name}"));
+                        }
+                        for meta in &car.metas {
+                            let base = meta.path.rsplit('/').next().unwrap_or(&meta.path);
+                            let p = work.join(&folder_name).join("data").join(base);
+                            fs::create_dir_all(p.parent().unwrap_or(&work))?;
+                            fs::write(&p, &meta.data)?;
+                            ops.push(Op::Put {
+                                rel: format!("{folder}/data/{base}"),
+                                source: p,
+                                expected_replace: false,
+                            });
+                            part.files.push(format!("{folder}/data/{base}"));
+                        }
+                        let _ = dir;
+                        fs::write(&install, loose_install_xml(&folder_name))?;
+                    }
+                }
+                ops.push(Op::Put {
+                    rel: format!("{folder}/install.xml"),
+                    source: install,
+                    expected_replace: false,
+                });
+                part.files.push(format!("{folder}/install.xml"));
+                part.folder = Some(folder);
+                row.parts.push(part);
+            }
+        }
+        mods.push(row);
+    }
+
+    // Merged packs.
+    let cars: Vec<CarFiles> = merged.iter().map(|(_, _, c)| c.clone()).collect();
+    let mut keys = BTreeSet::new();
+    for c in &cars {
+        if !keys.insert(c.key.clone()) {
+            return Err(InstallError::Pack(PackError::Clash(format!(
+                "two cars named {}",
+                c.key
+            ))));
+        }
+    }
+    let mut new_packs = Vec::new();
+    for group in vehicle_pack::assign(&cars, cars_per_pack) {
+        let pack = next_pack(&mut packs_used);
+        let members: Vec<&CarFiles> = group.iter().map(|&i| &cars[i]).collect();
+        let dir = work.join(format!("{FOLDER_PREFIX}{pack}"));
+        fs::create_dir_all(&dir)?;
+        let mut f = fs::File::create(dir.join("dlc.rpf"))?;
+        vehicle_pack::build_pack(&pack, &members)?.write(&mut f)?;
+        drop(f);
+        fs::write(
+            dir.join("install.xml"),
+            vehicle_pack::lml_install_xml(&pack),
+        )?;
+        let folder = pack_folder(&pack);
+        for name in ["dlc.rpf", "install.xml"] {
+            ops.push(Op::Put {
+                rel: format!("{folder}/{name}"),
+                source: dir.join(name),
+                expected_replace: false,
+            });
+        }
+        for &i in &group {
+            let (mi, pi, _) = &merged[i];
+            mods[*mi].parts[*pi].pack = Some(pack.clone());
+        }
+        new_packs.push(pack);
+    }
+    mods.retain(|m| !m.parts.is_empty());
+    if ops.is_empty() {
+        let _ = fs::remove_dir_all(&work);
+        return Err(InstallError::Nothing);
+    }
+    let names: Vec<&str> = mods.iter().map(|m| m.name.as_str()).collect();
+    Ok(PreparedInstall {
+        plan: Plan {
+            kind: "install-mods".into(),
+            label: names.join(", "),
+            ops,
+        },
+        skipped,
+        packs: new_packs,
+        mods,
+        work,
+    })
+}
+
+fn loose_install_xml(name: &str) -> String {
+    format!(
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<EasyInstall>\n  <Name>{name} (GTAForge)</Name>\n  <Author>GTAForge</Author>\n  <Version>1</Version>\n  <Addons>\n    <Addon name=\"{name}\">\n      <StreamingFiles>stream</StreamingFiles>\n      <DataFiles>data</DataFiles>\n    </Addon>\n  </Addons>\n</EasyInstall>\n"
+    )
+}
+
+/// Applies a prepared batch through the journal and records it.
+pub fn commit_install(
+    db: &Db,
+    journal: &Journal<'_>,
+    game_root: &Path,
+    p: PreparedInstall,
+) -> Result<String, InstallError> {
+    commit_install_with(db, |plan| journal.apply(game_root, plan), p)
+}
+
+/// [`commit_install`] with the journal call supplied (fault-injection
+/// tests). Nothing is recorded when the journal fails; it has rolled back.
+pub fn commit_install_with(
+    db: &Db,
+    apply: impl FnOnce(&Plan) -> Result<String, JournalError>,
+    p: PreparedInstall,
+) -> Result<String, InstallError> {
+    let tx = apply(&p.plan)?;
+    let now = now_unix();
+    let t = db.conn.unchecked_transaction()?;
+    for pack in &p.packs {
+        t.execute(
+            "INSERT INTO gf_pack (name, folder) VALUES (?1, ?2)",
+            params![pack, pack_folder(pack)],
+        )?;
+    }
+    for m in &p.mods {
+        t.execute(
+            "INSERT INTO installed_mod (id, name, store_dir, tx_id, installed_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![m.id, m.name, m.store_dir.to_string_lossy(), tx, now],
+        )?;
+        for part in &m.parts {
+            t.execute(
+                "INSERT INTO installed_part (mod_id, part_index, title, detail_json, renames_json, car_key, pack, folder, files_json)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                params![
+                    m.id,
+                    part.index as i64,
+                    part.title,
+                    serde_json::to_string(&part.detail).map_err(|e| InstallError::Corrupt(e.to_string()))?,
+                    serde_json::to_string(&part.changes).map_err(|e| InstallError::Corrupt(e.to_string()))?,
+                    part.car_key,
+                    part.pack,
+                    part.folder,
+                    serde_json::to_string(&part.files).map_err(|e| InstallError::Corrupt(e.to_string()))?,
+                ],
+            )?;
+        }
+    }
+    t.commit()?;
+    let _ = fs::remove_dir_all(&p.work);
+    Ok(tx)
+}
+
+/// An installed mod, for the Installed screen.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledMod {
+    pub id: String,
+    pub name: String,
+    pub installed_at: i64,
+    pub parts: Vec<InstalledPart>,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledPart {
+    pub title: String,
+    pub models: Vec<String>,
+    /// Merged pack name, or `None` for a separate folder (A19).
+    pub pack: Option<String>,
+    /// Game-relative folder the part lives in.
+    pub folder: String,
+}
+
+fn load_parts(db: &Db, mod_id: &str) -> Result<Vec<PartRow>, InstallError> {
+    let mut stmt = db.conn.prepare(
+        "SELECT part_index, title, detail_json, renames_json, car_key, pack, folder, files_json
+         FROM installed_part WHERE mod_id = ?1 ORDER BY part_index",
+    )?;
+    let rows = stmt.query_map(params![mod_id], |r| {
+        Ok((
+            r.get::<_, i64>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?,
+            r.get::<_, String>(3)?,
+            r.get::<_, Option<String>>(4)?,
+            r.get::<_, Option<String>>(5)?,
+            r.get::<_, Option<String>>(6)?,
+            r.get::<_, String>(7)?,
+        ))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        let (index, title, detail, changes, car_key, pack, folder, files) = row?;
+        let bad = |e: serde_json::Error| InstallError::Corrupt(e.to_string());
+        out.push(PartRow {
+            index: index as usize,
+            title,
+            detail: serde_json::from_str(&detail).map_err(bad)?,
+            changes: serde_json::from_str(&changes).map_err(bad)?,
+            car_key,
+            pack,
+            folder,
+            files: serde_json::from_str(&files).map_err(bad)?,
+        });
+    }
+    Ok(out)
+}
+
+/// All installed mods, newest first.
+pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
+    let mut stmt = db.conn.prepare(
+        "SELECT id, name, installed_at FROM installed_mod ORDER BY installed_at DESC, name",
+    )?;
+    let mods: Vec<(String, String, i64)> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    let mut out = Vec::new();
+    for (id, name, installed_at) in mods {
+        let parts = load_parts(db, &id)?
+            .into_iter()
+            .map(|p| InstalledPart {
+                title: p.title,
+                models: p
+                    .detail
+                    .models
+                    .iter()
+                    .map(|m| m.model_name.clone())
+                    .collect(),
+                folder: p
+                    .folder
+                    .clone()
+                    .or_else(|| p.pack.as_deref().map(pack_folder))
+                    .unwrap_or_default(),
+                pack: p.pack,
+            })
+            .collect();
+        out.push(InstalledMod {
+            id,
+            name,
+            installed_at,
+            parts,
+        });
+    }
+    Ok(out)
+}
+
+/// Everything needed to remove one mod.
+#[derive(Debug)]
+pub struct PreparedUninstall {
+    pub plan: Plan,
+    pub mod_id: String,
+    removed_packs: Vec<String>,
+    store_dir: PathBuf,
+    work: PathBuf,
+}
+
+/// Plans the removal of one mod: rebuild or remove its packs, remove its
+/// separate folders, prune `lml/mods.xml`.
+pub fn prepare_uninstall(
+    db: &Db,
+    game_root: &Path,
+    work_root: &Path,
+    mod_id: &str,
+) -> Result<PreparedUninstall, InstallError> {
+    let store: Option<(String, String)> = db
+        .conn
+        .query_row(
+            "SELECT name, store_dir FROM installed_mod WHERE id = ?1",
+            params![mod_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .ok();
+    let Some((name, store_dir)) = store else {
+        return Err(InstallError::NotInstalled(mod_id.into()));
+    };
+    let parts = load_parts(db, mod_id)?;
+    let work = work_root.join(uuid::Uuid::new_v4().to_string());
+    fs::create_dir_all(&work)?;
+    let mut ops = Vec::new();
+    let mut removed_folders: Vec<String> = Vec::new();
+    let mut removed_packs = Vec::new();
+
+    let packs: BTreeSet<String> = parts.iter().filter_map(|p| p.pack.clone()).collect();
+    for pack in packs {
+        let folder = pack_folder(&pack);
+        // The other cars that stay in this pack.
+        let mut stmt = db.conn.prepare(
+            "SELECT p.mod_id, p.part_index, m.name, m.store_dir FROM installed_part p JOIN installed_mod m ON m.id = p.mod_id
+             WHERE p.pack = ?1 AND p.mod_id <> ?2",
+        )?;
+        let others: Vec<(String, i64, String, String)> = stmt
+            .query_map(params![pack, mod_id], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+            })?
+            .collect::<Result<_, _>>()?;
+        if others.is_empty() {
+            for f in ["dlc.rpf", "install.xml"] {
+                ops.push(Op::Remove {
+                    rel: format!("{folder}/{f}"),
+                });
+            }
+            removed_folders.push(folder);
+            removed_packs.push(pack);
+            continue;
+        }
+        let mut cars = Vec::new();
+        for (other_id, idx, other_name, other_store) in others {
+            let tree = ModTree::from_dir(&other_id, &other_name, Path::new(&other_store))?;
+            let part = load_parts(db, &other_id)?
+                .into_iter()
+                .find(|p| p.index as i64 == idx)
+                .ok_or_else(|| InstallError::Corrupt(format!("{other_id}#{idx}")))?;
+            cars.push(load_car(&tree, &part.detail, &part.changes)?);
+        }
+        let dir = work.join(format!("{FOLDER_PREFIX}{pack}"));
+        fs::create_dir_all(&dir)?;
+        let mut f = fs::File::create(dir.join("dlc.rpf"))?;
+        vehicle_pack::build_pack(&pack, &cars.iter().collect::<Vec<_>>())?.write(&mut f)?;
+        drop(f);
+        ops.push(Op::Put {
+            rel: format!("{folder}/dlc.rpf"),
+            source: dir.join("dlc.rpf"),
+            expected_replace: true,
+        });
+    }
+    for p in &parts {
+        if let Some(folder) = &p.folder {
+            for f in &p.files {
+                ops.push(Op::Remove { rel: f.clone() });
+            }
+            removed_folders.push(folder.clone());
+        }
+    }
+    // LML keeps entries of deleted folders (T3); remove them too.
+    let mods_xml = game_root.join("lml").join("mods.xml");
+    if mods_xml.is_file() && !removed_folders.is_empty() {
+        let xml = fs::read_to_string(&mods_xml)?;
+        let gone: BTreeSet<String> = removed_folders
+            .iter()
+            .map(|f| f.trim_start_matches("lml/").to_ascii_lowercase())
+            .collect();
+        let pruned =
+            crate::lml::prune_mods_xml(&xml, |folder| !gone.contains(&folder.to_ascii_lowercase()));
+        if !pruned.removed.is_empty() {
+            let p = work.join("mods.xml");
+            fs::write(&p, pruned.xml)?;
+            ops.push(Op::Put {
+                rel: "lml/mods.xml".into(),
+                source: p,
+                expected_replace: true,
+            });
+        }
+    }
+    Ok(PreparedUninstall {
+        plan: Plan {
+            kind: "uninstall-mod".into(),
+            label: name,
+            ops,
+        },
+        mod_id: mod_id.into(),
+        removed_packs,
+        store_dir: PathBuf::from(store_dir),
+        work,
+    })
+}
+
+/// Applies a prepared removal and forgets the mod.
+pub fn commit_uninstall(
+    db: &Db,
+    journal: &Journal<'_>,
+    game_root: &Path,
+    p: PreparedUninstall,
+) -> Result<String, InstallError> {
+    commit_uninstall_with(db, |plan| journal.apply(game_root, plan), p)
+}
+
+/// [`commit_uninstall`] with the journal call supplied (fault-injection tests).
+pub fn commit_uninstall_with(
+    db: &Db,
+    apply: impl FnOnce(&Plan) -> Result<String, JournalError>,
+    p: PreparedUninstall,
+) -> Result<String, InstallError> {
+    let tx = apply(&p.plan)?;
+    let t = db.conn.unchecked_transaction()?;
+    t.execute(
+        "DELETE FROM installed_part WHERE mod_id = ?1",
+        params![p.mod_id],
+    )?;
+    t.execute("DELETE FROM installed_mod WHERE id = ?1", params![p.mod_id])?;
+    for pack in &p.removed_packs {
+        t.execute("DELETE FROM gf_pack WHERE name = ?1", params![pack])?;
+    }
+    t.commit()?;
+    let _ = fs::remove_dir_all(&p.work);
+    // The stored copy is `<store>/<id>/files`; remove the whole `<id>` folder.
+    if let Some(parent) = p.store_dir.parent() {
+        let _ = fs::remove_dir_all(parent);
+    }
+    Ok(tx)
+}

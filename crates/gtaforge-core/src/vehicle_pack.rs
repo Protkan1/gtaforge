@@ -303,6 +303,47 @@ pub fn car_from_loose(
     Ok((car, skipped))
 }
 
+/// Loads a loose car from `rel -> bytes` (paths relative to the car's
+/// folder): RSC7 resources go into the shared `vehicles.rpf`, known metas
+/// become data files (A26). Returns the files that were left out.
+pub fn car_from_loose_map(key: &str, files: &BTreeMap<String, Vec<u8>>) -> (CarFiles, Vec<String>) {
+    let mut car = CarFiles {
+        key: key.into(),
+        metas: Vec::new(),
+        resources: Vec::new(),
+        extras: Vec::new(),
+    };
+    let mut skipped = Vec::new();
+    for (rel, data) in files {
+        let name = rel.rsplit('/').next().unwrap_or(rel);
+        if data.starts_with(b"RSC7") {
+            car.resources.push((name.to_string(), data.clone()));
+            continue;
+        }
+        let head = &data[..data.len().min(4096)];
+        if let Some(t) = crate::modtree::xml_root(head)
+            .as_deref()
+            .and_then(type_for_root)
+        {
+            car.metas.push(CarFile {
+                path: rel.clone(),
+                file_type: Some(t.to_string()),
+                data: data.clone(),
+            });
+            continue;
+        }
+        let lower = name.to_ascii_lowercase();
+        if !(lower.ends_with(".txt")
+            || lower.ends_with(".md")
+            || lower.ends_with(".png")
+            || lower.ends_with(".jpg"))
+        {
+            skipped.push(rel.clone());
+        }
+    }
+    (car, skipped)
+}
+
 // ------------------------------------------------------------------ packing
 
 /// Splits cars into packs of at most `per_pack`, keeping cars whose

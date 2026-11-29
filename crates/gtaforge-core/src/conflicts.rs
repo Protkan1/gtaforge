@@ -118,7 +118,11 @@ fn values(d: &VehicleDetail) -> BTreeSet<(ConflictKind, String)> {
             }
         }
     }
-    if let Some(n) = &d.dlc_name {
+    // Pack names matter only for packs installed as shipped (A19 rule);
+    // merged packs get names of their own.
+    if let Some(n) = &d.dlc_name
+        && !d.large_resources.is_empty()
+    {
         out.insert((ConflictKind::PackName, n.to_ascii_lowercase()));
     }
     for (kind, ids) in [
@@ -442,9 +446,12 @@ mod tests {
 
     #[test]
     fn vanilla_and_installed_clashes_affect_every_batch_part() {
-        let a = detail("sentinel", None, "mypack");
+        let mut a = detail("sentinel", None, "mypack");
+        a.large_resources.push("x.ytd".into());
+        let mut old = detail("mypack_car", None, "mypack");
+        old.large_resources.push("y.ytd".into());
         let mut inst = InstalledIndex::default();
-        inst.add("Old car mod", &detail("mypack_car", None, "mypack"));
+        inst.add("Old car mod", &old);
         let c = find(
             &[PartRef {
                 key: "a#0",

@@ -1,0 +1,305 @@
+//! End-to-end install / uninstall of vehicle mods into a fake game folder.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use gtaforge_core::db::Db;
+use gtaforge_core::engine::{self, Handler};
+use gtaforge_core::handlers::vehicle::VehicleHandler;
+use gtaforge_core::intake::{IntakeLimits, import};
+use gtaforge_core::journal::{Journal, JournalError, Stage};
+use gtaforge_core::mod_install::{self, BatchMod};
+use gtaforge_core::modtree::ModTree;
+use gtaforge_core::rpf::{Archive, Builder};
+use gtaforge_core::vehicle_pack::read_tree;
+
+fn rsc(version: u32, payload: &[u8]) -> Vec<u8> {
+    let mut v = b"RSC7".to_vec();
+    v.extend_from_slice(&version.to_le_bytes());
+    v.extend_from_slice(&[0; 8]);
+    v.extend_from_slice(payload);
+    v
+}
+
+fn vehicles_meta(model: &str) -> String {
+    format!(
+        "<CVehicleModelInfo__InitDataList><InitDatas><Item><modelName>{model}</modelName><txdName>{model}</txdName><handlingId>{model}</handlingId><gameName>{model}</gameName><audioNameHash>{model}</audioNameHash></Item></InitDatas></CVehicleModelInfo__InitDataList>"
+    )
+}
+
+fn dlc_rpf(model: &str) -> Vec<u8> {
+    let content = format!(
+        "<CDataFileMgr__ContentsOfDataFileXml><dataFiles>\
+         <Item><filename>dlc_{model}:/common/data/vehicles.meta</filename><fileType>VEHICLE_METADATA_FILE</fileType></Item>\
+         <Item><filename>dlc_{model}:/%PLATFORM%/levels/gta5/vehicles/vehicles.rpf</filename><fileType>RPF_FILE</fileType></Item>\
+         </dataFiles></CDataFileMgr__ContentsOfDataFileXml>"
+    );
+    let mut veh = Builder::new();
+    veh.add_file(&format!("{model}.yft"), rsc(162, model.as_bytes()))
+        .expect("add");
+    veh.add_file(&format!("{model}_hi.yft"), rsc(162, b"hi"))
+        .expect("add");
+    veh.add_file(&format!("{model}.ytd"), rsc(13, b"tex"))
+        .expect("add");
+    let mut b = Builder::new();
+    b.add_file("setup2.xml", format!("<SSetupData><deviceName>dlc_{model}</deviceName><nameHash>{model}</nameHash></SSetupData>").into_bytes()).expect("add");
+    b.add_file("content.xml", content.into_bytes())
+        .expect("add");
+    b.add_file(
+        "common/data/vehicles.meta",
+        vehicles_meta(model).into_bytes(),
+    )
+    .expect("add");
+    b.add_nested("x64/levels/gta5/vehicles/vehicles.rpf", veh)
+        .expect("nest");
+    b.to_bytes().expect("build")
+}
+
+fn put(root: &Path, rel: &str, data: &[u8]) {
+    let p = root.join(rel);
+    std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+    std::fs::write(p, data).expect("write");
+}
+
+struct Env {
+    _t: tempfile::TempDir,
+    game: PathBuf,
+    store: PathBuf,
+    work: PathBuf,
+    backups: PathBuf,
+    downloads: PathBuf,
+    db: Db,
+}
+
+fn env() -> Env {
+    let t = tempfile::tempdir().expect("tmp");
+    let root = t.path().to_path_buf();
+    let game = root.join("game");
+    put(&game, "GTA5.exe", b"MZ");
+    put(&game, "lml/mods.xml", b"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<ModsManager>\n  <Mods>\n  </Mods>\n  <LoadOrder>\n  </LoadOrder>\n</ModsManager>");
+    Env {
+        game,
+        store: root.join("store"),
+        work: root.join("work"),
+        backups: root.join("backups"),
+        downloads: root.join("downloads"),
+        db: Db::open_in_memory().expect("db"),
+        _t: t,
+    }
+}
+
+fn analyse(e: &Env, folder: &str) -> BatchMod {
+    let imp = import(&e.downloads.join(folder), &e.store, IntakeLimits::default()).expect("import");
+    let tree = ModTree::from_import(&imp).expect("tree");
+    let h = VehicleHandler::default();
+    let analysis = engine::analyze(&[&h as &dyn Handler], &tree);
+    BatchMod { tree, analysis }
+}
+
+fn pack_models(game: &Path, folder: &str) -> Vec<String> {
+    let mut a =
+        Archive::open(std::fs::File::open(game.join(folder).join("dlc.rpf")).expect("open"))
+            .expect("rpf");
+    let mut files = BTreeMap::new();
+    read_tree(&mut a, "", &mut files).expect("tree");
+    files
+        .keys()
+        .filter_map(|k| {
+            k.strip_prefix("x64/levels/gta5/vehicles/vehicles.rpf/")?
+                .strip_suffix(".yft")
+                .map(str::to_string)
+        })
+        .filter(|n| !n.ends_with("_hi"))
+        .collect()
+}
+
+#[test]
+fn install_merges_cars_and_uninstall_rebuilds_the_pack() {
+    let e = env();
+    put(&e.downloads, "Car A/cara/dlc.rpf", &dlc_rpf("cara"));
+    put(&e.downloads, "Car B/carb/dlc.rpf", &dlc_rpf("carb"));
+    // A loose car with a 16 MiB texture dictionary (A19 rule).
+    let mut big = rsc(13, b"");
+    big.resize(16 << 20, 0);
+    put(&e.downloads, "HD Car/hdcar/stream/hdcar.ytd", &big);
+    put(
+        &e.downloads,
+        "HD Car/hdcar/stream/hdcar.yft",
+        &rsc(162, b"m"),
+    );
+    put(
+        &e.downloads,
+        "HD Car/hdcar/stream/hdcar_hi.yft",
+        &rsc(162, b"m"),
+    );
+    put(
+        &e.downloads,
+        "HD Car/hdcar/data/vehicles.meta",
+        vehicles_meta("hdcar").as_bytes(),
+    );
+
+    let batch = vec![
+        analyse(&e, "Car A"),
+        analyse(&e, "Car B"),
+        analyse(&e, "HD Car"),
+    ];
+    let journal = Journal::new(&e.db, &e.backups);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).expect("prepare");
+    assert_eq!(p.packs, ["gfveh001"]);
+    assert!(p.skipped.is_empty(), "{:?}", p.skipped);
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+
+    assert_eq!(
+        pack_models(&e.game, "lml/gtaforge_gfveh001"),
+        ["cara", "carb"]
+    );
+    assert!(e.game.join("lml/gtaforge_gfveh001/install.xml").is_file());
+    assert!(
+        e.game.join("lml/gtaforge_hdcar/stream/hdcar.ytd").is_file(),
+        "large car installed loose"
+    );
+    let ix = std::fs::read_to_string(e.game.join("lml/gtaforge_hdcar/install.xml")).expect("xml");
+    assert!(ix.contains("<StreamingFiles>stream</StreamingFiles>"));
+
+    let list = mod_install::installed(&e.db).expect("installed");
+    assert_eq!(list.len(), 3);
+    let car_a = list.iter().find(|m| m.name == "Car A").expect("a");
+    assert_eq!(car_a.parts[0].pack.as_deref(), Some("gfveh001"));
+    assert_eq!(car_a.parts[0].models, ["cara"]);
+
+    // Simulate LML having registered the folders.
+    put(&e.game, "lml/mods.xml", b"<ModsManager>\n  <Mods>\n    <Mod folder=\"gtaforge_gfveh001\">\n      <Name>x</Name>\n    </Mod>\n    <Mod folder=\"gtaforge_hdcar\">\n      <Name>y</Name>\n    </Mod>\n  </Mods>\n  <LoadOrder>\n    <Mod>gtaforge_gfveh001</Mod>\n    <Mod>gtaforge_hdcar</Mod>\n  </LoadOrder>\n</ModsManager>");
+
+    // Removing Car A rebuilds the pack with Car B only.
+    let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &car_a.id).expect("plan");
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove a");
+    assert_eq!(pack_models(&e.game, "lml/gtaforge_gfveh001"), ["carb"]);
+    assert_eq!(mod_install::installed(&e.db).expect("list").len(), 2);
+
+    // Removing the HD car removes its folder and its mods.xml entry.
+    let hd = mod_install::installed(&e.db)
+        .expect("list")
+        .into_iter()
+        .find(|m| m.name == "HD Car")
+        .expect("hd");
+    let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &hd.id).expect("plan");
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove hd");
+    assert!(!e.game.join("lml/gtaforge_hdcar/stream/hdcar.ytd").exists());
+    let xml = std::fs::read_to_string(e.game.join("lml/mods.xml")).expect("mods.xml");
+    assert!(
+        !xml.contains("gtaforge_hdcar") && xml.contains("gtaforge_gfveh001"),
+        "{xml}"
+    );
+
+    // Removing the last car removes the pack.
+    let b = mod_install::installed(&e.db).expect("list").remove(0);
+    let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &b.id).expect("plan");
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove b");
+    assert!(!e.game.join("lml/gtaforge_gfveh001/dlc.rpf").exists());
+    assert!(mod_install::installed(&e.db).expect("list").is_empty());
+    assert!(
+        !std::fs::read_to_string(e.game.join("lml/mods.xml"))
+            .expect("x")
+            .contains("gfveh001")
+    );
+}
+
+#[test]
+fn renames_are_applied_and_survive_a_rebuild() {
+    let e = env();
+    put(&e.downloads, "One/dup/dlc.rpf", &dlc_rpf("dupcar"));
+    put(&e.downloads, "Two/dup/dlc.rpf", &dlc_rpf("dupcar"));
+    put(
+        &e.downloads,
+        "Two/readme.txt",
+        b"another upload of the same car",
+    );
+    put(&e.downloads, "Three/x/dlc.rpf", &dlc_rpf("other"));
+    let batch = vec![analyse(&e, "One"), analyse(&e, "Two"), analyse(&e, "Three")];
+    // Same model twice: without a resolution the batch is refused.
+    assert!(mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).is_err());
+    let parts: Vec<_> = batch
+        .iter()
+        .map(|m| match &m.analysis.claims[0].detail {
+            engine::PartDetail::Vehicle(v) => {
+                (mod_install::part_key(&m.analysis.mod_id, 0), (**v).clone())
+            }
+            engine::PartDetail::None => panic!("detail"),
+        })
+        .collect();
+    let refs: Vec<_> = parts
+        .iter()
+        .map(|(k, d)| gtaforge_core::conflicts::PartRef { key: k, detail: d })
+        .collect();
+    let found = gtaforge_core::conflicts::find(&refs, &Default::default());
+    let resolutions: Vec<_> = found.iter().flat_map(|c| c.suggestions.clone()).collect();
+    assert!(!resolutions.is_empty());
+    let journal = Journal::new(&e.db, &e.backups);
+    let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &resolutions, 10)
+        .expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    assert_eq!(
+        pack_models(&e.game, "lml/gtaforge_gfveh001"),
+        ["dupcar", "dupcar2", "other"]
+    );
+
+    // Removing "Three" rebuilds the pack; the stored rename is applied again.
+    let three = mod_install::installed(&e.db)
+        .expect("l")
+        .into_iter()
+        .find(|m| m.name == "Three")
+        .expect("3");
+    let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &three.id).expect("plan");
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    assert_eq!(
+        pack_models(&e.game, "lml/gtaforge_gfveh001"),
+        ["dupcar", "dupcar2"]
+    );
+}
+
+#[test]
+fn a_failing_write_leaves_game_and_registry_unchanged() {
+    let e = env();
+    put(&e.downloads, "Car A/cara/dlc.rpf", &dlc_rpf("cara"));
+    let batch = vec![analyse(&e, "Car A")];
+    let journal = Journal::new(&e.db, &e.backups);
+    for (step, stage) in [(0usize, Stage::AfterWriteTmp), (1, Stage::AfterRename)] {
+        let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10)
+            .expect("prepare");
+        let fault = move |i: usize, s: Stage| {
+            if i == step && s == stage {
+                Err(std::io::Error::other("injected"))
+            } else {
+                Ok(())
+            }
+        };
+        let r = mod_install::commit_install_with(
+            &e.db,
+            |plan| journal.apply_with_faults(&e.game, plan, &fault),
+            p,
+        );
+        assert!(
+            matches!(
+                r,
+                Err(mod_install::InstallError::Journal(JournalError::Io { .. }))
+            ),
+            "{r:?}"
+        );
+        assert!(
+            !e.game
+                .join("lml/gtaforge_gfveh001")
+                .join("dlc.rpf")
+                .exists()
+        );
+        assert!(mod_install::installed(&e.db).expect("list").is_empty());
+    }
+    // A later attempt still works.
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    assert!(
+        mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).is_err(),
+        "already installed"
+    );
+}

@@ -35,7 +35,7 @@ const SCORE_LOOSE: u8 = 85;
 const SCORE_INCOMPLETE: u8 = 50;
 
 /// One vehicle model of a part.
-#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VehicleModel {
     pub model_name: String,
@@ -48,7 +48,7 @@ pub struct VehicleModel {
 }
 
 /// Where the part comes from.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase", tag = "type")]
 pub enum VehicleSource {
     /// A ready `dlc.rpf` (`rel` in the mod tree).
@@ -58,7 +58,7 @@ pub enum VehicleSource {
 }
 
 /// Facts about one vehicle part.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VehicleDetail {
     pub source: VehicleSource,

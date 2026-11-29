@@ -114,6 +114,35 @@ impl ModTree {
         })
     }
 
+    /// Re-reads a stored mod folder (e.g. an installed mod in the mod store).
+    pub fn from_dir(id: &str, name: &str, root: &Path) -> io::Result<Self> {
+        fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, u64)>) -> io::Result<()> {
+            for item in fs::read_dir(dir)? {
+                let item = item?;
+                let p = item.path();
+                if item.file_type()?.is_dir() {
+                    walk(root, &p, out)?;
+                } else {
+                    let rel = p
+                        .strip_prefix(root)
+                        .unwrap_or(&p)
+                        .to_string_lossy()
+                        .replace('\\', "/");
+                    out.push((rel, item.metadata()?.len()));
+                }
+            }
+            Ok(())
+        }
+        let mut list = Vec::new();
+        walk(root, root, &mut list)?;
+        let mut files = Vec::with_capacity(list.len());
+        for (rel, size) in list {
+            let kind = sniff(&root.join(&rel), &rel, size)?;
+            files.push(ModFile { rel, size, kind });
+        }
+        Ok(Self::from_files(id, name, root, files))
+    }
+
     /// Builds a tree from already known files (tests, handlers' sub-trees).
     pub fn from_files(id: &str, name: &str, root: &Path, files: Vec<ModFile>) -> Self {
         let mut files = files;
@@ -241,7 +270,7 @@ pub fn sniff(path: &Path, rel: &str, size: u64) -> io::Result<FileKind> {
 }
 
 /// First element name of an XML document (after BOM, `<?xml …?>`, comments).
-fn xml_root(head: &[u8]) -> Option<String> {
+pub(crate) fn xml_root(head: &[u8]) -> Option<String> {
     let s = std::str::from_utf8(head).ok().or_else(|| {
         // A truncated multi-byte character at the end of the window.
         let cut = head.len().saturating_sub(3);

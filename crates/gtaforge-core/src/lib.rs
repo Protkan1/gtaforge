@@ -24,6 +24,7 @@ pub mod journal;
 pub mod lml;
 pub mod logging;
 pub mod mask;
+pub mod mod_install;
 pub mod mods_folder;
 pub mod modtree;
 pub mod paths;

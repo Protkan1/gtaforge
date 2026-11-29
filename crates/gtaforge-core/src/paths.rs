@@ -32,6 +32,17 @@ impl AppPaths {
         self.root.join("backups")
     }
 
+    /// Unpacked copies of installed mods, kept so merged packs can be
+    /// rebuilt when a car is removed (M2).
+    pub fn mod_store(&self) -> PathBuf {
+        self.root.join("mods")
+    }
+
+    /// Scratch space for building packs before the journal copies them.
+    pub fn build_dir(&self) -> PathBuf {
+        self.root.join("cache").join("build")
+    }
+
     /// Install registry database (M1+).
     pub fn database(&self) -> PathBuf {
         self.root.join("gtaforge.sqlite")

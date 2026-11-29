@@ -53,6 +53,30 @@ const MIGRATIONS: &[&str] = &[
         tx_id        TEXT NOT NULL REFERENCES tx(id),
         installed_at INTEGER NOT NULL
     );",
+    // v2 (M2): installed mods, their parts and GTAForge's merged packs.
+    "CREATE TABLE installed_mod (
+        id           TEXT PRIMARY KEY,
+        name         TEXT NOT NULL,
+        store_dir    TEXT NOT NULL,
+        tx_id        TEXT NOT NULL REFERENCES tx(id),
+        installed_at INTEGER NOT NULL
+    );
+    CREATE TABLE installed_part (
+        mod_id       TEXT NOT NULL REFERENCES installed_mod(id) ON DELETE CASCADE,
+        part_index   INTEGER NOT NULL,
+        title        TEXT NOT NULL,
+        detail_json  TEXT NOT NULL,
+        renames_json TEXT NOT NULL,
+        car_key      TEXT,
+        pack         TEXT,
+        folder       TEXT,
+        files_json   TEXT NOT NULL,
+        PRIMARY KEY (mod_id, part_index)
+    );
+    CREATE TABLE gf_pack (
+        name   TEXT PRIMARY KEY,
+        folder TEXT NOT NULL
+    );",
 ];
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
