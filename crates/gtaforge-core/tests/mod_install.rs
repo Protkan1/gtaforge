@@ -28,6 +28,11 @@ fn vehicles_meta(model: &str) -> String {
 }
 
 fn dlc_rpf(model: &str) -> Vec<u8> {
+    dlc_rpf_with(model, b"tex")
+}
+
+/// A pack whose texture dictionary carries `texture` (size tests).
+fn dlc_rpf_with(model: &str, texture: &[u8]) -> Vec<u8> {
     let content = format!(
         "<CDataFileMgr__ContentsOfDataFileXml><dataFiles>\
          <Item><filename>dlc_{model}:/common/data/vehicles.meta</filename><fileType>VEHICLE_METADATA_FILE</fileType></Item>\
@@ -39,7 +44,7 @@ fn dlc_rpf(model: &str) -> Vec<u8> {
         .expect("add");
     veh.add_file(&format!("{model}_hi.yft"), rsc(162, b"hi"))
         .expect("add");
-    veh.add_file(&format!("{model}.ytd"), rsc(13, b"tex"))
+    veh.add_file(&format!("{model}.ytd"), rsc(13, texture))
         .expect("add");
     let mut b = Builder::new();
     b.add_file("setup2.xml", format!("<SSetupData><deviceName>dlc_{model}</deviceName><nameHash>{model}</nameHash></SSetupData>").into_bytes()).expect("add");
@@ -672,4 +677,57 @@ fn last_install_lists_only_the_mods_of_the_newest_install() {
     let left = mod_install::installed(&e.db).expect("list");
     assert_eq!(left.len(), 1);
     assert_eq!(left[0].name, "Car A");
+}
+
+/// M2 2.13: 100 synthetic cars (about 3 MB of incompressible texture
+/// each), analysed one after another (the app runs four at a time) and
+/// installed as one batch. Run in release:
+/// `cargo test --release -p gtaforge-core --test mod_install perf_100 -- --ignored --nocapture`
+#[test]
+#[ignore = "performance check, writes about 1 GB to the temp folder"]
+fn perf_100_cars_analyse_and_install() {
+    use std::time::Instant;
+    let e = env();
+    let mut seed = 0x2545_f491_u32;
+    let mut noise = |n: usize| -> Vec<u8> {
+        (0..n)
+            .map(|_| {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                seed as u8
+            })
+            .collect()
+    };
+    let t0 = Instant::now();
+    for i in 0..100 {
+        let model = format!("perf{i:03}");
+        // Each pack unique and realistically large (incompressible texture).
+        let pack = dlc_rpf_with(&model, &noise(3 << 20));
+        put(&e.downloads, &format!("Car {i:03}/{model}/dlc.rpf"), &pack);
+    }
+    let made = t0.elapsed();
+    let t1 = Instant::now();
+    let batch: Vec<BatchMod> = (0..100)
+        .map(|i| analyse(&e, &format!("Car {i:03}")))
+        .collect();
+    let analysed = t1.elapsed();
+    let installable = batch
+        .iter()
+        .map(|m| m.analysis.claims.iter().filter(|c| c.score >= 70).count())
+        .sum::<usize>();
+    let journal = Journal::new(&e.db, &e.backups);
+    let t2 = Instant::now();
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).expect("prepare");
+    let packs = p.packs.len();
+    let prepared = t2.elapsed();
+    let t3 = Instant::now();
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("install");
+    let written = t3.elapsed();
+    println!(
+        "PERF fixtures {made:.1?} | analyse 100 {analysed:.1?} | build {packs} packs {prepared:.1?} | write {written:.1?} | installable {installable}"
+    );
+    assert_eq!(packs, 10);
+    assert_eq!(mod_install::installed(&e.db).expect("list").len(), 100);
 }

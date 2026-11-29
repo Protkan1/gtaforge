@@ -17,6 +17,7 @@ backups in `<BACKUP_DIR>` (all outside the repo; actual paths are in
 | T4/T8 — limit mods and many add-on cars | DONE 2026-11-29: limit is `chandlingobject` |  [T4-T8-limits.md](T4-T8-limits.md) |
 | M2 e2e — install five real cars with the app, play, remove | **passed** 2026-11-29 | [M2-e2e-first.md](M2-e2e-first.md) |
 | T9 — GTAForge gameconfig takes over from the community mod and gives it back | pending | [T9-gameconfig.md](T9-gameconfig.md) |
+| M2 final list — 100 cars, conflicts, variants, unknown files, export, undo | pending | [M2-final.md](M2-final.md) |
 | A19 — resources of 16 MiB or more | open: no sample in this car | [A2-gtaforge-dlcrpf.md](A2-gtaforge-dlcrpf.md) |
 
 ## Follow-ups for M2 (owner's notes)

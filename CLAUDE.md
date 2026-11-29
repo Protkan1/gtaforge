@@ -142,7 +142,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | File | What |
 |---|---|
 | `docs/architecture.md` | Module map, current state, history |
-| `docs/assumptions.md` | Every assumption and decision (A1–A24); status D/V/O/X |
+| `docs/assumptions.md` | Every assumption and decision (A1–A31); status D/V/O/X |
 | `docs/rpf-format.md` | Clean-room rules, disclosure, sources, RPF roadmap (a)/(b)/(c) |
 | `docs/rpf-options.md` | RPF-b research: LML can load dlcpacks and replace gameconfig without touching update.rpf; owner test plan T1–T8 |
 | `docs/dependencies.md` | Dependencies screen rules and states |
@@ -153,6 +153,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | `THIRD_PARTY_NOTICES.md` | What ships in the installer |
 | `docs/spec-original.md` | The owner's original spec (Turkish). Later decisions in `docs/` replace parts of it (no C# sidecar / CodeWalker, no `dlclist.xml` / `update.rpf` editing, LML backend). Milestone mapping: `docs/milestones/M2.md` |
 | `docs/milestones/M2.md` | Approved M2 plan, later milestones, spec check |
+| `docs/handlers.md` | Detection engine, claims, answers, vehicle handler, how to add a handler |
 
 ## Current state (2026-11-29)
 
@@ -166,7 +167,8 @@ builds unsigned installers on `v*` tags and on manual runs.
 - Prototypes for M2: `gtaforge-core::vehicle_rename` (conflict renaming),
   `crates/gtaforge-core/examples/stress.rs` (merged packs, journaled
   install/revert).
-- **M2 approved** (`docs/milestones/M2.md`); in progress.
+- **M2 approved** (`docs/milestones/M2.md`); implementation complete,
+  waiting for the owner's tests T9 (gameconfig) and `M2-final.md`.
 - Open items for the owner: A18 (compression default), A19 (resources of
   16 MiB or more, no sample yet), A20 (sources derived from CodeWalker),
   Script Hook V hash, OpenIV terms.

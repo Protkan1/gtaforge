@@ -32,7 +32,16 @@ from M0 was removed after M0 (see "History" below).
 | Game detection | `crates/gtaforge-core/src/game/` | `GameEdition`/`EditionLayout`, `GameFs`, `Registry`, `VersionReader`, VDF parser, Steam/Epic/Rockstar discovery (`docs/game-detection.md`) |
 | Write policy | `crates/gtaforge-core/src/policy.rs` | which game paths may be written; protected original files |
 | Journal | `crates/gtaforge-core/src/journal.rs` | **the only code that writes into the game folder**: validate-all → backup → tmp + rename → verify → record; rollback, crash recovery, revert |
-| Database | `crates/gtaforge-core/src/db.rs` | SQLite schema v1 (`meta`, `tx`, `tx_step`, `tx_dir`, `installed_dep`) with migrations |
+| Database | `crates/gtaforge-core/src/db.rs` | SQLite with migrations, schema v6: `meta`, `tx`, `tx_step` (put / remove / rmdir / mkdir), `tx_dir`, `installed_dep`, `installed_mod`, `installed_part`, `gf_pack`, `mod_answer`, `gf_gameconfig` |
+| Intake | `crates/gtaforge-core/src/intake.rs` | folders, zip, 7z, rar; nested archives; size/ratio/zip-slip limits; cancel; retry of briefly locked files |
+| Mod tree | `crates/gtaforge-core/src/modtree.rs` | imported files with sniffed kinds (RPF, resource, XML root, PE, text, image) |
+| Detection engine | `crates/gtaforge-core/src/engine.rs`, `handlers/` | `Handler` trait → claims (score, evidence, warnings, infos, question, blocker, detail); resolver for overlaps, unclaimed files, readmes (`docs/handlers.md`) |
+| Answers | `crates/gtaforge-core/src/answers.rs` | the user's answers per mod: variants, conflict choices, manual mappings |
+| Conflicts | `crates/gtaforge-core/src/conflicts.rs` | model / txd / handling names, carcols ids, A19 pack names; suggestions; the user's choice (skip, own name) |
+| Vehicle packs | `crates/gtaforge-core/src/vehicle_pack.rs`, `vehicle_rename.rs` | merged packs `gfvehNNN` (10 cars), content.xml / setup2.xml, renames |
+| Install | `crates/gtaforge-core/src/mod_install.rs` | batch install, per-mod removal (packs rebuilt), manual mappings (A30), orphan folders, last install, usage for the advisor |
+| Limits | `crates/gtaforge-core/src/limits.rs`, `gameconfig.rs`, `data/limits.json` | limit advisor (A24, A31); GTAForge's own gameconfig LML mod, disabling other gameconfig mods in the same transaction |
+| Presentation | `crates/gtaforge-core/src/presentation.rs` | readable names, GXT2 display names (A28), thumbnails with decode limits |
 | Dependencies | `crates/gtaforge-core/src/deps/` | manifest (`data/dependencies.json`), status, safe zip extraction, verified download, journaled install/uninstall (`docs/dependencies.md`) |
 | Doctor | `crates/gtaforge-core/src/doctor.rs` | environment checks with i18n codes and fix actions; build-change tracking |
 | mods folder | `crates/gtaforge-core/src/mods_folder.rs` | copy `update.rpf` → `mods/update/update.rpf` (OpenIV backend) |
@@ -40,7 +49,7 @@ from M0 was removed after M0 (see "History" below).
 | Logging | `crates/gtaforge-core/src/logging.rs` | daily rolling files, 14 kept, `GTAFORGE_LOG` filter |
 | App data layout | `crates/gtaforge-core/src/paths.rs` | `%APPDATA%\app.gtaforge.desktop\{logs,cache,backups,gtaforge.sqlite}` |
 | Shell | `apps/desktop/src-tauri/src/commands.rs` | thin commands; blocking work in `spawn_blocking`; writes refused while the game runs |
-| UI | `apps/desktop/src/` | Doctor (game picker, checks, Dependencies tab), safety and build-change banners, first-run redirect, tr/en |
+| UI | `apps/desktop/src/` | "Night garage" design (dark only, Archivo, Motion): Install (drop zone, analysis strip, manifest report with answers / conflict choices / mapping screen, export, shutter), Garage (grid / list, details, removal), Doctor (checks with clean-up and gameconfig actions, Dependencies tab), Settings (rollback, reduce animations), tr/en |
 
 ## Planned seams (from the spec)
 

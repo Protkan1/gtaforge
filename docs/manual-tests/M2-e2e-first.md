@@ -125,3 +125,14 @@ animation and the result screen worked. All five cars spawn in story mode
 without problems; no crash. Removal through the Garage had been tested
 before (journal records consistent, see round 4).
 
+## Performance check (M2 2.13, 2026-11-29)
+
+`perf_100_cars_analyse_and_install` (ignored test, release build, the
+test machine): 100 synthetic cars with about 3 MB of incompressible texture
+each (about 300 MB): analysis 0.7 s (one after another; the app runs four
+at a time), building 10 merged packs 0.4 s, writing through the journal
+0.5 s. Real archives: the five test archives took 3.4 s including 7z / rar
+unpacking. 100 real cars should therefore take a few minutes of machine
+time; the rest of the "100 cars in about 10 minutes" target is the user's
+clicks. To be confirmed with real archives in M2-final A1.
+
