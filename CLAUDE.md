@@ -94,16 +94,34 @@ fixtures/                synthetic test data only
    (`data/dependencies.json`; rules in `docs/dependencies.md`).
 7. **Git**
    - Commit at the end of each logical step.
-   - **Never push**; the owner pushes. The remote is
+   - **Push only when the owner explicitly asks, and only after the privacy
+     check (rule 9) has passed.** The remote is
      `github.com/Protkan1/gtaforge` (private).
+   - Commits use the repo-local identity `Protkan1` with the owner's GitHub
+     noreply address (`git config --local`); never the global identity.
    - There is no LICENSE file on purpose, because the repo is private.
 8. **Milestones.** Work one milestone at a time. Each one ends with acceptance
    criteria, tests, updated docs, a commit and a manual test list for the
    owner, and then waits for the owner's approval.
+9. **Privacy.** None of the owner's personal data goes into git or to GitHub:
+   real name, e-mail addresses, Windows user name, machine names, hardware
+   details (CPU/GPU/RAM models and sizes), machine-specific paths
+   (`C:\Users\...`, the owner's drive layout) and log contents.
+   - Test records use placeholders: `<GAME_DIR>`, `<REPO_DIR>`, `<WORK_DIR>`,
+     `<BACKUP_DIR>`, `<DOWNLOADS_DIR>`, and "the test machine" for hardware.
+     Summarise logs in your own words instead of quoting them.
+   - Machine details, real paths and raw logs go to `docs/local/` (ignored by
+     git) or stay outside the repo.
+   - Test fixtures use made-up names (for example `JDoe`), never the owner's.
+   - Before any push: check authors/committers
+     (`git log --format='%an %ae %cn %ce' | sort -u`), scan all tracked files
+     **and the whole history** for the items above, check `.gitignore`, show
+     the owner the result, and push only after the owner approves.
 
 ## Commands
 
-The working copy is `<REPO_DIR>`. Avoid paths that contain an apostrophe;
+Run the commands from the repo root (`<REPO_DIR>`; the real path is in
+`docs/local/` if present). Avoid checkout paths that contain an apostrophe;
 see `docs/dev-setup.md`.
 
 ```powershell
@@ -124,7 +142,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | File | What |
 |---|---|
 | `docs/architecture.md` | Module map, current state, history |
-| `docs/assumptions.md` | Every assumption and decision (A1–A20); status D/V/O/X |
+| `docs/assumptions.md` | Every assumption and decision (A1–A24); status D/V/O/X |
 | `docs/rpf-format.md` | Clean-room rules, disclosure, sources, RPF roadmap (a)/(b)/(c) |
 | `docs/rpf-options.md` | RPF-b research: LML can load dlcpacks and replace gameconfig without touching update.rpf; owner test plan T1–T8 |
 | `docs/dependencies.md` | Dependencies screen rules and states |
@@ -135,19 +153,19 @@ builds unsigned installers on `v*` tags and on manual runs.
 | `THIRD_PARTY_NOTICES.md` | What ships in the installer |
 | Original spec | In the owner's first message, not in the repo. Milestones M0–M7 are summarised in `README.md` and in each `docs/milestones/*.md` |
 
-## Current state (2026-11-28)
+## Current state (2026-11-29)
 
 - **M0** (skeleton, CI) and **M1** (game detection, Doctor, Dependencies screen)
-  are done.
-- **RPF-b** research is done; the owner decides about the LML backend after
-  running tests T1–T8.
-- **RPF-a** is done: RPF7 **OPEN** read/write in `crates/gtaforge-rpf`
-  (`Archive`, `Builder`), sources and format notes in `docs/rpf-format.md`,
-  `read_open` / `write_open` on. NG stays off. Not yet checked in the game (A2).
-- Open items for the owner:
-  - decide on the LML backend;
-  - pin hashes for LML and Script Hook V, and record LML's file layout (A13);
-  - say whether the HeapAdjuster/PLA hashes match (A14);
-  - OpenIV terms are not checked yet;
-  - RPF-a questions A18 (compression default), A19 (resources of 16 MiB or
-    more) and A20 (sources derived from CodeWalker); in-game test A2.
+  are done. **RPF-a** (OPEN read/write) is done and verified in the game (A2).
+- Owner tests on Legacy 3889 (`docs/manual-tests/`): LML is the default
+  backend (T1–T5); GTAForge never installs LML itself (licence), it detects
+  it and guides the user. 500 add-on cars load with LML + the community
+  gameconfig with `chandlingobject` raised + Heap Adjuster + PLA (T8).
+  The car limit is `chandlingobject` (A24, limit-advisor rule).
+- Prototypes for M2: `gtaforge-core::vehicle_rename` (conflict renaming),
+  `crates/gtaforge-core/examples/stress.rs` (merged packs, journaled
+  install/revert).
+- Next: the M2 plan, waiting for owner approval.
+- Open items for the owner: A18 (compression default), A19 (resources of
+  16 MiB or more, no sample yet), A20 (sources derived from CodeWalker),
+  Script Hook V hash, OpenIV terms.

@@ -1,7 +1,7 @@
 # Developer setup (Windows)
 
-Recommended checkout location: **`<REPO_DIR>`**, or any path that contains
-no apostrophe (see "Known issue" below).
+Check the repo out to a short path that contains no apostrophe, for example
+`C:\src\gtaforge` (see "Known issue" below).
 
 ## Toolchain
 
@@ -36,16 +36,16 @@ and RC.EXE cannot open that path. If the repo is in a folder such as
 `D:\Jane's files\...`, you have two options:
 
 - **Preferred:** move or clone the repo to a path without `'`, for example
-  `<REPO_DIR>`.
+  `C:\src\gtaforge`.
 - **Alternative:** keep the location and point the Cargo target dir somewhere
   clean. `build.rs` then copies the icon into `OUT_DIR`:
 
   ```powershell
-  [Environment]::SetEnvironmentVariable('CARGO_TARGET_DIR', '<TARGET_DIR>', 'User')
+  [Environment]::SetEnvironmentVariable('CARGO_TARGET_DIR', 'C:\src\gtaforge-target', 'User')
   ```
 
   Restart the terminal afterwards. Bundles then end up in
-  `<TARGET_DIR>\release\bundle\`.
+  `C:\src\gtaforge-target\release\bundle\`.
 
 ## Useful env vars
 

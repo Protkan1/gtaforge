@@ -204,10 +204,7 @@ mod tests {
         let doc = parse(NEW_FORMAT).expect("parse");
         let mut libs = library_paths(&doc);
         libs.sort();
-        assert_eq!(
-            libs,
-            vec![r"C:\Program Files (x86)\Steam", r"F:\GamesLib"]
-        );
+        assert_eq!(libs, vec![r"C:\Program Files (x86)\Steam", r"F:\GamesLib"]);
     }
 
     #[test]

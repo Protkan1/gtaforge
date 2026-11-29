@@ -27,3 +27,30 @@ gtav_*keys*.dat
 
 # Tauri generated schemas
 apps/desktop/src-tauri/gen/
+
+# Local-only notes: machine details, personal paths, raw logs (privacy rule in CLAUDE.md)
+docs/local/
+
+# Logs, backups, monitor data and test output — never commit
+*.log
+*.csv
+*.sqlite
+*.sqlite-journal
+*.dmp
+backups/
+/stress/
+/tmp/
+
+# Test data belongs in fixtures/ only (synthetic)
+*.zip
+*.rar
+*.7z
+*.oiv
+*.yft
+*.ytd
+*.ydr
+*.ydd
+*.ybn
+*.ymap
+*.ytyp
+!fixtures/**
