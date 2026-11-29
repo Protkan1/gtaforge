@@ -289,3 +289,22 @@ usually base-game ones. We assume the game identifies a kit by its numeric
 id, that the kit name may keep its old number prefix, and that base-game
 ids are below the highest id seen in installed packs (base-game ids are not
 known). To be checked in the game with two cars that share a modkit id.
+
+## A26 — Merged-pack details · V
+
+`vehicle_pack` (M2 2.6) relies on what real packs show, not on documents:
+- loose `.meta` files get the `content.xml` type that real packs give files
+  with the same root element (`CVehicleModelInfo__InitDataList` →
+  `VEHICLE_METADATA_FILE`, `CHandlingDataMgr` → `HANDLING_FILE`,
+  `CVehicleModelInfoVariation` → `VEHICLE_VARIATION_FILE`,
+  `CVehicleModelInfoVarGlobal` → `CARCOLS_FILE`, `CVehicleMetadataMgr` →
+  `VEHICLE_LAYOUTS_FILE`, `CExtraTextMetaFile` → `TEXTFILE_METAFILE`,
+  `ShopVehicleDataArray` → `VEHICLE_SHOP_DLC_FILE`);
+- a listed nested archive with the car's resources is merged into the
+  shared `vehicles.rpf`, except archives under `vehiclemods` (tuning parts),
+  which keep their own archive;
+- language packs (`x64/data/lang/*.rpf`) are not listed in `content.xml`
+  (the real pack does not list them; `dlctext.meta` points to them), and
+  two cars with language packs never share a pack, because GXT2 text files
+  cannot be merged without a documented format.
+Checked in the game with the first merged real cars (M2 manual test).
