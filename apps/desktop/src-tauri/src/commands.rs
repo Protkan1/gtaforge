@@ -236,6 +236,8 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
         let gameconfig = gtaforge_core::gameconfig::installed(&lock(&state.db))
             .ok()
             .flatten();
+        let limits_managed = gtaforge_core::gameconfig::managed(&lock(&state.db));
+        let gameconfig_source = limits_can_manage(state, &game);
         let checks = doctor::run(
             &DoctorInput {
                 game: &game,
@@ -245,6 +247,8 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
                 orphans: &orphans,
                 limits: Some(&limits),
                 gameconfig: gameconfig.as_ref(),
+                limits_managed,
+                gameconfig_source,
             },
             &SystemProbes,
             &SystemProbes,
@@ -538,128 +542,103 @@ pub async fn doctor_clean_orphans(app: AppHandle, folders: Vec<String>) -> CmdRe
     .await
 }
 
-/// What installing GTAForge's gameconfig would do: the value, and the
-/// other gameconfig mods that would be disabled (shown before confirming).
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct GameconfigPreview {
-    pub current: Option<u32>,
-    pub value: Option<u32>,
-    pub source_available: bool,
-    pub others: Vec<gtaforge_core::gameconfig::OtherMod>,
-    pub installed: Option<gtaforge_core::gameconfig::Installed>,
-}
-
-fn gameconfig_need(
-    state: &AppState,
-    game: &GameInstall,
-) -> CmdResult<(gtaforge_core::limits::BuildLimits, u32)> {
-    let limits = game
-        .build
-        .and_then(gtaforge_core::limits::for_build)
-        .ok_or_else(|| {
-            CommandError::new("E_GAMECONFIG_BUILD", "no measured limits for this build")
-        })?;
-    let usage = gtaforge_core::mod_install::installed_usage(&lock(&state.db))?;
-    let needed = gtaforge_core::limits::needed_chandling(&limits, usage.handling);
-    Ok((limits, needed))
-}
-
-#[tauri::command]
-pub async fn gameconfig_preview(app: AppHandle) -> CmdResult<GameconfigPreview> {
-    blocking(app, |_, state| {
-        let game = current_game(state)?;
-        let installed = gtaforge_core::gameconfig::installed(&lock(&state.db))
-            .map_err(|e| CommandError::new(e.code(), e))?;
-        let current =
-            gtaforge_core::limits::find_gameconfig(&game.root).and_then(|g| g.chandlingobject);
-        let Ok((limits, needed)) = gameconfig_need(state, &game) else {
-            return Ok(GameconfigPreview {
-                current,
-                value: None,
-                source_available: false,
-                others: Vec::new(),
-                installed,
-            });
-        };
-        let source = gtaforge_core::gameconfig::pinned_source(
+/// GTAForge can manage the gameconfig for this game: management is on, the
+/// build has measured limits, and GTAForge's gameconfig is installed or the
+/// pinned community file is there to build it from (A32).
+pub(crate) fn limits_can_manage(state: &AppState, game: &GameInstall) -> bool {
+    let db = lock(&state.db);
+    if !gtaforge_core::gameconfig::managed(&db) {
+        return false;
+    }
+    let Some(limits) = game.build.and_then(gtaforge_core::limits::for_build) else {
+        return false;
+    };
+    matches!(gtaforge_core::gameconfig::installed(&db), Ok(Some(_)))
+        || gtaforge_core::gameconfig::pinned_source(
             &game.root,
             &state.paths.gameconfig_cache(),
             &limits,
-        );
-        let community = source
-            .as_ref()
-            .and_then(|b| gtaforge_core::limits::read_values(&String::from_utf8_lossy(b)).0)
-            .unwrap_or(0);
-        Ok(GameconfigPreview {
-            current,
-            value: Some(needed.max(community)),
-            source_available: source.is_some(),
-            others: gtaforge_core::gameconfig::other_mods(
-                &game.root,
-                Some(&limits.gameconfig_sha256),
-            ),
-            installed,
+        )
+        .is_some()
+}
+
+/// Settings → Advanced: "Oyun limitlerini GTAForge yönetsin".
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LimitsSetting {
+    pub managed: bool,
+    pub installed: Option<gtaforge_core::gameconfig::Installed>,
+}
+
+#[tauri::command]
+pub async fn limits_setting(app: AppHandle) -> CmdResult<LimitsSetting> {
+    blocking(app, |_, state| {
+        let db = lock(&state.db);
+        Ok(LimitsSetting {
+            managed: gtaforge_core::gameconfig::managed(&db),
+            installed: gtaforge_core::gameconfig::installed(&db)
+                .map_err(|e| CommandError::new(e.code(), e))?,
         })
     })
     .await
 }
 
-/// Installs (or raises) GTAForge's gameconfig mod as one journal
-/// transaction that also disables other gameconfig mods. A raise first
-/// undoes GTAForge's previous gameconfig transaction.
+/// Turns automatic limit management on or off. Off removes GTAForge's
+/// gameconfig and brings back the mods it disabled; on installs it right
+/// away when cars are installed. Both through the journal.
 #[tauri::command]
-pub async fn gameconfig_apply(app: AppHandle) -> CmdResult<u32> {
-    blocking(app, |_, state| {
-        ensure_game_closed()?;
-        let game = current_game(state)?;
-        let (limits, needed) = gameconfig_need(state, &game)?;
+pub async fn limits_set_managed(app: AppHandle, managed: bool) -> CmdResult<LimitsSetting> {
+    blocking(app, move |_, state| {
+        let game = lock(&state.game).clone();
         let db = lock(&state.db);
-        let journal = gtaforge_core::journal::Journal::new(&db, state.paths.backups());
-        if let Some(old) = gtaforge_core::gameconfig::installed(&db).map_err(|e| CommandError::new(e.code(), e))? {
-            journal.revert(&old.tx, false)?;
-            gtaforge_core::gameconfig::record(&db, None).map_err(|e| CommandError::new(e.code(), e))?;
+        let err = |e: gtaforge_core::gameconfig::GameconfigError| CommandError::new(e.code(), e);
+        if let Some(game) = &game {
+            let journal = Journal::new(&db, state.paths.backups());
+            if managed {
+                gtaforge_core::gameconfig::set_managed(&db, true).map_err(err)?;
+                let usage = gtaforge_core::mod_install::installed_usage(&db)?;
+                if usage.cars > 0 {
+                    ensure_game_closed()?;
+                    if let Some(u) = gtaforge_core::gameconfig::auto(
+                        &db,
+                        &game.root,
+                        &state.paths.gameconfig_cache(),
+                        &state.paths.build_dir(),
+                        game.build.and_then(gtaforge_core::limits::for_build).as_ref(),
+                        Default::default(),
+                        true,
+                    )
+                    .map_err(err)?
+                    {
+                        let tx = journal
+                            .apply(
+                                &game.root,
+                                &gtaforge_core::journal::Plan {
+                                    kind: "gameconfig".into(),
+                                    label: format!("GTAForge gameconfig, chandlingobject {}", u.value),
+                                    ops: u.ops.clone(),
+                                },
+                            )
+                            .inspect_err(|_| u.discard())?;
+                        gtaforge_core::gameconfig::commit_upkeep(&db, &tx, &u).map_err(err)?;
+                        tracing::info!(%tx, value = u.value, disabled = ?u.disables(), "GTAForge gameconfig installed");
+                    }
+                }
+            } else {
+                if gtaforge_core::gameconfig::installed(&db).map_err(err)?.is_some() {
+                    ensure_game_closed()?;
+                    gtaforge_core::gameconfig::remove(&db, &journal, &game.root).map_err(err)?;
+                    tracing::info!("GTAForge gameconfig removed, disabled mods restored");
+                }
+                gtaforge_core::gameconfig::set_managed(&db, false).map_err(err)?;
+            }
+        } else {
+            gtaforge_core::gameconfig::set_managed(&db, managed).map_err(err)?;
         }
-        let p = gtaforge_core::gameconfig::prepare(
-            &game.root,
-            &state.paths.gameconfig_cache(),
-            &state.paths.build_dir(),
-            &limits,
-            needed,
-        )
-        .map_err(|e| CommandError::new(e.code(), e))?;
-        let tx = journal.apply(&game.root, &p.plan)?;
-        let _ = std::fs::remove_dir_all(&p.work);
-        gtaforge_core::gameconfig::record(
-            &db,
-            Some(&gtaforge_core::gameconfig::Installed { tx: tx.clone(), chandlingobject: p.value, disabled: p.disable.clone() }),
-        )
-        .map_err(|e| CommandError::new(e.code(), e))?;
-        tracing::info!(%tx, value = p.value, disabled = ?p.disable, "GTAForge gameconfig installed");
-        Ok(p.value)
-    })
-    .await
-}
-
-/// Removes GTAForge's gameconfig and brings back the mods it disabled.
-#[tauri::command]
-pub async fn gameconfig_remove(app: AppHandle) -> CmdResult<()> {
-    blocking(app, |_, state| {
-        ensure_game_closed()?;
-        let db = lock(&state.db);
-        let Some(old) = gtaforge_core::gameconfig::installed(&db)
-            .map_err(|e| CommandError::new(e.code(), e))?
-        else {
-            return Err(CommandError::new(
-                "E_GAMECONFIG_NOT_INSTALLED",
-                "not installed",
-            ));
-        };
-        let journal = gtaforge_core::journal::Journal::new(&db, state.paths.backups());
-        journal.revert(&old.tx, false)?;
-        gtaforge_core::gameconfig::record(&db, None).map_err(|e| CommandError::new(e.code(), e))?;
-        tracing::info!(tx = %old.tx, "GTAForge gameconfig removed, disabled mods restored");
-        Ok(())
+        Ok(LimitsSetting {
+            managed: gtaforge_core::gameconfig::managed(&db),
+            installed: gtaforge_core::gameconfig::installed(&db).map_err(err)?,
+        })
     })
     .await
 }

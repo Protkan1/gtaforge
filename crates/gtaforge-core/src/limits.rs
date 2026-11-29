@@ -142,6 +142,8 @@ pub struct Usage {
     /// Archives (`dlc.rpf` and nested `.rpf`), counted per car: an upper
     /// estimate, merged packs share some.
     pub archives: u32,
+    /// Vehicle parts.
+    pub cars: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -320,6 +322,7 @@ mod tests {
             Usage {
                 handling: 20,
                 archives: 30,
+                cars: 0,
             },
         );
         assert_eq!(a.handling_status, HandlingStatus::RaiseAdvised);
@@ -329,6 +332,7 @@ mod tests {
             Usage {
                 handling: 800,
                 archives: 0,
+                cars: 0,
             },
             Usage::default(),
         );
@@ -351,6 +355,7 @@ mod tests {
             Usage {
                 handling: 0,
                 archives: 900,
+                cars: 0,
             },
             Usage::default(),
         );
@@ -361,6 +366,7 @@ mod tests {
             Usage {
                 handling: 0,
                 archives: 1300,
+                cars: 0,
             },
             Usage::default(),
         );

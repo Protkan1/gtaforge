@@ -393,5 +393,35 @@ community package's `install.xml` structure. Other LML mods that replace
 by backing up and removing their files (moving the folder away); removing
 GTAForge's gameconfig reverts the transaction and brings them back.
 `mods.xml` `<Enabled>` is not used: undocumented (rule 5). The pinned file
-is cached in the app data folder once seen. Owner test: T9.
+is cached in the app data folder once seen. Owner test: T9 (passed
+2026-11-29). The button flow is replaced by automatic management (A32).
 
+## A32 — GTAForge manages the gameconfig automatically · D (owner, 2026-11-29)
+
+After T9 passed the owner decided that users never see a gameconfig button
+or question; most mod users do not know what a gameconfig is.
+
+- **On by default** (Settings → Gelişmiş → "Oyun limitlerini GTAForge
+  yönetsin", meta key `manage_limits`).
+- **First car install:** GTAForge's gameconfig (A31) is installed silently
+  as part of the same journal transaction as the cars. An install without a
+  car installs nothing new.
+- **Every install and removal:** the value follows A24 for the installed
+  plus new handling items; it is raised when needed and never lowered.
+- **Other gameconfig LML mods** are disabled without a dialog in the same
+  transaction (files backed up and removed, as in A31). One that appears
+  later is disabled with the next install or removal. Each disabled mod is
+  recorded with the transaction that holds its backups.
+- **Removal** (management turned off, or "Her şeyi temiz duruma döndür"):
+  GTAForge's files are removed and every disabled mod is put back from its
+  backups (`Journal::restore_removed`), without undoing the car installs
+  it shared a transaction with. A folder that exists again is left alone.
+- **Doctor:** one info line "Oyun limitleri: GTAForge tarafından
+  yönetiliyor"; value, handling items and the names of disabled mods are in
+  its tooltip. When the pinned community file is not there, the real state
+  is shown (e.g. "Gameconfig modu bulunamadı" → Dependencies).
+- **Report:** no handling-limit notes while managed; the archive-count
+  notes stay (GTAForge cannot change that limit, A31). With management off
+  the notes are shown as before (warning when the limit may be exceeded).
+- Old records (folder names only) are read as disabled in the gameconfig's
+  own transaction.

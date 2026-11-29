@@ -28,6 +28,8 @@ const api = vi.hoisted(() => ({
   modsChooseConflict: vi.fn(),
   modsMapFile: vi.fn(),
   rollbackPreview: vi.fn(),
+  limitsSetting: vi.fn(),
+  limitsSetManaged: vi.fn(),
   rollbackLast: vi.fn(),
   rollbackAll: vi.fn(),
 }));
@@ -126,11 +128,13 @@ const report: BatchReport = {
     archiveLimit: 6024,
     archiveStatus: "near",
   },
+  limitsManaged: false,
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
   useToasts.setState({ toasts: [] });
+  api.limitsSetting.mockResolvedValue({ managed: true, installed: null });
   api.systemInfo.mockResolvedValue({
     appVersion: "0.1.0",
     coreVersion: "0.1.0",
@@ -581,7 +585,11 @@ describe("settings rollback", () => {
       { id: "m1", name: "BMW M3 G80" },
       { id: "m2", name: "Ferrari F40" },
     ],
-    gameconfig: { tx: "t", chandlingobject: 3000, disabled: ["lml/gameconfig"] },
+    gameconfig: {
+      tx: "t",
+      chandlingobject: 3000,
+      disabled: [{ folder: "lml/gameconfig", name: "Gameconfig 3889", tx: "t" }],
+    },
     deps: ["heap-adjuster"],
     orphans: [],
   };
@@ -606,12 +614,53 @@ describe("settings rollback", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Her şeyi temiz duruma döndür" }));
     const dialog = await screen.findByTestId("rollback-dialog");
     expect(dialog).toHaveTextContent("2 mod kaldırılacak");
-    expect(dialog).toHaveTextContent("lml/gameconfig");
+    expect(dialog).toHaveTextContent("Gameconfig 3889");
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /heap-adjuster/ }));
     fireEvent.click(screen.getByRole("button", { name: "Temiz duruma döndür" }));
     await waitFor(() => {
       expect(api.rollbackAll).toHaveBeenCalledWith(false);
     });
     expect(await screen.findByText(/Temiz duruma döndürüldü: 2 mod/)).toBeInTheDocument();
+  });
+});
+
+describe("automatic game limits (A32)", () => {
+  it("hides the handling-limit note when GTAForge manages the gameconfig", async () => {
+    api.modsPickFiles.mockResolvedValue(["C:\\Downloads\\car.rar"]);
+    api.modsAnalyze.mockResolvedValue({ ...report, limitsManaged: true });
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const notes = await screen.findByTestId("limit-notes");
+    expect(notes).not.toHaveTextContent("önerilen değer 3000");
+    expect(notes).toHaveTextContent("tahminen 5500 / 6024");
+  });
+
+  it("turning management off removes GTAForge's gameconfig", async () => {
+    const installed = {
+      tx: "t",
+      chandlingobject: 3000,
+      disabled: [{ folder: "lml/gameconfig", name: "Gameconfig 3889", tx: "t" }],
+    };
+    api.limitsSetting.mockResolvedValue({ managed: true, installed });
+    api.limitsSetManaged.mockResolvedValue({ managed: false, installed: null });
+    api.rollbackPreview.mockResolvedValue({
+      last: [],
+      lastAt: null,
+      all: [],
+      gameconfig: null,
+      deps: [],
+      orphans: [],
+    });
+    renderAt("/settings");
+    const box = await screen.findByRole("checkbox", { name: "Oyun limitlerini GTAForge yönetsin" });
+    await waitFor(() => {
+      expect(box).toBeChecked();
+    });
+    fireEvent.click(box);
+    await waitFor(() => {
+      expect(api.limitsSetManaged).toHaveBeenCalledWith(false);
+    });
+    expect(await screen.findByText(/önceki hâl geri geldi/)).toBeInTheDocument();
+    expect(box).not.toBeChecked();
   });
 });

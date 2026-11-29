@@ -40,7 +40,7 @@ from M0 was removed after M0 (see "History" below).
 | Conflicts | `crates/gtaforge-core/src/conflicts.rs` | model / txd / handling names, carcols ids, A19 pack names; suggestions; the user's choice (skip, own name) |
 | Vehicle packs | `crates/gtaforge-core/src/vehicle_pack.rs`, `vehicle_rename.rs` | merged packs `gfvehNNN` (10 cars), content.xml / setup2.xml, renames |
 | Install | `crates/gtaforge-core/src/mod_install.rs` | batch install, per-mod removal (packs rebuilt), manual mappings (A30), orphan folders, last install, usage for the advisor |
-| Limits | `crates/gtaforge-core/src/limits.rs`, `gameconfig.rs`, `data/limits.json` | limit advisor (A24, A31); GTAForge's own gameconfig LML mod, disabling other gameconfig mods in the same transaction |
+| Limits | `crates/gtaforge-core/src/limits.rs`, `gameconfig.rs`, `data/limits.json` | limit advisor (A24, A31); GTAForge's own gameconfig LML mod, managed automatically with every car install / removal, other gameconfig mods disabled in the same transaction and given back on removal (A32) |
 | Presentation | `crates/gtaforge-core/src/presentation.rs` | readable names, GXT2 display names (A28), thumbnails with decode limits |
 | Dependencies | `crates/gtaforge-core/src/deps/` | manifest (`data/dependencies.json`), status, safe zip extraction, verified download, journaled install/uninstall (`docs/dependencies.md`) |
 | Doctor | `crates/gtaforge-core/src/doctor.rs` | environment checks with i18n codes and fix actions; build-change tracking |

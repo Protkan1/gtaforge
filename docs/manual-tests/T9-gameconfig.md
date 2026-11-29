@@ -53,4 +53,5 @@ GTAForge gameconfig installed after step 9 if wanted: repeat steps 2–3.
 - Lesson for later tests: copy `ModManager.log` right after the run that
   matters.
 - Follow-up (owner decision, same day): no button any more; GTAForge
-  manages the gameconfig automatically (A32).
+  manages the gameconfig automatically (A32). The steps above describe the
+  old button flow; the automatic flow is checked in `M2-final.md` E.

@@ -50,6 +50,7 @@ const report: BatchReport = {
   installable: 1,
   mapped: 0,
   limits: null,
+  limitsManaged: false,
 };
 
 const note = (kind: string, n: { code: string; args: string[] }) =>

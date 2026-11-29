@@ -580,6 +580,36 @@ impl<'a> Journal<'a> {
         Ok(new_tx)
     }
 
+    /// Steps that put back what the committed `tx` removed in `folder`:
+    /// its folders again, then its files from their backups. A disabled mod
+    /// can be given back this way without undoing the rest of `tx`.
+    pub fn restore_removed(&self, tx: &str, folder: &str) -> Result<Vec<Op>, JournalError> {
+        let folder = folder.trim_end_matches('/');
+        let prefix = format!("{folder}/");
+        let mut dirs = Vec::new();
+        let mut files = Vec::new();
+        for s in self.steps(tx)? {
+            if s.state != "done" || !(s.rel == folder || s.rel.starts_with(&prefix)) {
+                continue;
+            }
+            match (s.op.as_str(), &s.backup) {
+                ("remove", Some(sha)) => files.push(Op::Put {
+                    rel: s.rel,
+                    source: self.backups.join(sha),
+                    expected_replace: false,
+                }),
+                ("rmdir", _) => dirs.push(s.rel),
+                _ => {}
+            }
+        }
+        dirs.sort_by_key(|d| d.matches('/').count());
+        Ok(dirs
+            .into_iter()
+            .map(|rel| Op::MakeDir { rel })
+            .chain(files)
+            .collect())
+    }
+
     pub fn tx_state(&self, tx: &str) -> Result<Option<String>, JournalError> {
         use rusqlite::OptionalExtension;
         Ok(self

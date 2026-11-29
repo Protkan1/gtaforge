@@ -142,7 +142,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | File | What |
 |---|---|
 | `docs/architecture.md` | Module map, current state, history |
-| `docs/assumptions.md` | Every assumption and decision (A1–A31); status D/V/O/X |
+| `docs/assumptions.md` | Every assumption and decision (A1–A32); status D/V/O/X |
 | `docs/rpf-format.md` | Clean-room rules, disclosure, sources, RPF roadmap (a)/(b)/(c) |
 | `docs/rpf-options.md` | RPF-b research: LML can load dlcpacks and replace gameconfig without touching update.rpf; owner test plan T1–T8 |
 | `docs/dependencies.md` | Dependencies screen rules and states |
@@ -167,8 +167,10 @@ builds unsigned installers on `v*` tags and on manual runs.
 - Prototypes for M2: `gtaforge-core::vehicle_rename` (conflict renaming),
   `crates/gtaforge-core/examples/stress.rs` (merged packs, journaled
   install/revert).
-- **M2 approved** (`docs/milestones/M2.md`); implementation complete,
-  waiting for the owner's tests T9 (gameconfig) and `M2-final.md`.
+- **M2 approved** (`docs/milestones/M2.md`); implementation complete.
+  T9 passed; the gameconfig is now managed automatically (A32). Waiting
+  for the owner's `M2-final.md`. M3 (script mods) is planned with the
+  owner's answers (`docs/milestones/M3.md`).
 - Open items for the owner: A18 (compression default), A19 (resources of
   16 MiB or more, no sample yet), A20 (sources derived from CodeWalker),
-  Script Hook V hash, OpenIV terms.
+  OpenIV terms.

@@ -153,7 +153,8 @@ export function RollbackCard() {
                 {p.gameconfig && (
                   <li>
                     {t("rollback.gameconfig", {
-                      disabled: p.gameconfig.disabled.join(", ") || "—",
+                      disabled:
+                        p.gameconfig.disabled.map((d) => d.name ?? d.folder).join(", ") || "—",
                     })}
                   </li>
                 )}

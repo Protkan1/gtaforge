@@ -50,6 +50,8 @@ fn print_real_discovery_and_doctor() {
                 orphans: &[],
                 limits: None,
                 gameconfig: None,
+                limits_managed: false,
+                gameconfig_source: false,
             },
             &SystemProbes,
             &SystemProbes,

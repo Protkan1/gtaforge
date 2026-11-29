@@ -9,7 +9,7 @@ this file (no paths, no log quotes).
 | # | Do | Expect |
 |---|---|---|
 | A1 | Drop 100 add-on car archives (real ones, or synthetic copies from `examples/stress.rs`) on the Install screen; time it from the drop to "kuruldu" | Analysis strip lights up per archive; report within a few minutes; install as 10 merged packs; well under 10 minutes including your clicks |
-| A2 | Doctor | Limit row: if it says "Gameconfig'i yükselt", do T9 first |
+| A2 | Doctor | One line "Oyun limitleri: GTAForge tarafından yönetiliyor"; its tooltip shows chandlingobject and "Devre dışı bırakılan: Gameconfig 3889 …"; no button |
 | A3 | Story Mode, spawn three of the cars by the name on their plates | They spawn; load time noted |
 | A4 | Garage → remove one car (⋯ → Kaldır) | Card slides out; its pack is rebuilt without it; the other cars of that pack still spawn |
 
@@ -38,6 +38,12 @@ this file (no paths, no log quotes).
 | D2 | Settings → Geri Al → "Son kurulumu geri al" | Lists the mods of the newest install; after confirming only those are gone |
 | D3 | Settings → "Her şeyi temiz duruma döndür" (only if you want to start over) | Lists mods, GTAForge gameconfig, dependencies (tick box), folders; afterwards `lml\` holds no `gtaforge_*` folder and the community gameconfig is back |
 
-## E. Gameconfig
+## E. Game limits (A32, after T9 passed)
 
-T9 (`T9-gameconfig.md`).
+| # | Do | Expect |
+|---|---|---|
+| E1 | Before A1: `lml\` has the community `gameconfig\` | After the first car install (no question about it): `lml\gtaforge_gameconfig\` exists, `lml\gameconfig\` is gone; the report showed no "Araç sınırı" note |
+| E2 | Story Mode after A1 | Cars spawn; copy `ModManager.log` right away: it lists `gtaforge_gameconfig` |
+| E3 | Settings → Gelişmiş → untick "Oyun limitlerini GTAForge yönetsin" | "önceki hâl geri geldi"; `gtaforge_gameconfig\` gone, `gameconfig\` back; Doctor shows the limit as a warning or info with a hint to Settings |
+| E4 | Tick it again | `gtaforge_gameconfig\` back (cars are installed), `gameconfig\` gone again |
+| E5 | D3 ("Her şeyi temiz duruma döndür") | Also removes GTAForge's gameconfig and brings `gameconfig\` back |

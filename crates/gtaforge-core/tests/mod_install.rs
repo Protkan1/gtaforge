@@ -553,55 +553,73 @@ fn real_mods_into_a_fake_game() {
     println!("{}", String::from_utf8_lossy(&files["content.xml"]));
 }
 
+const COMMUNITY: &str = "<!-- credits: Dilapidated, PNWParksFan -->\n<Item>\n  <PoolName>chandlingobject</PoolName>\n  <PoolSize value=\"2500\" />\n</Item>\n<ArchiveCount value=\"6024\" />\n";
+
+fn gameconfig_mod(e: &Env, folder: &str, name: &str, xml: &str) {
+    put(
+        &e.game,
+        &format!("lml/{folder}/versions/3889/gameconfig.xml"),
+        xml.as_bytes(),
+    );
+    put(
+        &e.game,
+        &format!("lml/{folder}/install.xml"),
+        format!("<EasyInstall><Name>{name}</Name><Resources><Resource><FileReplacement><GamePath>update:/common/data/gameconfig.xml</GamePath><FilePath>versions/3889/gameconfig.xml</FilePath></FileReplacement></Resource></Resources></EasyInstall>").as_bytes(),
+    );
+}
+
+fn test_limits() -> gtaforge_core::limits::BuildLimits {
+    let mut l = gtaforge_core::limits::for_build(3889).expect("3889");
+    l.gameconfig_sha256 = gtaforge_core::hash::sha256_bytes(COMMUNITY.as_bytes());
+    l
+}
+
+/// A32: GTAForge's gameconfig is installed with the first car, in the same
+/// transaction, disabling the community mod; it is raised when needed,
+/// never lowered, takes over a gameconfig mod that appears later, and
+/// removing it brings every disabled mod back.
 #[test]
-fn gtaforge_gameconfig_takes_over_and_gives_back_the_community_mod() {
+fn gameconfig_is_managed_with_car_installs_and_gives_mods_back() {
     use gtaforge_core::{gameconfig, limits};
     let e = env();
-    let community = "<!-- credits: Dilapidated, PNWParksFan -->\n<Item>\n  <PoolName>chandlingobject</PoolName>\n  <PoolSize value=\"2500\" />\n</Item>\n<ArchiveCount value=\"6024\" />\n";
-    put(
-        &e.game,
-        "lml/gameconfig/versions/3889/gameconfig.xml",
-        community.as_bytes(),
-    );
-    put(
-        &e.game,
-        "lml/gameconfig/install.xml",
-        b"<EasyInstall><Name>Gameconfig 3889</Name><Resources><Resource><FileReplacement><GamePath>update:/common/data/gameconfig.xml</GamePath><FilePath>versions/3889/gameconfig.xml</FilePath></FileReplacement></Resource></Resources></EasyInstall>",
-    );
+    gameconfig_mod(&e, "gameconfig", "Gameconfig 3889", COMMUNITY);
     put(
         &e.game,
         "lml/othermod/install.xml",
         b"<EasyInstall><Name>x</Name></EasyInstall>",
     );
-    let mut l = limits::for_build(3889).expect("3889");
-    l.gameconfig_sha256 = gtaforge_core::hash::sha256_bytes(community.as_bytes());
+    put(&e.downloads, "Car A/cara/dlc.rpf", &dlc_rpf("cara"));
+    put(&e.downloads, "Car B/carb/dlc.rpf", &dlc_rpf("carb"));
+    let l = test_limits();
     let cache = e.work.join("cache");
-
-    let others = gameconfig::other_mods(&e.game, Some(&l.gameconfig_sha256));
-    assert_eq!(others.len(), 1, "othermod does not replace the gameconfig");
-    assert_eq!(
-        (others[0].folder.as_str(), others[0].pinned),
-        ("lml/gameconfig", true)
-    );
-    assert_eq!(others[0].name.as_deref(), Some("Gameconfig 3889"));
-
-    let p = gameconfig::prepare(&e.game, &cache, &e.work, &l, 4000).expect("prepare");
-    assert_eq!(
-        (p.value, p.disable.as_slice()),
-        (4000, ["lml/gameconfig".to_string()].as_slice())
-    );
     let journal = Journal::new(&e.db, &e.backups);
-    let tx = journal.apply(&e.game, &p.plan).expect("apply");
-    gameconfig::record(
-        &e.db,
-        Some(&gameconfig::Installed {
-            tx: tx.clone(),
-            chandlingobject: p.value,
-            disabled: p.disable.clone(),
-        }),
-    )
-    .expect("record");
+    let auto = |new: limits::Usage, install: bool| {
+        gameconfig::auto(&e.db, &e.game, &cache, &e.work, Some(&l), new, install).expect("auto")
+    };
 
+    // No car in the batch: nothing is installed.
+    assert!(auto(limits::Usage::default(), true).is_none());
+
+    // First car: one transaction installs the car and the gameconfig.
+    let batch = vec![analyse(&e, "Car A")];
+    let u = auto(mod_install::batch_usage(&batch), true).expect("upkeep");
+    assert_eq!(u.value, 3000, "A24: 1.25 × 2100 rounded up to 500");
+    assert_eq!(u.disables(), ["lml/gameconfig".to_string()]);
+    let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10)
+        .expect("prepare")
+        .with_gameconfig(Some(u));
+    let tx = mod_install::commit_install(&e.db, &journal, &e.game, p).expect("install");
+    // Our files and the disabled mod both belong to the car install transaction.
+    let i = gameconfig::installed(&e.db).expect("q").expect("installed");
+    assert_eq!((i.tx.as_str(), i.chandlingobject), (tx.as_str(), 3000));
+    assert_eq!(
+        i.disabled,
+        [gameconfig::Disabled {
+            folder: "lml/gameconfig".into(),
+            name: Some("Gameconfig 3889".into()),
+            tx: tx.clone(),
+        }]
+    );
     assert!(
         !e.game.join("lml/gameconfig").exists(),
         "community mod disabled"
@@ -617,34 +635,155 @@ fn gtaforge_gameconfig_takes_over_and_gives_back_the_community_mod() {
     .expect("ours");
     assert_eq!(
         ours,
-        community.replace("value=\"2500\"", "value=\"4000\""),
+        COMMUNITY.replace("value=\"2500\"", "value=\"3000\""),
         "comments kept"
     );
     let active = limits::find_gameconfig(&e.game).expect("active");
-    assert_eq!(
-        active.file,
-        "lml/gtaforge_gameconfig/versions/3889/gameconfig.xml"
-    );
-    assert_eq!(active.chandlingobject, Some(4000));
+    assert_eq!(active.chandlingobject, Some(3000));
     assert!(
         mod_install::orphan_folders(&e.db, &e.game)
             .expect("orphans")
             .is_empty(),
         "our gameconfig folder is known"
     );
-    // The pinned source is cached, so a later raise works without the community mod.
-    assert!(gameconfig::pinned_source(&e.game, &cache, &l).is_some());
 
-    // Removing ours brings the community mod back.
-    journal.revert(&tx, false).expect("revert");
-    gameconfig::record(&e.db, None).expect("clear");
+    // Second car: the value is enough, nothing changes.
+    let batch = vec![analyse(&e, "Car B")];
+    assert!(auto(mod_install::batch_usage(&batch), true).is_none());
+    let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).expect("p2");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("install 2");
+
+    // A gameconfig mod the user added later is disabled with the next removal.
+    gameconfig_mod(
+        &e,
+        "gc_other",
+        "Other gameconfig",
+        &COMMUNITY.replace("2500", "2600"),
+    );
+    let id_b = batch[0].analysis.mod_id.clone();
+    let u = auto(limits::Usage::default(), false).expect("takes over");
+    assert_eq!(
+        (u.value, u.disables()),
+        (3000, vec!["lml/gc_other".to_string()])
+    );
+    let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &id_b)
+        .expect("plan")
+        .with_gameconfig(Some(u));
+    let tx_b = mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove B");
+    assert!(!e.game.join("lml/gc_other").exists());
+    let i = gameconfig::installed(&e.db).expect("q").expect("installed");
+    assert_eq!(i.disabled.len(), 2);
+    assert_eq!(i.disabled[1].tx, tx_b);
+
+    // Raised when more is needed, never lowered.
+    let u = gameconfig::upkeep(&e.db, &e.game, &cache, &e.work, &l, 4000, true)
+        .expect("raise")
+        .expect("some");
+    let plan = gtaforge_core::journal::Plan {
+        kind: "gameconfig".into(),
+        label: "raise".into(),
+        ops: u.ops.clone(),
+    };
+    let tx_r = journal.apply(&e.game, &plan).expect("apply");
+    gameconfig::commit_upkeep(&e.db, &tx_r, &u).expect("record");
+    assert_eq!(
+        limits::find_gameconfig(&e.game)
+            .expect("active")
+            .chandlingobject,
+        Some(4000)
+    );
+    assert!(
+        gameconfig::upkeep(&e.db, &e.game, &cache, &e.work, &l, 3000, true)
+            .expect("q")
+            .is_none(),
+        "not lowered"
+    );
+    assert!(auto(mod_install::batch_usage(&batch), true).is_none());
+
+    // Management off: nothing is planned.
+    gameconfig::set_managed(&e.db, false).expect("off");
+    assert!(!gameconfig::managed(&e.db));
+    assert!(
+        gameconfig::auto(
+            &e.db,
+            &e.game,
+            &cache,
+            &e.work,
+            Some(&l),
+            mod_install::batch_usage(&batch),
+            true
+        )
+        .expect("q")
+        .is_none()
+    );
+
+    // Removing it brings both disabled mods back with their own files.
+    assert!(gameconfig::remove(&e.db, &journal, &e.game).expect("remove"));
+    assert!(gameconfig::installed(&e.db).expect("q").is_none());
     assert!(!e.game.join("lml/gtaforge_gameconfig").exists());
     assert_eq!(
         std::fs::read_to_string(e.game.join("lml/gameconfig/versions/3889/gameconfig.xml"))
             .expect("back"),
-        community
+        COMMUNITY
     );
     assert!(e.game.join("lml/gameconfig/install.xml").is_file());
+    assert!(
+        e.game
+            .join("lml/gc_other/versions/3889/gameconfig.xml")
+            .is_file()
+    );
+    // Car A is still installed.
+    assert_eq!(mod_install::installed(&e.db).expect("list").len(), 1);
+    assert!(!gameconfig::remove(&e.db, &journal, &e.game).expect("again"));
+}
+
+/// A32 fault injection: a car install that fails after the community
+/// gameconfig was removed puts everything back and records nothing.
+#[test]
+fn a_failing_install_with_gameconfig_changes_nothing() {
+    use gtaforge_core::gameconfig;
+    let e = env();
+    gameconfig_mod(&e, "gameconfig", "Gameconfig 3889", COMMUNITY);
+    put(&e.downloads, "Car A/cara/dlc.rpf", &dlc_rpf("cara"));
+    let l = test_limits();
+    let cache = e.work.join("cache");
+    let journal = Journal::new(&e.db, &e.backups);
+    let batch = vec![analyse(&e, "Car A")];
+    let u = gameconfig::auto(
+        &e.db,
+        &e.game,
+        &cache,
+        &e.work,
+        Some(&l),
+        mod_install::batch_usage(&batch),
+        true,
+    )
+    .expect("auto");
+    let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10)
+        .expect("prepare")
+        .with_gameconfig(u);
+    let last = p.plan.ops.len() - 1;
+    let fault = move |i: usize, s: Stage| {
+        if i == last && s == Stage::AfterRename {
+            Err(std::io::Error::other("injected"))
+        } else {
+            Ok(())
+        }
+    };
+    let r = mod_install::commit_install_with(
+        &e.db,
+        |plan| journal.apply_with_faults(&e.game, plan, &fault),
+        p,
+    );
+    assert!(r.is_err(), "{r:?}");
+    assert_eq!(
+        std::fs::read_to_string(e.game.join("lml/gameconfig/versions/3889/gameconfig.xml"))
+            .expect("still there"),
+        COMMUNITY
+    );
+    assert!(!e.game.join("lml/gtaforge_gameconfig").exists());
+    assert!(gameconfig::installed(&e.db).expect("q").is_none());
+    assert!(mod_install::installed(&e.db).expect("list").is_empty());
 }
 
 #[test]

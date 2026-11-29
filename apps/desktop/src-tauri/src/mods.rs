@@ -68,6 +68,9 @@ pub struct BatchReport {
     pub mapped: usize,
     /// Limit advisor for installed + this batch (`None` without a game).
     pub limits: Option<gtaforge_core::limits::Advice>,
+    /// GTAForge keeps the gameconfig up by itself (A32), so the report does
+    /// not show the handling-limit notes.
+    pub limits_managed: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -429,6 +432,9 @@ fn batch_report(
         failures,
         installable: batch.iter().map(|m| installable(&m.analysis)).sum(),
         mapped: batch.iter().map(mapped_count).sum(),
+        limits_managed: lock(&state.game)
+            .clone()
+            .is_some_and(|g| crate::commands::limits_can_manage(state, &g)),
         limits: lock(&state.game).clone().map(|g| {
             let installed = mod_install::installed_usage(&lock(&state.db)).unwrap_or_default();
             gtaforge_core::limits::advise(
@@ -582,6 +588,22 @@ pub async fn mods_install(app: AppHandle) -> CmdResult<ModsInstallOutcome> {
                 return Err(e.into());
             }
         };
+        // GTAForge's gameconfig rides along in the same transaction (A32).
+        let gameconfig = gtaforge_core::gameconfig::auto(
+            &db,
+            &game.root,
+            &state.paths.gameconfig_cache(),
+            &state.paths.build_dir(),
+            game.build.and_then(gtaforge_core::limits::for_build).as_ref(),
+            mod_install::batch_usage(&batch),
+            true,
+        )
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "gameconfig not managed for this install");
+            None
+        });
+        let prepared = prepared.with_gameconfig(gameconfig);
+        let gameconfig_value = prepared.gameconfig_value();
         let packs = prepared.packs.clone();
         let skipped = prepared.skipped.clone();
         let journal = Journal::new(&db, state.paths.backups());
@@ -594,7 +616,7 @@ pub async fn mods_install(app: AppHandle) -> CmdResult<ModsInstallOutcome> {
         .inspect_err(|e| {
             tracing::error!(error = %e, "install failed");
         })?;
-        tracing::info!(%tx, packs = ?packs, skipped = skipped.len(), secs = t0.elapsed().as_secs_f64(), "mods installed");
+        tracing::info!(%tx, packs = ?packs, skipped = skipped.len(), gameconfig = ?gameconfig_value, secs = t0.elapsed().as_secs_f64(), "mods installed");
         Ok(ModsInstallOutcome {
             tx_id: tx,
             packs,
@@ -698,6 +720,23 @@ pub async fn mods_uninstall(app: AppHandle, id: String) -> CmdResult<String> {
 fn uninstall_one(state: &AppState, game_root: &Path, id: &str) -> CmdResult<String> {
     let db = lock(&state.db);
     let p = mod_install::prepare_uninstall(&db, game_root, &state.paths.build_dir(), id)?;
+    // Never lowered on removal; only keeps it up (e.g. a gameconfig mod
+    // that appeared since is disabled), A32.
+    let build = lock(&state.game).as_ref().and_then(|g| g.build);
+    let gameconfig = gtaforge_core::gameconfig::auto(
+        &db,
+        game_root,
+        &state.paths.gameconfig_cache(),
+        &state.paths.build_dir(),
+        build.and_then(gtaforge_core::limits::for_build).as_ref(),
+        Default::default(),
+        false,
+    )
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "gameconfig not managed for this removal");
+        None
+    });
+    let p = p.with_gameconfig(gameconfig);
     let journal = Journal::new(&db, state.paths.backups());
     let tx = mod_install::commit_uninstall(&db, &journal, game_root, p).inspect_err(|e| {
         tracing::error!(error = %e, "uninstall failed");
@@ -828,17 +867,8 @@ pub async fn rollback_all(app: AppHandle, include_deps: bool) -> CmdResult<Rollb
         }
         let db = lock(&state.db);
         let journal = Journal::new(&db, state.paths.backups());
-        let gameconfig = match gtaforge_core::gameconfig::installed(&db)
-            .map_err(|e| CommandError::new(e.code(), e))?
-        {
-            Some(g) => {
-                journal.revert(&g.tx, false)?;
-                gtaforge_core::gameconfig::record(&db, None)
-                    .map_err(|e| CommandError::new(e.code(), e))?;
-                true
-            }
-            None => false,
-        };
+        let gameconfig = gtaforge_core::gameconfig::remove(&db, &journal, &game.root)
+            .map_err(|e| CommandError::new(e.code(), e))?;
         let mut deps = 0;
         if include_deps {
             for id in gtaforge_core::deps::install::installed_deps(&db)?.into_keys() {

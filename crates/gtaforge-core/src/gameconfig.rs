@@ -5,11 +5,14 @@
 //!   credits stay as they are.
 //! - Installed as `lml/gtaforge_gameconfig/` with the same `install.xml`
 //!   structure the community package uses (verified with LML in T4).
+//! - **Managed automatically** (owner decision after T9, A32): the steps are
+//!   part of the car install (or uninstall) transaction, the value follows
+//!   A24 and is never lowered. No button, no question.
 //! - Any other LML mod that replaces `common/data/gameconfig.xml` is
-//!   disabled in the **same journal transaction** by backing up and
-//!   removing its files (LML cannot load a folder that is not there; a
-//!   stale `mods.xml` entry is harmless, T3). Undoing the transaction brings
-//!   that mod back and removes ours.
+//!   disabled in that same transaction by backing up and removing its files
+//!   (LML cannot load a folder that is not there; a stale `mods.xml` entry
+//!   is harmless, T3, T9). Removing GTAForge's gameconfig puts those files
+//!   back from the backups.
 //! - What LML does with `<Enabled>false</Enabled>` is not documented, so
 //!   `mods.xml` is not edited (rule 5).
 
@@ -20,7 +23,7 @@ use rusqlite::{OptionalExtension, params};
 
 use crate::db::{Db, DbError};
 use crate::hash::{sha256_bytes, sha256_file};
-use crate::journal::{Op, Plan};
+use crate::journal::{Journal, Op, Plan};
 use crate::limits::BuildLimits;
 
 /// Folder of GTAForge's gameconfig mod.
@@ -37,6 +40,8 @@ pub enum GameconfigError {
     NoPool,
     #[error("GTAForge's gameconfig is not installed")]
     NotInstalled,
+    #[error("journal: {0}")]
+    Journal(String),
     #[error(transparent)]
     Db(#[from] DbError),
     #[error("database: {0}")]
@@ -52,6 +57,7 @@ impl GameconfigError {
             Self::NoSource => "E_GAMECONFIG_SOURCE",
             Self::NoPool => "E_GAMECONFIG_POOL",
             Self::NotInstalled => "E_GAMECONFIG_NOT_INSTALLED",
+            Self::Journal(_) => "E_JOURNAL",
             Self::Db(_) | Self::Sql(_) => "E_DB",
             Self::Io(_) => "E_IO",
         }
@@ -210,14 +216,47 @@ fn install_xml(build: u32, value: u32) -> String {
     )
 }
 
+/// Meta key: "0" when the user turned off automatic limit management
+/// (Settings → Advanced). Anything else, or no value, means on.
+pub const MANAGE_KEY: &str = "manage_limits";
+
+/// GTAForge manages the gameconfig (default: yes, A32).
+pub fn managed(db: &Db) -> bool {
+    !matches!(db.get_meta(MANAGE_KEY), Ok(Some(v)) if v == "0")
+}
+
+pub fn set_managed(db: &Db, on: bool) -> Result<(), GameconfigError> {
+    Ok(db.set_meta(MANAGE_KEY, if on { "1" } else { "0" })?)
+}
+
+/// A gameconfig mod GTAForge disabled, and the transaction that holds its
+/// backed-up files.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Disabled {
+    pub folder: String,
+    pub name: Option<String>,
+    pub tx: String,
+}
+
 /// GTAForge's gameconfig as recorded.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Installed {
+    /// Transaction that first wrote GTAForge's gameconfig.
     pub tx: String,
     pub chandlingobject: u32,
-    /// Folders of the mods this install disabled.
-    pub disabled: Vec<String>,
+    /// Mods GTAForge disabled; they come back when its gameconfig goes.
+    pub disabled: Vec<Disabled>,
+}
+
+/// Old records (M2 button flow) kept only folder names; their files are in
+/// the gameconfig's own transaction.
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum StoredDisabled {
+    Full(Disabled),
+    Folder(String),
 }
 
 pub fn installed(db: &Db) -> Result<Option<Installed>, GameconfigError> {
@@ -229,10 +268,23 @@ pub fn installed(db: &Db) -> Result<Option<Installed>, GameconfigError> {
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .optional()?;
-    Ok(row.map(|(tx, v, d)| Installed {
-        tx,
-        chandlingobject: u32::try_from(v).unwrap_or(0),
-        disabled: serde_json::from_str(&d).unwrap_or_default(),
+    Ok(row.map(|(tx, v, d)| {
+        let stored: Vec<StoredDisabled> = serde_json::from_str(&d).unwrap_or_default();
+        Installed {
+            chandlingobject: u32::try_from(v).unwrap_or(0),
+            disabled: stored
+                .into_iter()
+                .map(|s| match s {
+                    StoredDisabled::Full(d) => d,
+                    StoredDisabled::Folder(folder) => Disabled {
+                        folder,
+                        name: None,
+                        tx: tx.clone(),
+                    },
+                })
+                .collect(),
+            tx,
+        }
     }))
 }
 
@@ -251,41 +303,63 @@ pub fn record(db: &Db, i: Option<&Installed>) -> Result<(), GameconfigError> {
     Ok(())
 }
 
-/// A ready plan: write GTAForge's gameconfig with `value` and disable the
-/// other gameconfig mods in `disable`.
+/// Steps that keep GTAForge's gameconfig in place with at least the needed
+/// value. They are added to an install or uninstall plan, so they share its
+/// transaction (A32).
 #[derive(Debug)]
-pub struct Prepared {
-    pub plan: Plan,
+pub struct Upkeep {
+    pub ops: Vec<Op>,
     pub value: u32,
-    pub disable: Vec<String>,
-    pub work: PathBuf,
+    disable: Vec<OtherMod>,
+    work: PathBuf,
 }
 
-/// Plans the install. `value` is never below the community file's own
-/// value. Nothing is written to the game yet.
-pub fn prepare(
+impl Upkeep {
+    /// Folders of the mods these steps disable.
+    pub fn disables(&self) -> Vec<String> {
+        self.disable.iter().map(|m| m.folder.clone()).collect()
+    }
+
+    /// Deletes the generated files (after the journal copied them, or when
+    /// the plan is dropped).
+    pub fn discard(&self) {
+        let _ = fs::remove_dir_all(&self.work);
+    }
+}
+
+/// Plans GTAForge's gameconfig for `needed` handling slots. Returns `None`
+/// when nothing has to change: it is installed with a value that is high
+/// enough and no other gameconfig mod showed up. The value is never lowered
+/// and never below the community file's own value. With `install` = false
+/// (uninstall) an installed gameconfig is only kept up; nothing new is
+/// installed.
+pub fn upkeep(
+    db: &Db,
     game_root: &Path,
     cache: &Path,
     work_root: &Path,
     limits: &BuildLimits,
     needed: u32,
-) -> Result<Prepared, GameconfigError> {
+    install: bool,
+) -> Result<Option<Upkeep>, GameconfigError> {
+    let current = installed(db)?;
+    if current.is_none() && !install {
+        return Ok(None);
+    }
+    let others = other_mods(game_root, Some(&limits.gameconfig_sha256));
+    let have = current.as_ref().map(|c| c.chandlingobject);
+    let ours_present = game_root.join(FOLDER).join("install.xml").is_file();
+    if have.is_some_and(|v| v >= needed) && others.is_empty() && ours_present {
+        return Ok(None);
+    }
     let source = pinned_source(game_root, cache, limits).ok_or(GameconfigError::NoSource)?;
     let text = String::from_utf8_lossy(&source).into_owned();
     let (community, _) = crate::limits::read_values(&text);
-    let value = needed.max(community.unwrap_or(0));
-    let generated = with_chandling(&text, value)?;
+    let value = needed.max(community.unwrap_or(0)).max(have.unwrap_or(0));
 
     let work = work_root.join(uuid::Uuid::new_v4().to_string());
-    fs::create_dir_all(&work)?;
-    let gc = work.join("gameconfig.xml");
-    fs::write(&gc, generated)?;
-    let ix = work.join("install.xml");
-    fs::write(&ix, install_xml(limits.build, value))?;
-
     let mut ops = Vec::new();
-    let mut disable = Vec::new();
-    for m in other_mods(game_root, Some(&limits.gameconfig_sha256)) {
+    for m in &others {
         let (files, dirs) = crate::mod_install::walk_folder(game_root, &m.folder)?;
         for (rel, _) in files {
             ops.push(Op::Remove { rel });
@@ -296,31 +370,141 @@ pub fn prepare(
         ops.push(Op::RemoveDir {
             rel: m.folder.clone(),
         });
-        disable.push(m.folder);
     }
-    let exists = |rel: &str| game_root.join(rel).exists();
-    let gc_rel = format!("{FOLDER}/versions/{}/gameconfig.xml", limits.build);
-    let ix_rel = format!("{FOLDER}/install.xml");
-    ops.push(Op::Put {
-        expected_replace: exists(&gc_rel),
-        rel: gc_rel,
-        source: gc,
-    });
-    ops.push(Op::Put {
-        expected_replace: exists(&ix_rel),
-        rel: ix_rel,
-        source: ix,
-    });
-    Ok(Prepared {
-        plan: Plan {
-            kind: "gameconfig".into(),
-            label: format!("GTAForge gameconfig, chandlingobject {value}"),
-            ops,
-        },
+    if have != Some(value) || !ours_present {
+        fs::create_dir_all(&work)?;
+        let gc = work.join("gameconfig.xml");
+        fs::write(&gc, with_chandling(&text, value)?)?;
+        let ix = work.join("install.xml");
+        fs::write(&ix, install_xml(limits.build, value))?;
+        let exists = |rel: &str| game_root.join(rel).exists();
+        let gc_rel = format!("{FOLDER}/versions/{}/gameconfig.xml", limits.build);
+        let ix_rel = format!("{FOLDER}/install.xml");
+        ops.push(Op::Put {
+            expected_replace: exists(&gc_rel),
+            rel: gc_rel,
+            source: gc,
+        });
+        ops.push(Op::Put {
+            expected_replace: exists(&ix_rel),
+            rel: ix_rel,
+            source: ix,
+        });
+    }
+    Ok(Some(Upkeep {
+        ops,
         value,
-        disable,
+        disable: others,
         work,
-    })
+    }))
+}
+
+/// Automatic management (A32): the gameconfig steps for an install
+/// (`install` = true, `new` = what the batch adds) or a removal. `None` when
+/// management is off, the build has no measured `limits`, or nothing
+/// changes.
+/// An install with no car (`new.cars` = 0) installs nothing new.
+pub fn auto(
+    db: &Db,
+    game_root: &Path,
+    cache: &Path,
+    work_root: &Path,
+    limits: Option<&BuildLimits>,
+    new: crate::limits::Usage,
+    install: bool,
+) -> Result<Option<Upkeep>, GameconfigError> {
+    if !managed(db) {
+        return Ok(None);
+    }
+    let Some(limits) = limits else {
+        return Ok(None);
+    };
+    let installed = crate::mod_install::installed_usage(db)
+        .map_err(|e| GameconfigError::Journal(e.to_string()))?;
+    let needed = crate::limits::needed_chandling(limits, installed.handling + new.handling);
+    upkeep(
+        db,
+        game_root,
+        cache,
+        work_root,
+        limits,
+        needed,
+        install && new.cars > 0,
+    )
+}
+
+/// Records what a committed [`Upkeep`] did (`tx` = its transaction).
+pub fn commit_upkeep(db: &Db, tx: &str, u: &Upkeep) -> Result<Installed, GameconfigError> {
+    let mut i = installed(db)?.unwrap_or_else(|| Installed {
+        tx: tx.to_owned(),
+        chandlingobject: 0,
+        disabled: Vec::new(),
+    });
+    i.chandlingobject = u.value;
+    for m in &u.disable {
+        i.disabled.push(Disabled {
+            folder: m.folder.clone(),
+            name: m.name.clone(),
+            tx: tx.to_owned(),
+        });
+    }
+    record(db, Some(&i))?;
+    u.discard();
+    Ok(i)
+}
+
+/// Plans the removal of GTAForge's gameconfig: its files go, the mods it
+/// disabled come back from the backups (a folder that exists again is left
+/// alone). `None` when it is not installed.
+pub fn removal_plan(
+    db: &Db,
+    journal: &Journal<'_>,
+    game_root: &Path,
+) -> Result<Option<Plan>, GameconfigError> {
+    let Some(i) = installed(db)? else {
+        return Ok(None);
+    };
+    let mut ops = Vec::new();
+    if game_root.join(FOLDER).is_dir() {
+        let (files, dirs) = crate::mod_install::walk_folder(game_root, FOLDER)?;
+        for (rel, _) in files {
+            ops.push(Op::Remove { rel });
+        }
+        for rel in dirs {
+            ops.push(Op::RemoveDir { rel });
+        }
+        ops.push(Op::RemoveDir { rel: FOLDER.into() });
+    }
+    for d in &i.disabled {
+        if game_root.join(&d.folder).exists() {
+            continue;
+        }
+        ops.extend(
+            journal
+                .restore_removed(&d.tx, &d.folder)
+                .map_err(|e| GameconfigError::Journal(e.to_string()))?,
+        );
+    }
+    Ok(Some(Plan {
+        kind: "gameconfig-remove".into(),
+        label: "Remove GTAForge gameconfig, restore disabled mods".into(),
+        ops,
+    }))
+}
+
+/// Removes GTAForge's gameconfig through the journal, brings back the mods
+/// it disabled and forgets it. Returns whether there was one.
+pub fn remove(db: &Db, journal: &Journal<'_>, game_root: &Path) -> Result<bool, GameconfigError> {
+    let Some(plan) = removal_plan(db, journal, game_root)? else {
+        return Ok(false);
+    };
+    if !plan.ops.is_empty() {
+        journal
+            .apply(game_root, &plan)
+            .map_err(|e| GameconfigError::Journal(e.to_string()))?;
+    }
+    record(db, None)?;
+    Ok(true)
 }
 
 #[cfg(test)]

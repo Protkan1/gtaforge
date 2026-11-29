@@ -73,9 +73,8 @@ const api = vi.hoisted(() => ({
   doctorRun: vi.fn(),
   doctorOrphans: vi.fn(),
   doctorCleanOrphans: vi.fn(),
-  gameconfigPreview: vi.fn(),
-  gameconfigApply: vi.fn(),
-  gameconfigRemove: vi.fn(),
+  limitsSetting: vi.fn(),
+  limitsSetManaged: vi.fn(),
   detectGames: vi.fn(),
   ackBuildChange: vi.fn(),
   onDownloadProgress: vi.fn(() => Promise.resolve(() => undefined)),
@@ -336,44 +335,26 @@ describe("doctor clean-up of GTAForge folders", () => {
     });
   });
 
-  it("installs the GTAForge gameconfig after showing the mod it disables", async () => {
+  it("shows managed game limits as one plain line with the details in a tooltip", async () => {
     api.doctorRun.mockResolvedValue({
       game,
       checks: [
         {
           id: "limits",
-          code: "advised",
+          code: "managed",
           severity: "info",
-          params: { current: "2500", needed: "3000", items: "10" },
-          fix: "raiseGameconfig",
+          params: { value: "3000", items: "10", disabled: "Gameconfig 3889" },
+          fix: null,
         },
       ],
     });
-    api.gameconfigPreview.mockResolvedValue({
-      current: 2500,
-      value: 3000,
-      sourceAvailable: true,
-      others: [
-        {
-          folder: "lml/gameconfig",
-          name: "Gameconfig 3889",
-          file: "lml/gameconfig/versions/3889/gameconfig.xml",
-          pinned: true,
-          files: 2,
-          bytes: 1024,
-        },
-      ],
-      installed: null,
-    });
-    api.gameconfigApply.mockResolvedValue(3000);
     renderAt("/doctor");
-    fireEvent.click(await screen.findByRole("button", { name: "Gameconfig’i yükselt" }));
-    const dialog = await screen.findByTestId("gameconfig-dialog");
-    expect(dialog).toHaveTextContent("chandlingobject 2500 → 3000");
-    expect(dialog).toHaveTextContent("Gameconfig 3889");
-    expect(dialog).toHaveTextContent("geri gelir");
-    expect(api.gameconfigApply).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Kur (chandlingobject 3000)" }));
-    expect(await screen.findByText(/GTAForge gameconfig’i kuruldu/)).toBeInTheDocument();
+    const line = await screen.findByText("Oyun limitleri: GTAForge tarafından yönetiliyor.");
+    expect(line).toHaveAttribute("title", expect.stringContaining("chandlingobject 3000"));
+    expect(line).toHaveAttribute(
+      "title",
+      expect.stringContaining("Devre dışı bırakılan: Gameconfig 3889"),
+    );
+    expect(screen.queryByRole("button", { name: /Gameconfig/ })).not.toBeInTheDocument();
   });
 });

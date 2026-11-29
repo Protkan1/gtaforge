@@ -146,17 +146,19 @@
       },
       "limits": {
         "ok": "Araç sınırı yeterli: chandlingobject {{current}} (önerilen {{needed}}, {{items}} handling kaydı).",
-        "advised": "Araç sınırı: chandlingobject {{current}}; kurulu araçlar için önerilen {{needed}} (güvenlik payıyla).",
-        "needed": "Araç sınırı aşılabilir: chandlingobject {{current}}, en az {{needed}} olmalı.",
+        "advised": "Araç sınırı: chandlingobject {{current}}; kurulu araçlar için önerilen {{needed}} (güvenlik payıyla). Ayarlar → Gelişmiş’ten GTAForge’un yönetmesini açabilirsin.",
+        "needed": "Araç sınırı aşılabilir: chandlingobject {{current}}, en az {{needed}} olmalı. Ayarlar → Gelişmiş’ten GTAForge’un yönetmesini açabilirsin.",
         "noGameconfig": "Gameconfig modu bulunamadı; çok sayıda add-on araç onsuz çöker.",
-        "unknownBuild": "Bu oyun sürümü için ölçülmüş sınır değeri yok."
+        "unknownBuild": "Bu oyun sürümü için ölçülmüş sınır değeri yok.",
+        "managed": "Oyun limitleri: GTAForge tarafından yönetiliyor.",
+        "managedPending": "Oyun limitleri: GTAForge tarafından yönetiliyor.",
+        "managedDetail": "GTAForge kendi gameconfig’ini (lml\\gtaforge_gameconfig) kullanıyor: chandlingobject {{value}}, {{items}} handling kaydı. Değer her kurulum ve kaldırmada otomatik ayarlanır.",
+        "managedDetailPending": "İlk araç kurulumunda GTAForge kendi gameconfig’ini otomatik kurar. Şu anki chandlingobject: {{value}}.",
+        "managedDisabled": "Devre dışı bırakılan: {{names}} (GTAForge yönetimi kapatılınca geri gelir)."
       },
       "archives": {
         "near": "Arşiv sayısı sınıra yaklaşıyor: tahminen {{estimate}} / {{limit}}.",
         "over": "Arşiv sayısı sınırı aşıyor: tahminen {{estimate}} / {{limit}}."
-      },
-      "gameconfig": {
-        "gtaforge": "GTAForge gameconfig’i kurulu (chandlingobject {{value}}). Devre dışı bırakılan: {{disabled}}."
       }
     },
     "fix": {
@@ -165,9 +167,7 @@
       "prepareModsFolder": "mods/update/update.rpf'yi hazırla",
       "acknowledgeBuildChange": "Anladım",
       "cleanEmptyFolders": "Temizle",
-      "removeOrphanFolders": "Kaldır",
-      "raiseGameconfig": "Gameconfig’i yükselt",
-      "removeGameconfig": "Kaldır"
+      "removeOrphanFolders": "Kaldır"
     },
     "prepareConfirm": "Orijinal update/update.rpf, mods/update/update.rpf olarak kopyalanacak. Orijinal dosyaya dokunulmaz, işlem geri alınabilir. Devam edilsin mi?",
     "prepareDone": "mods/update/update.rpf hazırlandı.",
@@ -180,19 +180,6 @@
       "clean": "Temizle",
       "remove": "Kaldır",
       "done": "Klasörler kaldırıldı."
-    },
-    "gameconfig": {
-      "raiseTitle": "GTAForge gameconfig’i kurulsun mu?",
-      "raiseText": "GTAForge, sabitlenmiş topluluk gameconfig’inden kendi LML modunu (lml\\gtaforge_gameconfig) üretecek: chandlingobject {{current}} → {{value}}. Başka hiçbir değer değişmez; yorumlar ve emeği geçenler korunur.",
-      "othersText": "Aynı dosyayı değiştiren şu mod devre dışı bırakılacak (dosyaları GTAForge yedeğine alınır):",
-      "undoText": "İşlem geri alınabilir: GTAForge gameconfig’i kaldırılınca devre dışı bırakılan mod geri gelir.",
-      "noSource": "Sabitlenmiş topluluk gameconfig’i bulunamadı. Önce Gerekli Bağımlılıklar’dan kur.",
-      "raise": "Kur (chandlingobject {{value}})",
-      "removeTitle": "GTAForge gameconfig’i kaldırılsın mı?",
-      "removeText": "GTAForge gameconfig’i kaldırılacak ve devre dışı bırakılan modlar geri getirilecek: {{disabled}}.",
-      "remove": "Kaldır ve geri getir",
-      "installed": "GTAForge gameconfig’i kuruldu (chandlingobject {{value}}).",
-      "removed": "GTAForge gameconfig’i kaldırıldı; önceki mod geri geldi."
     }
   },
   "deps": {
@@ -288,7 +275,11 @@
     "logsHint": "Log dosyaları %APPDATA%\\app.gtaforge.desktop\\logs altında tutulur.",
     "motion": "Animasyonlar",
     "motionHint": "Açıkken tüm geçişler anında olur. Windows’ta \"animasyonları göster\" kapalıysa da aynısı uygulanır.",
-    "reduceMotion": "Animasyonları azalt"
+    "reduceMotion": "Animasyonları azalt",
+    "advanced": "Gelişmiş",
+    "manageLimits": "Oyun limitlerini GTAForge yönetsin",
+    "manageLimitsHint": "Açıkken GTAForge ilk araç kurulumunda kendi gameconfig’ini kurar ve araç sayısına göre ayarlar. Kapatırsan GTAForge gameconfig’i kaldırılır ve önceki hâl geri gelir.",
+    "manageLimitsOff": "GTAForge gameconfig’i kaldırıldı; önceki hâl geri geldi."
   },
   "about": {
     "title": "Hakkında / Lisanslar",

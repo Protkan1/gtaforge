@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { AdvancedCard } from "@/components/AdvancedCard";
 import { RollbackCard } from "@/components/RollbackCard";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -74,6 +75,8 @@ export function SettingsPage() {
             </label>
           </CardContent>
         </Card>
+
+        <AdvancedCard />
 
         <Card>
           <CardHeader>

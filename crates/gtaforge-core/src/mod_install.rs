@@ -63,6 +63,8 @@ pub enum InstallError {
     Map(#[from] MapError),
     #[error("two files would be installed as {0}")]
     MapClash(String),
+    #[error("gameconfig: {0}")]
+    Gameconfig(String),
 }
 
 impl InstallError {
@@ -237,6 +239,23 @@ pub struct PreparedInstall {
     pub packs: Vec<String>,
     mods: Vec<ModRow>,
     work: PathBuf,
+    gameconfig: Option<crate::gameconfig::Upkeep>,
+}
+
+impl PreparedInstall {
+    /// Adds GTAForge's gameconfig steps (A32) to this install's transaction.
+    pub fn with_gameconfig(mut self, u: Option<crate::gameconfig::Upkeep>) -> Self {
+        if let Some(u) = &u {
+            self.plan.ops.extend(u.ops.iter().cloned());
+        }
+        self.gameconfig = u;
+        self
+    }
+
+    /// The new value of GTAForge's gameconfig, if this install changes it.
+    pub fn gameconfig_value(&self) -> Option<u32> {
+        self.gameconfig.as_ref().map(|u| u.value)
+    }
 }
 
 /// Loads one vehicle part as `CarFiles`, with `changes` applied.
@@ -648,6 +667,7 @@ pub fn prepare_install_with(
         skipped,
         packs: new_packs,
         mods,
+        gameconfig: None,
         work,
     })
 }
@@ -675,7 +695,11 @@ pub fn commit_install_with(
     apply: impl FnOnce(&Plan) -> Result<String, JournalError>,
     p: PreparedInstall,
 ) -> Result<String, InstallError> {
-    let tx = apply(&p.plan)?;
+    let tx = apply(&p.plan).inspect_err(|_| {
+        if let Some(u) = &p.gameconfig {
+            u.discard();
+        }
+    })?;
     let now = now_unix();
     let t = db.conn.unchecked_transaction()?;
     for pack in &p.packs {
@@ -710,6 +734,10 @@ pub fn commit_install_with(
     }
     t.commit()?;
     let _ = fs::remove_dir_all(&p.work);
+    if let Some(u) = &p.gameconfig {
+        crate::gameconfig::commit_upkeep(db, &tx, u)
+            .map_err(|e| InstallError::Gameconfig(e.to_string()))?;
+    }
     Ok(tx)
 }
 
@@ -1021,6 +1049,7 @@ pub fn installed_usage(db: &Db) -> Result<crate::limits::Usage, InstallError> {
             serde_json::from_str(&json).map_err(|e| InstallError::Corrupt(e.to_string()))?;
         u.handling += d.handling_items;
         u.archives += d.archives;
+        u.cars += 1;
     }
     Ok(u)
 }
@@ -1037,6 +1066,7 @@ pub fn batch_usage(batch: &[BatchMod]) -> crate::limits::Usage {
             {
                 u.handling += d.handling_items;
                 u.archives += d.archives;
+                u.cars += 1;
             }
         }
     }
@@ -1084,6 +1114,18 @@ pub struct PreparedUninstall {
     removed_packs: Vec<String>,
     store_dir: PathBuf,
     work: PathBuf,
+    gameconfig: Option<crate::gameconfig::Upkeep>,
+}
+
+impl PreparedUninstall {
+    /// Adds GTAForge's gameconfig steps (A32) to this removal's transaction.
+    pub fn with_gameconfig(mut self, u: Option<crate::gameconfig::Upkeep>) -> Self {
+        if let Some(u) = &u {
+            self.plan.ops.extend(u.ops.iter().cloned());
+        }
+        self.gameconfig = u;
+        self
+    }
 }
 
 /// Plans the removal of one mod: rebuild or remove its packs, remove its
@@ -1193,6 +1235,7 @@ pub fn prepare_uninstall(
         removed_packs,
         store_dir: PathBuf::from(store_dir),
         work,
+        gameconfig: None,
     })
 }
 
@@ -1212,7 +1255,11 @@ pub fn commit_uninstall_with(
     apply: impl FnOnce(&Plan) -> Result<String, JournalError>,
     p: PreparedUninstall,
 ) -> Result<String, InstallError> {
-    let tx = apply(&p.plan)?;
+    let tx = apply(&p.plan).inspect_err(|_| {
+        if let Some(u) = &p.gameconfig {
+            u.discard();
+        }
+    })?;
     let t = db.conn.unchecked_transaction()?;
     t.execute(
         "DELETE FROM installed_part WHERE mod_id = ?1",
@@ -1227,6 +1274,10 @@ pub fn commit_uninstall_with(
     // The stored copy is `<store>/<id>/files`; remove the whole `<id>` folder.
     if let Some(parent) = p.store_dir.parent() {
         let _ = fs::remove_dir_all(parent);
+    }
+    if let Some(u) = &p.gameconfig {
+        crate::gameconfig::commit_upkeep(db, &tx, u)
+            .map_err(|e| InstallError::Gameconfig(e.to_string()))?;
     }
     Ok(tx)
 }

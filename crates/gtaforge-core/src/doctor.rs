@@ -33,10 +33,6 @@ pub enum Fix {
     CleanEmptyFolders,
     /// Remove GTAForge folders with files that no installed mod owns (journal, undoable).
     RemoveOrphanFolders,
-    /// Install or raise GTAForge's gameconfig (journal, undoable).
-    RaiseGameconfig,
-    /// Remove GTAForge's gameconfig and restore the mods it disabled.
-    RemoveGameconfig,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -164,6 +160,10 @@ pub struct DoctorInput<'a> {
     pub limits: Option<&'a crate::limits::Advice>,
     /// GTAForge's own gameconfig, if installed.
     pub gameconfig: Option<&'a crate::gameconfig::Installed>,
+    /// GTAForge manages the gameconfig (Settings → Advanced, A32).
+    pub limits_managed: bool,
+    /// The pinned community gameconfig is available to build GTAForge's from.
+    pub gameconfig_source: bool,
 }
 
 impl std::fmt::Debug for dyn GameFs + '_ {
@@ -258,37 +258,59 @@ pub fn run(input: &DoctorInput<'_>, procs: &dyn ProcessProbe, disks: &dyn DiskPr
 
     if let Some(a) = input.limits {
         use crate::limits::{ArchiveStatus, HandlingStatus};
-        let c = match a.handling_status {
-            HandlingStatus::Ok => check("limits", "ok", Severity::Ok),
-            HandlingStatus::RaiseAdvised => {
-                check("limits", "advised", Severity::Info).fix(Fix::RaiseGameconfig)
-            }
-            HandlingStatus::RaiseNeeded => {
-                check("limits", "needed", Severity::Warning).fix(Fix::RaiseGameconfig)
-            }
-            HandlingStatus::NoGameconfig => {
-                check("limits", "noGameconfig", Severity::Warning).fix(Fix::OpenDependencies)
-            }
-            HandlingStatus::UnknownBuild => check("limits", "unknownBuild", Severity::Info),
-        };
-        out.push(
-            c.param(
-                "current",
-                a.chandlingobject.map_or("—".into(), |v| v.to_string()),
-            )
-            .param(
-                "needed",
-                a.chandlingobject_needed
-                    .map_or("—".into(), |v| v.to_string()),
-            )
-            .param("items", a.handling_installed),
-        );
-        if let Some(g) = input.gameconfig {
+        let can_manage = input.limits_managed
+            && a.handling_status != HandlingStatus::UnknownBuild
+            && (input.gameconfig.is_some() || input.gameconfig_source);
+        if can_manage {
+            // One plain line; the details are in its tooltip (owner, A32).
+            let disabled: Vec<String> = input
+                .gameconfig
+                .map(|g| {
+                    g.disabled
+                        .iter()
+                        .map(|d| d.name.clone().unwrap_or_else(|| d.folder.clone()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let value = input
+                .gameconfig
+                .map(|g| g.chandlingobject)
+                .or(a.chandlingobject);
             out.push(
-                check("gameconfig", "gtaforge", Severity::Info)
-                    .param("value", g.chandlingobject)
-                    .param("disabled", g.disabled.join(", "))
-                    .fix(Fix::RemoveGameconfig),
+                check(
+                    "limits",
+                    if input.gameconfig.is_some() {
+                        "managed"
+                    } else {
+                        "managedPending"
+                    },
+                    Severity::Info,
+                )
+                .param("value", value.map_or("—".into(), |v| v.to_string()))
+                .param("items", a.handling_installed)
+                .param("disabled", disabled.join(", ")),
+            );
+        } else {
+            let c = match a.handling_status {
+                HandlingStatus::Ok => check("limits", "ok", Severity::Ok),
+                HandlingStatus::RaiseAdvised => check("limits", "advised", Severity::Info),
+                HandlingStatus::RaiseNeeded => check("limits", "needed", Severity::Warning),
+                HandlingStatus::NoGameconfig => {
+                    check("limits", "noGameconfig", Severity::Warning).fix(Fix::OpenDependencies)
+                }
+                HandlingStatus::UnknownBuild => check("limits", "unknownBuild", Severity::Info),
+            };
+            out.push(
+                c.param(
+                    "current",
+                    a.chandlingobject.map_or("—".into(), |v| v.to_string()),
+                )
+                .param(
+                    "needed",
+                    a.chandlingobject_needed
+                        .map_or("—".into(), |v| v.to_string()),
+                )
+                .param("items", a.handling_installed),
             );
         }
         let arch = |code| {
@@ -387,6 +409,8 @@ mod tests {
                 orphans: &[],
                 limits: None,
                 gameconfig: None,
+                limits_managed: false,
+                gameconfig_source: false,
             },
             &Procs(procs),
             &Disk(free),
@@ -415,6 +439,8 @@ mod tests {
                     orphans,
                     limits: None,
                     gameconfig: None,
+                    limits_managed: false,
+                    gameconfig_source: false,
                 },
                 &Procs(vec![]),
                 &Disk(Some(100 * GB)),
@@ -494,6 +520,8 @@ mod tests {
                     orphans: &[],
                     limits: Some(a),
                     gameconfig: None,
+                    limits_managed: false,
+                    gameconfig_source: false,
                 },
                 &Procs(vec![]),
                 &Disk(Some(100 * GB)),
@@ -515,6 +543,50 @@ mod tests {
             ArchiveStatus::Unknown,
         ));
         assert_eq!(by_id(&c, "limits").fix, Some(Fix::OpenDependencies));
+
+        // A32: managed → one plain info line, details as parameters.
+        let installed = crate::gameconfig::Installed {
+            tx: "t".into(),
+            chandlingobject: 4000,
+            disabled: vec![crate::gameconfig::Disabled {
+                folder: "lml/gameconfig".into(),
+                name: Some("Gameconfig 3889".into()),
+                tx: "t".into(),
+            }],
+        };
+        let managed = |a: &Advice, gc: Option<&crate::gameconfig::Installed>, source| {
+            run(
+                &DoctorInput {
+                    game: &g,
+                    fs: &fs,
+                    deps: &deps,
+                    build_change: None,
+                    orphans: &[],
+                    limits: Some(a),
+                    gameconfig: gc,
+                    limits_managed: true,
+                    gameconfig_source: source,
+                },
+                &Procs(vec![]),
+                &Disk(Some(100 * GB)),
+            )
+        };
+        let a = advice(HandlingStatus::RaiseNeeded, ArchiveStatus::Ok);
+        let c = managed(&a, Some(&installed), true);
+        let l = by_id(&c, "limits");
+        assert_eq!(
+            (l.code, l.severity, l.fix),
+            ("managed", Severity::Info, None)
+        );
+        assert_eq!(
+            (l.params["value"].as_str(), l.params["disabled"].as_str()),
+            ("4000", "Gameconfig 3889")
+        );
+        let c = managed(&a, None, true);
+        assert_eq!(by_id(&c, "limits").code, "managedPending");
+        // Nothing to build it from: the real state is shown.
+        let c = managed(&a, None, false);
+        assert_eq!(by_id(&c, "limits").code, "needed");
     }
 
     #[test]
@@ -573,6 +645,8 @@ mod tests {
                     orphans: &[],
                     limits: None,
                     gameconfig: None,
+                    limits_managed: false,
+                    gameconfig_source: false,
                 },
                 &g,
             )

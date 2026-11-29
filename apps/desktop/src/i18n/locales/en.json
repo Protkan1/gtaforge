@@ -146,17 +146,19 @@
       },
       "limits": {
         "ok": "Car limit is enough: chandlingobject {{current}} (advised {{needed}}, {{items}} handling entries).",
-        "advised": "Car limit: chandlingobject {{current}}; advised for the installed cars: {{needed}} (with margin).",
-        "needed": "The car limit may be exceeded: chandlingobject {{current}}, should be at least {{needed}}.",
+        "advised": "Car limit: chandlingobject {{current}}; {{needed}} is advised for the installed cars (with margin). Turn on GTAForge management in Settings → Advanced.",
+        "needed": "Car limit may be exceeded: chandlingobject {{current}}, at least {{needed}} is needed. Turn on GTAForge management in Settings → Advanced.",
         "noGameconfig": "No gameconfig mod found; many add-on cars crash without one.",
-        "unknownBuild": "No measured limits for this game build."
+        "unknownBuild": "No measured limits for this game build.",
+        "managed": "Game limits: managed by GTAForge.",
+        "managedPending": "Game limits: managed by GTAForge.",
+        "managedDetail": "GTAForge uses its own gameconfig (lml\\gtaforge_gameconfig): chandlingobject {{value}}, {{items}} handling items. The value is adjusted on every install and removal.",
+        "managedDetailPending": "GTAForge installs its own gameconfig with the first car. Current chandlingobject: {{value}}.",
+        "managedDisabled": "Disabled: {{names}} (comes back when GTAForge stops managing)."
       },
       "archives": {
         "near": "The archive count is close to the limit: about {{estimate}} / {{limit}}.",
         "over": "The archive count exceeds the limit: about {{estimate}} / {{limit}}."
-      },
-      "gameconfig": {
-        "gtaforge": "GTAForge gameconfig installed (chandlingobject {{value}}). Disabled: {{disabled}}."
       }
     },
     "fix": {
@@ -165,9 +167,7 @@
       "prepareModsFolder": "Prepare mods/update/update.rpf",
       "acknowledgeBuildChange": "Got it",
       "cleanEmptyFolders": "Clean up",
-      "removeOrphanFolders": "Remove",
-      "raiseGameconfig": "Raise gameconfig",
-      "removeGameconfig": "Remove"
+      "removeOrphanFolders": "Remove"
     },
     "prepareConfirm": "The original update/update.rpf will be copied to mods/update/update.rpf. The original is not touched and this can be undone. Continue?",
     "prepareDone": "mods/update/update.rpf prepared.",
@@ -180,19 +180,6 @@
       "clean": "Clean up",
       "remove": "Remove",
       "done": "Folders removed."
-    },
-    "gameconfig": {
-      "raiseTitle": "Install the GTAForge gameconfig?",
-      "raiseText": "GTAForge builds its own LML mod (lml\\gtaforge_gameconfig) from the pinned community gameconfig: chandlingobject {{current}} → {{value}}. Nothing else changes; comments and credits are kept.",
-      "othersText": "This mod changes the same file and will be disabled (its files go to the GTAForge backup):",
-      "undoText": "This can be undone: removing the GTAForge gameconfig brings the disabled mod back.",
-      "noSource": "The pinned community gameconfig was not found. Install it from Required dependencies first.",
-      "raise": "Install (chandlingobject {{value}})",
-      "removeTitle": "Remove the GTAForge gameconfig?",
-      "removeText": "The GTAForge gameconfig will be removed and the disabled mods brought back: {{disabled}}.",
-      "remove": "Remove and restore",
-      "installed": "GTAForge gameconfig installed (chandlingobject {{value}}).",
-      "removed": "GTAForge gameconfig removed; the previous mod is back."
     }
   },
   "deps": {
@@ -288,7 +275,11 @@
     "logsHint": "Log files are kept under %APPDATA%\\app.gtaforge.desktop\\logs.",
     "motion": "Animations",
     "motionHint": "When on, every transition is instant. The same applies when Windows animations are turned off.",
-    "reduceMotion": "Reduce animations"
+    "reduceMotion": "Reduce animations",
+    "advanced": "Advanced",
+    "manageLimits": "Let GTAForge manage game limits",
+    "manageLimitsHint": "When on, GTAForge installs its own gameconfig with the first car and adjusts it to the number of cars. Turning it off removes GTAForge’s gameconfig and restores the previous state.",
+    "manageLimitsOff": "GTAForge’s gameconfig was removed; the previous state is back."
   },
   "about": {
     "title": "About / Licenses",

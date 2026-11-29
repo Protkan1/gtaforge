@@ -147,7 +147,7 @@ function SummaryBar({
 }
 
 /** The limit advisor's verdict for installed + planned cars (A24). */
-function LimitNotes({ advice }: { advice: LimitAdvice }) {
+function LimitNotes({ advice, managed }: { advice: LimitAdvice; managed: boolean }) {
   const { t } = useTranslation();
   const params = {
     current: advice.chandlingobject ?? "—",
@@ -160,7 +160,7 @@ function LimitNotes({ advice }: { advice: LimitAdvice }) {
   const a = advice.archiveStatus;
   return (
     <div className="mb-3 space-y-2" data-testid="limit-notes">
-      {h !== "ok" && (
+      {!managed && h !== "ok" && (
         <NoteBox level={h === "raiseNeeded" || h === "noGameconfig" ? "warning" : "info"}>
           {t(`limits.handling.${h}`, params)}
         </NoteBox>
@@ -446,7 +446,7 @@ export function InstallPage() {
               install.mutate();
             }}
           />
-          {report.limits && <LimitNotes advice={report.limits} />}
+          {report.limits && <LimitNotes advice={report.limits} managed={report.limitsManaged} />}
           <ul className="space-y-2">
             {report.mods.map((m, i) => (
               <ManifestRow

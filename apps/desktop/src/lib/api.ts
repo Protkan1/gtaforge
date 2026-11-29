@@ -43,32 +43,32 @@ export type Fix =
   | "prepareModsFolder"
   | "acknowledgeBuildChange"
   | "cleanEmptyFolders"
-  | "removeOrphanFolders"
-  | "raiseGameconfig"
-  | "removeGameconfig";
+  | "removeOrphanFolders";
+
+export interface DisabledGameconfig {
+  folder: string;
+  name: string | null;
+  tx: string;
+}
+
+export interface GameconfigInstalled {
+  tx: string;
+  chandlingobject: number;
+  disabled: DisabledGameconfig[];
+}
+
+export interface LimitsSetting {
+  managed: boolean;
+  installed: GameconfigInstalled | null;
+}
 
 export interface RollbackPreview {
   last: { id: string; name: string }[];
   lastAt: number | null;
   all: { id: string; name: string }[];
-  gameconfig: { tx: string; chandlingobject: number; disabled: string[] } | null;
+  gameconfig: GameconfigInstalled | null;
   deps: string[];
   orphans: string[];
-}
-
-export interface GameconfigPreview {
-  current: number | null;
-  value: number | null;
-  sourceAvailable: boolean;
-  others: {
-    folder: string;
-    name: string | null;
-    file: string;
-    pinned: boolean;
-    files: number;
-    bytes: number;
-  }[];
-  installed: { tx: string; chandlingobject: number; disabled: string[] } | null;
 }
 
 export interface OrphanFolder {
@@ -255,6 +255,8 @@ export interface BatchReport {
   mapped: number;
   /** Limit advisor for installed + this batch; null without a game. */
   limits: LimitAdvice | null;
+  /** GTAForge manages the gameconfig: no handling-limit notes in the report. */
+  limitsManaged: boolean;
 }
 
 export interface LimitAdvice {
@@ -351,9 +353,8 @@ export const api = {
     call<BatchReport>("mods_choose_conflict", { modId, kind, value, choice }),
   modsMapFile: (modId: string, rel: string, target: string) =>
     call<BatchReport>("mods_map_file", { modId, rel, target }),
-  gameconfigPreview: () => call<GameconfigPreview>("gameconfig_preview"),
-  gameconfigApply: () => call<number>("gameconfig_apply"),
-  gameconfigRemove: () => call<null>("gameconfig_remove"),
+  limitsSetting: () => call<LimitsSetting>("limits_setting"),
+  limitsSetManaged: (managed: boolean) => call<LimitsSetting>("limits_set_managed", { managed }),
   modsExportReport: (kind: "json" | "html", content: string) =>
     call<string | null>("mods_export_report", { kind, content }),
   rollbackPreview: () => call<RollbackPreview>("rollback_preview"),
@@ -386,6 +387,7 @@ export const api = {
 };
 
 export const QK = {
+  limitsSetting: ["limits-setting"] as const,
   systemInfo: ["systemInfo"] as const,
   games: ["games"] as const,
   doctor: ["doctor"] as const,
