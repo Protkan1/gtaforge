@@ -26,6 +26,7 @@ const api = vi.hoisted(() => ({
   modsSetImage: vi.fn(),
   modsAnswer: vi.fn(),
   modsChooseConflict: vi.fn(),
+  modsMapFile: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -92,6 +93,7 @@ const report: BatchReport = {
       cleanName: "BMW M3 test",
       displayName: null,
       thumbnail: null,
+      mapped: {},
     },
   ],
   conflicts: [
@@ -107,6 +109,7 @@ const report: BatchReport = {
   ],
   failures: [],
   installable: 1,
+  mapped: 0,
 };
 
 beforeEach(() => {
@@ -204,6 +207,7 @@ describe("install screen", () => {
           cleanName: "Script",
           displayName: null,
           thumbnail: null,
+          mapped: {},
         },
       ],
       conflicts: [],
@@ -349,6 +353,48 @@ describe("install screen", () => {
         "skip",
       );
     });
+  });
+
+  it("maps unrecognised files by hand on the mapping screen", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const script: BatchReport = {
+      ...report,
+      conflicts: [],
+      installable: 0,
+      mods: [
+        {
+          ...first,
+          analysis: { ...first.analysis, claims: [], unclaimed: ["Tool/MyTool.asi"], readmes: [] },
+          readmes: [],
+          cleanName: "My Tool",
+        },
+      ],
+    };
+    api.modsPickFolder.mockResolvedValue(["C:\\Mods\\Tool"]);
+    api.modsAnalyze.mockResolvedValue(script);
+    const mapped = script.mods[0] ?? first;
+    api.modsMapFile.mockResolvedValue({
+      ...script,
+      mapped: 1,
+      mods: [{ ...mapped, mapped: { "Tool/MyTool.asi": "root" } }],
+    });
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Klasör seç/ }));
+    expect(await screen.findByRole("button", { name: "Kurulacak araç yok" })).toBeDisabled();
+    const row = screen.getByTestId("mod-report");
+    fireEvent.click(within(row).getByRole("button", { expanded: false, name: /My Tool/ }));
+    fireEvent.click(within(row).getByRole("button", { name: "Elle eşle…" }));
+    const dialog = await screen.findByRole("dialog", { name: /tanınmayan dosyalar/ });
+    expect(dialog).toHaveTextContent("oyun açılınca çalıştırılır");
+    fireEvent.change(within(dialog).getByRole("combobox", { name: /Tool\/MyTool.asi/ }), {
+      target: { value: "root" },
+    });
+    await waitFor(() => {
+      expect(api.modsMapFile).toHaveBeenCalledWith("m1", "Tool/MyTool.asi", "root");
+    });
+    expect(await screen.findByRole("button", { name: "1 dosyayı kur" })).toBeEnabled();
+    expect(screen.getByTestId("summary-bar")).toHaveTextContent("1 dosya elle eşlendi");
   });
 
   it("a failed install shows the error and keeps the report", async () => {

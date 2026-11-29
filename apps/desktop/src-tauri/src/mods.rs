@@ -44,6 +44,8 @@ pub struct ModReport {
     pub display_name: Option<String>,
     /// `data:` URL of the thumbnail, if any.
     pub thumbnail: Option<String>,
+    /// The user's mappings of unrecognised files (rel → target).
+    pub mapped: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -62,6 +64,8 @@ pub struct BatchReport {
     pub failures: Vec<ImportFailure>,
     /// Number of vehicle parts that would be installed.
     pub installable: usize,
+    /// Number of unrecognised files the user mapped to a target.
+    pub mapped: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -272,6 +276,7 @@ fn report_of(thumbs: &Path, m: &BatchMod) -> ModReport {
         clean_name: presentation::clean_name(&m.analysis.mod_name),
         display_name: presentation::display_name(&m.tree, &m.analysis),
         thumbnail: presentation::thumbnail_url(thumbs, &m.analysis.mod_id),
+        mapped: m.mapped.clone(),
         readmes: m
             .analysis
             .readmes
@@ -361,7 +366,8 @@ pub async fn mods_analyze(app: AppHandle, paths: Vec<String>) -> CmdResult<Batch
                             })
                             .map(|tree| {
                                 let analysis = analyse(state, &tree);
-                                BatchMod { tree, analysis }
+                                let mapped = stored_mappings(state, &tree.id);
+                                BatchMod { tree, analysis, mapped }
                             });
                         let secs = t0.elapsed().as_secs_f64();
                         let stored = match out {
@@ -420,7 +426,63 @@ fn batch_report(
         conflicts: conflicts_of(state, batch)?,
         failures,
         installable: batch.iter().map(|m| installable(&m.analysis)).sum(),
+        mapped: batch.iter().map(mapped_count).sum(),
     })
+}
+
+/// Mapped (not skipped) unrecognised files of one mod.
+fn mapped_count(m: &BatchMod) -> usize {
+    m.mapped
+        .iter()
+        .filter(|(rel, t)| t.as_str() != "skip" && m.analysis.unclaimed.contains(rel))
+        .count()
+}
+
+fn stored_mappings(state: &AppState, mod_id: &str) -> std::collections::BTreeMap<String, String> {
+    let all = gtaforge_core::answers::load(&lock(&state.db), mod_id).unwrap_or_default();
+    gtaforge_core::answers::with_prefix(&all, gtaforge_core::answers::MAP)
+}
+
+/// Maps one unrecognised file of an analysed mod to a target (`skip`,
+/// `root`, `scripts`). The target is checked against the write policy and
+/// the current game folder (an existing file is never replaced). Stored for
+/// the mod, so the same mod is not asked again; returns the updated report.
+#[tauri::command]
+pub async fn mods_map_file(
+    app: AppHandle,
+    mod_id: String,
+    rel: String,
+    target: String,
+) -> CmdResult<BatchReport> {
+    blocking(app, move |_, state| {
+        let thumbs = state.paths.thumbs();
+        let game = current_game(state)?;
+        let mut batch = lock(&state.batch);
+        let Some(m) = batch.iter_mut().find(|m| m.analysis.mod_id == mod_id) else {
+            return Err(CommandError::new("E_BAD_ID", &mod_id));
+        };
+        if !m.analysis.unclaimed.contains(&rel) {
+            return Err(CommandError::new("E_BAD_ANSWER", &rel));
+        }
+        let t = mod_install::MapTarget::parse(&target)
+            .ok_or_else(|| CommandError::new("E_BAD_ANSWER", &target))?;
+        mod_install::mapped_path(&rel, t, &game.root)
+            .map_err(|e| CommandError::new(e.code(), e))?;
+        let key = format!("{}{rel}", gtaforge_core::answers::MAP);
+        let stored = (t != mod_install::MapTarget::Skip).then_some(target.as_str());
+        gtaforge_core::answers::save(&lock(&state.db), &mod_id, &key, stored)?;
+        match stored {
+            Some(v) => {
+                m.mapped.insert(rel.clone(), v.to_string());
+            }
+            None => {
+                m.mapped.remove(&rel);
+            }
+        }
+        tracing::info!(mod_id = %mod_id, file = %rel, %target, "file mapped");
+        batch_report(state, &thumbs, &batch, Vec::new())
+    })
+    .await
 }
 
 /// Answers a question of an analysed mod (e.g. which variant to install).
@@ -564,6 +626,7 @@ fn backfill(state: &AppState, thumbs: &Path) {
         };
         let bm = BatchMod {
             analysis: analyse(state, &tree),
+            mapped: stored_mappings(state, &tree.id),
             tree,
         };
         ensure_thumbnail(thumbs, &bm);

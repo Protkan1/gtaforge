@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ModThumb } from "@/components/ModThumb";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { NoteBox } from "@/components/ui/note";
 import type { Claim, Conflict, ModReport } from "@/lib/api";
 import { confidenceOf, type ConfidenceLevel } from "@/lib/confidence";
@@ -37,6 +38,64 @@ function ConfidenceLabel({ claim }: { claim: Claim }) {
 }
 
 export type ChooseFn = (kind: string, value: string, choice: string) => void;
+export type MapFn = (rel: string, target: string) => void;
+
+const MAP_TARGETS = ["skip", "root", "scripts"] as const;
+
+/** Unrecognised files: never installed unless the user maps them here. */
+function MappingDialog({
+  mod,
+  onMap,
+  busy,
+  onClose,
+}: {
+  mod: ModReport;
+  onMap: MapFn;
+  busy: boolean;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Dialog
+      open
+      title={t("mapping.title", { name: mod.displayName ?? mod.cleanName })}
+      onClose={onClose}
+      className="max-w-2xl"
+      footer={<Button onClick={onClose}>{t("common.close")}</Button>}
+    >
+      <p className="text-sm text-muted-foreground">{t("mapping.intro")}</p>
+      <p className="mt-2 text-sm text-warning">{t("mapping.codeWarning")}</p>
+      <ul className="mt-4 max-h-[50vh] space-y-2 overflow-auto" data-testid="mapping-list">
+        {mod.analysis.unclaimed.map((rel) => {
+          const current = mod.mapped[rel] ?? "skip";
+          return (
+            <li
+              key={rel}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-card px-3 py-2"
+            >
+              <span className="min-w-0 font-mono text-xs break-all">{rel}</span>
+              <select
+                aria-label={t("mapping.targetFor", { file: rel })}
+                className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+                value={current}
+                disabled={busy}
+                onChange={(e) => {
+                  onMap(rel, e.target.value);
+                }}
+              >
+                {MAP_TARGETS.map((target) => (
+                  <option key={target} value={target}>
+                    {t(`mapping.target.${target}`)}
+                  </option>
+                ))}
+              </select>
+            </li>
+          );
+        })}
+      </ul>
+    </Dialog>
+  );
+}
 
 /** A conflict for this mod's part: the planned fix and the user's options. */
 function ConflictNote({
@@ -291,6 +350,7 @@ export function ManifestRow({
   index = 0,
   onAnswer,
   onChoose,
+  onMap,
   busy = false,
 }: {
   mod: ModReport;
@@ -299,11 +359,16 @@ export function ManifestRow({
   /** Set once the whole batch is analysed. */
   onAnswer?: AnswerFn | undefined;
   onChoose?: ChooseFn | undefined;
+  onMap?: MapFn | undefined;
   busy?: boolean;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const asks = mod.analysis.claims.some((c) => c.question !== null);
+  const [mapping, setMapping] = useState(false);
+  const mappedHere = mod.analysis.unclaimed.filter(
+    (rel) => (mod.mapped[rel] ?? "skip") !== "skip",
+  ).length;
   const a = mod.analysis;
   const models = vehicleModels(mod);
   const mine = conflictsFor(a.modId, conflicts);
@@ -420,10 +485,34 @@ export function ManifestRow({
               />
             ))}
             {a.unclaimed.length > 0 && (
-              <FileListNote
-                level="warning"
-                text={t("report.unclaimed", { count: a.unclaimed.length })}
-                files={a.unclaimed.map((rel) => ({ rel }))}
+              <NoteBox
+                level={mappedHere > 0 ? "info" : "warning"}
+                action={
+                  onMap && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setMapping(true);
+                      }}
+                    >
+                      {t("mapping.open")}
+                    </Button>
+                  )
+                }
+              >
+                {t("report.unclaimed", { count: a.unclaimed.length })}
+                {mappedHere > 0 && ` ${t("mapping.mapped", { count: mappedHere })}`}
+              </NoteBox>
+            )}
+            {mapping && onMap && (
+              <MappingDialog
+                mod={mod}
+                onMap={onMap}
+                busy={busy}
+                onClose={() => {
+                  setMapping(false);
+                }}
               />
             )}
             {mod.readmes.map((r) => (

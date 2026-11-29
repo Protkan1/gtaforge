@@ -347,3 +347,20 @@ Every detection note is one of three classes:
   engine sound (`audio_reused`; most add-on cars use one), a large
   resource installed as a separate pack (A19), the chosen variant,
   ignored files.
+
+## A30 — Manual mapping targets · D (GTAForge, owner to confirm)
+
+Unrecognised files are never installed unless the user maps them (M2
+2.10). Targets offered in M2:
+
+- **Kurma** (default);
+- **game folder**: only `.asi`, `.dll` and `.ini`, never replacing an
+  existing file, protected originals refused (`policy.rs`);
+- **`scripts\`**: the path below a `scripts/` folder of the mod is kept,
+  otherwise the file name.
+
+Mappings are stored per mod (`mod_answer`, key `map:<file>`), installed
+through the journal as a separate "manual" part and removed with the mod.
+The dialog warns that `.asi`/`.dll` files run when the game starts.
+`lml\` and `mods\` targets are not offered yet: placing loose files there
+needs mod-type knowledge (handlers, later milestones).

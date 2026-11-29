@@ -93,7 +93,11 @@ fn analyse(e: &Env, folder: &str) -> BatchMod {
     let tree = ModTree::from_import(&imp).expect("tree");
     let h = VehicleHandler::default();
     let analysis = engine::analyze(&[&h as &dyn Handler], &tree);
-    BatchMod { tree, analysis }
+    BatchMod {
+        tree,
+        analysis,
+        mapped: Default::default(),
+    }
 }
 
 fn pack_models(game: &Path, folder: &str) -> Vec<String> {
@@ -312,6 +316,85 @@ fn orphan_folders_are_cleaned_through_the_journal_and_can_be_restored() {
 }
 
 #[test]
+fn manual_mappings_install_unrecognised_files_and_are_removed_with_the_mod() {
+    use mod_install::{MapTarget, mapped_path};
+    let e = env();
+    // Paths and checks.
+    assert_eq!(
+        mapped_path("Tool/MyTool.asi", MapTarget::Root, &e.game).expect("root"),
+        Some("MyTool.asi".into())
+    );
+    assert!(mapped_path("Tool/readme.pdf", MapTarget::Root, &e.game).is_err());
+    assert_eq!(
+        mapped_path(
+            "Tool/scripts/MyTool/config.ini",
+            MapTarget::Scripts,
+            &e.game
+        )
+        .expect("s"),
+        Some("scripts/MyTool/config.ini".into())
+    );
+    assert_eq!(
+        mapped_path("Tool/MyTool.dll", MapTarget::Scripts, &e.game).expect("s"),
+        Some("scripts/MyTool.dll".into())
+    );
+    assert_eq!(
+        mapped_path("x.asi", MapTarget::Skip, &e.game).expect("skip"),
+        None
+    );
+    put(&e.game, "dinput8.dll", b"loader");
+    assert!(
+        mapped_path("Tool/dinput8.dll", MapTarget::Root, &e.game).is_err(),
+        "never replaces a file"
+    );
+
+    put(&e.downloads, "Car A/cara/dlc.rpf", &dlc_rpf("cara"));
+    put(&e.downloads, "Car A/Tool/MyTool.asi", b"asi");
+    put(&e.downloads, "Car A/Tool/scripts/MyTool/config.ini", b"[x]");
+    put(&e.downloads, "Car A/Tool/notes.bin", b"?");
+    let mut m = analyse(&e, "Car A");
+    assert!(
+        m.analysis
+            .unclaimed
+            .contains(&"Tool/MyTool.asi".to_string()),
+        "{:?}",
+        m.analysis.unclaimed
+    );
+    m.mapped.insert("Tool/MyTool.asi".into(), "root".into());
+    m.mapped
+        .insert("Tool/scripts/MyTool/config.ini".into(), "scripts".into());
+    m.mapped.insert("Tool/notes.bin".into(), "skip".into());
+    m.mapped.insert("cara/dlc.rpf".into(), "root".into()); // not unrecognised: ignored
+    let journal = Journal::new(&e.db, &e.backups);
+    let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &[m], &[], 10).expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("install");
+    assert_eq!(
+        std::fs::read(e.game.join("MyTool.asi")).expect("asi"),
+        b"asi"
+    );
+    assert!(e.game.join("scripts/MyTool/config.ini").is_file());
+    assert!(!e.game.join("notes.bin").exists());
+    assert!(!e.game.join("dlc.rpf").exists());
+
+    let list = mod_install::installed(&e.db).expect("list");
+    let manual = list[0]
+        .parts
+        .iter()
+        .find(|p| p.title == mod_install::MANUAL_PART)
+        .expect("manual part");
+    assert!(manual.models.is_empty());
+
+    let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &list[0].id).expect("plan");
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    assert!(!e.game.join("MyTool.asi").exists());
+    assert!(
+        !e.game.join("scripts/MyTool").exists(),
+        "emptied folder removed"
+    );
+    assert!(e.game.join("dinput8.dll").is_file(), "not ours, untouched");
+}
+
+#[test]
 fn renames_are_applied_and_survive_a_rebuild() {
     let e = env();
     put(&e.downloads, "One/dup/dlc.rpf", &dlc_rpf("dupcar"));
@@ -434,7 +517,11 @@ fn real_mods_into_a_fake_game() {
             let imp = import(Path::new(p), &e.store, limits).expect("import");
             let tree = ModTree::from_import(&imp).expect("tree");
             let analysis = engine::analyze(&[&h as &dyn Handler], &tree);
-            BatchMod { tree, analysis }
+            BatchMod {
+                tree,
+                analysis,
+                mapped: Default::default(),
+            }
         })
         .collect();
     let journal = Journal::new(&e.db, &e.backups);

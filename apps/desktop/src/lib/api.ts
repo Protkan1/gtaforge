@@ -205,6 +205,8 @@ export interface ModReport {
   cleanName: string;
   displayName: string | null;
   thumbnail: string | null;
+  /** The user's mappings of unrecognised files: rel → "root" | "scripts". */
+  mapped: Record<string, string>;
 }
 
 export interface ItemProgress {
@@ -223,6 +225,8 @@ export interface BatchReport {
   conflicts: Conflict[];
   failures: { path: string; code: string; message: string }[];
   installable: number;
+  /** Unrecognised files the user mapped to a target. */
+  mapped: number;
 }
 
 /** `mods://install-progress`: merged packs, then journal steps. */
@@ -303,6 +307,8 @@ export const api = {
     call<BatchReport>("mods_answer", { modId, key, value }),
   modsChooseConflict: (modId: string, kind: string, value: string, choice: string) =>
     call<BatchReport>("mods_choose_conflict", { modId, kind, value, choice }),
+  modsMapFile: (modId: string, rel: string, target: string) =>
+    call<BatchReport>("mods_map_file", { modId, rel, target }),
   modsPickFiles: () => call<string[]>("mods_pick_files"),
   modsPickFolder: () => call<string[]>("mods_pick_folder"),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),

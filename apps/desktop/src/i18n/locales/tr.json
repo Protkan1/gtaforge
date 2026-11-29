@@ -51,7 +51,9 @@
     "installCars_other": "{{count}} aracı kur",
     "nothing": "Kurulacak araç yok",
     "doneTitle_one": "{{count}} araç {{packs}} pakete kuruldu",
-    "doneTitle_other": "{{count}} araç {{packs}} pakete kuruldu"
+    "doneTitle_other": "{{count}} araç {{packs}} pakete kuruldu",
+    "installFiles_one": "{{count}} dosyayı kur",
+    "installFiles_other": "{{count}} dosyayı kur"
   },
   "installed": {
     "title": "Garaj",
@@ -74,7 +76,8 @@
     "toInstall": "Kurulum'a git",
     "details": "{{name}} ayrıntıları",
     "detailsItem": "Ayrıntılar",
-    "actions": "{{name}} için işlemler"
+    "actions": "{{name}} için işlemler",
+    "manualFiles": "Elle eşlenen dosyalar"
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -315,7 +318,11 @@
     "E_NAME_INVALID": "Bu ad kullanılamaz: harfle başlamalı, sadece harf, rakam ve _ içermeli, en fazla 11 karakter olmalı.",
     "E_NAME_VANILLA": "Bu ad oyunun kendi bir aracına ait.",
     "E_NAME_TAKEN": "Bu adı başka bir araç kullanıyor.",
-    "E_BAD_ANSWER": "Bu seçim artık geçerli değil; raporu yenile."
+    "E_BAD_ANSWER": "Bu seçim artık geçerli değil; raporu yenile.",
+    "E_MAP_ROOT_EXT": "Oyun klasörüne sadece .asi, .dll ve .ini dosyaları kurulabilir.",
+    "E_MAP_EXISTS": "Oyunda bu adla bir dosya zaten var; GTAForge üzerine yazmaz.",
+    "E_MAP_POLICY": "Bu dosya oraya kurulamaz.",
+    "E_MAP_CLASH": "İki dosya aynı yere kurulacaktı; birini \"Kurma\" olarak işaretle."
   },
   "report": {
     "score": "Tanıma puanı: {{score}} / 100",
@@ -423,11 +430,27 @@
     "conflicts_one": "{{count}} çakışma",
     "conflicts_other": "{{count}} çakışma",
     "warnings_one": "{{count}} uyarı",
-    "warnings_other": "{{count}} uyarı"
+    "warnings_other": "{{count}} uyarı",
+    "mapped_one": "{{count}} dosya elle eşlendi",
+    "mapped_other": "{{count}} dosya elle eşlendi"
   },
   "shutter": {
     "starting": "Kurulum başlıyor…",
     "building": "Adım 1/2 · Paketler hazırlanıyor {{done}}/{{total}}",
     "writing": "Adım 2/2 · Oyun klasörüne yazılıyor {{done}}/{{total}}"
+  },
+  "mapping": {
+    "open": "Elle eşle…",
+    "title": "{{name}}: tanınmayan dosyalar",
+    "intro": "GTAForge bu dosyaların ne olduğunu tanıyamadı. Hiçbiri sen seçmeden kurulmaz. Her dosya için nereye gideceğini seç; seçimin bu mod için hatırlanır.",
+    "codeWarning": ".asi ve .dll dosyaları oyun açılınca çalıştırılır. Sadece güvendiğin kaynaktan gelen dosyaları kur.",
+    "targetFor": "{{file}} nereye kurulsun",
+    "target": {
+      "skip": "Kurma",
+      "root": "Oyun klasörü (.asi / .dll / .ini)",
+      "scripts": "scripts\\ klasörü"
+    },
+    "mapped_one": "{{count}} dosya elle eşlendi.",
+    "mapped_other": "{{count}} dosya elle eşlendi."
   }
 }

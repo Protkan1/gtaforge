@@ -124,6 +124,7 @@ pub fn run() {
             mods::mods_set_image,
             mods::mods_answer,
             mods::mods_choose_conflict,
+            mods::mods_map_file,
             commands::doctor_orphans,
             commands::doctor_clean_orphans,
             mods::mods_pick_files,

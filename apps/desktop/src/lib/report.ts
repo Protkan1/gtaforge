@@ -16,7 +16,7 @@ export function modWarnings(m: ModReport, conflicts: Conflict[]): number {
   const a = m.analysis;
   return (
     a.claims.reduce((n, c) => n + claimWarnings(c), 0) +
-    (a.unclaimed.length > 0 ? 1 : 0) +
+    (a.unclaimed.some((rel) => (m.mapped[rel] ?? "skip") === "skip") ? 1 : 0) +
     conflictsFor(a.modId, conflicts).length
   );
 }

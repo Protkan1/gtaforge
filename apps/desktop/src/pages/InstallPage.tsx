@@ -59,6 +59,7 @@ function SummaryBar({
   const { t } = useTranslation();
   const warnings = report.mods.reduce((n, m) => n + modWarnings(m, report.conflicts), 0);
   const cars = report.installable;
+  const files = report.mapped;
   return (
     <div
       className="sticky top-0 z-10 -mx-1 flex items-center justify-between gap-4 rounded-md bg-background/90 px-1 py-3 backdrop-blur"
@@ -74,13 +75,23 @@ function SummaryBar({
         <span className={warnings > 0 ? "text-warning" : "text-muted-foreground"}>
           {t("summary.warnings", { count: warnings })}
         </span>
+        {files > 0 && (
+          <span className="text-muted-foreground">
+            {" · "}
+            {t("summary.mapped", { count: files })}
+          </span>
+        )}
       </p>
       <div className="flex gap-2">
         <Button variant="ghost" disabled={busy} onClick={onCancel}>
           {t("common.cancel")}
         </Button>
-        <Button disabled={busy || cars === 0} onClick={onInstall}>
-          {cars === 0 ? t("install.nothing") : t("install.installCars", { count: cars })}
+        <Button disabled={busy || (cars === 0 && files === 0)} onClick={onInstall}>
+          {cars > 0
+            ? t("install.installCars", { count: cars })
+            : files > 0
+              ? t("install.installFiles", { count: files })
+              : t("install.nothing")}
         </Button>
       </div>
     </div>
@@ -222,6 +233,13 @@ export function InstallPage() {
     },
   });
   const cancel = useMutation({ mutationFn: () => api.modsCancel() });
+  const map = useMutation({
+    mutationFn: (a: { modId: string; rel: string; target: string }) =>
+      api.modsMapFile(a.modId, a.rel, a.target),
+    onSuccess: (r) => {
+      setReport((old) => (old ? { ...r, failures: old.failures } : r));
+    },
+  });
   const choose = useMutation({
     mutationFn: (a: { modId: string; kind: string; value: string; choice: string }) =>
       api.modsChooseConflict(a.modId, a.kind, a.value, a.choice),
@@ -282,7 +300,8 @@ export function InstallPage() {
   // is not an error for the user.
   const analyzeError =
     (analyze.error as { code?: string } | null)?.code === "E_ANALYSIS_BUSY" ? null : analyze.error;
-  const error = analyzeError ?? install.error ?? pick.error ?? answer.error ?? choose.error;
+  const error =
+    analyzeError ?? install.error ?? pick.error ?? answer.error ?? choose.error ?? map.error;
   // Finished items are shown at once, before the whole batch is done.
   const early: ModReport[] = report
     ? []
@@ -360,7 +379,10 @@ export function InstallPage() {
                 mod={m}
                 conflicts={report.conflicts}
                 index={i}
-                busy={answer.isPending || choose.isPending}
+                busy={answer.isPending || choose.isPending || map.isPending}
+                onMap={(rel, target) => {
+                  map.mutate({ modId: m.analysis.modId, rel, target });
+                }}
                 onAnswer={(key, value) => {
                   answer.mutate({ modId: m.analysis.modId, key, value });
                 }}

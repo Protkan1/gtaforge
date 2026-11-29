@@ -98,7 +98,11 @@ function DetailsPanel({
         {mod.parts.map((p) => (
           <div key={`${p.title}-${p.folder}`} className="space-y-0.5">
             <dt className="text-muted-foreground">
-              {p.pack ? t("installed.inPack", { pack: p.pack }) : t("installed.separate")}
+              {p.title === "manual"
+                ? t("installed.manualFiles")
+                : p.pack
+                  ? t("installed.inPack", { pack: p.pack })
+                  : t("installed.separate")}
             </dt>
             <dd className="font-mono text-xs break-all">{p.folder}</dd>
           </div>

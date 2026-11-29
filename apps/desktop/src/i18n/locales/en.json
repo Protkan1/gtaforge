@@ -51,7 +51,9 @@
     "installCars_other": "Install {{count}} cars",
     "nothing": "Nothing to install",
     "doneTitle_one": "{{count}} car installed into {{packs}} pack(s)",
-    "doneTitle_other": "{{count}} cars installed into {{packs}} pack(s)"
+    "doneTitle_other": "{{count}} cars installed into {{packs}} pack(s)",
+    "installFiles_one": "Install {{count}} file",
+    "installFiles_other": "Install {{count}} files"
   },
   "installed": {
     "title": "Garage",
@@ -74,7 +76,8 @@
     "toInstall": "Go to Install",
     "details": "{{name}} details",
     "detailsItem": "Details",
-    "actions": "Actions for {{name}}"
+    "actions": "Actions for {{name}}",
+    "manualFiles": "Files mapped by hand"
   },
   "packs": {
     "title": "Mod Packs",
@@ -315,7 +318,11 @@
     "E_NAME_INVALID": "This name cannot be used: start with a letter, only letters, digits and _, at most 11 characters.",
     "E_NAME_VANILLA": "A base-game vehicle has this name.",
     "E_NAME_TAKEN": "Another car uses this name.",
-    "E_BAD_ANSWER": "This choice is no longer valid; refresh the report."
+    "E_BAD_ANSWER": "This choice is no longer valid; refresh the report.",
+    "E_MAP_ROOT_EXT": "Only .asi, .dll and .ini files can go to the game folder.",
+    "E_MAP_EXISTS": "The game already has a file with this name; GTAForge does not overwrite it.",
+    "E_MAP_POLICY": "This file cannot be installed there.",
+    "E_MAP_CLASH": "Two files would be installed to the same place; set one to \"Do not install\"."
   },
   "report": {
     "score": "Recognition score: {{score}} / 100",
@@ -423,11 +430,27 @@
     "conflicts_one": "{{count}} conflict",
     "conflicts_other": "{{count}} conflicts",
     "warnings_one": "{{count}} warning",
-    "warnings_other": "{{count}} warnings"
+    "warnings_other": "{{count}} warnings",
+    "mapped_one": "{{count}} file mapped",
+    "mapped_other": "{{count}} files mapped"
   },
   "shutter": {
     "starting": "Starting the install…",
     "building": "Step 1/2 · Building packs {{done}}/{{total}}",
     "writing": "Step 2/2 · Writing to the game folder {{done}}/{{total}}"
+  },
+  "mapping": {
+    "open": "Map by hand…",
+    "title": "{{name}}: unrecognised files",
+    "intro": "GTAForge could not tell what these files are. None of them is installed unless you choose. Pick where each file goes; your choice is remembered for this mod.",
+    "codeWarning": ".asi and .dll files run when the game starts. Only install files from a source you trust.",
+    "targetFor": "Where to install {{file}}",
+    "target": {
+      "skip": "Do not install",
+      "root": "Game folder (.asi / .dll / .ini)",
+      "scripts": "scripts\\ folder"
+    },
+    "mapped_one": "{{count}} file mapped by hand.",
+    "mapped_other": "{{count}} files mapped by hand."
   }
 }

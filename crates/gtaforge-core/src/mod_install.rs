@@ -59,6 +59,10 @@ pub enum InstallError {
     Nothing,
     #[error("stored data is damaged: {0}")]
     Corrupt(String),
+    #[error(transparent)]
+    Map(#[from] MapError),
+    #[error("two files would be installed as {0}")]
+    MapClash(String),
 }
 
 impl InstallError {
@@ -66,6 +70,8 @@ impl InstallError {
         match self {
             InstallError::Journal(e) => e.code(),
             InstallError::AlreadyInstalled(_) => "E_MOD_ALREADY_INSTALLED",
+            InstallError::Map(e) => e.code(),
+            InstallError::MapClash(_) => "E_MAP_CLASH",
             InstallError::NotInstalled(_) => "E_MOD_NOT_INSTALLED",
             InstallError::Nothing => "E_NOTHING_TO_INSTALL",
             _ => "E_INSTALL",
@@ -78,6 +84,112 @@ impl InstallError {
 pub struct BatchMod {
     pub tree: ModTree,
     pub analysis: Analysis,
+    /// Manual mappings of unrecognised files (M2 2.10): file rel → target
+    /// (`MapTarget`). Only files in `analysis.unclaimed` are used.
+    pub mapped: BTreeMap<String, String>,
+}
+
+/// Title of the part that holds a mod's manually mapped files.
+pub const MANUAL_PART: &str = "manual";
+
+/// Where a manually mapped file goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MapTarget {
+    /// Not installed (the default for every unrecognised file).
+    Skip,
+    /// The game folder itself; only `.asi`, `.dll` and `.ini` files.
+    Root,
+    /// `scripts/` (keeps the path below a `scripts/` folder of the mod).
+    Scripts,
+}
+
+impl MapTarget {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "skip" => Some(Self::Skip),
+            "root" => Some(Self::Root),
+            "scripts" => Some(Self::Scripts),
+            _ => None,
+        }
+    }
+}
+
+/// Why a file cannot be mapped to a target.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum MapError {
+    #[error("only .asi, .dll and .ini files may go to the game folder: {0}")]
+    RootExtension(String),
+    #[error("a file with this name already exists in the game: {0}")]
+    Exists(String),
+    #[error("not allowed: {0}")]
+    Policy(String),
+}
+
+impl MapError {
+    pub fn code(&self) -> &'static str {
+        match self {
+            MapError::RootExtension(_) => "E_MAP_ROOT_EXT",
+            MapError::Exists(_) => "E_MAP_EXISTS",
+            MapError::Policy(_) => "E_MAP_POLICY",
+        }
+    }
+}
+
+/// Game-relative destination of the mod file `rel` for `target` (`None`
+/// for `Skip`), checked against the write policy. An existing file is
+/// never replaced.
+pub fn mapped_path(
+    rel: &str,
+    target: MapTarget,
+    game_root: &Path,
+) -> Result<Option<String>, MapError> {
+    let name = rel.rsplit('/').next().unwrap_or(rel);
+    let dest = match target {
+        MapTarget::Skip => return Ok(None),
+        MapTarget::Root => {
+            let ext = name
+                .rsplit('.')
+                .next()
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            if !name.contains('.') || !["asi", "dll", "ini"].contains(&ext.as_str()) {
+                return Err(MapError::RootExtension(name.to_string()));
+            }
+            name.to_string()
+        }
+        MapTarget::Scripts => {
+            let lower = rel.to_ascii_lowercase();
+            let below = lower
+                .rfind("scripts/")
+                .filter(|&i| i == 0 || lower.as_bytes()[i - 1] == b'/')
+                .map_or(name, |i| &rel[i + "scripts/".len()..]);
+            format!("scripts/{below}")
+        }
+    };
+    let checked = crate::policy::rel_path(&dest).map_err(|e| MapError::Policy(e.to_string()))?;
+    let exists = game_root.join(checked.as_str()).exists();
+    crate::policy::check_write(&checked, exists, false)
+        .map_err(|e| MapError::Policy(e.to_string()))?;
+    if exists {
+        return Err(MapError::Exists(dest));
+    }
+    Ok(Some(checked.as_str().to_string()))
+}
+
+/// Facts of the "part" that holds manually mapped files (no vehicle).
+fn manual_detail() -> VehicleDetail {
+    VehicleDetail {
+        source: VehicleSource::Loose { dir: String::new() },
+        dlc_name: None,
+        models: Vec::new(),
+        handling_items: 0,
+        modkit_ids: Vec::new(),
+        siren_ids: Vec::new(),
+        light_ids: Vec::new(),
+        archives: 0,
+        large_resources: Vec::new(),
+        has_name_text: false,
+    }
 }
 
 /// A rename applied to a part, stored so rebuilds repeat it.
@@ -336,6 +448,7 @@ pub fn prepare_install_with(
     let mut mods: Vec<ModRow> = Vec::new();
     // (mod index, part row index, car)
     let mut merged: Vec<(usize, usize, CarFiles)> = Vec::new();
+    let mut mapped_targets: BTreeSet<String> = BTreeSet::new();
 
     for m in batch {
         let mut row = ModRow {
@@ -439,6 +552,41 @@ pub fn prepare_install_with(
                 part.folder = Some(folder);
                 row.parts.push(part);
             }
+        }
+        // Manually mapped files (unrecognised files the user assigned).
+        let mut manual = PartRow {
+            index: m.analysis.claims.len(),
+            title: MANUAL_PART.into(),
+            detail: manual_detail(),
+            changes: Vec::new(),
+            car_key: None,
+            pack: None,
+            folder: None,
+            files: Vec::new(),
+        };
+        for (rel, target) in &m.mapped {
+            if !m.analysis.unclaimed.contains(rel) {
+                continue;
+            }
+            let Some(target) = MapTarget::parse(target) else {
+                continue;
+            };
+            if let Some(dest) = mapped_path(rel, target, game_root)? {
+                if !mapped_targets.insert(dest.to_ascii_lowercase()) {
+                    return Err(InstallError::MapClash(dest));
+                }
+                ops.push(Op::Put {
+                    rel: dest.clone(),
+                    source: m.tree.path(rel),
+                    expected_replace: false,
+                });
+                manual.files.push(dest);
+            }
+        }
+        if !manual.files.is_empty() {
+            let in_scripts = manual.files.iter().all(|f| f.starts_with("scripts/"));
+            manual.folder = Some(if in_scripts { "scripts" } else { "." }.into());
+            row.parts.push(manual);
         }
         mods.push(row);
     }
