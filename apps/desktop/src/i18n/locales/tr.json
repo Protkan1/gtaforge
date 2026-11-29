@@ -5,7 +5,7 @@
   },
   "nav": {
     "install": "Kurulum",
-    "installed": "Kurulu Modlar",
+    "installed": "Garaj",
     "packs": "Paketler",
     "doctor": "Doctor",
     "settings": "Ayarlar",
@@ -38,7 +38,7 @@
     "done": "Kurulum tamamlandı. Paketler: {{packs}}",
     "skippedPart": "Kurulmadı: {{part}}",
     "testHint": "Oyunu aç ve araçları model adlarıyla spawn et.",
-    "toInstalled": "Kurulu modlara git",
+    "toInstalled": "Garaja git",
     "stage": {
       "queued": "sırada",
       "unpacking": "açılıyor",
@@ -50,7 +50,7 @@
     "cancel": "İptal"
   },
   "installed": {
-    "title": "Kurulu Modlar",
+    "title": "Garaj",
     "description": "GTAForge'un kurduğu modlar. Bir modu kaldırınca bulunduğu paket o mod olmadan yeniden oluşturulur.",
     "empty": "Henüz GTAForge ile kurulmuş bir mod yok.",
     "remove": "Kaldır",
@@ -343,5 +343,11 @@
   },
   "mods": {
     "changeImage": "Resmi değiştir"
+  },
+  "plate": {
+    "copied": "Kopyalandı — Menyoo'da Input Model'e yapıştır",
+    "copiedShort": "Kopyalandı",
+    "copyHint": "Spawn adını kopyala",
+    "copyLabel": "{{name}} spawn adını kopyala"
   }
 }

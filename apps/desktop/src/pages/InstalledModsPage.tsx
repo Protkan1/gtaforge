@@ -2,8 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LayoutGrid, List, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { EditableThumb } from "@/components/ModThumb";
+import { EditableThumb } from "@/components/EditableThumb";
 import { PageHeader } from "@/components/PageHeader";
+import { Plate } from "@/components/Plate";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -120,6 +121,8 @@ export function InstalledModsPage() {
                   src={m.thumbnail}
                   kind={kind}
                   title={titleOf(m)}
+                  model={models[0]}
+                  vehicleClass={m.parts[0]?.classes[0]}
                   className={view === "list" ? "w-40 shrink-0" : undefined}
                 />
                 <div className="min-w-0 flex-1 space-y-1">
@@ -128,10 +131,11 @@ export function InstalledModsPage() {
                     <p className="truncate text-xs text-muted-foreground">{m.cleanName}</p>
                   )}
                   {models.length > 0 && (
-                    <p className="text-xs">
-                      <span className="text-muted-foreground">{t("installed.models")}: </span>
-                      <span className="font-mono">{models.join(", ")}</span>
-                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {models.map((name) => (
+                        <Plate key={name} name={name} size="sm" />
+                      ))}
+                    </div>
                   )}
                   <div className="flex flex-wrap gap-1">
                     {packs.map((p) => (

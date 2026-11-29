@@ -558,6 +558,8 @@ pub struct InstalledMod {
 pub struct InstalledPart {
     pub title: String,
     pub models: Vec<String>,
+    /// `vehicleClass` of each model (same order), e.g. `VC_SPORT`.
+    pub classes: Vec<String>,
     /// Merged pack name, or `None` for a separate folder (A19).
     pub pack: Option<String>,
     /// Game-relative folder the part lives in.
@@ -627,6 +629,12 @@ pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
                             })
                             .map_or_else(|| m.model_name.clone(), |c| c.to.clone())
                     })
+                    .collect(),
+                classes: p
+                    .detail
+                    .models
+                    .iter()
+                    .map(|m| m.vehicle_class.clone())
                     .collect(),
                 folder: p
                     .folder

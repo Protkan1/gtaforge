@@ -63,7 +63,14 @@ const report: BatchReport = {
             blocker: null,
             detail: {
               type: "vehicle",
-              models: [{ modelName: "m3car", gameName: "m3car", makeName: "MAKER" }],
+              models: [
+                {
+                  modelName: "m3car",
+                  gameName: "m3car",
+                  makeName: "MAKER",
+                  vehicleClass: "VC_SPORT",
+                },
+              ],
               dlcName: "m3car",
               largeResources: [],
               handlingItems: 2,
@@ -251,7 +258,13 @@ describe("installed screen", () => {
       sizeBytes: 5 * 1024 * 1024,
       installedAt: 1,
       parts: [
-        { title: "m3car", models: ["m3car"], pack: "gfveh001", folder: "lml/gtaforge_gfveh001" },
+        {
+          title: "m3car",
+          models: ["m3car"],
+          classes: ["VC_SPORT"],
+          pack: "gfveh001",
+          folder: "lml/gtaforge_gfveh001",
+        },
       ],
     },
   ];
@@ -280,7 +293,17 @@ describe("installed screen", () => {
     renderAt("/installed");
     const card = await screen.findByTestId("installed-mod");
     expect(within(card).getByText("bmw_m3_test")).toBeInTheDocument();
-    expect(within(card).getByText("m3car")).toBeInTheDocument();
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { clipboard: { writeText } });
+    const plates = within(card).getAllByTestId("plate");
+    expect(plates[0]).toHaveTextContent("m3car");
+    fireEvent.click(plates[0] as HTMLElement);
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith("m3car");
+    });
+    expect(
+      await screen.findByText(/Kopyalandı — Menyoo'da Input Model'e yapıştır/),
+    ).toBeInTheDocument();
     expect(card).toHaveTextContent("5.0 MB");
     expect(within(card).getByTestId("thumb-placeholder")).toBeInTheDocument();
     fireEvent.click(within(card).getByRole("button", { name: "Resmi değiştir" }));

@@ -3,8 +3,9 @@ import { FileArchive, FolderOpen, UploadCloud, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { EditableThumb } from "@/components/ModThumb";
+import { EditableThumb } from "@/components/EditableThumb";
 import { PageHeader } from "@/components/PageHeader";
+import { Plate } from "@/components/Plate";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -46,7 +47,9 @@ function ClaimView({ claim }: { claim: Claim }) {
         <Badge variant={claim.score >= CONFIDENT ? "success" : "warning"}>
           {t("report.score", { score: claim.score })}
         </Badge>
-        {models.length > 0 && <span className="font-mono text-xs">{models.join(", ")}</span>}
+        {models.map((m) => (
+          <Plate key={m} name={m} size="sm" />
+        ))}
       </div>
       {claim.blocker && (
         <p className="text-xs text-destructive">{note("blocker", claim.blocker)}</p>
@@ -111,6 +114,9 @@ function ConflictView({ c }: { c: Conflict }) {
 function ModCard({ mod }: { mod: ModReport }) {
   const { t } = useTranslation();
   const a = mod.analysis;
+  const firstModel = a.claims.flatMap((c) =>
+    c.detail.type === "vehicle" ? c.detail.models : [],
+  )[0];
   return (
     <Card data-testid="mod-report">
       <CardHeader className="flex flex-row items-start gap-4">
@@ -118,6 +124,8 @@ function ModCard({ mod }: { mod: ModReport }) {
           modId={a.modId}
           src={mod.thumbnail}
           kind={a.claims.some((c) => c.detail.type === "vehicle") ? "vehicle" : "other"}
+          model={firstModel?.modelName}
+          vehicleClass={firstModel?.vehicleClass}
           title={mod.displayName ?? mod.cleanName}
           className="w-40 shrink-0"
         />

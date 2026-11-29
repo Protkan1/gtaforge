@@ -5,7 +5,7 @@
   },
   "nav": {
     "install": "Install",
-    "installed": "Installed Mods",
+    "installed": "Garage",
     "packs": "Packs",
     "doctor": "Doctor",
     "settings": "Settings",
@@ -38,7 +38,7 @@
     "done": "Installed. Packs: {{packs}}",
     "skippedPart": "Not installed: {{part}}",
     "testHint": "Start the game and spawn the cars by model name.",
-    "toInstalled": "Go to installed mods",
+    "toInstalled": "Go to the garage",
     "stage": {
       "queued": "queued",
       "unpacking": "unpacking",
@@ -50,7 +50,7 @@
     "cancel": "Cancel"
   },
   "installed": {
-    "title": "Installed mods",
+    "title": "Garage",
     "description": "Mods GTAForge installed. Removing a mod rebuilds its pack without it.",
     "empty": "No mods installed with GTAForge yet.",
     "remove": "Remove",
@@ -343,5 +343,11 @@
   },
   "mods": {
     "changeImage": "Change picture"
+  },
+  "plate": {
+    "copied": "Copied — paste it into Menyoo's Input Model",
+    "copiedShort": "Copied",
+    "copyHint": "Copy the spawn name",
+    "copyLabel": "Copy spawn name {{name}}"
   }
 }

@@ -1,92 +1,66 @@
-import { CarFront, ImagePlus, Package } from "lucide-react";
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api";
+import { Package } from "lucide-react";
+import { Plate } from "@/components/Plate";
+import { Silhouette } from "@/components/Silhouette";
 import { cn } from "@/lib/utils";
+import { shapeOf } from "@/lib/vehicleShape";
 
 export type ModKind = "vehicle" | "other";
 
-const PLACEHOLDER: Record<ModKind, string> = {
-  vehicle: "from-sky-600/70 via-indigo-700/70 to-slate-900",
-  other: "from-zinc-600/70 via-zinc-700/70 to-zinc-900",
-};
+/** Stable hue (0–359) from a model name, so each car keeps its own tone. */
+function hueOf(name: string): number {
+  let h = 5381;
+  for (const ch of name.toLowerCase()) h = ((h << 5) + h + ch.charCodeAt(0)) >>> 0;
+  return h % 360;
+}
 
-/** A mod's picture, or a placeholder by mod type. */
+/**
+ * A mod's picture or, without one, a placeholder: a tone derived from the
+ * model name, a silhouette by vehicle class and (large only) the plate.
+ */
 export function ModThumb({
   src,
   kind,
   title,
+  model,
+  vehicleClass,
+  size = "lg",
   className,
 }: {
   src: string | null;
   kind: ModKind;
   title: string;
-  className?: string;
+  model?: string | undefined;
+  vehicleClass?: string | undefined;
+  size?: "sm" | "lg";
+  className?: string | undefined;
 }) {
-  const Icon = kind === "vehicle" ? CarFront : Package;
+  const hue = String(hueOf(model ?? title));
   return (
     <div
-      className={cn("relative aspect-video overflow-hidden rounded-md bg-muted", className)}
+      className={cn(
+        "relative aspect-video overflow-hidden bg-raised",
+        size === "lg" ? "rounded-lg" : "rounded-md",
+        className,
+      )}
       data-testid={src ? "thumb-image" : "thumb-placeholder"}
     >
       {src ? (
         <img src={src} alt={title} className="size-full object-cover" />
       ) : (
         <div
-          className={cn(
-            "flex size-full items-center justify-center bg-gradient-to-br",
-            PLACEHOLDER[kind],
-          )}
+          className="flex size-full flex-col items-center justify-center gap-1"
+          style={{
+            background: `linear-gradient(160deg, hsl(${hue} 26% 27%), hsl(${hue} 20% 13%))`,
+          }}
         >
-          <Icon className="size-10 text-white/80" aria-hidden />
+          {kind === "vehicle" ? (
+            <Silhouette shape={shapeOf(vehicleClass)} ink={`hsl(${hue} 18% 9% / 0.9)`} />
+          ) : (
+            <Package className="size-8 text-white/60" aria-hidden />
+          )}
+          {size === "lg" && model && <Plate name={model} size="sm" />}
         </div>
       )}
-    </div>
-  );
-}
-
-/** Thumbnail with a "change picture" button; keeps the user's choice. */
-export function EditableThumb({
-  modId,
-  src,
-  kind,
-  title,
-  className,
-}: {
-  modId: string;
-  src: string | null;
-  kind: ModKind;
-  title: string;
-  className?: string | undefined;
-}) {
-  const { t } = useTranslation();
-  const [own, setOwn] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  return (
-    <div className={cn("space-y-1", className)}>
-      <ModThumb src={own ?? src} kind={kind} title={title} />
-      <Button
-        size="sm"
-        variant="ghost"
-        className="h-7 w-full text-xs"
-        disabled={busy}
-        onClick={() => {
-          setBusy(true);
-          api
-            .modsSetImage(modId)
-            .then((url) => {
-              if (url) setOwn(url);
-            })
-            .catch(() => undefined)
-            .finally(() => {
-              setBusy(false);
-            });
-        }}
-      >
-        <ImagePlus aria-hidden />
-        {t("mods.changeImage")}
-      </Button>
     </div>
   );
 }

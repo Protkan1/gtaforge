@@ -147,7 +147,12 @@ export interface Claim {
     | { type: "none" }
     | {
         type: "vehicle";
-        models: { modelName: string; gameName: string; makeName: string }[];
+        models: {
+          modelName: string;
+          gameName: string;
+          makeName: string;
+          vehicleClass: string;
+        }[];
         dlcName: string | null;
         largeResources: string[];
         handlingItems: number;
@@ -218,7 +223,13 @@ export interface InstalledMod {
   thumbnail: string | null;
   sizeBytes: number;
   installedAt: number;
-  parts: { title: string; models: string[]; pack: string | null; folder: string }[];
+  parts: {
+    title: string;
+    models: string[];
+    classes: string[];
+    pack: string | null;
+    folder: string;
+  }[];
 }
 
 export function isCommandError(e: unknown): e is CommandError {
