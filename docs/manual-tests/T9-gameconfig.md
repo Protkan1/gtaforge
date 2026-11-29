@@ -1,4 +1,4 @@
-# T9 — GTAForge's own gameconfig (owner test, pending)
+# T9 — GTAForge's own gameconfig (owner test, PASSED 2026-11-29)
 
 Goal: GTAForge installs `lml\gtaforge_gameconfig\` built from the pinned
 community file (only `chandlingobject` raised, A24/A31), disables the
@@ -29,3 +29,28 @@ entry caused no error) and T2 showed LML adds a returning folder again.
 Pass / fail per step, the lines of `ModManager.log` that mention the
 gameconfig (summarised in own words, no quotes), load time. Keep the
 GTAForge gameconfig installed after step 9 if wanted: repeat steps 2–3.
+
+## Result (2026-11-29, Legacy 3889, the test machine): PASSED
+
+- Owner: installed with the Doctor button, the game started, a car was
+  spawned and driven for a while, no crash. Removed with "Kaldır": the
+  community gameconfig came back and the game started again without
+  problems.
+- Checked afterwards by Claude (files only, game closed):
+  - `lml\gtaforge_gameconfig\` is gone; `lml\gameconfig\` is back and its
+    `versions\3889\gameconfig.xml` has the pinned sha256 (`bfcce0c9…1058`),
+    so the journal gave back the exact file.
+  - `lml\mods.xml` holds an entry for `gtaforge_gameconfig` with the name
+    from our `install.xml` and chandlingobject 3000. Only LML writes that
+    entry, so LML parsed and registered our mod in the run with it
+    installed. The entry stays after removal (stale, harmless, as in T3).
+  - `ModManager.log` is rewritten on every game start, so only the last
+    run (after removal) is in it: LML parsed the community `gameconfig`
+    install file and the three car packs and added the community
+    `versions/3889/gameconfig.xml` resource; no errors. The log of the run
+    with our gameconfig is therefore not available; the `mods.xml` entry
+    and the owner's in-game check stand in for it.
+- Lesson for later tests: copy `ModManager.log` right after the run that
+  matters.
+- Follow-up (owner decision, same day): no button any more; GTAForge
+  manages the gameconfig automatically (A32).
