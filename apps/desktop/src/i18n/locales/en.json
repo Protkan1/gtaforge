@@ -35,9 +35,8 @@
     "pickFiles": "Pick archives…",
     "pickFolder": "Pick a folder…",
     "summary": "Vehicle parts that can be installed: {{count}}",
-    "done": "Installed. Packs: {{packs}}",
     "skippedPart": "Not installed: {{part}}",
-    "testHint": "Start the game and spawn the cars by model name.",
+    "testHint": "Start the game and spawn the cars by the name on their plates.",
     "toInstalled": "Go to the garage",
     "stage": {
       "queued": "queued",
@@ -417,7 +416,7 @@
   },
   "shutter": {
     "starting": "Starting the install…",
-    "building": "Building packs: {{done}} / {{total}}",
-    "writing": "Writing to the game folder: {{done}} / {{total}}"
+    "building": "Step 1/2 · Building packs {{done}}/{{total}}",
+    "writing": "Step 2/2 · Writing to the game folder {{done}}/{{total}}"
   }
 }

@@ -35,9 +35,8 @@
     "pickFiles": "Arşiv seç…",
     "pickFolder": "Klasör seç…",
     "summary": "Kurulabilecek araç parçası: {{count}}",
-    "done": "Kurulum tamamlandı. Paketler: {{packs}}",
     "skippedPart": "Kurulmadı: {{part}}",
-    "testHint": "Oyunu aç ve araçları model adlarıyla spawn et.",
+    "testHint": "Oyunu aç ve araçları plakalarındaki adla çağır.",
     "toInstalled": "Garaja git",
     "stage": {
       "queued": "sırada",
@@ -417,7 +416,7 @@
   },
   "shutter": {
     "starting": "Kurulum başlıyor…",
-    "building": "Paketler hazırlanıyor: {{done}} / {{total}}",
-    "writing": "Oyun klasörüne yazılıyor: {{done}} / {{total}}"
+    "building": "Adım 1/2 · Paketler hazırlanıyor {{done}}/{{total}}",
+    "writing": "Adım 2/2 · Oyun klasörüne yazılıyor {{done}}/{{total}}"
   }
 }

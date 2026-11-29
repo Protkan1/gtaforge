@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import type { BatchReport, InstalledMod, ItemProgress } from "@/lib/api";
 import { makeQueryClient } from "@/lib/queryClient";
 import { routes } from "@/router";
+import { useToasts } from "@/store/toast";
 
 const api = vi.hoisted(() => ({
   systemInfo: vi.fn(),
@@ -107,6 +108,7 @@ const report: BatchReport = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useToasts.setState({ toasts: [] });
   api.systemInfo.mockResolvedValue({
     appVersion: "0.1.0",
     coreVersion: "0.1.0",
@@ -170,8 +172,16 @@ describe("install screen", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "1 aracı kur" }));
     const done = await screen.findByTestId("install-done");
-    expect(done).toHaveTextContent("gfveh001");
     expect(done).toHaveTextContent("1 araç 1 pakete kuruldu");
+    expect(done).toHaveTextContent("Oyunu aç ve araçları plakalarındaki adla çağır.");
+    expect(done).not.toHaveTextContent("gfveh001");
+    // Plates on the new cards copy too.
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { clipboard: { writeText } });
+    fireEvent.click(within(done).getByTestId("plate"));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith("m3car");
+    });
     expect(api.modsInstall).toHaveBeenCalledTimes(1);
   });
 
@@ -227,15 +237,15 @@ describe("install screen", () => {
     act(() => {
       progress({ stage: "building", done: 1, total: 2 });
     });
-    expect(shutter).toHaveTextContent("Paketler hazırlanıyor: 1 / 2");
+    expect(shutter).toHaveTextContent("Adım 1/2 · Paketler hazırlanıyor 1/2");
     act(() => {
       progress({ stage: "writing", done: 3, total: 4 });
     });
-    expect(shutter).toHaveTextContent("Oyun klasörüne yazılıyor: 3 / 4");
+    expect(shutter).toHaveTextContent("Adım 2/2 · Oyun klasörüne yazılıyor 3/4");
     act(() => {
       finish({ txId: "tx1", packs: ["gfveh001"], skipped: [] });
     });
-    expect(await screen.findByTestId("install-done")).toHaveTextContent("gfveh001");
+    expect(await screen.findByTestId("install-done")).toHaveTextContent("1 araç 1 pakete kuruldu");
     await waitFor(() => {
       expect(screen.queryByTestId("shutter")).not.toBeInTheDocument();
     });

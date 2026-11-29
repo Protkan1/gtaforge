@@ -190,14 +190,8 @@ export function ManifestRow({
       )}
       data-testid="mod-report"
     >
-      <button
-        type="button"
-        className="flex w-full items-center gap-4 p-3 text-left"
-        aria-expanded={open}
-        onClick={() => {
-          setOpen(!open);
-        }}
-      >
+      <div className="flex items-center gap-4 p-3">
+        {/* Outside the toggle button: the plate on the picture is a button itself. */}
         <ModThumb
           src={mod.thumbnail}
           kind={models.length > 0 ? "vehicle" : "other"}
@@ -207,48 +201,57 @@ export function ManifestRow({
           size="sm"
           className="w-36"
         />
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="font-car truncate text-[15px]">{title}</p>
-          <p className="truncate text-xs text-muted-foreground">
-            {mod.displayName ? mod.cleanName : a.modName}
-          </p>
-          {first ? (
-            <ConfidenceLabel claim={first} />
-          ) : (
-            <span className="inline-flex items-center gap-1.5 text-sm text-destructive">
-              <OctagonX className="size-4" aria-hidden />
-              {t("report.confidence.low")}
-            </span>
-          )}
-        </div>
-        <div className="shrink-0 text-right text-sm" data-testid="row-status">
-          {blocked ? (
-            <span className="text-destructive">{t("report.status.blocked")}</span>
-          ) : (
-            <>
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1",
-                  warnings > 0 ? "text-warning" : "text-muted-foreground",
-                )}
-              >
-                {warnings > 0 && <CircleAlert className="size-3.5" aria-hidden />}
-                {t("report.status.warnings", { count: warnings })}
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 items-center gap-4 self-stretch text-left"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen(!open);
+          }}
+        >
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <p className="font-car truncate text-[15px]">{title}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              {mod.displayName ? mod.cleanName : a.modName}
+            </p>
+            {first ? (
+              <ConfidenceLabel claim={first} />
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-sm text-destructive">
+                <OctagonX className="size-4" aria-hidden />
+                {t("report.confidence.low")}
               </span>
-              <span className="block text-xs text-muted-foreground">
-                {t("report.status.conflicts", { count: mine.length })}
-              </span>
-            </>
-          )}
-        </div>
-        <ChevronDown
-          className={cn(
-            "size-4 shrink-0 text-muted-foreground transition-transform",
-            open && "rotate-180",
-          )}
-          aria-hidden
-        />
-      </button>
+            )}
+          </div>
+          <div className="shrink-0 text-right text-sm" data-testid="row-status">
+            {blocked ? (
+              <span className="text-destructive">{t("report.status.blocked")}</span>
+            ) : (
+              <>
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1",
+                    warnings > 0 ? "text-warning" : "text-muted-foreground",
+                  )}
+                >
+                  {warnings > 0 && <CircleAlert className="size-3.5" aria-hidden />}
+                  {t("report.status.warnings", { count: warnings })}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {t("report.status.conflicts", { count: mine.length })}
+                </span>
+              </>
+            )}
+          </div>
+          <ChevronDown
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform",
+              open && "rotate-180",
+            )}
+            aria-hidden
+          />
+        </button>
+      </div>
       <AnimatePresence initial={false}>
         {open && (
           <motion.div

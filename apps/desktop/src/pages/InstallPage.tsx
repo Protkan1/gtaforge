@@ -102,9 +102,7 @@ function InstalledCards({ mods, outcome }: { mods: ModReport[]; outcome: ModsIns
           <Link to="/installed">{t("install.toInstalled")}</Link>
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">
-        {t("install.done", { packs: outcome.packs.join(", ") || "—" })} {t("install.testHint")}
-      </p>
+      <p className="text-sm text-muted-foreground">{t("install.testHint")}</p>
       {outcome.skipped.map((s) => (
         <p key={s} className="text-sm text-warning">
           {t("install.skippedPart", { part: s })}

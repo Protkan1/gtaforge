@@ -50,7 +50,7 @@ export function Plate({
           e.stopPropagation();
           copy();
         }}
-        title={t("plate.copyHint")}
+        title={`${name} — ${t("plate.copyHint")}`}
         aria-label={t("plate.copyLabel", { name })}
         data-testid="plate"
         style={{ width: m.width, height: m.height }}
@@ -67,7 +67,7 @@ export function Plate({
           className="font-plate leading-none whitespace-nowrap uppercase"
           style={{ fontSize: m.font }}
         >
-          {name}
+          {m.text}
         </span>
       </motion.button>
       {copied && inlineNote && (
