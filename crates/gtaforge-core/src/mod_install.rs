@@ -288,6 +288,28 @@ pub fn prepare_install(
     resolutions: &[Resolution],
     cars_per_pack: usize,
 ) -> Result<PreparedInstall, InstallError> {
+    prepare_install_with(
+        db,
+        game_root,
+        work_root,
+        batch,
+        resolutions,
+        cars_per_pack,
+        &|_, _| {},
+    )
+}
+
+/// [`prepare_install`] that reports `(packs built, packs to build)` after
+/// every merged pack (the slow part), for a progress display.
+pub fn prepare_install_with(
+    db: &Db,
+    game_root: &Path,
+    work_root: &Path,
+    batch: &[BatchMod],
+    resolutions: &[Resolution],
+    cars_per_pack: usize,
+    on_pack: &dyn Fn(usize, usize),
+) -> Result<PreparedInstall, InstallError> {
     let mut ids = BTreeSet::new();
     for m in batch {
         if !ids.insert(m.analysis.mod_id.clone()) {
@@ -433,7 +455,10 @@ pub fn prepare_install(
         }
     }
     let mut new_packs = Vec::new();
-    for group in vehicle_pack::assign(&cars, cars_per_pack) {
+    let groups = vehicle_pack::assign(&cars, cars_per_pack);
+    let pack_total = groups.len();
+    on_pack(0, pack_total);
+    for (built, group) in groups.into_iter().enumerate() {
         let pack = next_pack(&mut packs_used);
         let members: Vec<&CarFiles> = group.iter().map(|&i| &cars[i]).collect();
         let dir = work.join(format!("{FOLDER_PREFIX}{pack}"));
@@ -445,6 +470,7 @@ pub fn prepare_install(
             dir.join("install.xml"),
             vehicle_pack::lml_install_xml(&pack),
         )?;
+        on_pack(built + 1, pack_total);
         let folder = pack_folder(&pack);
         for name in ["dlc.rpf", "install.xml"] {
             ops.push(Op::Put {

@@ -139,6 +139,17 @@ fn clean_store(state: &AppState, keep: &[PathBuf]) {
     }
 }
 
+/// Progress of a running [`mods_install`], sent as `mods://install-progress`:
+/// `building` (merged packs, `done`/`total` packs) then `writing` (journal
+/// steps into the game folder).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallProgress {
+    pub stage: &'static str,
+    pub done: usize,
+    pub total: usize,
+}
+
 /// Progress of one dropped item, sent as `mods://progress` while
 /// [`mods_analyze`] runs. `report` is set when the item is done.
 #[derive(Debug, Clone, Serialize)]
@@ -323,7 +334,7 @@ pub async fn mods_cancel(app: AppHandle) -> CmdResult<()> {
 /// conflict, as one journal transaction.
 #[tauri::command]
 pub async fn mods_install(app: AppHandle) -> CmdResult<ModsInstallOutcome> {
-    blocking(app, move |_, state| {
+    blocking(app, move |app, state| {
         ensure_game_closed()?;
         let game = current_game(state)?;
         let batch = std::mem::take(&mut *lock(&state.batch));
@@ -337,14 +348,18 @@ pub async fn mods_install(app: AppHandle) -> CmdResult<ModsInstallOutcome> {
             .into_iter()
             .filter_map(|c| c.suggestions.into_iter().next())
             .collect();
+        let progress = |stage: &'static str, done: usize, total: usize| {
+            let _ = app.emit("mods://install-progress", InstallProgress { stage, done, total });
+        };
         let db = lock(&state.db);
-        let prepared = match mod_install::prepare_install(
+        let prepared = match mod_install::prepare_install_with(
             &db,
             &game.root,
             &state.paths.build_dir(),
             &batch,
             &resolutions,
             DEFAULT_CARS_PER_PACK,
+            &|done, total| progress("building", done, total),
         ) {
             Ok(p) => p,
             Err(e) => {
@@ -357,7 +372,12 @@ pub async fn mods_install(app: AppHandle) -> CmdResult<ModsInstallOutcome> {
         let skipped = prepared.skipped.clone();
         let journal = Journal::new(&db, state.paths.backups());
         let t0 = std::time::Instant::now();
-        let tx = mod_install::commit_install(&db, &journal, &game.root, prepared).inspect_err(|e| {
+        let tx = mod_install::commit_install_with(
+            &db,
+            |plan| journal.apply_with_progress(&game.root, plan, &|done, total| progress("writing", done, total)),
+            prepared,
+        )
+        .inspect_err(|e| {
             tracing::error!(error = %e, "install failed");
         })?;
         tracing::info!(%tx, packs = ?packs, skipped = skipped.len(), secs = t0.elapsed().as_secs_f64(), "mods installed");

@@ -1,0 +1,285 @@
+import { ChevronDown, CircleAlert, CircleCheck, CircleHelp, OctagonX } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { ModThumb } from "@/components/ModThumb";
+import { NoteBox } from "@/components/ui/note";
+import type { Claim, Conflict, ModReport } from "@/lib/api";
+import { confidenceOf, type ConfidenceLevel } from "@/lib/confidence";
+import { conflictsFor, modBlocked, modWarnings, vehicleModels } from "@/lib/report";
+import { useNote } from "@/lib/useNote";
+import { cn } from "@/lib/utils";
+
+const LEVEL_STYLE: Record<ConfidenceLevel, string> = {
+  high: "text-success",
+  medium: "text-warning",
+  low: "text-destructive",
+};
+const LEVEL_ICON = { high: CircleCheck, medium: CircleHelp, low: OctagonX } as const;
+
+/** "Add-on araç olarak tanındı" etc.; the score itself only on hover. */
+function ConfidenceLabel({ claim }: { claim: Claim }) {
+  const { t } = useTranslation();
+  const level = confidenceOf(claim.score);
+  const Icon = LEVEL_ICON[level];
+  return (
+    <span
+      className={cn("inline-flex items-center gap-1.5 text-sm", LEVEL_STYLE[level])}
+      title={t("report.scoreHint", { score: claim.score })}
+      data-testid="confidence"
+      data-level={level}
+    >
+      <Icon className="size-4" aria-hidden />
+      {t(`report.confidence.${level}`)}
+    </span>
+  );
+}
+
+function ConflictNote({ c }: { c: Conflict }) {
+  const { t } = useTranslation();
+  const first = c.suggestions[0];
+  const fix =
+    first === undefined
+      ? ""
+      : first.type === "rename"
+        ? t("report.fix.rename", { from: first.from, to: first.to })
+        : first.type === "reassignId"
+          ? t("report.fix.reassignId", { from: first.from, to: first.to })
+          : t("report.fix.skip");
+  return (
+    <NoteBox level="warning">
+      <div data-testid="conflict">
+        {t(`report.conflict.${c.kind}`, { value: c.value })}
+        {c.vanilla && ` ${t("report.conflict.vanilla")}`}
+        {c.installed.length > 0 &&
+          ` ${t("report.conflict.installed", { mods: c.installed.join(", ") })}`}
+        {fix && <span className="block text-muted-foreground">{fix}</span>}
+      </div>
+    </NoteBox>
+  );
+}
+
+/** A note with a list that opens on demand (ignored or unrecognised files). */
+function FileListNote({
+  level,
+  text,
+  files,
+}: {
+  level: "warning" | "info";
+  text: string;
+  files: { rel: string; why?: string }[];
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <NoteBox
+      level={level}
+      action={
+        <button
+          type="button"
+          className="shrink-0 text-xs underline-offset-2 hover:underline"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen(!open);
+          }}
+        >
+          {open ? t("report.hide") : t("report.show")}
+        </button>
+      }
+    >
+      {text}
+      {open && (
+        <ul className="mt-2 max-h-48 space-y-0.5 overflow-auto">
+          {files.map((f) => (
+            <li key={f.rel}>
+              <span className="font-mono text-xs break-all">{f.rel}</span>
+              {f.why && <span className="text-xs"> — {f.why}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </NoteBox>
+  );
+}
+
+function ClaimDetails({ claim }: { claim: Claim }) {
+  const { t } = useTranslation();
+  const note = useNote();
+  return (
+    <div className="space-y-2" data-testid="claim">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="font-medium">{claim.title}</span>
+        <ConfidenceLabel claim={claim} />
+      </div>
+      {claim.blocker && <NoteBox level="blocker">{note("blocker", claim.blocker)}</NoteBox>}
+      {claim.question && <NoteBox level="warning">{t("report.question.choose_variant")}</NoteBox>}
+      {claim.warnings.map((n, i) => (
+        <NoteBox key={`w${String(i)}`} level="warning">
+          {note("warning", n)}
+        </NoteBox>
+      ))}
+      {claim.infos.map((n, i) => (
+        <NoteBox key={`i${String(i)}`} level="info">
+          {note("info", n)}
+        </NoteBox>
+      ))}
+      {claim.ignored.length > 0 && (
+        <FileListNote
+          level="info"
+          text={t("report.ignoredSummary", { count: claim.ignored.length })}
+          files={claim.ignored.map((i) => ({ rel: i.rel, why: note("ignored", i.reason) }))}
+        />
+      )}
+      <details className="text-sm text-muted-foreground">
+        <summary className="cursor-pointer select-none hover:text-foreground">
+          {t("report.why")}
+        </summary>
+        <ul className="mt-1.5 space-y-0.5 pl-4">
+          <li>{t("report.score", { score: claim.score })}</li>
+          {claim.evidence.map((n, i) => (
+            <li key={`e${String(i)}`}>{note("evidence", n)}</li>
+          ))}
+        </ul>
+      </details>
+    </div>
+  );
+}
+
+function Readme({ rel, text }: { rel: string; text: string }) {
+  const { t } = useTranslation();
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer text-muted-foreground select-none hover:text-foreground">
+        {t("report.readme", { file: rel })}
+      </summary>
+      <pre className="mt-1.5 max-h-56 overflow-auto rounded-md bg-background p-3 font-sans text-xs whitespace-pre-wrap">
+        {text}
+      </pre>
+    </details>
+  );
+}
+
+/** One mod as a manifest row; details open in place. */
+export function ManifestRow({
+  mod,
+  conflicts,
+  index = 0,
+}: {
+  mod: ModReport;
+  conflicts: Conflict[];
+  index?: number;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const a = mod.analysis;
+  const models = vehicleModels(mod);
+  const mine = conflictsFor(a.modId, conflicts);
+  const warnings = modWarnings(mod, conflicts);
+  const blocked = modBlocked(mod);
+  const title = mod.displayName ?? mod.cleanName;
+  const first = a.claims[0];
+  return (
+    <motion.li
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2, delay: Math.min(index, 8) * 0.03 }}
+      className={cn(
+        "overflow-hidden rounded-md bg-card",
+        open && "bg-raised/60",
+        blocked && "border-l-2 border-destructive",
+      )}
+      data-testid="mod-report"
+    >
+      <button
+        type="button"
+        className="flex w-full items-center gap-4 p-3 text-left"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen(!open);
+        }}
+      >
+        <ModThumb
+          src={mod.thumbnail}
+          kind={models.length > 0 ? "vehicle" : "other"}
+          title={title}
+          models={models.map((m) => m.name)}
+          vehicleClass={models[0]?.vehicleClass}
+          size="sm"
+          className="w-36"
+        />
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className="font-car truncate text-[15px]">{title}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {mod.displayName ? mod.cleanName : a.modName}
+          </p>
+          {first ? (
+            <ConfidenceLabel claim={first} />
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-sm text-destructive">
+              <OctagonX className="size-4" aria-hidden />
+              {t("report.confidence.low")}
+            </span>
+          )}
+        </div>
+        <div className="shrink-0 text-right text-sm" data-testid="row-status">
+          {blocked ? (
+            <span className="text-destructive">{t("report.status.blocked")}</span>
+          ) : (
+            <>
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1",
+                  warnings > 0 ? "text-warning" : "text-muted-foreground",
+                )}
+              >
+                {warnings > 0 && <CircleAlert className="size-3.5" aria-hidden />}
+                {t("report.status.warnings", { count: warnings })}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {t("report.status.conflicts", { count: mine.length })}
+              </span>
+            </>
+          )}
+        </div>
+        <ChevronDown
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground transition-transform",
+            open && "rotate-180",
+          )}
+          aria-hidden
+        />
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
+            className="space-y-4 border-t border-border/60 px-4 py-4 pl-[11.5rem]"
+          >
+            {a.claims.length === 0 && (
+              <NoteBox level="blocker">{t("report.nothingRecognised")}</NoteBox>
+            )}
+            {a.claims.map((c, i) => (
+              <ClaimDetails key={`${c.title}-${String(i)}`} claim={c} />
+            ))}
+            {mine.map((c) => (
+              <ConflictNote key={`${c.kind}:${c.value}`} c={c} />
+            ))}
+            {a.unclaimed.length > 0 && (
+              <FileListNote
+                level="warning"
+                text={t("report.unclaimed", { count: a.unclaimed.length })}
+                files={a.unclaimed.map((rel) => ({ rel }))}
+              />
+            )}
+            {mod.readmes.map((r) => (
+              <Readme key={r.rel} rel={r.rel} text={r.text} />
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.li>
+  );
+}

@@ -5,6 +5,7 @@ import { NAV_ITEMS } from "@/components/nav";
 import { makeQueryClient } from "@/lib/queryClient";
 import { routes } from "@/router";
 import i18n from "@/i18n";
+import { useSettings } from "@/store/settings";
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -46,6 +47,20 @@ describe("app shell", () => {
     });
     expect(screen.getByRole("link", { name: "Install" })).toBeInTheDocument();
     expect(screen.getByRole("note", { name: "safety" })).toHaveTextContent("story mode only");
+  });
+
+  it("remembers the reduce-animations setting", () => {
+    renderAt("/settings");
+    const box = screen.getByRole("checkbox", { name: "Animasyonları azalt" });
+    expect(box).not.toBeChecked();
+    act(() => {
+      box.click();
+    });
+    expect(box).toBeChecked();
+    expect(useSettings.getState().reduceMotion).toBe(true);
+    act(() => {
+      useSettings.getState().setReduceMotion(false);
+    });
   });
 
   it("doctor shows a friendly error outside the desktop app", async () => {

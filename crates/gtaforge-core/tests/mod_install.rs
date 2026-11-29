@@ -227,6 +227,37 @@ fn install_merges_cars_and_uninstall_rebuilds_the_pack() {
 }
 
 #[test]
+fn install_reports_pack_and_write_progress() {
+    use std::cell::RefCell;
+    let e = env();
+    put(&e.downloads, "Car A/cara/dlc.rpf", &dlc_rpf("cara"));
+    put(&e.downloads, "Car B/carb/dlc.rpf", &dlc_rpf("carb"));
+    let batch = vec![analyse(&e, "Car A"), analyse(&e, "Car B")];
+    let packs = RefCell::new(Vec::new());
+    let p = mod_install::prepare_install_with(&e.db, &e.game, &e.work, &batch, &[], 1, &|d, t| {
+        packs.borrow_mut().push((d, t));
+    })
+    .expect("prepare");
+    assert_eq!(*packs.borrow(), [(0, 2), (1, 2), (2, 2)]);
+    let journal = Journal::new(&e.db, &e.backups);
+    let steps = RefCell::new(Vec::new());
+    mod_install::commit_install_with(
+        &e.db,
+        |plan| {
+            journal.apply_with_progress(&e.game, plan, &|d, t| {
+                steps.borrow_mut().push((d, t));
+            })
+        },
+        p,
+    )
+    .expect("commit");
+    let steps = steps.into_inner();
+    let total = steps.last().expect("steps").1;
+    assert_eq!(steps.len(), total);
+    assert_eq!(steps.last(), Some(&(total, total)));
+}
+
+#[test]
 fn renames_are_applied_and_survive_a_rebuild() {
     let e = env();
     put(&e.downloads, "One/dup/dlc.rpf", &dlc_rpf("dupcar"));

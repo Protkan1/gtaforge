@@ -80,6 +80,10 @@
     font-size: 14px;
     color-scheme: dark;
   }
+  /* Focus ring only for keyboard navigation, never after a mouse click. */
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;

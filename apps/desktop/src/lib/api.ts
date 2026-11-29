@@ -209,6 +209,13 @@ export interface BatchReport {
   installable: number;
 }
 
+/** `mods://install-progress`: merged packs, then journal steps. */
+export interface InstallProgress {
+  stage: "building" | "writing";
+  done: number;
+  total: number;
+}
+
 export interface ModsInstallOutcome {
   txId: string;
   packs: string[];
@@ -280,6 +287,12 @@ export const api = {
   onModsProgress: (handler: (p: ItemProgress) => void): Promise<UnlistenFn> =>
     inTauri()
       ? listen<ItemProgress>("mods://progress", (ev) => {
+          handler(ev.payload);
+        })
+      : Promise.resolve(() => undefined),
+  onInstallProgress: (handler: (p: InstallProgress) => void): Promise<UnlistenFn> =>
+    inTauri()
+      ? listen<InstallProgress>("mods://install-progress", (ev) => {
           handler(ev.payload);
         })
       : Promise.resolve(() => undefined),

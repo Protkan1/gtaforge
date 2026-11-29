@@ -22,6 +22,8 @@ Grand Theft Auto and related marks belong to their respective owners.
 | shadcn/ui (copied component source) | MIT | https://github.com/shadcn-ui/ui |
 | Radix UI | MIT | https://github.com/radix-ui/primitives |
 | Lucide icons | ISC | https://github.com/lucide-icons/lucide |
+| Motion (animations) | MIT | https://github.com/motiondivision/motion |
+| Archivo typeface (via @fontsource-variable/archivo) | SIL Open Font License 1.1 | https://github.com/Omnibus-Type/Archivo |
 | class-variance-authority, clsx, tailwind-merge | Apache-2.0 / MIT / MIT | npm |
 | Rust crates: serde, tracing, tracing-subscriber, tracing-appender, thiserror | MIT OR Apache-2.0 | https://crates.io |
 | sevenz-rust2, lzma-rust2 (7z extraction) | Apache-2.0 | https://crates.io/crates/sevenz-rust2 |

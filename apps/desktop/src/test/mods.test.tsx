@@ -15,6 +15,9 @@ const api = vi.hoisted(() => ({
   modsPickFiles: vi.fn(),
   modsPickFolder: vi.fn(),
   onDownloadProgress: vi.fn(() => Promise.resolve(() => undefined)),
+  onInstallProgress: vi.fn<(h: unknown) => Promise<() => void>>(() =>
+    Promise.resolve(() => undefined),
+  ),
   onModsProgress: vi.fn<(h: unknown) => Promise<() => void>>(() =>
     Promise.resolve(() => undefined),
   ),
@@ -141,17 +144,34 @@ describe("install screen", () => {
       expect(api.modsAnalyze).toHaveBeenCalledWith(["C:\\Downloads\\car.rar"]);
     });
     const card = await screen.findByTestId("mod-report");
+    // Collapsed row: picture with plate, readable name, plain-language confidence, status.
+    expect(within(card).getAllByTestId("plate")).toHaveLength(1);
+    expect(within(card).getByTestId("confidence")).toHaveTextContent("Add-on araç olarak tanındı");
+    expect(within(card).getByTestId("row-status")).toHaveTextContent("1 uyarı");
+    expect(within(card).getByTestId("row-status")).toHaveTextContent("1 çakışma");
+    expect(screen.getByTestId("summary-bar")).toHaveTextContent("1 araç · 1 çakışma · 1 uyarı");
+    // Details open in place; a base-game engine sound is information.
+    fireEvent.click(within(card).getByRole("button", { expanded: false, name: /BMW M3 test/ }));
     expect(within(card).getByText("m3car", { selector: "span.font-medium" })).toBeInTheDocument();
+    expect(
+      within(card)
+        .getByText(/oyunun kendi motor sesini kullanıyor \(CYPHER\)/)
+        .closest("[data-level]"),
+    ).toHaveAttribute("data-level", "info");
     expect(
       within(card).getByText(/oyunun kendi motor sesini kullanıyor \(CYPHER\)/),
     ).toBeInTheDocument();
+    fireEvent.click(within(card).getByText("Neden?"));
     expect(within(card).getByText(/Seçilen varyant: Add-On\/m3car/)).toBeInTheDocument();
+    expect(within(card).getByText("Tanıma puanı: 95 / 100")).toBeInTheDocument();
     expect(within(card).getByText(/Kullanılmayan 1 dosya/)).toBeInTheDocument();
     expect(screen.getByTestId("conflict")).toHaveTextContent("sentinel → sentinel2");
     expect(screen.getByTestId("conflict")).toHaveTextContent("oyunun kendi aracı");
 
-    fireEvent.click(screen.getByRole("button", { name: "Onayla ve kur" }));
-    expect(await screen.findByTestId("install-done")).toHaveTextContent("gfveh001");
+    fireEvent.click(screen.getByRole("button", { name: "1 aracı kur" }));
+    const done = await screen.findByTestId("install-done");
+    expect(done).toHaveTextContent("gfveh001");
+    expect(done).toHaveTextContent("1 araç 1 pakete kuruldu");
     expect(api.modsInstall).toHaveBeenCalledTimes(1);
   });
 
@@ -178,8 +198,47 @@ describe("install screen", () => {
     });
     renderAt("/");
     fireEvent.click(await screen.findByRole("button", { name: /Klasör seç/ }));
-    expect(await screen.findByText(/Tanınmayan 1 dosya kurulmayacak/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Onayla ve kur" })).toBeDisabled();
+    const row = await screen.findByTestId("mod-report");
+    expect(within(row).getByTestId("row-status")).toHaveTextContent("Kurulamaz");
+    fireEvent.click(within(row).getByRole("button", { expanded: false, name: /Script/ }));
+    expect(within(row).getByText(/Tanınmayan 1 dosya kurulmayacak/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Kurulacak araç yok" })).toBeDisabled();
+  });
+
+  it("the shutter shows real install progress and opens when done", async () => {
+    let progress: (p: unknown) => void = () => undefined;
+    api.onInstallProgress.mockImplementation((h: unknown) => {
+      progress = h as (p: unknown) => void;
+      return Promise.resolve(() => undefined);
+    });
+    let finish: (o: unknown) => void = () => undefined;
+    api.modsPickFiles.mockResolvedValue(["x.zip"]);
+    api.modsAnalyze.mockResolvedValue(report);
+    api.modsInstall.mockReturnValue(
+      new Promise((res) => {
+        finish = res;
+      }),
+    );
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "1 aracı kur" }));
+    const shutter = await screen.findByTestId("shutter");
+    expect(shutter).toHaveTextContent("Kurulum başlıyor");
+    act(() => {
+      progress({ stage: "building", done: 1, total: 2 });
+    });
+    expect(shutter).toHaveTextContent("Paketler hazırlanıyor: 1 / 2");
+    act(() => {
+      progress({ stage: "writing", done: 3, total: 4 });
+    });
+    expect(shutter).toHaveTextContent("Oyun klasörüne yazılıyor: 3 / 4");
+    act(() => {
+      finish({ txId: "tx1", packs: ["gfveh001"], skipped: [] });
+    });
+    expect(await screen.findByTestId("install-done")).toHaveTextContent("gfveh001");
+    await waitFor(() => {
+      expect(screen.queryByTestId("shutter")).not.toBeInTheDocument();
+    });
   });
 
   it("a failed install shows the error and keeps the report", async () => {
@@ -188,7 +247,7 @@ describe("install screen", () => {
     api.modsInstall.mockRejectedValue({ code: "E_GAME_RUNNING", message: "GTA5.exe" });
     renderAt("/");
     fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Onayla ve kur" }));
+    fireEvent.click(await screen.findByRole("button", { name: "1 aracı kur" }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.getByTestId("mod-report")).toBeInTheDocument();
   });
@@ -244,7 +303,7 @@ describe("install progress", () => {
     act(() => {
       finish({ ...report, failures: [{ path: "b.7z", code: "E_INTAKE_ENCRYPTED", message: "x" }] });
     });
-    expect(await screen.findByRole("button", { name: "Onayla ve kur" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "1 aracı kur" })).toBeEnabled();
     // The strip closes into a one-line summary that opens the details.
     const summary = await screen.findByTestId("analysis-summary", {}, { timeout: 2000 });
     expect(summary).toHaveTextContent(/2 arşiv analiz edildi · [\d,]+ sn · 1 hatalı/);
@@ -281,9 +340,16 @@ describe("installed screen", () => {
     renderAt("/installed");
     const card = await screen.findByTestId("installed-mod");
     expect(within(card).getByText("BMW M3 test")).toBeInTheDocument();
-    expect(within(card).getByText("paket gfveh001")).toBeInTheDocument();
-    fireEvent.click(within(card).getByRole("button", { name: "Kaldır" }));
-    const dialog = await screen.findByRole("dialog");
+    // Technical facts only in the details panel.
+    expect(within(card).queryByText("paket gfveh001")).not.toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "BMW M3 test için işlemler" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Ayrıntılar" }));
+    const panel = await screen.findByTestId("details-panel");
+    expect(within(panel).getByText("paket gfveh001")).toBeInTheDocument();
+    expect(within(panel).getByText("lml/gtaforge_gfveh001")).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "BMW M3 test için işlemler" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Kaldır" }));
+    const dialog = await screen.findByRole("dialog", { name: /kaldırılsın/ });
     expect(api.modsUninstall).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaldır" }));
     await waitFor(() => {
@@ -312,7 +378,8 @@ describe("installed screen", () => {
     ).toBeInTheDocument();
     expect(card).toHaveTextContent("5.0 MB");
     expect(within(card).getByTestId("thumb-placeholder")).toBeInTheDocument();
-    fireEvent.click(within(card).getByRole("button", { name: "Resmi değiştir" }));
+    fireEvent.click(within(card).getByRole("button", { name: "BMW M3 test için işlemler" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Resmi değiştir" }));
     expect(await within(card).findByTestId("thumb-image")).toBeInTheDocument();
     expect(api.modsSetImage).toHaveBeenCalledWith("m1");
 
@@ -325,6 +392,8 @@ describe("installed screen", () => {
   it("shows an empty state", async () => {
     api.modsInstalled.mockResolvedValue([]);
     renderAt("/installed");
-    expect(await screen.findByText(/Henüz GTAForge ile kurulmuş bir mod yok/)).toBeInTheDocument();
+    const empty = await screen.findByTestId("empty-garage");
+    expect(empty).toHaveTextContent("Henüz araç yok");
+    expect(within(empty).getByRole("link", { name: "Kurulum'a git" })).toHaveAttribute("href", "/");
   });
 });

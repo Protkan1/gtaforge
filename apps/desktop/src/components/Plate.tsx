@@ -1,6 +1,7 @@
 import { motion, useAnimationControls } from "motion/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { plateMetrics } from "@/lib/plate";
 import { cn } from "@/lib/utils";
 import { useToasts } from "@/store/toast";
 
@@ -11,16 +12,20 @@ import { useToasts } from "@/store/toast";
 export function Plate({
   name,
   size = "md",
+  inlineNote = true,
   className,
 }: {
   name: string;
   size?: "sm" | "md";
+  /** Show "Kopyalandı" next to the plate (the toast always appears). */
+  inlineNote?: boolean;
   className?: string | undefined;
 }) {
   const { t } = useTranslation();
   const show = useToasts((s) => s.show);
   const stamp = useAnimationControls();
   const [copied, setCopied] = useState(false);
+  const m = plateMetrics(name, size);
 
   const copy = () => {
     void stamp.start({ scale: [1, 0.9, 1], transition: { duration: 0.18 } });
@@ -48,30 +53,24 @@ export function Plate({
         title={t("plate.copyHint")}
         aria-label={t("plate.copyLabel", { name })}
         data-testid="plate"
-        className={cn(
-          "inline-flex flex-col items-center justify-center rounded-sm border border-plate-ink/60 bg-plate text-plate-ink shadow-[inset_0_0_0_1px_rgba(255,255,255,0.6)]",
-          size === "sm" ? "h-7 min-w-14 px-1.5" : "h-9 min-w-[4.5rem] px-2",
-        )}
+        style={{ width: m.width, height: m.height }}
+        className="inline-flex shrink-0 flex-col items-center justify-center gap-[1px] rounded-sm border border-plate-ink/60 bg-plate text-plate-ink shadow-[inset_0_0_0_1px_rgba(255,255,255,0.6)]"
       >
         <span
-          className={cn(
-            "leading-none font-semibold italic",
-            size === "sm" ? "text-[6px]" : "text-[7px]",
-          )}
+          className="leading-none font-semibold italic"
+          style={{ fontSize: m.caption }}
           aria-hidden
         >
           San Andreas
         </span>
         <span
-          className={cn(
-            "font-plate leading-none uppercase",
-            size === "sm" ? "text-[13px]" : "text-base",
-          )}
+          className="font-plate leading-none whitespace-nowrap uppercase"
+          style={{ fontSize: m.font }}
         >
           {name}
         </span>
       </motion.button>
-      {copied && (
+      {copied && inlineNote && (
         <motion.span
           initial={{ opacity: 0, x: -4 }}
           animate={{ opacity: 1, x: 0 }}

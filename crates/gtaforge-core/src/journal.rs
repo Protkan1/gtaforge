@@ -176,6 +176,27 @@ impl<'a> Journal<'a> {
         self.apply_with_faults(game_root, plan, &|_, _| Ok(()))
     }
 
+    /// [`Journal::apply`] that reports `(steps done, steps)` after every step.
+    pub fn apply_with_progress(
+        &self,
+        game_root: &Path,
+        plan: &Plan,
+        on_step: &dyn Fn(usize, usize),
+    ) -> Result<String, JournalError> {
+        let total = plan.ops.len();
+        self.apply_inner(
+            game_root,
+            plan,
+            &|i, stage| {
+                if matches!(stage, Stage::AfterStep) {
+                    on_step(i + 1, total);
+                }
+                Ok(())
+            },
+            true,
+        )
+    }
+
     #[doc(hidden)]
     pub fn apply_with_faults(
         &self,

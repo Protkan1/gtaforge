@@ -1,171 +1,29 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FileArchive } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { AnalysisStrip } from "@/components/AnalysisStrip";
 import { Dropzone } from "@/components/Dropzone";
-import { EditableThumb } from "@/components/EditableThumb";
+import { ManifestRow } from "@/components/Manifest";
+import { ModThumb } from "@/components/ModThumb";
 import { PageHeader } from "@/components/PageHeader";
-import { Plate } from "@/components/Plate";
-import { Badge } from "@/components/ui/badge";
+import { Shutter } from "@/components/Shutter";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   api,
   type BatchReport,
-  type Claim,
-  type Conflict,
   inTauri,
+  type InstallProgress,
   type ItemProgress,
   type ModReport,
   type ModsInstallOutcome,
-  type Note,
   QK,
 } from "@/lib/api";
+import { useMotionOff } from "@/lib/motion";
+import { modBlocked, modWarnings, vehicleModels } from "@/lib/report";
 import { useErrorText } from "@/lib/useErrorText";
-
-const CONFIDENT = 70;
-
-/** Translates a report note; unknown codes fall back to the raw code. */
-function useNote() {
-  const { t, i18n } = useTranslation();
-  return (kind: string, n: Note) => {
-    const key = `report.${kind}.${n.code}`;
-    const args = Object.fromEntries(n.args.map((a, i) => [`a${String(i)}`, a]));
-    return i18n.exists(key) ? t(key, args) : `${n.code} ${n.args.join(" · ")}`;
-  };
-}
-
-function ClaimView({ claim }: { claim: Claim }) {
-  const { t } = useTranslation();
-  const note = useNote();
-  const models = claim.detail.type === "vehicle" ? claim.detail.models.map((m) => m.modelName) : [];
-  const large = claim.detail.type === "vehicle" && claim.detail.largeResources.length > 0;
-  return (
-    <div className="space-y-1.5 rounded-md border border-border/60 p-3" data-testid="claim">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{claim.title}</span>
-        <Badge variant={claim.score >= CONFIDENT ? "success" : "warning"}>
-          {t("report.score", { score: claim.score })}
-        </Badge>
-        {models.map((m) => (
-          <Plate key={m} name={m} size="sm" />
-        ))}
-      </div>
-      {claim.blocker && (
-        <p className="text-xs text-destructive">{note("blocker", claim.blocker)}</p>
-      )}
-      {claim.question && (
-        <p className="text-xs text-warning">{t("report.question.choose_variant")}</p>
-      )}
-      {large && <p className="text-xs text-muted-foreground">{t("report.largeNote")}</p>}
-      <ul className="space-y-0.5 text-xs text-muted-foreground">
-        {claim.evidence.map((n, i) => (
-          <li key={`e${String(i)}`}>✓ {note("evidence", n)}</li>
-        ))}
-        {claim.infos.map((n, i) => (
-          <li key={`i${String(i)}`}>{note("info", n)}</li>
-        ))}
-        {claim.warnings.map((n, i) => (
-          <li key={`w${String(i)}`} className="text-warning">
-            ⚠ {note("warning", n)}
-          </li>
-        ))}
-      </ul>
-      {claim.ignored.length > 0 && (
-        <details className="text-xs text-muted-foreground">
-          <summary>{t("report.ignoredSummary", { count: claim.ignored.length })}</summary>
-          <ul className="mt-1 max-h-40 overflow-auto font-mono">
-            {claim.ignored.map((i) => (
-              <li key={i.rel}>
-                {i.rel} — {note("ignored", i.reason)}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-    </div>
-  );
-}
-
-function ConflictView({ c }: { c: Conflict }) {
-  const { t } = useTranslation();
-  const first = c.suggestions[0];
-  const fix =
-    first === undefined
-      ? ""
-      : first.type === "rename"
-        ? t("report.fix.rename", { from: first.from, to: first.to })
-        : first.type === "reassignId"
-          ? t("report.fix.reassignId", { from: first.from, to: first.to })
-          : t("report.fix.skip");
-  return (
-    <li className="text-xs" data-testid="conflict">
-      <span className="text-warning">
-        {t(`report.conflict.${c.kind}`, { value: c.value })}
-        {c.vanilla && ` ${t("report.conflict.vanilla")}`}
-        {c.installed.length > 0 &&
-          ` ${t("report.conflict.installed", { mods: c.installed.join(", ") })}`}
-      </span>
-      {fix && <span className="text-muted-foreground"> → {fix}</span>}
-    </li>
-  );
-}
-
-function ModCard({ mod }: { mod: ModReport }) {
-  const { t } = useTranslation();
-  const a = mod.analysis;
-  const firstModel = a.claims.flatMap((c) =>
-    c.detail.type === "vehicle" ? c.detail.models : [],
-  )[0];
-  return (
-    <Card data-testid="mod-report">
-      <CardHeader className="flex flex-row items-start gap-4">
-        <EditableThumb
-          modId={a.modId}
-          src={mod.thumbnail}
-          kind={a.claims.some((c) => c.detail.type === "vehicle") ? "vehicle" : "other"}
-          model={firstModel?.modelName}
-          vehicleClass={firstModel?.vehicleClass}
-          title={mod.displayName ?? mod.cleanName}
-          className="w-40 shrink-0"
-        />
-        <div className="min-w-0 space-y-1">
-          <CardTitle>{mod.displayName ?? mod.cleanName}</CardTitle>
-          {mod.displayName && <p className="text-xs text-muted-foreground">{mod.cleanName}</p>}
-          <p className="truncate font-mono text-[10px] text-muted-foreground">{a.modName}</p>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {a.claims.length === 0 && (
-          <p className="text-sm text-warning">{t("report.nothingRecognised")}</p>
-        )}
-        {a.claims.map((c, i) => (
-          <ClaimView key={`${c.title}-${String(i)}`} claim={c} />
-        ))}
-        {a.unclaimed.length > 0 && (
-          <div className="text-xs">
-            <p className="text-warning">{t("report.unclaimed", { count: a.unclaimed.length })}</p>
-            <ul className="font-mono text-muted-foreground">
-              {a.unclaimed.map((u) => (
-                <li key={u}>{u}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {mod.readmes.map((r) => (
-          <details key={r.rel} className="text-xs">
-            <summary>{t("report.readme", { file: r.rel })}</summary>
-            <pre className="mt-1 max-h-48 overflow-auto rounded bg-muted p-2 whitespace-pre-wrap">
-              {r.text}
-            </pre>
-          </details>
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
 
 /** An archive that could not be analysed keeps its own red-edged row. */
 function FailedRow({ item }: { item: ItemProgress }) {
@@ -186,29 +44,107 @@ function FailedRow({ item }: { item: ItemProgress }) {
   );
 }
 
-function Report({ report }: { report: BatchReport }) {
+/** Sticky summary over the manifest with the primary action. */
+function SummaryBar({
+  report,
+  busy,
+  onCancel,
+  onInstall,
+}: {
+  report: BatchReport;
+  busy: boolean;
+  onCancel: () => void;
+  onInstall: () => void;
+}) {
   const { t } = useTranslation();
+  const warnings = report.mods.reduce((n, m) => n + modWarnings(m, report.conflicts), 0);
+  const cars = report.installable;
   return (
-    <div className="space-y-4">
-      {report.conflicts.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("report.conflicts")}</CardTitle>
-            <CardDescription>{t("report.conflictsHint")}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="space-y-1">
-              {report.conflicts.map((c) => (
-                <ConflictView key={`${c.kind}:${c.value}`} c={c} />
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      )}
-      {report.mods.map((m) => (
-        <ModCard key={m.analysis.modId} mod={m} />
-      ))}
+    <div
+      className="sticky top-0 z-10 -mx-1 flex items-center justify-between gap-4 rounded-md bg-background/90 px-1 py-3 backdrop-blur"
+      data-testid="summary-bar"
+    >
+      <p className="text-sm">
+        <span className="font-medium">{t("summary.cars", { count: cars })}</span>
+        <span className="text-muted-foreground">
+          {" · "}
+          {t("summary.conflicts", { count: report.conflicts.length })}
+          {" · "}
+        </span>
+        <span className={warnings > 0 ? "text-warning" : "text-muted-foreground"}>
+          {t("summary.warnings", { count: warnings })}
+        </span>
+      </p>
+      <div className="flex gap-2">
+        <Button variant="ghost" disabled={busy} onClick={onCancel}>
+          {t("common.cancel")}
+        </Button>
+        <Button disabled={busy || cars === 0} onClick={onInstall}>
+          {cars === 0 ? t("install.nothing") : t("install.installCars", { count: cars })}
+        </Button>
+      </div>
     </div>
+  );
+}
+
+/** After the shutter opens: the new cars switch their headlights on, one by one. */
+function InstalledCards({ mods, outcome }: { mods: ModReport[]; outcome: ModsInstallOutcome }) {
+  const { t } = useTranslation();
+  const off = useMotionOff();
+  const shown = mods.filter((m) => !modBlocked(m));
+  return (
+    <section className="mt-4 space-y-4" data-testid="install-done">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="font-display text-lg text-success">
+          {t("install.doneTitle", { count: shown.length, packs: outcome.packs.length })}
+        </p>
+        <Button asChild variant="secondary" size="sm">
+          <Link to="/installed">{t("install.toInstalled")}</Link>
+        </Button>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        {t("install.done", { packs: outcome.packs.join(", ") || "—" })} {t("install.testHint")}
+      </p>
+      {outcome.skipped.map((s) => (
+        <p key={s} className="text-sm text-warning">
+          {t("install.skippedPart", { part: s })}
+        </p>
+      ))}
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
+        {shown.map((m, i) => {
+          const models = vehicleModels(m);
+          const title = m.displayName ?? m.cleanName;
+          return (
+            <motion.li
+              key={m.analysis.modId}
+              className="relative overflow-hidden rounded-lg bg-card"
+              initial={off ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25, delay: 0.3 + i * 0.06 }}
+            >
+              <ModThumb
+                src={m.thumbnail}
+                kind={models.length > 0 ? "vehicle" : "other"}
+                title={title}
+                models={models.map((x) => x.name)}
+                vehicleClass={models[0]?.vehicleClass}
+              />
+              <p className="font-car truncate px-3 py-2.5">{title}</p>
+              {!off && (
+                // headlight beam sweeping over the new card
+                <motion.span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-l from-white/45 via-white/10 to-transparent"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: [0, 1, 0] }}
+                  transition={{ duration: 0.35, delay: 0.35 + i * 0.06 }}
+                />
+              )}
+            </motion.li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -217,13 +153,24 @@ export function InstallPage() {
   const errorText = useErrorText();
   const qc = useQueryClient();
   const [report, setReport] = useState<BatchReport | null>(null);
-  const [done, setDone] = useState<ModsInstallOutcome | null>(null);
+  const [done, setDone] = useState<{ outcome: ModsInstallOutcome; mods: ModReport[] } | null>(null);
+  const [installProgress, setInstallProgress] = useState<InstallProgress | null>(null);
   const [dragging, setDragging] = useState(false);
   const [items, setItems] = useState<ItemProgress[]>([]);
   const [drops, setDrops] = useState(0);
   const [runs, setRuns] = useState(0);
   const startedAt = useRef(0);
   const [elapsed, setElapsed] = useState<number | null>(null);
+
+  // Live progress of the running install (shown on the shutter).
+  useEffect(() => {
+    const un = api.onInstallProgress(setInstallProgress);
+    return () => {
+      void un.then((f) => {
+        f();
+      });
+    };
+  }, []);
 
   // Live progress of the running analysis.
   useEffect(() => {
@@ -260,8 +207,11 @@ export function InstallPage() {
   });
   const install = useMutation({
     mutationFn: () => api.modsInstall(),
+    onMutate: () => {
+      setInstallProgress(null);
+    },
     onSuccess: (out) => {
-      setDone(out);
+      setDone({ outcome: out, mods: report?.mods ?? [] });
       setReport(null);
       setItems([]);
       void qc.invalidateQueries({ queryKey: QK.installed });
@@ -368,59 +318,37 @@ export function InstallPage() {
         </p>
       )}
 
-      {done && (
-        <Card className="mt-4" data-testid="install-done">
-          <CardContent className="space-y-1 pt-6 text-sm">
-            <p className="text-success">
-              {t("install.done", { packs: done.packs.join(", ") || "—" })}
-            </p>
-            {done.skipped.map((s) => (
-              <p key={s} className="text-xs text-warning">
-                {t("install.skippedPart", { part: s })}
-              </p>
-            ))}
-            <p className="text-xs text-muted-foreground">{t("install.testHint")}</p>
-            <Link className="text-xs underline" to="/installed">
-              {t("install.toInstalled")}
-            </Link>
-          </CardContent>
-        </Card>
-      )}
+      {done && <InstalledCards mods={done.mods} outcome={done.outcome} />}
 
       {early.length > 0 && (
-        <div className="mt-4 space-y-4">
-          {early.map((m) => (
-            <ModCard key={m.analysis.modId} mod={m} />
+        <ul className="mt-4 space-y-2">
+          {early.map((m, i) => (
+            <ManifestRow key={m.analysis.modId} mod={m} conflicts={[]} index={i} />
           ))}
-        </div>
+        </ul>
       )}
 
       {report && (
-        <div className="mt-4 space-y-4">
-          <div className="flex items-center justify-between">
-            <p className="text-sm">{t("install.summary", { count: report.installable })}</p>
-            <div className="flex gap-2">
-              <Button
-                variant="ghost"
-                disabled={busy}
-                onClick={() => {
-                  setReport(null);
-                  setItems([]);
-                }}
-              >
-                {t("common.cancel")}
-              </Button>
-              <Button
-                disabled={busy || report.installable === 0}
-                onClick={() => {
-                  install.mutate();
-                }}
-              >
-                {install.isPending ? t("common.working") : t("install.confirm")}
-              </Button>
-            </div>
-          </div>
-          <Report report={report} />
+        <div className="relative mt-4">
+          <SummaryBar
+            report={report}
+            busy={busy}
+            onCancel={() => {
+              setReport(null);
+              setItems([]);
+            }}
+            onInstall={() => {
+              install.mutate();
+            }}
+          />
+          <ul className="space-y-2">
+            {report.mods.map((m, i) => (
+              <ManifestRow key={m.analysis.modId} mod={m} conflicts={report.conflicts} index={i} />
+            ))}
+          </ul>
+          <AnimatePresence>
+            {install.isPending && <Shutter progress={installProgress} />}
+          </AnimatePresence>
         </div>
       )}
     </>

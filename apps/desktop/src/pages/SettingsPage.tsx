@@ -11,6 +11,8 @@ export function SettingsPage() {
   const { t, i18n } = useTranslation();
   const language = useSettings((s) => s.language);
   const setLanguage = useSettings((s) => s.setLanguage);
+  const reduceMotion = useSettings((s) => s.reduceMotion);
+  const setReduceMotion = useSettings((s) => s.setReduceMotion);
 
   const choose = (lng: Language) => {
     setLanguage(lng);
@@ -58,6 +60,26 @@ export function SettingsPage() {
             </div>
             <CardDescription>{t("settings.rollbackHint")}</CardDescription>
           </CardHeader>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("settings.motion")}</CardTitle>
+            <CardDescription>{t("settings.motionHint")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <label className="inline-flex cursor-pointer items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                className="size-4 accent-primary"
+                checked={reduceMotion}
+                onChange={(e) => {
+                  setReduceMotion(e.target.checked);
+                }}
+              />
+              {t("settings.reduceMotion")}
+            </label>
+          </CardContent>
         </Card>
 
         <Card>

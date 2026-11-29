@@ -79,6 +79,8 @@ Open items:
 | `sevenz-rust2` (+ `lzma-rust2`) | M2, **in use** (`intake`) | Apache-2.0 (checked 2026-11-29) |
 | `unrar` (UnRAR library) | M2, **in use** (`intake`) | Bindings MIT OR Apache-2.0; bundled UnRAR source under the **UnRAR license**: extraction only, may not be used to build a RAR compressor, not OSI-approved. Allowed to ship; listed in THIRD_PARTY_NOTICES.md and About |
 | `image` 0.25 (jpeg/png/webp only) + `base64` 0.23 | M2, **in use** (`presentation`, mod thumbnails) | MIT OR Apache-2.0; `zune-jpeg` MIT OR Apache-2.0 OR Zlib (checked 2026-11-29) |
+| `motion` 14 (npm) | Redesign, **in use** (UI animations) | MIT (checked 2026-11-29) |
+| Archivo Variable (`@fontsource-variable/archivo` 5.3) | Redesign, **in use** (UI typeface, bundled, never loaded from the internet) | SIL OFL-1.1: may be bundled and shipped with software; the font name stays, the font is not sold on its own (checked 2026-11-29) |
 | `quick-xml` | M3 | MIT |
 | AES (only if roadmap step (c) is approved) | — | e.g. RustCrypto `aes`: MIT OR Apache-2.0 |
 | Heap Adjuster / Packfile Limit Adjuster | M4 | **Not bundled**: users are linked to the official download pages |

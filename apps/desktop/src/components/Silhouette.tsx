@@ -55,10 +55,18 @@ const BODIES: Record<BodyShape, Body> = {
  * A simple vehicle silhouette. The headlight flashes once when shown and
  * glows softly while the parent card (`group`) is hovered.
  */
-export function Silhouette({ shape, ink }: { shape: BodyShape; ink: string }) {
+export function Silhouette({
+  shape,
+  ink,
+  className,
+}: {
+  shape: BodyShape;
+  ink: string;
+  className?: string;
+}) {
   const b = BODIES[shape];
   return (
-    <svg viewBox="0 0 200 80" className="w-3/5 max-w-56" aria-hidden data-shape={shape}>
+    <svg viewBox="0 0 200 80" className={className} aria-hidden data-shape={shape}>
       <ellipse cx="100" cy="68" rx="92" ry="4" fill="black" opacity="0.25" />
       <path d={b.path} fill={ink} />
       {b.wheels.map(([x, y, r]) => (

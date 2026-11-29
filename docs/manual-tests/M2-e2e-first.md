@@ -79,3 +79,41 @@ of their own, because each ships its own language pack, A26).
   "Izgara" / "Liste" toggle (remembered). Mods installed before this
   version get their name, size and picture filled in on first open.
 
+## Round 4: redesign feedback (2026-11-29)
+
+- **Drag-and-drop showed a passing "access denied" error.** Cause, from
+  the GTAForge log: one drop started four to five analyses of the same
+  archives at once. The drop listener is registered asynchronously and an
+  extra copy stayed registered whenever React re-ran the effect (and on
+  every hot reload in the dev build); all copies analysed the same files
+  into the same store folder and tripped over each other (access denied,
+  sharing violation, path not found). Neither Windows locking on its own nor
+  an antivirus was the cause. Fixes: the listener is removed reliably,
+  drops are ignored while an analysis runs, the backend refuses a second
+  run at the same time (not shown to the user), repeated paths in one
+  batch are dropped, and a briefly locked file is retried up to four times
+  (100 ms to 1 s).
+- **Garage empty: consistency check.** The database holds five committed
+  `uninstall-mod` transactions (one per car) and no installed mods or
+  packs. In `<GAME_DIR>\lml\` the car files are gone and `mods.xml` has no
+  GTAForge pack entry, so the removal was done and is consistent. Left
+  over: three **empty** `gtaforge_gfveh001`-`003` folders, because removal
+  deleted files but not the emptied folder. Now the journal removes
+  folders a removal leaves empty, and Doctor has a "GTAForge folders"
+  check: empty left-overs (info) and folders with files that no installed
+  mod owns (warning). The three empty folders on the test machine were not
+  touched; Doctor lists them and they can be deleted by hand.
+- Design notes applied: the plate text shrinks for long names and the
+  plate widens without changing its 2:1 ratio; one plate per card (on the
+  picture); larger silhouettes; "güven 95" replaced by plain labels
+  (recognised / probably, please check / not recognised), the score only in
+  "Neden?" and the tooltip, thresholds in one place
+  (`apps/desktop/src/lib/confidence.ts`, high = core `CONFIDENT`); empty
+  garage illustration with "Kurulum'a git"; menu focus ring only for
+  keyboard navigation, the selected page shows a thin orange line.
+- Note classes (A29): a base-game engine sound is information and is not
+  counted as a warning.
+- Report summary bar: the pack count is not known before the packs are
+  built (it depends on each car's files, A26), so the bar shows cars,
+  conflicts and warnings; the install result shows the packs.
+

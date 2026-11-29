@@ -24,7 +24,8 @@
     "unknown": "Unknown",
     "cancel": "Cancel",
     "refresh": "Refresh",
-    "working": "Working…"
+    "working": "Working…",
+    "close": "Close"
   },
   "install": {
     "title": "Install mods",
@@ -34,7 +35,6 @@
     "pickFiles": "Pick archives…",
     "pickFolder": "Pick a folder…",
     "summary": "Vehicle parts that can be installed: {{count}}",
-    "confirm": "Confirm and install",
     "done": "Installed. Packs: {{packs}}",
     "skippedPart": "Not installed: {{part}}",
     "testHint": "Start the game and spawn the cars by model name.",
@@ -47,7 +47,12 @@
       "failed": "failed",
       "cancelled": "cancelled"
     },
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "installCars_one": "Install {{count}} car",
+    "installCars_other": "Install {{count}} cars",
+    "nothing": "Nothing to install",
+    "doneTitle_one": "{{count}} car installed into {{packs}} pack(s)",
+    "doneTitle_other": "{{count}} cars installed into {{packs}} pack(s)"
   },
   "installed": {
     "title": "Garage",
@@ -64,7 +69,13 @@
     "size": "Size",
     "date": "Installed",
     "models": "Model",
-    "view": "View"
+    "view": "View",
+    "emptyTitle": "No cars yet",
+    "emptyText": "Cars you install with GTAForge show up here.",
+    "toInstall": "Go to Install",
+    "details": "{{name}} details",
+    "detailsItem": "Details",
+    "actions": "Actions for {{name}}"
   },
   "packs": {
     "title": "Mod Packs",
@@ -229,7 +240,10 @@
     "rollback": "Rollback",
     "rollbackHint": "Undo the last install or restore everything to a clean state.",
     "logs": "Logs",
-    "logsHint": "Log files are kept under %APPDATA%\\app.gtaforge.desktop\\logs."
+    "logsHint": "Log files are kept under %APPDATA%\\app.gtaforge.desktop\\logs.",
+    "motion": "Animations",
+    "motionHint": "When on, every transition is instant. The same applies when Windows animations are turned off.",
+    "reduceMotion": "Reduce animations"
   },
   "about": {
     "title": "About / Licenses",
@@ -287,7 +301,7 @@
     "E_INTAKE_EMPTY": "The archive holds no files."
   },
   "report": {
-    "score": "confidence {{score}}",
+    "score": "Recognition score: {{score}} / 100",
     "largeNote": "Installed as a separate pack because of a large texture/model file.",
     "ignored": {
       "variant_alternative": "another variant ({{a1}} chosen)",
@@ -344,6 +358,24 @@
     "info": {
       "audio_reused": "{{a0}} uses a base-game engine sound ({{a1}})",
       "large_resource_separate": "File of 16 MiB or more: {{a0}}"
+    },
+    "confidence": {
+      "high": "Recognised as an add-on car",
+      "medium": "Probably an add-on car, please check",
+      "low": "Not recognised, map it by hand"
+    },
+    "scoreHint": "Recognition score: {{score}} / 100",
+    "why": "Why?",
+    "show": "Show",
+    "hide": "Hide",
+    "status": {
+      "blocked": "Cannot be installed",
+      "warnings_one": "{{count}} warning",
+      "warnings_other": "{{count}} warnings",
+      "warnings_zero": "No warnings",
+      "conflicts_one": "{{count}} conflict",
+      "conflicts_other": "{{count}} conflicts",
+      "conflicts_zero": "No conflicts"
     }
   },
   "mods": {
@@ -360,5 +392,18 @@
     "summary": "{{count}} archives analysed",
     "seconds": "{{s}} s",
     "failed": "{{count}} failed"
+  },
+  "summary": {
+    "cars_one": "{{count}} car",
+    "cars_other": "{{count}} cars",
+    "conflicts_one": "{{count}} conflict",
+    "conflicts_other": "{{count}} conflicts",
+    "warnings_one": "{{count}} warning",
+    "warnings_other": "{{count}} warnings"
+  },
+  "shutter": {
+    "starting": "Starting the install…",
+    "building": "Building packs: {{done}} / {{total}}",
+    "writing": "Writing to the game folder: {{done}} / {{total}}"
   }
 }

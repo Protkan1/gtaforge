@@ -24,7 +24,8 @@
     "unknown": "Bilinmiyor",
     "cancel": "Vazgeç",
     "refresh": "Yenile",
-    "working": "Çalışıyor…"
+    "working": "Çalışıyor…",
+    "close": "Kapat"
   },
   "install": {
     "title": "Mod Kurulumu",
@@ -34,7 +35,6 @@
     "pickFiles": "Arşiv seç…",
     "pickFolder": "Klasör seç…",
     "summary": "Kurulabilecek araç parçası: {{count}}",
-    "confirm": "Onayla ve kur",
     "done": "Kurulum tamamlandı. Paketler: {{packs}}",
     "skippedPart": "Kurulmadı: {{part}}",
     "testHint": "Oyunu aç ve araçları model adlarıyla spawn et.",
@@ -47,7 +47,12 @@
       "failed": "hata",
       "cancelled": "iptal"
     },
-    "cancel": "İptal"
+    "cancel": "İptal",
+    "installCars_one": "{{count}} aracı kur",
+    "installCars_other": "{{count}} aracı kur",
+    "nothing": "Kurulacak araç yok",
+    "doneTitle_one": "{{count}} araç {{packs}} pakete kuruldu",
+    "doneTitle_other": "{{count}} araç {{packs}} pakete kuruldu"
   },
   "installed": {
     "title": "Garaj",
@@ -64,7 +69,13 @@
     "size": "Boyut",
     "date": "Kurulum",
     "models": "Model",
-    "view": "Görünüm"
+    "view": "Görünüm",
+    "emptyTitle": "Henüz araç yok",
+    "emptyText": "GTAForge ile kurduğun araçlar burada görünür.",
+    "toInstall": "Kurulum'a git",
+    "details": "{{name}} ayrıntıları",
+    "detailsItem": "Ayrıntılar",
+    "actions": "{{name}} için işlemler"
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -229,7 +240,10 @@
     "rollback": "Geri Al",
     "rollbackHint": "Son kurulumu geri al veya her şeyi temiz duruma döndür.",
     "logs": "Loglar",
-    "logsHint": "Log dosyaları %APPDATA%\\app.gtaforge.desktop\\logs altında tutulur."
+    "logsHint": "Log dosyaları %APPDATA%\\app.gtaforge.desktop\\logs altında tutulur.",
+    "motion": "Animasyonlar",
+    "motionHint": "Açıkken tüm geçişler anında olur. Windows’ta \"animasyonları göster\" kapalıysa da aynısı uygulanır.",
+    "reduceMotion": "Animasyonları azalt"
   },
   "about": {
     "title": "Hakkında / Lisanslar",
@@ -287,7 +301,7 @@
     "E_INTAKE_EMPTY": "Arşivde dosya yok."
   },
   "report": {
-    "score": "güven {{score}}",
+    "score": "Tanıma puanı: {{score}} / 100",
     "largeNote": "Büyük doku/model dosyası nedeniyle ayrı paket olarak kurulacak.",
     "ignored": {
       "variant_alternative": "başka bir varyant ({{a1}} seçildi)",
@@ -344,6 +358,24 @@
     "info": {
       "audio_reused": "{{a0}} oyunun kendi motor sesini kullanıyor ({{a1}})",
       "large_resource_separate": "16 MiB üstü dosya: {{a0}}"
+    },
+    "confidence": {
+      "high": "Add-on araç olarak tanındı",
+      "medium": "Muhtemelen add-on araç, kontrol et",
+      "low": "Tanınamadı, elle eşleştir"
+    },
+    "scoreHint": "Tanıma puanı: {{score}} / 100",
+    "why": "Neden?",
+    "show": "Göster",
+    "hide": "Gizle",
+    "status": {
+      "blocked": "Kurulamaz",
+      "warnings_one": "{{count}} uyarı",
+      "warnings_other": "{{count}} uyarı",
+      "warnings_zero": "Uyarı yok",
+      "conflicts_one": "{{count}} çakışma",
+      "conflicts_other": "{{count}} çakışma",
+      "conflicts_zero": "Çakışma yok"
     }
   },
   "mods": {
@@ -360,5 +392,18 @@
     "summary": "{{count}} arşiv analiz edildi",
     "seconds": "{{s}} sn",
     "failed": "{{count}} hatalı"
+  },
+  "summary": {
+    "cars_one": "{{count}} araç",
+    "cars_other": "{{count}} araç",
+    "conflicts_one": "{{count}} çakışma",
+    "conflicts_other": "{{count}} çakışma",
+    "warnings_one": "{{count}} uyarı",
+    "warnings_other": "{{count}} uyarı"
+  },
+  "shutter": {
+    "starting": "Kurulum başlıyor…",
+    "building": "Paketler hazırlanıyor: {{done}} / {{total}}",
+    "writing": "Oyun klasörüne yazılıyor: {{done}} / {{total}}"
   }
 }

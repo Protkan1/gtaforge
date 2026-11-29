@@ -30,10 +30,10 @@ export function Layout() {
                 end={to === "/"}
                 className={({ isActive }) =>
                   cn(
-                    "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                    "relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring",
                     isActive
-                      ? "bg-raised font-medium text-foreground shadow-[inset_2px_0_0_var(--primary)]"
-                      : "text-muted-foreground hover:bg-raised/60 hover:text-foreground",
+                      ? "bg-raised/70 text-foreground before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
+                      : "text-muted-foreground hover:bg-raised/50 hover:text-foreground",
                   )
                 }
               >
