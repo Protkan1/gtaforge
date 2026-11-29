@@ -104,6 +104,14 @@ const MIGRATIONS: &[&str] = &[
         value  TEXT NOT NULL,
         PRIMARY KEY (mod_id, key)
     );",
+    // v6: GTAForge's own gameconfig mod (one row): its journal transaction,
+    // the value it set, and the gameconfig mods it disabled.
+    "CREATE TABLE gf_gameconfig (
+        id              INTEGER PRIMARY KEY CHECK (id = 1),
+        tx_id           TEXT NOT NULL REFERENCES tx(id),
+        chandlingobject INTEGER NOT NULL,
+        disabled_json   TEXT NOT NULL
+    );",
 ];
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;

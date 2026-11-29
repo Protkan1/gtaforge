@@ -233,6 +233,9 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
             gtaforge_core::mod_install::installed_usage(&lock(&state.db)).unwrap_or_default();
         let limits =
             gtaforge_core::limits::advise(game.build, &game.root, usage, Default::default());
+        let gameconfig = gtaforge_core::gameconfig::installed(&lock(&state.db))
+            .ok()
+            .flatten();
         let checks = doctor::run(
             &DoctorInput {
                 game: &game,
@@ -241,6 +244,7 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
                 build_change,
                 orphans: &orphans,
                 limits: Some(&limits),
+                gameconfig: gameconfig.as_ref(),
             },
             &SystemProbes,
             &SystemProbes,
@@ -530,6 +534,132 @@ pub async fn doctor_clean_orphans(app: AppHandle, folders: Vec<String>) -> CmdRe
         let tx = journal.apply(&game.root, &plan)?;
         tracing::info!(%tx, folders = ?folders, "GTAForge folders cleaned");
         Ok(tx)
+    })
+    .await
+}
+
+/// What installing GTAForge's gameconfig would do: the value, and the
+/// other gameconfig mods that would be disabled (shown before confirming).
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameconfigPreview {
+    pub current: Option<u32>,
+    pub value: Option<u32>,
+    pub source_available: bool,
+    pub others: Vec<gtaforge_core::gameconfig::OtherMod>,
+    pub installed: Option<gtaforge_core::gameconfig::Installed>,
+}
+
+fn gameconfig_need(
+    state: &AppState,
+    game: &GameInstall,
+) -> CmdResult<(gtaforge_core::limits::BuildLimits, u32)> {
+    let limits = game
+        .build
+        .and_then(gtaforge_core::limits::for_build)
+        .ok_or_else(|| {
+            CommandError::new("E_GAMECONFIG_BUILD", "no measured limits for this build")
+        })?;
+    let usage = gtaforge_core::mod_install::installed_usage(&lock(&state.db))?;
+    let needed = gtaforge_core::limits::needed_chandling(&limits, usage.handling);
+    Ok((limits, needed))
+}
+
+#[tauri::command]
+pub async fn gameconfig_preview(app: AppHandle) -> CmdResult<GameconfigPreview> {
+    blocking(app, |_, state| {
+        let game = current_game(state)?;
+        let installed = gtaforge_core::gameconfig::installed(&lock(&state.db))
+            .map_err(|e| CommandError::new(e.code(), e))?;
+        let current =
+            gtaforge_core::limits::find_gameconfig(&game.root).and_then(|g| g.chandlingobject);
+        let Ok((limits, needed)) = gameconfig_need(state, &game) else {
+            return Ok(GameconfigPreview {
+                current,
+                value: None,
+                source_available: false,
+                others: Vec::new(),
+                installed,
+            });
+        };
+        let source = gtaforge_core::gameconfig::pinned_source(
+            &game.root,
+            &state.paths.gameconfig_cache(),
+            &limits,
+        );
+        let community = source
+            .as_ref()
+            .and_then(|b| gtaforge_core::limits::read_values(&String::from_utf8_lossy(b)).0)
+            .unwrap_or(0);
+        Ok(GameconfigPreview {
+            current,
+            value: Some(needed.max(community)),
+            source_available: source.is_some(),
+            others: gtaforge_core::gameconfig::other_mods(
+                &game.root,
+                Some(&limits.gameconfig_sha256),
+            ),
+            installed,
+        })
+    })
+    .await
+}
+
+/// Installs (or raises) GTAForge's gameconfig mod as one journal
+/// transaction that also disables other gameconfig mods. A raise first
+/// undoes GTAForge's previous gameconfig transaction.
+#[tauri::command]
+pub async fn gameconfig_apply(app: AppHandle) -> CmdResult<u32> {
+    blocking(app, |_, state| {
+        ensure_game_closed()?;
+        let game = current_game(state)?;
+        let (limits, needed) = gameconfig_need(state, &game)?;
+        let db = lock(&state.db);
+        let journal = gtaforge_core::journal::Journal::new(&db, state.paths.backups());
+        if let Some(old) = gtaforge_core::gameconfig::installed(&db).map_err(|e| CommandError::new(e.code(), e))? {
+            journal.revert(&old.tx, false)?;
+            gtaforge_core::gameconfig::record(&db, None).map_err(|e| CommandError::new(e.code(), e))?;
+        }
+        let p = gtaforge_core::gameconfig::prepare(
+            &game.root,
+            &state.paths.gameconfig_cache(),
+            &state.paths.build_dir(),
+            &limits,
+            needed,
+        )
+        .map_err(|e| CommandError::new(e.code(), e))?;
+        let tx = journal.apply(&game.root, &p.plan)?;
+        let _ = std::fs::remove_dir_all(&p.work);
+        gtaforge_core::gameconfig::record(
+            &db,
+            Some(&gtaforge_core::gameconfig::Installed { tx: tx.clone(), chandlingobject: p.value, disabled: p.disable.clone() }),
+        )
+        .map_err(|e| CommandError::new(e.code(), e))?;
+        tracing::info!(%tx, value = p.value, disabled = ?p.disable, "GTAForge gameconfig installed");
+        Ok(p.value)
+    })
+    .await
+}
+
+/// Removes GTAForge's gameconfig and brings back the mods it disabled.
+#[tauri::command]
+pub async fn gameconfig_remove(app: AppHandle) -> CmdResult<()> {
+    blocking(app, |_, state| {
+        ensure_game_closed()?;
+        let db = lock(&state.db);
+        let Some(old) = gtaforge_core::gameconfig::installed(&db)
+            .map_err(|e| CommandError::new(e.code(), e))?
+        else {
+            return Err(CommandError::new(
+                "E_GAMECONFIG_NOT_INSTALLED",
+                "not installed",
+            ));
+        };
+        let journal = gtaforge_core::journal::Journal::new(&db, state.paths.backups());
+        journal.revert(&old.tx, false)?;
+        gtaforge_core::gameconfig::record(&db, None).map_err(|e| CommandError::new(e.code(), e))?;
+        tracing::info!(tx = %old.tx, "GTAForge gameconfig removed, disabled mods restored");
+        Ok(())
     })
     .await
 }

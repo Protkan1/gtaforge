@@ -154,6 +154,9 @@
       "archives": {
         "near": "The archive count is close to the limit: about {{estimate}} / {{limit}}.",
         "over": "The archive count exceeds the limit: about {{estimate}} / {{limit}}."
+      },
+      "gameconfig": {
+        "gtaforge": "GTAForge gameconfig installed (chandlingobject {{value}}). Disabled: {{disabled}}."
       }
     },
     "fix": {
@@ -162,7 +165,9 @@
       "prepareModsFolder": "Prepare mods/update/update.rpf",
       "acknowledgeBuildChange": "Got it",
       "cleanEmptyFolders": "Clean up",
-      "removeOrphanFolders": "Remove"
+      "removeOrphanFolders": "Remove",
+      "raiseGameconfig": "Raise gameconfig",
+      "removeGameconfig": "Remove"
     },
     "prepareConfirm": "The original update/update.rpf will be copied to mods/update/update.rpf. The original is not touched and this can be undone. Continue?",
     "prepareDone": "mods/update/update.rpf prepared.",
@@ -175,6 +180,19 @@
       "clean": "Clean up",
       "remove": "Remove",
       "done": "Folders removed."
+    },
+    "gameconfig": {
+      "raiseTitle": "Install the GTAForge gameconfig?",
+      "raiseText": "GTAForge builds its own LML mod (lml\\gtaforge_gameconfig) from the pinned community gameconfig: chandlingobject {{current}} → {{value}}. Nothing else changes; comments and credits are kept.",
+      "othersText": "This mod changes the same file and will be disabled (its files go to the GTAForge backup):",
+      "undoText": "This can be undone: removing the GTAForge gameconfig brings the disabled mod back.",
+      "noSource": "The pinned community gameconfig was not found. Install it from Required dependencies first.",
+      "raise": "Install (chandlingobject {{value}})",
+      "removeTitle": "Remove the GTAForge gameconfig?",
+      "removeText": "The GTAForge gameconfig will be removed and the disabled mods brought back: {{disabled}}.",
+      "remove": "Remove and restore",
+      "installed": "GTAForge gameconfig installed (chandlingobject {{value}}).",
+      "removed": "GTAForge gameconfig removed; the previous mod is back."
     }
   },
   "deps": {
@@ -333,7 +351,11 @@
     "E_MAP_ROOT_EXT": "Only .asi, .dll and .ini files can go to the game folder.",
     "E_MAP_EXISTS": "The game already has a file with this name; GTAForge does not overwrite it.",
     "E_MAP_POLICY": "This file cannot be installed there.",
-    "E_MAP_CLASH": "Two files would be installed to the same place; set one to \"Do not install\"."
+    "E_MAP_CLASH": "Two files would be installed to the same place; set one to \"Do not install\".",
+    "E_GAMECONFIG_BUILD": "No measured limits for this game build.",
+    "E_GAMECONFIG_SOURCE": "The pinned community gameconfig was not found; install it from Required dependencies first.",
+    "E_GAMECONFIG_POOL": "The gameconfig file has no chandlingobject.",
+    "E_GAMECONFIG_NOT_INSTALLED": "The GTAForge gameconfig is not installed."
   },
   "report": {
     "score": "Recognition score: {{score}} / 100",

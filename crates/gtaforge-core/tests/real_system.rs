@@ -49,6 +49,7 @@ fn print_real_discovery_and_doctor() {
                 build_change: None,
                 orphans: &[],
                 limits: None,
+                gameconfig: None,
             },
             &SystemProbes,
             &SystemProbes,

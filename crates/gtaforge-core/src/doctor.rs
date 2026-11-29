@@ -33,6 +33,10 @@ pub enum Fix {
     CleanEmptyFolders,
     /// Remove GTAForge folders with files that no installed mod owns (journal, undoable).
     RemoveOrphanFolders,
+    /// Install or raise GTAForge's gameconfig (journal, undoable).
+    RaiseGameconfig,
+    /// Remove GTAForge's gameconfig and restore the mods it disabled.
+    RemoveGameconfig,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -158,6 +162,8 @@ pub struct DoctorInput<'a> {
     pub orphans: &'a [crate::mod_install::OrphanFolder],
     /// Limit advisor for the installed add-ons.
     pub limits: Option<&'a crate::limits::Advice>,
+    /// GTAForge's own gameconfig, if installed.
+    pub gameconfig: Option<&'a crate::gameconfig::Installed>,
 }
 
 impl std::fmt::Debug for dyn GameFs + '_ {
@@ -254,8 +260,12 @@ pub fn run(input: &DoctorInput<'_>, procs: &dyn ProcessProbe, disks: &dyn DiskPr
         use crate::limits::{ArchiveStatus, HandlingStatus};
         let c = match a.handling_status {
             HandlingStatus::Ok => check("limits", "ok", Severity::Ok),
-            HandlingStatus::RaiseAdvised => check("limits", "advised", Severity::Info),
-            HandlingStatus::RaiseNeeded => check("limits", "needed", Severity::Warning),
+            HandlingStatus::RaiseAdvised => {
+                check("limits", "advised", Severity::Info).fix(Fix::RaiseGameconfig)
+            }
+            HandlingStatus::RaiseNeeded => {
+                check("limits", "needed", Severity::Warning).fix(Fix::RaiseGameconfig)
+            }
             HandlingStatus::NoGameconfig => {
                 check("limits", "noGameconfig", Severity::Warning).fix(Fix::OpenDependencies)
             }
@@ -273,6 +283,14 @@ pub fn run(input: &DoctorInput<'_>, procs: &dyn ProcessProbe, disks: &dyn DiskPr
             )
             .param("items", a.handling_installed),
         );
+        if let Some(g) = input.gameconfig {
+            out.push(
+                check("gameconfig", "gtaforge", Severity::Info)
+                    .param("value", g.chandlingobject)
+                    .param("disabled", g.disabled.join(", "))
+                    .fix(Fix::RemoveGameconfig),
+            );
+        }
         let arch = |code| {
             check("archives", code, Severity::Warning)
                 .param("estimate", a.archives_estimate.unwrap_or(0))
@@ -368,6 +386,7 @@ mod tests {
                 build_change: None,
                 orphans: &[],
                 limits: None,
+                gameconfig: None,
             },
             &Procs(procs),
             &Disk(free),
@@ -395,6 +414,7 @@ mod tests {
                     build_change: None,
                     orphans,
                     limits: None,
+                    gameconfig: None,
                 },
                 &Procs(vec![]),
                 &Disk(Some(100 * GB)),
@@ -473,6 +493,7 @@ mod tests {
                     build_change: None,
                     orphans: &[],
                     limits: Some(a),
+                    gameconfig: None,
                 },
                 &Procs(vec![]),
                 &Disk(Some(100 * GB)),
@@ -551,6 +572,7 @@ mod tests {
                     build_change: None,
                     orphans: &[],
                     limits: None,
+                    gameconfig: None,
                 },
                 &g,
             )

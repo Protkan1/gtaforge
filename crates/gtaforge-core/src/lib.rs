@@ -18,6 +18,7 @@ pub mod deps;
 pub mod doctor;
 pub mod engine;
 pub mod game;
+pub mod gameconfig;
 pub mod handlers;
 pub mod hash;
 pub mod intake;

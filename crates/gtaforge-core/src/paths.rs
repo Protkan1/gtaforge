@@ -48,6 +48,11 @@ impl AppPaths {
         self.root.join("cache").join("build")
     }
 
+    /// The pinned community gameconfig, kept once seen (M2 2.7).
+    pub fn gameconfig_cache(&self) -> PathBuf {
+        self.root.join("cache").join("gameconfig")
+    }
+
     /// Install registry database (M1+).
     pub fn database(&self) -> PathBuf {
         self.root.join("gtaforge.sqlite")

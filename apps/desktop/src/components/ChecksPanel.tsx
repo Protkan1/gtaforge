@@ -5,7 +5,14 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
-import { api, type Check, type OrphanFolder, QK, type Severity } from "@/lib/api";
+import {
+  api,
+  type Check,
+  type GameconfigPreview,
+  type OrphanFolder,
+  QK,
+  type Severity,
+} from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import { useErrorText } from "@/lib/useErrorText";
 
@@ -33,6 +40,33 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
     folders: OrphanFolder[];
   } | null>(null);
   const [cleaned, setCleaned] = useState(false);
+  const [gc, setGc] = useState<{ mode: "raise" | "remove"; preview: GameconfigPreview } | null>(
+    null,
+  );
+  const [gcDone, setGcDone] = useState<string | null>(null);
+  const openGc = useMutation({
+    mutationFn: async (mode: "raise" | "remove") => ({
+      mode,
+      preview: await api.gameconfigPreview(),
+    }),
+    onSuccess: (r) => {
+      setGcDone(null);
+      setGc(r);
+    },
+  });
+  const applyGc = useMutation({
+    mutationFn: (mode: "raise" | "remove") =>
+      mode === "raise" ? api.gameconfigApply().then(String) : api.gameconfigRemove().then(() => ""),
+    onSuccess: (v, mode) => {
+      setGc(null);
+      setGcDone(
+        mode === "raise"
+          ? t("doctor.gameconfig.installed", { value: v })
+          : t("doctor.gameconfig.removed"),
+      );
+      refreshAll();
+    },
+  });
 
   const refreshAll = () => {
     for (const key of [QK.doctor, QK.systemInfo, QK.deps])
@@ -68,6 +102,22 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
 
   const fixButton = (c: Check) => {
     switch (c.fix) {
+      case "raiseGameconfig":
+      case "removeGameconfig": {
+        const mode = c.fix === "raiseGameconfig" ? "raise" : "remove";
+        return (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={openGc.isPending}
+            onClick={() => {
+              openGc.mutate(mode);
+            }}
+          >
+            {t(`doctor.fix.${c.fix}`)}
+          </Button>
+        );
+      }
       case "cleanEmptyFolders":
       case "removeOrphanFolders": {
         const mode = c.fix === "cleanEmptyFolders" ? "clean" : "remove";
@@ -121,7 +171,14 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
     }
   };
 
-  const error = report.error ?? prepare.error ?? ack.error ?? openOrphans.error ?? clean.error;
+  const error =
+    report.error ??
+    prepare.error ??
+    ack.error ??
+    openOrphans.error ??
+    clean.error ??
+    openGc.error ??
+    applyGc.error;
 
   return (
     <Card>
@@ -255,6 +312,86 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
       {cleaned && (
         <p className="px-5 pb-4 text-sm text-success" role="status">
           {t("doctor.orphans.done")}
+        </p>
+      )}
+      <Dialog
+        open={gc !== null}
+        title={
+          gc?.mode === "remove"
+            ? t("doctor.gameconfig.removeTitle")
+            : t("doctor.gameconfig.raiseTitle")
+        }
+        onClose={() => {
+          setGc(null);
+        }}
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setGc(null);
+              }}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              disabled={applyGc.isPending || (gc?.mode === "raise" && !gc.preview.sourceAvailable)}
+              onClick={() => {
+                if (gc) applyGc.mutate(gc.mode);
+              }}
+            >
+              {applyGc.isPending
+                ? t("common.working")
+                : gc?.mode === "remove"
+                  ? t("doctor.gameconfig.remove")
+                  : t("doctor.gameconfig.raise", { value: gc?.preview.value ?? "" })}
+            </Button>
+          </>
+        }
+      >
+        {gc?.mode === "raise" && (
+          <div className="space-y-3 text-sm" data-testid="gameconfig-dialog">
+            <p>
+              {t("doctor.gameconfig.raiseText", {
+                current: gc.preview.current ?? "—",
+                value: gc.preview.value ?? "—",
+              })}
+            </p>
+            {!gc.preview.sourceAvailable && (
+              <p className="text-warning">{t("doctor.gameconfig.noSource")}</p>
+            )}
+            {gc.preview.others.length > 0 && (
+              <>
+                <p>{t("doctor.gameconfig.othersText")}</p>
+                <ul className="space-y-1">
+                  {gc.preview.others.map((o) => (
+                    <li key={o.folder} className="flex justify-between gap-4">
+                      <span>
+                        {o.name ?? o.folder}{" "}
+                        <span className="font-mono text-xs text-muted-foreground">{o.folder}</span>
+                      </span>
+                      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                        {t("doctor.orphans.files", { count: o.files, size: formatBytes(o.bytes) })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <p className="text-muted-foreground">{t("doctor.gameconfig.undoText")}</p>
+          </div>
+        )}
+        {gc?.mode === "remove" && (
+          <p className="text-sm">
+            {t("doctor.gameconfig.removeText", {
+              disabled: gc.preview.installed?.disabled.join(", ") || "—",
+            })}
+          </p>
+        )}
+      </Dialog>
+      {gcDone && (
+        <p className="px-5 pb-4 text-sm text-success" role="status">
+          {gcDone}
         </p>
       )}
     </Card>

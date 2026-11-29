@@ -547,3 +547,97 @@ fn real_mods_into_a_fake_game() {
     }
     println!("{}", String::from_utf8_lossy(&files["content.xml"]));
 }
+
+#[test]
+fn gtaforge_gameconfig_takes_over_and_gives_back_the_community_mod() {
+    use gtaforge_core::{gameconfig, limits};
+    let e = env();
+    let community = "<!-- credits: Dilapidated, PNWParksFan -->\n<Item>\n  <PoolName>chandlingobject</PoolName>\n  <PoolSize value=\"2500\" />\n</Item>\n<ArchiveCount value=\"6024\" />\n";
+    put(
+        &e.game,
+        "lml/gameconfig/versions/3889/gameconfig.xml",
+        community.as_bytes(),
+    );
+    put(
+        &e.game,
+        "lml/gameconfig/install.xml",
+        b"<EasyInstall><Name>Gameconfig 3889</Name><Resources><Resource><FileReplacement><GamePath>update:/common/data/gameconfig.xml</GamePath><FilePath>versions/3889/gameconfig.xml</FilePath></FileReplacement></Resource></Resources></EasyInstall>",
+    );
+    put(
+        &e.game,
+        "lml/othermod/install.xml",
+        b"<EasyInstall><Name>x</Name></EasyInstall>",
+    );
+    let mut l = limits::for_build(3889).expect("3889");
+    l.gameconfig_sha256 = gtaforge_core::hash::sha256_bytes(community.as_bytes());
+    let cache = e.work.join("cache");
+
+    let others = gameconfig::other_mods(&e.game, Some(&l.gameconfig_sha256));
+    assert_eq!(others.len(), 1, "othermod does not replace the gameconfig");
+    assert_eq!(
+        (others[0].folder.as_str(), others[0].pinned),
+        ("lml/gameconfig", true)
+    );
+    assert_eq!(others[0].name.as_deref(), Some("Gameconfig 3889"));
+
+    let p = gameconfig::prepare(&e.game, &cache, &e.work, &l, 4000).expect("prepare");
+    assert_eq!(
+        (p.value, p.disable.as_slice()),
+        (4000, ["lml/gameconfig".to_string()].as_slice())
+    );
+    let journal = Journal::new(&e.db, &e.backups);
+    let tx = journal.apply(&e.game, &p.plan).expect("apply");
+    gameconfig::record(
+        &e.db,
+        Some(&gameconfig::Installed {
+            tx: tx.clone(),
+            chandlingobject: p.value,
+            disabled: p.disable.clone(),
+        }),
+    )
+    .expect("record");
+
+    assert!(
+        !e.game.join("lml/gameconfig").exists(),
+        "community mod disabled"
+    );
+    assert!(
+        e.game.join("lml/othermod/install.xml").is_file(),
+        "unrelated mod untouched"
+    );
+    let ours = std::fs::read_to_string(
+        e.game
+            .join("lml/gtaforge_gameconfig/versions/3889/gameconfig.xml"),
+    )
+    .expect("ours");
+    assert_eq!(
+        ours,
+        community.replace("value=\"2500\"", "value=\"4000\""),
+        "comments kept"
+    );
+    let active = limits::find_gameconfig(&e.game).expect("active");
+    assert_eq!(
+        active.file,
+        "lml/gtaforge_gameconfig/versions/3889/gameconfig.xml"
+    );
+    assert_eq!(active.chandlingobject, Some(4000));
+    assert!(
+        mod_install::orphan_folders(&e.db, &e.game)
+            .expect("orphans")
+            .is_empty(),
+        "our gameconfig folder is known"
+    );
+    // The pinned source is cached, so a later raise works without the community mod.
+    assert!(gameconfig::pinned_source(&e.game, &cache, &l).is_some());
+
+    // Removing ours brings the community mod back.
+    journal.revert(&tx, false).expect("revert");
+    gameconfig::record(&e.db, None).expect("clear");
+    assert!(!e.game.join("lml/gtaforge_gameconfig").exists());
+    assert_eq!(
+        std::fs::read_to_string(e.game.join("lml/gameconfig/versions/3889/gameconfig.xml"))
+            .expect("back"),
+        community
+    );
+    assert!(e.game.join("lml/gameconfig/install.xml").is_file());
+}

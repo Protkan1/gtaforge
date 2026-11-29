@@ -73,6 +73,9 @@ const api = vi.hoisted(() => ({
   doctorRun: vi.fn(),
   doctorOrphans: vi.fn(),
   doctorCleanOrphans: vi.fn(),
+  gameconfigPreview: vi.fn(),
+  gameconfigApply: vi.fn(),
+  gameconfigRemove: vi.fn(),
   detectGames: vi.fn(),
   ackBuildChange: vi.fn(),
   onDownloadProgress: vi.fn(() => Promise.resolve(() => undefined)),
@@ -331,5 +334,46 @@ describe("doctor clean-up of GTAForge folders", () => {
     await waitFor(() => {
       expect(api.doctorCleanOrphans).toHaveBeenLastCalledWith(["lml/gtaforge_old"]);
     });
+  });
+
+  it("installs the GTAForge gameconfig after showing the mod it disables", async () => {
+    api.doctorRun.mockResolvedValue({
+      game,
+      checks: [
+        {
+          id: "limits",
+          code: "advised",
+          severity: "info",
+          params: { current: "2500", needed: "3000", items: "10" },
+          fix: "raiseGameconfig",
+        },
+      ],
+    });
+    api.gameconfigPreview.mockResolvedValue({
+      current: 2500,
+      value: 3000,
+      sourceAvailable: true,
+      others: [
+        {
+          folder: "lml/gameconfig",
+          name: "Gameconfig 3889",
+          file: "lml/gameconfig/versions/3889/gameconfig.xml",
+          pinned: true,
+          files: 2,
+          bytes: 1024,
+        },
+      ],
+      installed: null,
+    });
+    api.gameconfigApply.mockResolvedValue(3000);
+    renderAt("/doctor");
+    fireEvent.click(await screen.findByRole("button", { name: "Gameconfig’i yükselt" }));
+    const dialog = await screen.findByTestId("gameconfig-dialog");
+    expect(dialog).toHaveTextContent("chandlingobject 2500 → 3000");
+    expect(dialog).toHaveTextContent("Gameconfig 3889");
+    expect(dialog).toHaveTextContent("geri gelir");
+    expect(api.gameconfigApply).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Kur (chandlingobject 3000)" }));
+    expect(await screen.findByText(/GTAForge gameconfig’i kuruldu/)).toBeInTheDocument();
   });
 });

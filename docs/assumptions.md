@@ -383,8 +383,15 @@ the handling items and archives of installed and planned GTAForge cars:
   against the lower of `ArchiveCount` and the PLA setting; warning above
   90 %.
 
-An unknown build gets no advice (spec §6). Writing a raised gameconfig is
-**not** done yet: the community gameconfig mod already replaces the same
-game file, and what LML does with two replacements of one file is not
-documented (rule 5). Owner decision pending.
+An unknown build gets no advice (spec §6).
+
+**Writing (owner decision 2026-11-29):** GTAForge installs its own LML mod
+`lml/gtaforge_gameconfig/`, generated from the pinned community file (only
+`chandlingobject` raised; comments and credits byte for byte), with the
+community package's `install.xml` structure. Other LML mods that replace
+`common/data/gameconfig.xml` are disabled in the same journal transaction
+by backing up and removing their files (moving the folder away); removing
+GTAForge's gameconfig reverts the transaction and brings them back.
+`mods.xml` `<Enabled>` is not used: undocumented (rule 5). The pinned file
+is cached in the app data folder once seen. Owner test: T9.
 

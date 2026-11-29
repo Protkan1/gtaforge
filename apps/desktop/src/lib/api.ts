@@ -43,7 +43,24 @@ export type Fix =
   | "prepareModsFolder"
   | "acknowledgeBuildChange"
   | "cleanEmptyFolders"
-  | "removeOrphanFolders";
+  | "removeOrphanFolders"
+  | "raiseGameconfig"
+  | "removeGameconfig";
+
+export interface GameconfigPreview {
+  current: number | null;
+  value: number | null;
+  sourceAvailable: boolean;
+  others: {
+    folder: string;
+    name: string | null;
+    file: string;
+    pinned: boolean;
+    files: number;
+    bytes: number;
+  }[];
+  installed: { tx: string; chandlingobject: number; disabled: string[] } | null;
+}
 
 export interface OrphanFolder {
   folder: string;
@@ -325,6 +342,9 @@ export const api = {
     call<BatchReport>("mods_choose_conflict", { modId, kind, value, choice }),
   modsMapFile: (modId: string, rel: string, target: string) =>
     call<BatchReport>("mods_map_file", { modId, rel, target }),
+  gameconfigPreview: () => call<GameconfigPreview>("gameconfig_preview"),
+  gameconfigApply: () => call<number>("gameconfig_apply"),
+  gameconfigRemove: () => call<null>("gameconfig_remove"),
   modsPickFiles: () => call<string[]>("mods_pick_files"),
   modsPickFolder: () => call<string[]>("mods_pick_folder"),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),

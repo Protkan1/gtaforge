@@ -83,7 +83,11 @@ pub fn find_gameconfig(game_root: &Path) -> Option<GameconfigValues> {
         .flatten()
         .filter(|e| e.path().is_dir())
         .collect();
-    dirs.sort_by_key(std::fs::DirEntry::file_name);
+    // GTAForge's own gameconfig mod first, then the others by name.
+    dirs.sort_by_key(|e| {
+        let n = e.file_name().to_string_lossy().to_ascii_lowercase();
+        (format!("lml/{n}") != crate::gameconfig::FOLDER, n)
+    });
     for d in dirs {
         let Ok(xml) = std::fs::read_to_string(d.path().join("install.xml")) else {
             continue;

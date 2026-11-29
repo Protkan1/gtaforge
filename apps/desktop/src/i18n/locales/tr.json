@@ -154,6 +154,9 @@
       "archives": {
         "near": "Arşiv sayısı sınıra yaklaşıyor: tahminen {{estimate}} / {{limit}}.",
         "over": "Arşiv sayısı sınırı aşıyor: tahminen {{estimate}} / {{limit}}."
+      },
+      "gameconfig": {
+        "gtaforge": "GTAForge gameconfig’i kurulu (chandlingobject {{value}}). Devre dışı bırakılan: {{disabled}}."
       }
     },
     "fix": {
@@ -162,7 +165,9 @@
       "prepareModsFolder": "mods/update/update.rpf'yi hazırla",
       "acknowledgeBuildChange": "Anladım",
       "cleanEmptyFolders": "Temizle",
-      "removeOrphanFolders": "Kaldır"
+      "removeOrphanFolders": "Kaldır",
+      "raiseGameconfig": "Gameconfig’i yükselt",
+      "removeGameconfig": "Kaldır"
     },
     "prepareConfirm": "Orijinal update/update.rpf, mods/update/update.rpf olarak kopyalanacak. Orijinal dosyaya dokunulmaz, işlem geri alınabilir. Devam edilsin mi?",
     "prepareDone": "mods/update/update.rpf hazırlandı.",
@@ -175,6 +180,19 @@
       "clean": "Temizle",
       "remove": "Kaldır",
       "done": "Klasörler kaldırıldı."
+    },
+    "gameconfig": {
+      "raiseTitle": "GTAForge gameconfig’i kurulsun mu?",
+      "raiseText": "GTAForge, sabitlenmiş topluluk gameconfig’inden kendi LML modunu (lml\\gtaforge_gameconfig) üretecek: chandlingobject {{current}} → {{value}}. Başka hiçbir değer değişmez; yorumlar ve emeği geçenler korunur.",
+      "othersText": "Aynı dosyayı değiştiren şu mod devre dışı bırakılacak (dosyaları GTAForge yedeğine alınır):",
+      "undoText": "İşlem geri alınabilir: GTAForge gameconfig’i kaldırılınca devre dışı bırakılan mod geri gelir.",
+      "noSource": "Sabitlenmiş topluluk gameconfig’i bulunamadı. Önce Gerekli Bağımlılıklar’dan kur.",
+      "raise": "Kur (chandlingobject {{value}})",
+      "removeTitle": "GTAForge gameconfig’i kaldırılsın mı?",
+      "removeText": "GTAForge gameconfig’i kaldırılacak ve devre dışı bırakılan modlar geri getirilecek: {{disabled}}.",
+      "remove": "Kaldır ve geri getir",
+      "installed": "GTAForge gameconfig’i kuruldu (chandlingobject {{value}}).",
+      "removed": "GTAForge gameconfig’i kaldırıldı; önceki mod geri geldi."
     }
   },
   "deps": {
@@ -333,7 +351,11 @@
     "E_MAP_ROOT_EXT": "Oyun klasörüne sadece .asi, .dll ve .ini dosyaları kurulabilir.",
     "E_MAP_EXISTS": "Oyunda bu adla bir dosya zaten var; GTAForge üzerine yazmaz.",
     "E_MAP_POLICY": "Bu dosya oraya kurulamaz.",
-    "E_MAP_CLASH": "İki dosya aynı yere kurulacaktı; birini \"Kurma\" olarak işaretle."
+    "E_MAP_CLASH": "İki dosya aynı yere kurulacaktı; birini \"Kurma\" olarak işaretle.",
+    "E_GAMECONFIG_BUILD": "Bu oyun sürümü için ölçülmüş sınır değerleri yok.",
+    "E_GAMECONFIG_SOURCE": "Sabitlenmiş topluluk gameconfig’i bulunamadı; önce Gerekli Bağımlılıklar’dan kur.",
+    "E_GAMECONFIG_POOL": "Gameconfig dosyasında chandlingobject bulunamadı.",
+    "E_GAMECONFIG_NOT_INSTALLED": "GTAForge gameconfig’i kurulu değil."
   },
   "report": {
     "score": "Tanıma puanı: {{score}} / 100",

@@ -903,7 +903,7 @@ pub struct OrphanFolder {
 type FolderContents = (Vec<(String, u64)>, Vec<String>);
 
 /// Files and sub-folders below `rel`.
-fn walk_folder(game_root: &Path, rel: &str) -> std::io::Result<FolderContents> {
+pub(crate) fn walk_folder(game_root: &Path, rel: &str) -> std::io::Result<FolderContents> {
     let mut files = Vec::new();
     let mut dirs = Vec::new();
     let mut stack = vec![rel.to_string()];
@@ -969,6 +969,9 @@ pub fn orphan_folders(db: &Db, game_root: &Path) -> Result<Vec<OrphanFolder>, In
         let mut stmt = db.conn.prepare("SELECT name FROM gf_pack")?;
         for name in stmt.query_map([], |r| r.get::<_, String>(0))? {
             known.insert(pack_folder(&name?).to_ascii_lowercase());
+        }
+        if crate::gameconfig::installed(db).ok().flatten().is_some() {
+            known.insert(crate::gameconfig::FOLDER.to_string());
         }
         let mut stmt = db
             .conn
