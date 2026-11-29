@@ -17,6 +17,7 @@ pub mod doctor;
 pub mod game;
 pub mod hash;
 pub mod journal;
+pub mod lml;
 pub mod logging;
 pub mod mask;
 pub mod mods_folder;

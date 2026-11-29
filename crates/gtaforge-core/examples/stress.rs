@@ -56,6 +56,7 @@ fn main() -> ExitCode {
             install(Path::new(game), Path::new(staged), Path::new(state), label)
         }
         ["revert", game, state, tx] => revert(Path::new(game), Path::new(state), tx),
+        ["prune-mods-xml", game, state] => prune_mods_xml(Path::new(game), Path::new(state)),
         _ => {
             eprintln!("usage: stress build <dlc.rpf> <model> <out> <first> <last>");
             eprintln!(
@@ -63,6 +64,7 @@ fn main() -> ExitCode {
             );
             eprintln!("       stress install <game> <staged> <state> <label>");
             eprintln!("       stress revert <game> <state> <tx>");
+            eprintln!("       stress prune-mods-xml <game> <state>");
             return ExitCode::from(2);
         }
     };
@@ -440,4 +442,29 @@ fn build_merged(
         out.display()
     );
     Ok(())
+}
+
+/// Drops `lml\mods.xml` entries whose `lml\<folder>` no longer exists,
+/// as one journal transaction (the old file is backed up).
+fn prune_mods_xml(game: &Path, state: &Path) -> Res<()> {
+    ensure_closed()?;
+    let lml = game.join("lml");
+    let xml = fs::read_to_string(lml.join("mods.xml")).map_err(|e| e.to_string())?;
+    let p = gtaforge_core::lml::prune_mods_xml(&xml, |f| {
+        gtaforge_core::policy::rel_path(&format!("lml/{f}")).is_ok() && lml.join(f).is_dir()
+    });
+    println!("entries to remove: {}", p.removed.len());
+    if p.removed.is_empty() {
+        return Ok(());
+    }
+    let staged = state.join("staged-mods-xml");
+    let _ = fs::remove_dir_all(&staged);
+    fs::create_dir_all(staged.join("lml")).map_err(|e| e.to_string())?;
+    fs::write(staged.join("lml").join("mods.xml"), &p.xml).map_err(|e| e.to_string())?;
+    install(
+        game,
+        &staged,
+        state,
+        &format!("prune lml/mods.xml: {} stale mods", p.removed.len()),
+    )
 }
