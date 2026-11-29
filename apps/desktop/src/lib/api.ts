@@ -345,6 +345,8 @@ export const api = {
   gameconfigPreview: () => call<GameconfigPreview>("gameconfig_preview"),
   gameconfigApply: () => call<number>("gameconfig_apply"),
   gameconfigRemove: () => call<null>("gameconfig_remove"),
+  modsExportReport: (kind: "json" | "html", content: string) =>
+    call<string | null>("mods_export_report", { kind, content }),
   modsPickFiles: () => call<string[]>("mods_pick_files"),
   modsPickFolder: () => call<string[]>("mods_pick_folder"),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),

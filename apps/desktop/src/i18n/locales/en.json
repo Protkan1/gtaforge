@@ -355,7 +355,9 @@
     "E_GAMECONFIG_BUILD": "No measured limits for this game build.",
     "E_GAMECONFIG_SOURCE": "The pinned community gameconfig was not found; install it from Required dependencies first.",
     "E_GAMECONFIG_POOL": "The gameconfig file has no chandlingobject.",
-    "E_GAMECONFIG_NOT_INSTALLED": "The GTAForge gameconfig is not installed."
+    "E_GAMECONFIG_NOT_INSTALLED": "The GTAForge gameconfig is not installed.",
+    "E_EXPORT_TOO_LARGE": "The report is too large.",
+    "E_EXPORT_GAME_DIR": "The report cannot be saved in the game folder; choose another place."
   },
   "report": {
     "score": "Recognition score: {{score}} / 100",
@@ -497,5 +499,15 @@
       "near": "The archive count is close to the limit: about {{estimate}} / {{limit}} (the lower of ArchiveCount and the Packfile Limit Adjuster).",
       "over": "The archive count exceeds the limit: about {{estimate}} / {{limit}}. The game may not start with this many packs."
     }
+  },
+  "export": {
+    "menu": "Export the report",
+    "html": "Save as HTML",
+    "json": "Save as JSON",
+    "title": "GTAForge install report",
+    "created": "Created: {{date}}",
+    "failures": "Archives that could not be opened",
+    "saved": "Report saved: {{name}}",
+    "failed": "The report could not be saved."
   }
 }

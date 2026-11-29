@@ -125,6 +125,7 @@ pub fn run() {
             mods::mods_answer,
             mods::mods_choose_conflict,
             mods::mods_map_file,
+            mods::mods_export_report,
             commands::doctor_orphans,
             commands::doctor_clean_orphans,
             commands::gameconfig_preview,

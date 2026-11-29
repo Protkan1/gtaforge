@@ -754,3 +754,49 @@ mod tests {
         assert_eq!(out, vec![a, other]);
     }
 }
+
+/// Most an exported report may weigh.
+const MAX_EXPORT: usize = 32 << 20;
+
+/// Saves an exported report (JSON or HTML text built by the UI) where the
+/// user chooses. Never writes into the game folder. Returns the file name,
+/// or `None` if the user cancelled.
+#[tauri::command]
+pub async fn mods_export_report(
+    app: AppHandle,
+    kind: String,
+    content: String,
+) -> CmdResult<Option<String>> {
+    blocking(app, move |app, state| {
+        let ext = match kind.as_str() {
+            "json" => "json",
+            "html" => "html",
+            _ => return Err(CommandError::new("E_BAD_ANSWER", &kind)),
+        };
+        if content.len() > MAX_EXPORT {
+            return Err(CommandError::new("E_EXPORT_TOO_LARGE", content.len()));
+        }
+        let Some(path) = app
+            .dialog()
+            .file()
+            .set_file_name(format!("gtaforge-report.{ext}"))
+            .add_filter(ext.to_uppercase(), &[ext])
+            .blocking_save_file()
+            .and_then(|p| p.into_path().ok())
+        else {
+            return Ok(None);
+        };
+        if let Some(game) = lock(&state.game).as_ref()
+            && path.starts_with(&game.root)
+        {
+            return Err(CommandError::new(
+                "E_EXPORT_GAME_DIR",
+                "not inside the game folder",
+            ));
+        }
+        std::fs::write(&path, content).map_err(|e| CommandError::new("E_IO", e))?;
+        tracing::info!(kind = %ext, "report exported");
+        Ok(path.file_name().map(|n| n.to_string_lossy().into_owned()))
+    })
+    .await
+}

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { FileArchive } from "lucide-react";
+import { FileArchive, FileJson, FileText } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,6 +11,7 @@ import { ModThumb } from "@/components/ModThumb";
 import { PageHeader } from "@/components/PageHeader";
 import { Shutter } from "@/components/Shutter";
 import { Button } from "@/components/ui/button";
+import { ActionMenu } from "@/components/ui/menu";
 import { NoteBox } from "@/components/ui/note";
 import {
   api,
@@ -23,9 +24,12 @@ import {
   type ModsInstallOutcome,
   QK,
 } from "@/lib/api";
+import { reportHtml, reportJson } from "@/lib/exportReport";
 import { useMotionOff } from "@/lib/motion";
 import { modBlocked, modWarnings, vehicleModels } from "@/lib/report";
 import { useErrorText } from "@/lib/useErrorText";
+import { useNote } from "@/lib/useNote";
+import { useToasts } from "@/store/toast";
 
 /** An archive that could not be analysed keeps its own red-edged row. */
 function FailedRow({ item }: { item: ItemProgress }) {
@@ -43,6 +47,47 @@ function FailedRow({ item }: { item: ItemProgress }) {
         </p>
       </div>
     </div>
+  );
+}
+
+/** "Dışa aktar": the report as JSON or as an HTML page, saved by the user. */
+function ExportMenu({ report }: { report: BatchReport }) {
+  const { t, i18n } = useTranslation();
+  const note = useNote();
+  const show = useToasts((s) => s.show);
+  const save = (kind: "json" | "html") => {
+    const now = new Date();
+    const content =
+      kind === "json" ? reportJson(report, now) : reportHtml(report, t, note, now, i18n.language);
+    api
+      .modsExportReport(kind, content)
+      .then((name) => {
+        if (name) show(t("export.saved", { name }));
+      })
+      .catch(() => {
+        show(t("export.failed"));
+      });
+  };
+  return (
+    <ActionMenu
+      label={t("export.menu")}
+      items={[
+        {
+          label: t("export.html"),
+          icon: <FileText aria-hidden />,
+          onSelect: () => {
+            save("html");
+          },
+        },
+        {
+          label: t("export.json"),
+          icon: <FileJson aria-hidden />,
+          onSelect: () => {
+            save("json");
+          },
+        },
+      ]}
+    />
   );
 }
 
@@ -84,7 +129,8 @@ function SummaryBar({
           </span>
         )}
       </p>
-      <div className="flex gap-2">
+      <div className="flex items-center gap-2">
+        <ExportMenu report={report} />
         <Button variant="ghost" disabled={busy} onClick={onCancel}>
           {t("common.cancel")}
         </Button>

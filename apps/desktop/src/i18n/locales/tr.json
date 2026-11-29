@@ -355,7 +355,9 @@
     "E_GAMECONFIG_BUILD": "Bu oyun sürümü için ölçülmüş sınır değerleri yok.",
     "E_GAMECONFIG_SOURCE": "Sabitlenmiş topluluk gameconfig’i bulunamadı; önce Gerekli Bağımlılıklar’dan kur.",
     "E_GAMECONFIG_POOL": "Gameconfig dosyasında chandlingobject bulunamadı.",
-    "E_GAMECONFIG_NOT_INSTALLED": "GTAForge gameconfig’i kurulu değil."
+    "E_GAMECONFIG_NOT_INSTALLED": "GTAForge gameconfig’i kurulu değil.",
+    "E_EXPORT_TOO_LARGE": "Rapor çok büyük.",
+    "E_EXPORT_GAME_DIR": "Rapor oyun klasörüne kaydedilemez; başka bir yer seç."
   },
   "report": {
     "score": "Tanıma puanı: {{score}} / 100",
@@ -497,5 +499,15 @@
       "near": "Arşiv sayısı sınıra yaklaşıyor: tahminen {{estimate}} / {{limit}} (ArchiveCount ve Packfile Limit Adjuster’ın küçüğü).",
       "over": "Arşiv sayısı sınırı aşıyor: tahminen {{estimate}} / {{limit}}. Bu kadar paketle oyun açılmayabilir."
     }
+  },
+  "export": {
+    "menu": "Raporu dışa aktar",
+    "html": "HTML olarak kaydet",
+    "json": "JSON olarak kaydet",
+    "title": "GTAForge kurulum raporu",
+    "created": "Oluşturulma: {{date}}",
+    "failures": "Açılamayan arşivler",
+    "saved": "Rapor kaydedildi: {{name}}",
+    "failed": "Rapor kaydedilemedi."
   }
 }
