@@ -37,7 +37,20 @@ export interface SystemInfo {
 }
 
 export type Severity = "ok" | "info" | "warning" | "error";
-export type Fix = "closeGame" | "openDependencies" | "prepareModsFolder" | "acknowledgeBuildChange";
+export type Fix =
+  | "closeGame"
+  | "openDependencies"
+  | "prepareModsFolder"
+  | "acknowledgeBuildChange"
+  | "cleanEmptyFolders"
+  | "removeOrphanFolders";
+
+export interface OrphanFolder {
+  folder: string;
+  empty: boolean;
+  files: number;
+  bytes: number;
+}
 
 export interface Check {
   id: string;
@@ -281,6 +294,8 @@ export const api = {
   modsInstalled: () => call<InstalledMod[]>("mods_installed"),
   modsUninstall: (id: string) => call<string>("mods_uninstall", { id }),
   modsSetImage: (id: string) => call<string | null>("mods_set_image", { id }),
+  doctorOrphans: () => call<OrphanFolder[]>("doctor_orphans"),
+  doctorCleanOrphans: (folders: string[]) => call<string>("doctor_clean_orphans", { folders }),
   modsPickFiles: () => call<string[]>("mods_pick_files"),
   modsPickFolder: () => call<string[]>("mods_pick_folder"),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),

@@ -122,6 +122,8 @@ pub fn run() {
             mods::mods_installed,
             mods::mods_uninstall,
             mods::mods_set_image,
+            commands::doctor_orphans,
+            commands::doctor_clean_orphans,
             mods::mods_pick_files,
             mods::mods_pick_folder,
             commands::deps_download,

@@ -29,6 +29,10 @@ pub enum Fix {
     OpenDependencies,
     PrepareModsFolder,
     AcknowledgeBuildChange,
+    /// Delete empty left-over GTAForge folders (journal).
+    CleanEmptyFolders,
+    /// Remove GTAForge folders with files that no installed mod owns (journal, undoable).
+    RemoveOrphanFolders,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -229,15 +233,20 @@ pub fn run(input: &DoctorInput<'_>, procs: &dyn ProcessProbe, disks: &dyn DiskPr
         .filter(|o| o.empty)
         .map(|o| o.folder.as_str())
         .collect();
-    out.push(if !with_files.is_empty() {
+    out.push(if with_files.is_empty() {
+        check("gtaforgeFolders", "ok", Severity::Ok)
+    } else {
         check("gtaforgeFolders", "orphans", Severity::Warning)
             .param("folders", with_files.join(", "))
-    } else if !empty.is_empty() {
-        check("gtaforgeFolders", "emptyLeftovers", Severity::Info)
-            .param("folders", empty.join(", "))
-    } else {
-        check("gtaforgeFolders", "ok", Severity::Ok)
+            .fix(Fix::RemoveOrphanFolders)
     });
+    if !empty.is_empty() {
+        out.push(
+            check("gtaforgeLeftovers", "emptyLeftovers", Severity::Info)
+                .param("folders", empty.join(", "))
+                .fix(Fix::CleanEmptyFolders),
+        );
+    }
 
     if SHOW_OPENIV_BACKEND {
         out.push(openiv_backend_check(input, g));
@@ -340,7 +349,7 @@ mod tests {
             &InstalledMap::new(),
         );
         let go = |orphans: &[OrphanFolder]| {
-            let c = run(
+            run(
                 &DoctorInput {
                     game: &g,
                     fs: &fs,
@@ -350,23 +359,45 @@ mod tests {
                 },
                 &Procs(vec![]),
                 &Disk(Some(100 * GB)),
-            );
-            by_id(&c, "gtaforgeFolders").clone()
+            )
         };
-        assert_eq!(go(&[]).severity, Severity::Ok);
+        let c = go(&[]);
+        assert_eq!(by_id(&c, "gtaforgeFolders").severity, Severity::Ok);
+        assert!(!c.iter().any(|x| x.id == "gtaforgeLeftovers"));
         let empty = OrphanFolder {
             folder: "lml/gtaforge_gfveh001".into(),
             empty: true,
+            files: 0,
+            bytes: 0,
         };
         let full = OrphanFolder {
             folder: "lml/gtaforge_gfveh002".into(),
             empty: false,
+            files: 2,
+            bytes: 10,
         };
         let c = go(std::slice::from_ref(&empty));
-        assert_eq!((c.code, c.severity), ("emptyLeftovers", Severity::Info));
+        let l = by_id(&c, "gtaforgeLeftovers");
+        assert_eq!(
+            (l.code, l.severity, l.fix),
+            (
+                "emptyLeftovers",
+                Severity::Info,
+                Some(Fix::CleanEmptyFolders)
+            )
+        );
+        assert_eq!(by_id(&c, "gtaforgeFolders").severity, Severity::Ok);
         let c = go(&[empty, full]);
-        assert_eq!((c.code, c.severity), ("orphans", Severity::Warning));
-        assert_eq!(c.params["folders"], "lml/gtaforge_gfveh002");
+        let f = by_id(&c, "gtaforgeFolders");
+        assert_eq!(
+            (f.code, f.severity, f.fix),
+            ("orphans", Severity::Warning, Some(Fix::RemoveOrphanFolders))
+        );
+        assert_eq!(f.params["folders"], "lml/gtaforge_gfveh002");
+        assert_eq!(
+            by_id(&c, "gtaforgeLeftovers").params["folders"],
+            "lml/gtaforge_gfveh001"
+        );
     }
 
     #[test]

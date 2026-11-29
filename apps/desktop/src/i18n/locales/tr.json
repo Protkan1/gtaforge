@@ -137,18 +137,32 @@
       },
       "gtaforgeFolders": {
         "ok": "lml\\ içindeki GTAForge klasörlerinin hepsi kurulu modlara ait.",
-        "emptyLeftovers": "Boş kalmış eski GTAForge klasörleri var: {{folders}}. Zararsızdır; istersen silebilirsin.",
         "orphans": "Hiçbir kurulu moda ait olmayan GTAForge klasörleri var: {{folders}}. İçlerindeki araçlar oyunda yüklenmeye devam eder ama GTAForge onları kaldıramaz."
+      },
+      "gtaforgeLeftovers": {
+        "emptyLeftovers": "Boş kalmış eski GTAForge klasörleri: {{folders}}. Zararsızdır; tek tıkla silinebilir."
       }
     },
     "fix": {
       "closeGame": "Oyunu kapattıktan sonra Yenile'ye bas.",
       "openDependencies": "Bağımlılıklara git",
       "prepareModsFolder": "mods/update/update.rpf'yi hazırla",
-      "acknowledgeBuildChange": "Anladım"
+      "acknowledgeBuildChange": "Anladım",
+      "cleanEmptyFolders": "Temizle",
+      "removeOrphanFolders": "Kaldır"
     },
     "prepareConfirm": "Orijinal update/update.rpf, mods/update/update.rpf olarak kopyalanacak. Orijinal dosyaya dokunulmaz, işlem geri alınabilir. Devam edilsin mi?",
-    "prepareDone": "mods/update/update.rpf hazırlandı."
+    "prepareDone": "mods/update/update.rpf hazırlandı.",
+    "orphans": {
+      "cleanTitle": "Boş klasörler silinsin mi?",
+      "cleanText": "Şu boş GTAForge klasörleri silinecek. İçlerinde dosya yok; işlem geri alınabilir.",
+      "removeTitle": "Sahipsiz GTAForge klasörleri kaldırılsın mı?",
+      "removeText": "Bu klasörler hiçbir kurulu moda ait değil. İçindeki dosyalar yedeklenip silinecek; işlem geri alınabilir. İçlerindeki araçlar oyundan kalkar.",
+      "files": "{{count}} dosya · {{size}}",
+      "clean": "Temizle",
+      "remove": "Kaldır",
+      "done": "Klasörler kaldırıldı."
+    }
   },
   "deps": {
     "description": "Hiçbir üçüncü parti dosya GTAForge'un içinde gelmez. Sadece kaynağın izin verdiği ve hash'i bilinen dosyalar otomatik indirilir; diğerleri için resmî sayfa açılır.",

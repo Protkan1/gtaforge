@@ -258,6 +258,60 @@ fn install_reports_pack_and_write_progress() {
 }
 
 #[test]
+fn orphan_folders_are_cleaned_through_the_journal_and_can_be_restored() {
+    let e = env();
+    std::fs::create_dir_all(e.game.join("lml/gtaforge_gfveh001")).expect("dir");
+    put(&e.game, "lml/gtaforge_stray/dlc.rpf", b"pack");
+    put(&e.game, "lml/gtaforge_stray/sub/install.xml", b"<x/>");
+    std::fs::create_dir_all(e.game.join("lml/gtaforge_stray/emptysub")).expect("dir");
+    put(&e.game, "lml/othermod/dlc.rpf", b"x");
+    let orphans = mod_install::orphan_folders(&e.db, &e.game).expect("orphans");
+    let stray = orphans
+        .iter()
+        .find(|o| o.folder == "lml/gtaforge_stray")
+        .expect("stray");
+    assert_eq!((stray.files, stray.bytes, stray.empty), (2, 8, false));
+
+    // Only current GTAForge orphans are accepted.
+    for bad in [
+        "lml",
+        "lml/othermod",
+        "lml/gtaforge_missing",
+        "lml/../GTA5.exe",
+    ] {
+        assert!(
+            mod_install::orphan_clean_plan(&e.db, &e.game, &[bad.to_string()]).is_err(),
+            "{bad}"
+        );
+    }
+
+    let journal = Journal::new(&e.db, &e.backups);
+    let plan = mod_install::orphan_clean_plan(
+        &e.db,
+        &e.game,
+        &["lml/gtaforge_gfveh001".into(), "lml/gtaforge_stray".into()],
+    )
+    .expect("plan");
+    let tx = journal.apply(&e.game, &plan).expect("clean");
+    assert!(!e.game.join("lml/gtaforge_gfveh001").exists());
+    assert!(!e.game.join("lml/gtaforge_stray").exists());
+    assert!(
+        e.game.join("lml/othermod/dlc.rpf").is_file(),
+        "not ours, untouched"
+    );
+    assert!(e.game.join("lml").is_dir());
+
+    // Undo brings every folder and file back.
+    journal.revert(&tx, false).expect("revert");
+    assert!(e.game.join("lml/gtaforge_gfveh001").is_dir());
+    assert!(e.game.join("lml/gtaforge_stray/emptysub").is_dir());
+    assert_eq!(
+        std::fs::read(e.game.join("lml/gtaforge_stray/sub/install.xml")).expect("restored"),
+        b"<x/>"
+    );
+}
+
+#[test]
 fn renames_are_applied_and_survive_a_rebuild() {
     let e = env();
     put(&e.downloads, "One/dup/dlc.rpf", &dlc_rpf("dupcar"));

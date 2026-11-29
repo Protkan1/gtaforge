@@ -5,7 +5,8 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
-import { api, type Check, QK, type Severity } from "@/lib/api";
+import { api, type Check, type OrphanFolder, QK, type Severity } from "@/lib/api";
+import { formatBytes } from "@/lib/format";
 import { useErrorText } from "@/lib/useErrorText";
 
 const ICON: Record<Severity, typeof Info> = {
@@ -27,6 +28,11 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
   const qc = useQueryClient();
   const report = useQuery({ queryKey: QK.doctor, queryFn: api.doctorRun, retry: false });
   const [confirmPrepare, setConfirmPrepare] = useState(false);
+  const [orphans, setOrphans] = useState<{
+    mode: "clean" | "remove";
+    folders: OrphanFolder[];
+  } | null>(null);
+  const [cleaned, setCleaned] = useState(false);
 
   const refreshAll = () => {
     for (const key of [QK.doctor, QK.systemInfo, QK.deps])
@@ -41,8 +47,43 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
     },
   });
 
+  const openOrphans = useMutation({
+    mutationFn: async (mode: "clean" | "remove") => {
+      const all = await api.doctorOrphans();
+      return { mode, folders: all.filter((o) => o.empty === (mode === "clean")) };
+    },
+    onSuccess: (r) => {
+      setCleaned(false);
+      setOrphans(r);
+    },
+  });
+  const clean = useMutation({
+    mutationFn: (folders: string[]) => api.doctorCleanOrphans(folders),
+    onSuccess: () => {
+      setOrphans(null);
+      setCleaned(true);
+      refreshAll();
+    },
+  });
+
   const fixButton = (c: Check) => {
     switch (c.fix) {
+      case "cleanEmptyFolders":
+      case "removeOrphanFolders": {
+        const mode = c.fix === "cleanEmptyFolders" ? "clean" : "remove";
+        return (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={openOrphans.isPending}
+            onClick={() => {
+              openOrphans.mutate(mode);
+            }}
+          >
+            {t(`doctor.fix.${c.fix}`)}
+          </Button>
+        );
+      }
       case "openDependencies":
         return (
           <Button size="sm" variant="secondary" onClick={onOpenDependencies}>
@@ -80,7 +121,7 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
     }
   };
 
-  const error = report.error ?? prepare.error ?? ack.error;
+  const error = report.error ?? prepare.error ?? ack.error ?? openOrphans.error ?? clean.error;
 
   return (
     <Card>
@@ -157,6 +198,65 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
       >
         {t("doctor.prepareConfirm")}
       </Dialog>
+      <Dialog
+        open={orphans !== null}
+        title={
+          orphans?.mode === "remove"
+            ? t("doctor.orphans.removeTitle")
+            : t("doctor.orphans.cleanTitle")
+        }
+        onClose={() => {
+          setOrphans(null);
+        }}
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setOrphans(null);
+              }}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant={orphans?.mode === "remove" ? "destructive" : "default"}
+              disabled={clean.isPending || !orphans || orphans.folders.length === 0}
+              onClick={() => {
+                if (orphans) clean.mutate(orphans.folders.map((o) => o.folder));
+              }}
+            >
+              {clean.isPending
+                ? t("common.working")
+                : orphans?.mode === "remove"
+                  ? t("doctor.orphans.remove")
+                  : t("doctor.orphans.clean")}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm">
+          {orphans?.mode === "remove"
+            ? t("doctor.orphans.removeText")
+            : t("doctor.orphans.cleanText")}
+        </p>
+        <ul className="mt-3 space-y-1.5" data-testid="orphan-list">
+          {orphans?.folders.map((o) => (
+            <li key={o.folder} className="flex items-baseline justify-between gap-4 text-sm">
+              <span className="font-mono text-xs break-all">{o.folder}</span>
+              {!o.empty && (
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                  {t("doctor.orphans.files", { count: o.files, size: formatBytes(o.bytes) })}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Dialog>
+      {cleaned && (
+        <p className="px-5 pb-4 text-sm text-success" role="status">
+          {t("doctor.orphans.done")}
+        </p>
+      )}
     </Card>
   );
 }

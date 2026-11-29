@@ -137,18 +137,32 @@
       },
       "gtaforgeFolders": {
         "ok": "Every GTAForge folder in lml\\ belongs to an installed mod.",
-        "emptyLeftovers": "Empty old GTAForge folders: {{folders}}. They are harmless; you can delete them.",
         "orphans": "GTAForge folders that belong to no installed mod: {{folders}}. The game still loads their cars, but GTAForge cannot remove them."
+      },
+      "gtaforgeLeftovers": {
+        "emptyLeftovers": "Empty old GTAForge folders: {{folders}}. Harmless; one click removes them."
       }
     },
     "fix": {
       "closeGame": "Close the game, then press Refresh.",
       "openDependencies": "Go to dependencies",
       "prepareModsFolder": "Prepare mods/update/update.rpf",
-      "acknowledgeBuildChange": "Got it"
+      "acknowledgeBuildChange": "Got it",
+      "cleanEmptyFolders": "Clean up",
+      "removeOrphanFolders": "Remove"
     },
     "prepareConfirm": "The original update/update.rpf will be copied to mods/update/update.rpf. The original is not touched and this can be undone. Continue?",
-    "prepareDone": "mods/update/update.rpf prepared."
+    "prepareDone": "mods/update/update.rpf prepared.",
+    "orphans": {
+      "cleanTitle": "Delete the empty folders?",
+      "cleanText": "These empty GTAForge folders will be deleted. They hold no files; this can be undone.",
+      "removeTitle": "Remove the GTAForge folders without an owner?",
+      "removeText": "These folders belong to no installed mod. Their files are backed up and deleted; this can be undone. The cars in them leave the game.",
+      "files": "{{count}} files · {{size}}",
+      "clean": "Clean up",
+      "remove": "Remove",
+      "done": "Folders removed."
+    }
   },
   "deps": {
     "description": "GTAForge ships no third-party files. Only files whose source allows it and whose hash is known are downloaded automatically; for everything else the official page is opened.",

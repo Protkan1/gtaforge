@@ -93,12 +93,20 @@ pub enum Op {
     },
     /// Delete `rel` (its old content is backed up first).
     Remove { rel: String },
+    /// Delete the **empty** folder `rel` (at least two levels deep, e.g.
+    /// `lml/gtaforge_gfveh001`). Rollback and revert create it again.
+    RemoveDir { rel: String },
+    /// Create the folder `rel` (used when a `RemoveDir` is reverted).
+    MakeDir { rel: String },
 }
 
 impl Op {
     fn rel(&self) -> &str {
         match self {
-            Op::Put { rel, .. } | Op::Remove { rel } => rel,
+            Op::Put { rel, .. }
+            | Op::Remove { rel }
+            | Op::RemoveDir { rel }
+            | Op::MakeDir { rel } => rel,
         }
     }
 }
@@ -236,8 +244,15 @@ impl<'a> Journal<'a> {
                 Op::Put {
                     expected_replace, ..
                 } => *expected_replace,
-                Op::Remove { .. } => true,
+                Op::Remove { .. } | Op::RemoveDir { .. } | Op::MakeDir { .. } => true,
             };
+            if matches!(op, Op::RemoveDir { .. } | Op::MakeDir { .. })
+                && (rel.as_str().matches('/').count() < 1 || rel.is_root_file())
+            {
+                return Err(JournalError::Other(format!(
+                    "folder steps need a folder below an allowed area: {rel}"
+                )));
+            }
             check_write(&rel, exists, expected)?;
             if let Op::Put { source, .. } = op
                 && !source.is_file()
@@ -261,6 +276,8 @@ impl<'a> Journal<'a> {
                 let (kind, source) = match op {
                     Op::Put { source, .. } => ("put", Some(source.display().to_string())),
                     Op::Remove { .. } => ("remove", None),
+                    Op::RemoveDir { .. } => ("rmdir", None),
+                    Op::MakeDir { .. } => ("mkdir", None),
                 };
                 tx.execute(
                     "INSERT INTO tx_step (tx_id, idx, op, rel_path, source, state) VALUES (?1, ?2, ?3, ?4, ?5, 'planned')",
@@ -330,6 +347,18 @@ impl<'a> Journal<'a> {
                 if existed {
                     std::fs::remove_file(&target).map_err(io_err(&target))?;
                 }
+                None
+            }
+            Op::RemoveDir { .. } => {
+                // `remove_dir` fails on a folder that is not empty.
+                if target.is_dir() {
+                    std::fs::remove_dir(&target).map_err(io_err(&target))?;
+                }
+                None
+            }
+            Op::MakeDir { .. } => {
+                // Records the folder in `tx_dir`, so undoing removes it again.
+                self.create_parents(tx, root, &target.join("_"))?;
                 None
             }
         };
@@ -421,6 +450,9 @@ impl<'a> Journal<'a> {
                     Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
                     Err(e) => Err(io_err(&target)(e)),
                 },
+                None if step.op == "rmdir" => {
+                    std::fs::create_dir_all(&target).map_err(|e| io_err(&target)(e))
+                }
                 None => Ok(()),
             };
             match result {
@@ -517,6 +549,7 @@ impl<'a> Journal<'a> {
                 None if s.op == "put" && target.is_file() => {
                     ops.push(Op::Remove { rel: s.rel.clone() })
                 }
+                None if s.op == "rmdir" => ops.push(Op::MakeDir { rel: s.rel.clone() }),
                 None => {}
             }
         }

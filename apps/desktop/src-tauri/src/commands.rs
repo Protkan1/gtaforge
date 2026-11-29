@@ -495,3 +495,36 @@ pub async fn dismiss_deps_prompt(app: AppHandle) -> CmdResult<()> {
     })
     .await
 }
+
+/// GTAForge folders in `lml/` that no installed mod owns (for the clean-up
+/// dialogs: file count and size).
+#[tauri::command]
+pub async fn doctor_orphans(
+    app: AppHandle,
+) -> CmdResult<Vec<gtaforge_core::mod_install::OrphanFolder>> {
+    blocking(app, |_, state| {
+        let game = current_game(state)?;
+        Ok(gtaforge_core::mod_install::orphan_folders(
+            &lock(&state.db),
+            &game.root,
+        )?)
+    })
+    .await
+}
+
+/// Removes the given orphan GTAForge folders through the journal (undoable).
+/// Only folders that are orphans right now are accepted.
+#[tauri::command]
+pub async fn doctor_clean_orphans(app: AppHandle, folders: Vec<String>) -> CmdResult<String> {
+    blocking(app, move |_, state| {
+        ensure_game_closed()?;
+        let game = current_game(state)?;
+        let db = lock(&state.db);
+        let plan = gtaforge_core::mod_install::orphan_clean_plan(&db, &game.root, &folders)?;
+        let journal = gtaforge_core::journal::Journal::new(&db, state.paths.backups());
+        let tx = journal.apply(&game.root, &plan)?;
+        tracing::info!(%tx, folders = ?folders, "GTAForge folders cleaned");
+        Ok(tx)
+    })
+    .await
+}

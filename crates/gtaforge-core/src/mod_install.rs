@@ -746,6 +746,70 @@ pub struct OrphanFolder {
     pub folder: String,
     /// No files inside (left over, harmless).
     pub empty: bool,
+    /// Files inside (all levels) and their total size.
+    pub files: u64,
+    pub bytes: u64,
+}
+
+/// Game-relative files with their sizes, and sub-folders (deepest first).
+type FolderContents = (Vec<(String, u64)>, Vec<String>);
+
+/// Files and sub-folders below `rel`.
+fn walk_folder(game_root: &Path, rel: &str) -> std::io::Result<FolderContents> {
+    let mut files = Vec::new();
+    let mut dirs = Vec::new();
+    let mut stack = vec![rel.to_string()];
+    while let Some(d) = stack.pop() {
+        for e in fs::read_dir(game_root.join(&d))? {
+            let e = e?;
+            let t = e.file_type()?;
+            let child = format!("{d}/{}", e.file_name().to_string_lossy());
+            if t.is_symlink() {
+                // Never followed; a link inside makes the folder not ours to clean.
+                return Err(std::io::Error::other(format!("link inside {child}")));
+            } else if t.is_dir() {
+                dirs.push(child.clone());
+                stack.push(child);
+            } else {
+                files.push((child, e.metadata()?.len()));
+            }
+        }
+    }
+    dirs.sort_by_key(|d| std::cmp::Reverse(d.matches('/').count()));
+    Ok((files, dirs))
+}
+
+/// A journal plan that removes the given orphan folders (as found by
+/// [`orphan_folders`] right now): every file is backed up and removed,
+/// then the folders. Anything that is not a current orphan is refused,
+/// so `lml/` itself and folders GTAForge does not own are never touched.
+pub fn orphan_clean_plan(
+    db: &Db,
+    game_root: &Path,
+    folders: &[String],
+) -> Result<Plan, InstallError> {
+    let orphans = orphan_folders(db, game_root)?;
+    let mut ops = Vec::new();
+    for f in folders {
+        if !orphans.iter().any(|o| &o.folder == f) {
+            return Err(InstallError::Corrupt(format!(
+                "not a GTAForge orphan folder: {f}"
+            )));
+        }
+        let (files, dirs) = walk_folder(game_root, f)?;
+        for (rel, _) in files {
+            ops.push(Op::Remove { rel });
+        }
+        for rel in dirs {
+            ops.push(Op::RemoveDir { rel });
+        }
+        ops.push(Op::RemoveDir { rel: f.clone() });
+    }
+    Ok(Plan {
+        kind: "clean-orphans".into(),
+        label: format!("Clean GTAForge folders: {}", folders.join(", ")),
+        ops,
+    })
 }
 
 /// GTAForge folders under `lml/` that the database does not know about:
@@ -778,10 +842,16 @@ pub fn orphan_folders(db: &Db, game_root: &Path) -> Result<Vec<OrphanFolder>, In
         if known.contains(&folder.to_ascii_lowercase()) {
             continue;
         }
-        let empty = fs::read_dir(e.path())
-            .map(|mut d| d.next().is_none())
-            .unwrap_or(false);
-        out.push(OrphanFolder { folder, empty });
+        let Ok((files, _)) = walk_folder(game_root, &folder) else {
+            continue;
+        };
+        let bytes = files.iter().map(|(_, n)| n).sum();
+        out.push(OrphanFolder {
+            folder,
+            empty: files.is_empty(),
+            files: files.len() as u64,
+            bytes,
+        });
     }
     out.sort_by(|a, b| a.folder.cmp(&b.folder));
     Ok(out)

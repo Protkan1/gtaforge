@@ -71,6 +71,8 @@ const api = vi.hoisted(() => ({
   depsUninstall: vi.fn(),
   dismissDepsPrompt: vi.fn(),
   doctorRun: vi.fn(),
+  doctorOrphans: vi.fn(),
+  doctorCleanOrphans: vi.fn(),
   detectGames: vi.fn(),
   ackBuildChange: vi.fn(),
   onDownloadProgress: vi.fn(() => Promise.resolve(() => undefined)),
@@ -272,6 +274,62 @@ describe("first run", () => {
     fireEvent.click(within(banner).getByRole("button", { name: "Anladım" }));
     await waitFor(() => {
       expect(api.ackBuildChange).toHaveBeenCalled();
+    });
+  });
+});
+
+describe("doctor clean-up of GTAForge folders", () => {
+  const game = {
+    root: "C:\\Games\\GTAV",
+    edition: "legacy",
+    sources: ["steam"],
+    exeVersion: null,
+    build: 3889,
+  };
+
+  it("lists empty folders and deletes them after confirmation", async () => {
+    api.doctorRun.mockResolvedValue({
+      game,
+      checks: [
+        {
+          id: "gtaforgeLeftovers",
+          code: "emptyLeftovers",
+          severity: "info",
+          params: { folders: "lml/gtaforge_gfveh001" },
+          fix: "cleanEmptyFolders",
+        },
+        {
+          id: "gtaforgeFolders",
+          code: "orphans",
+          severity: "warning",
+          params: { folders: "lml/gtaforge_old" },
+          fix: "removeOrphanFolders",
+        },
+      ],
+    });
+    api.doctorOrphans.mockResolvedValue([
+      { folder: "lml/gtaforge_gfveh001", empty: true, files: 0, bytes: 0 },
+      { folder: "lml/gtaforge_old", empty: false, files: 2, bytes: 2 * 1024 * 1024 },
+    ]);
+    api.doctorCleanOrphans.mockResolvedValue("tx9");
+    renderAt("/doctor");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Temizle" }));
+    let dialog = await screen.findByRole("dialog", { name: "Boş klasörler silinsin mi?" });
+    expect(within(dialog).getByTestId("orphan-list")).toHaveTextContent("lml/gtaforge_gfveh001");
+    expect(within(dialog).getByTestId("orphan-list")).not.toHaveTextContent("gtaforge_old");
+    expect(api.doctorCleanOrphans).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Temizle" }));
+    await waitFor(() => {
+      expect(api.doctorCleanOrphans).toHaveBeenCalledWith(["lml/gtaforge_gfveh001"]);
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Kaldır" }));
+    dialog = await screen.findByRole("dialog", { name: /Sahipsiz GTAForge klasörleri/ });
+    expect(within(dialog).getByTestId("orphan-list")).toHaveTextContent("2 dosya · 2.0 MB");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kaldır" }));
+    await waitFor(() => {
+      expect(api.doctorCleanOrphans).toHaveBeenLastCalledWith(["lml/gtaforge_old"]);
     });
   });
 });

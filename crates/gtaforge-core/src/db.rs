@@ -80,6 +80,23 @@ const MIGRATIONS: &[&str] = &[
     // v3: what the Installed screen shows.
     "ALTER TABLE installed_mod ADD COLUMN display_name TEXT;
     ALTER TABLE installed_mod ADD COLUMN size_bytes INTEGER NOT NULL DEFAULT 0;",
+    // v4: folder steps (remove an empty folder, create it again on revert).
+    // SQLite cannot change a CHECK constraint, so the table is rebuilt.
+    "CREATE TABLE tx_step_v4 (
+        tx_id    TEXT NOT NULL REFERENCES tx(id),
+        idx      INTEGER NOT NULL,
+        op       TEXT NOT NULL CHECK (op IN ('put', 'remove', 'rmdir', 'mkdir')),
+        rel_path TEXT NOT NULL,
+        source   TEXT,
+        backup   TEXT,
+        new_sha  TEXT,
+        existed  INTEGER NOT NULL DEFAULT 0,
+        state    TEXT NOT NULL CHECK (state IN ('planned', 'started', 'done', 'undone')),
+        PRIMARY KEY (tx_id, idx)
+    );
+    INSERT INTO tx_step_v4 SELECT tx_id, idx, op, rel_path, source, backup, new_sha, existed, state FROM tx_step;
+    DROP TABLE tx_step;
+    ALTER TABLE tx_step_v4 RENAME TO tx_step;",
 ];
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
