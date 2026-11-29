@@ -27,6 +27,7 @@ pub mod mods_folder;
 pub mod modtree;
 pub mod paths;
 pub mod policy;
+pub mod vanilla;
 pub mod vehicle_rename;
 pub mod xmldom;
 
