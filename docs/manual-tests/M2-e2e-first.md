@@ -1,4 +1,4 @@
-# M2 first end-to-end version — owner test (pending)
+# M2 first end-to-end version — owner test (PASSED 2026-11-29)
 
 Goal: install the HD car (BMW M3 G80, multi-variant RAR) and avantcps with
 the GTAForge app itself, play-test them, then remove one car and check that
@@ -116,4 +116,12 @@ of their own, because each ships its own language pack, A26).
 - Report summary bar: the pack count is not known before the packs are
   built (it depends on each car's files, A26), so the bar shows cars,
   conflicts and warnings; the install result shows the packs.
+
+## Result (2026-11-29): PASSED
+
+Owner test on Legacy 3889 with the redesigned app: the five archives were
+dropped from Explorer, analysed and installed with GTAForge; the shutter
+animation and the result screen worked. All five cars spawn in story mode
+without problems; no crash. Removal through the Garage had been tested
+before (journal records consistent, see round 4).
 
