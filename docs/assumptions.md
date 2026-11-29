@@ -216,6 +216,16 @@ resource of 16 MiB or more (largest 11 099 575 bytes). `rpftool inspect`
 prints the raw size field and first 16 bytes of every resource and flags
 `size=0xFFFFFF` entries, ready for the next large car.
 
+**Second sample, 2026-11-29:** an HD add-on car with a 15.3 MB texture
+dictionary, still below 16 MiB, so no sentinel to study.
+
+**Owner rule until A19 is solved:** a car with any resource of 16 MiB or
+more is never merged and GTAForge writes no RPF for it. A ready OPEN
+`dlc.rpf` is installed unchanged as its own LML mod (`<DlcRpf>`, verified
+in T2); loose files are installed as loose files (`<StreamingFiles>` /
+`<DataFiles>`, verified in T3). The report shows a short note, and the
+limit advisor counts the archives of such packs.
+
 
 The 24-bit size field of a resource entry is a sentinel at `0xFFFFFF`. S3
 says the real size is then rebuilt from bytes 7, 14, 5 and 2 of the data,
