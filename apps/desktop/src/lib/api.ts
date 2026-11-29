@@ -72,6 +72,8 @@ export interface DepStatus {
   canDownload: boolean;
   canInstallFromFile: boolean;
   canUninstall: boolean;
+  manualGuide: boolean;
+  privacyNote: boolean;
 }
 
 export interface Preview {
@@ -145,6 +147,7 @@ export const api = {
   prepareModsFolder: () => call<string>("prepare_mods_folder"),
   depsStatus: () => call<DepStatus[]>("deps_status"),
   depsOpenPage: (id: string) => call<null>("deps_open_page", { id }),
+  openGameFolder: () => call<null>("open_game_folder"),
   depsDownload: (id: string) => call<Preview>("deps_download", { id }),
   depsPickFile: (id: string) => call<Preview | null>("deps_pick_file", { id }),
   depsConfirmInstall: (id: string) => call<InstallOutcome>("deps_confirm_install", { id }),

@@ -135,7 +135,9 @@
       "packfile-limit-adjuster": "Removes the limit on loaded RPF files (ERR_FIL_PACK_1).",
       "scripthookv": "Lets script mods call game functions.",
       "shvdn": "Runs script mods written in .NET.",
-      "openiv": "Provides OpenIV.asi for OpenIV's mods-folder method (later)."
+      "openiv": "Provides OpenIV.asi for OpenIV's mods-folder method (later).",
+      "menyoo": "Trainer for spawning vehicles in story mode (used in tests; not needed by GTAForge).",
+      "gameconfig-lml": "Raises the game's pool limits through LML without touching update.rpf."
     },
     "actions": {
       "download": "Download",
@@ -157,6 +159,19 @@
       "installed": "{{name}} installed.",
       "launched": "{{name}} installer started.",
       "uninstalled": "{{name}} uninstalled."
+    },
+    "guide": {
+      "title": "Manual install (GTAForge does not install this itself)",
+      "lml": {
+        "step1": "Download LML from the official page (an LCPDFR account may be needed).",
+        "step2": "Unzip it. Copy the contents of the ModLoader folder into the game folder: vfs.dll and version.dll must sit next to GTA5.exe.",
+        "step3": "The ModManager folder is optional; it does not need to go into the game folder.",
+        "step4": "Keep the game closed and come back to GTAForge: LML should show as \"Installed\"."
+      },
+      "openFolder": "Open game folder"
+    },
+    "privacy": {
+      "lml": "LML may send system data for license verification (per the LML license)."
     }
   },
   "system": {
@@ -187,7 +202,9 @@
     "coreVersion": "Core",
     "thirdParty": "Third-party components",
     "thirdPartyHint": "Full license texts are in THIRD_PARTY_NOTICES.md.",
-    "disclaimer": "GTAForge is not affiliated with Rockstar Games or Take-Two Interactive. Grand Theft Auto and related marks belong to their owners."
+    "disclaimer": "GTAForge is not affiliated with Rockstar Games or Take-Two Interactive. Grand Theft Auto and related marks belong to their owners.",
+    "credits": "Credits",
+    "creditsHint": "Not bundled with GTAForge; downloaded from the official source at the user's request."
   },
   "errors": {
     "E_NO_TAURI": "This feature only works inside the desktop app.",
@@ -220,6 +237,7 @@
     "E_OPEN_URL": "Could not open the browser.",
     "E_IO": "File operation failed: {{message}}",
     "E_DB": "Database error: {{message}}",
-    "generic": "Unexpected error: {{message}}"
+    "generic": "Unexpected error: {{message}}",
+    "E_OPEN_PATH": "Could not open the folder."
   }
 }

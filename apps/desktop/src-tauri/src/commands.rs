@@ -293,6 +293,19 @@ pub async fn deps_open_page(app: AppHandle, id: String) -> CmdResult<()> {
     .await
 }
 
+/// Opens the selected game's folder in Explorer, for manual installs
+/// (dependencies GTAForge does not install itself, such as LML).
+#[tauri::command]
+pub async fn open_game_folder(app: AppHandle) -> CmdResult<()> {
+    blocking(app, move |app, state| {
+        let root = current_game(state)?.root;
+        app.opener()
+            .open_path(root.to_string_lossy(), None::<&str>)
+            .map_err(|e| CommandError::new("E_OPEN_PATH", e))
+    })
+    .await
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct DownloadProgress {

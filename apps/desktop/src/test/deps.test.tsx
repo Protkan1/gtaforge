@@ -17,6 +17,8 @@ const base: Omit<DepStatus, "id" | "name" | "requirement" | "state"> = {
   canDownload: false,
   canInstallFromFile: false,
   canUninstall: false,
+  manualGuide: false,
+  privacyNote: false,
 };
 
 const statuses: DepStatus[] = [
@@ -64,6 +66,7 @@ const api = vi.hoisted(() => ({
   depsConfirmInstall: vi.fn(),
   depsCancel: vi.fn(),
   depsOpenPage: vi.fn(),
+  openGameFolder: vi.fn(),
   depsPickFile: vi.fn(),
   depsUninstall: vi.fn(),
   dismissDepsPrompt: vi.fn(),
@@ -174,6 +177,44 @@ describe("dependencies tab", () => {
     fireEvent.click(await screen.findByRole("button", { name: "İndirdiğim dosyayı seç…" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("hash farklı");
     expect(api.depsConfirmInstall).not.toHaveBeenCalled();
+  });
+});
+
+describe("LML (manual install only)", () => {
+  const lml: DepStatus = {
+    ...base,
+    id: "lml",
+    name: "Lenny's Mod Loader (LML)",
+    requirement: "required",
+    state: "missing",
+    installKind: "pageOnly",
+    manualGuide: true,
+    privacyNote: true,
+  };
+
+  it("shows the guide, the privacy note and an open-folder button, but no install", async () => {
+    api.depsStatus.mockResolvedValue([lml]);
+    api.openGameFolder.mockResolvedValue(null);
+    renderAt("/doctor?tab=deps");
+    const guide = await screen.findByTestId("guide-lml");
+    expect(within(guide).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(guide).getByText(/ModLoader klasörünün içindekileri/)).toBeInTheDocument();
+    expect(screen.getByTestId("privacy-lml")).toHaveTextContent(
+      "LML, lisans doğrulaması için sistem verisi gönderebilir (LML lisansına göre).",
+    );
+    expect(screen.queryByRole("button", { name: "İndir" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "İndirdiğim dosyayı seç…" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Oyun klasörünü aç" }));
+    await waitFor(() => {
+      expect(api.openGameFolder).toHaveBeenCalled();
+    });
+  });
+
+  it("hides the guide once LML is installed but keeps the privacy note", async () => {
+    api.depsStatus.mockResolvedValue([{ ...lml, state: "installed", detectedFiles: ["vfs.dll"] }]);
+    renderAt("/doctor?tab=deps");
+    expect(await screen.findByTestId("privacy-lml")).toBeInTheDocument();
+    expect(screen.queryByTestId("guide-lml")).toBeNull();
   });
 });
 

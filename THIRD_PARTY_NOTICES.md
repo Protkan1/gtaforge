@@ -25,6 +25,15 @@ Grand Theft Auto and related marks belong to their respective owners.
 | class-variance-authority, clsx, tailwind-merge | Apache-2.0 / MIT / MIT | npm |
 | Rust crates: serde, tracing, tracing-subscriber, tracing-appender, thiserror | MIT OR Apache-2.0 | https://crates.io |
 
+## Downloaded at the user's request (not bundled)
+
+| Component | Terms | Source |
+|---|---|---|
+| Gameconfig.xml for LML, by **Dilapidated** (original gameconfig adjustments), **PNWParksFan** and **Jax765** (game updates), the **RDE Team**, and contributors (alexguirre, CamxxCore, Unknown, Cass) | README: redistribution allowed with credit, all commented lines in the XML kept intact | https://github.com/pnwparksfan/gameconfig |
+
+GTAForge never installs Lenny's Mod Loader; it only detects it (its user
+agreement forbids copying or transferring the software).
+
 A complete, machine-generated list of transitive Rust and npm dependencies will
 be produced at release time (`cargo about` / `license-checker`); this is tracked
 in `docs/licenses.md`.

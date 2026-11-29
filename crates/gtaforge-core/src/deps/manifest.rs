@@ -103,6 +103,13 @@ pub struct Dependency {
     pub detect: Detect,
     #[serde(default)]
     pub incompatible_below: Option<IncompatibleBelow>,
+    /// The UI shows step-by-step manual install instructions
+    /// (`deps.guide.<id>.*`) and an "open game folder" button.
+    #[serde(default)]
+    pub manual_guide: bool,
+    /// The UI shows a privacy note (`deps.privacy.<id>`).
+    #[serde(default)]
+    pub privacy_note: bool,
     pub releases: Vec<Release>,
 }
 
@@ -194,6 +201,7 @@ mod tests {
             "scripthookv",
             "shvdn",
             "menyoo",
+            "gameconfig-lml",
             "openiv",
         ] {
             assert!(m.get(id).is_some(), "{id} missing");

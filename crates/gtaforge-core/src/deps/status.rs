@@ -58,6 +58,8 @@ pub struct DepStatus {
     pub can_download: bool,
     pub can_install_from_file: bool,
     pub can_uninstall: bool,
+    pub manual_guide: bool,
+    pub privacy_note: bool,
 }
 
 /// A dependency GTAForge installed: (version, transaction id).
@@ -189,8 +191,15 @@ fn status_of(
         installed_by_gtaforge: ours.is_some(),
         latest_version: latest.map(|r| r.version.clone()),
         can_download: d.downloadable().is_some(),
-        can_install_from_file: has_hash && (d.install == InstallKind::OwnInstaller || has_files),
+        can_install_from_file: has_hash
+            && match d.install {
+                InstallKind::PageOnly => false,
+                InstallKind::OwnInstaller => true,
+                InstallKind::CopyFiles => has_files,
+            },
         can_uninstall: ours.is_some(),
+        manual_guide: d.manual_guide,
+        privacy_note: d.privacy_note,
     }
 }
 
@@ -346,10 +355,11 @@ mod tests {
         assert!(find(&s, "asi-loader").can_download);
         assert!(find(&s, "shvdn").can_download);
         assert!(!find(&s, "scripthookv").can_download, "no pinned hash");
-        assert!(
-            find(&s, "lml").can_install_from_file,
-            "hash pinned and file map known since T1"
-        );
+        // Owner decision 2026-11-29: GTAForge never installs LML itself.
+        let lml = find(&s, "lml");
+        assert!(!lml.can_install_from_file && !lml.can_download);
+        assert!(lml.manual_guide && lml.privacy_note);
+        assert!(!find(&s, "menyoo").can_install_from_file, "page only");
         assert!(find(&s, "heap-adjuster").can_install_from_file);
         assert!(!find(&s, "openiv").can_install_from_file);
     }

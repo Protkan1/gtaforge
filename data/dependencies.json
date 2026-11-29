@@ -9,9 +9,11 @@
       "requirement": "required",
       "requirementNote": "Required for the LML install backend (docs/rpf-options.md). Backend adoption pending owner tests T1-T8.",
       "officialPage": "https://www.lcpdfr.com/downloads/gta5mods/misc/25437-lennys-mod-loader/",
-      "install": "copyFiles",
+      "install": "pageOnly",
       "directDownload": false,
-      "directDownloadReason": "LCPDFR download goes through a site page; terms state nothing about automated downloads.",
+      "directDownloadReason": "Owner decision 2026-11-29: GTAForge never installs LML. Its user agreement forbids copying or transferring any part of it; GTAForge only detects it and guides the user. The pinned hash and file list document the tested release.",
+      "manualGuide": true,
+      "privacyNote": true,
       "detect": { "anyOf": ["vfs.dll"], "verified": true },
       "releases": [
         {
@@ -74,8 +76,11 @@
           "downloadUrl": null,
           "archive": "zip",
           "sha256": "a7f8ca3d265305a6e42e80e29f5a072fd2c26446414042497a5d2d4c4a5f2524",
-          "sha256Source": "Embedded in the VirusTotal link on the official page (not a published checksum; unverified)",
-          "files": [{ "match": "HeapAdjuster.asi", "to": "HeapAdjuster.asi" }]
+          "sha256Source": "VirusTotal link on the official page; matches the owner's download 225d5d-HeapAdjuster-ini.zip (2026-11-29)",
+          "files": [
+            { "match": "HeapAdjuster.asi", "to": "HeapAdjuster.asi" },
+            { "match": "HeapAdjuster.ini", "to": "HeapAdjuster.ini" }
+          ]
         }
       ]
     },
@@ -97,11 +102,34 @@
           "downloadUrl": null,
           "archive": "zip",
           "sha256": "b3d17fc935265e38a2567e77d9beebbde035558d4a5d1a81f951a4a1d2a05479",
-          "sha256Source": "Embedded in the VirusTotal link on the official page (not a published checksum; unverified)",
+          "sha256Source": "VirusTotal link on the official page; matches the owner's download f817a9-PackfileLimitAdjuster.zip (2026-11-29)",
           "files": [
             { "match": "PackfileLimitAdjuster.asi", "to": "PackfileLimitAdjuster.asi" },
             { "match": "PackfileLimitAdjuster.ini", "to": "PackfileLimitAdjuster.ini" }
           ]
+        }
+      ]
+    },
+    {
+      "id": "gameconfig-lml",
+      "name": "Gameconfig.xml for LML (RDE team, PNWParksFan, Jax765)",
+      "requirement": "optional",
+      "requirementNote": "Raises pool limits for many add-ons through an LML FileReplacement of update:/common/data/gameconfig.xml; update.rpf is not touched. Becomes required if the LML backend is adopted (T4).",
+      "officialPage": "https://github.com/pnwparksfan/gameconfig",
+      "install": "pageOnly",
+      "directDownload": false,
+      "directDownloadReason": "The GitHub release asset is only the XML; GTAForge would also have to write the LML install.xml, which is not implemented yet. Repo has no LICENSE file; README permits redistribution with credit if all commented lines stay intact.",
+      "detect": { "anyOf": ["lml/gameconfig/install.xml"], "verified": false },
+      "releases": [
+        {
+          "version": "3889",
+          "date": "2026-07-21",
+          "builds": { "listed": [3889], "note": "GitHub release tag is v3899 (\"GTA V 3899 - Kortz Center Heist Update\"); the commit says \"Updated for GTA V 3889\", and the asset equals versions/3889/gameconfig.xml of the LCPDFR package." },
+          "downloadUrl": "https://github.com/pnwparksfan/gameconfig/releases/download/v3899/gameconfig.xml",
+          "archive": null,
+          "sha256": "bfcce0c90911d0480c869b4ee9f882d0f0cca8bbf329231251c8888e5be01058",
+          "sha256Source": "GitHub release asset digest; equals versions/3889/gameconfig.xml in the LCPDFR 24718 package 'GTA V Gameconfig LML v3889.zip' (zip sha256 fa0a680745378fa96b49e1c6d306201045fd2b4564d00c02b0e915246cd4ba71, owner download 2026-11-29)",
+          "files": []
         }
       ]
     },

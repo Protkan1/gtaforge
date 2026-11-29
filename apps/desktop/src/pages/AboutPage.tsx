@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api, SYSTEM_INFO_KEY } from "@/lib/api";
-import { THIRD_PARTY } from "@/lib/licenses";
+import { CREDITS, THIRD_PARTY } from "@/lib/licenses";
 
 export function AboutPage() {
   const { t } = useTranslation();
@@ -43,6 +43,22 @@ export function AboutPage() {
           <CardContent>
             <ul className="divide-y divide-border/60 text-sm">
               {THIRD_PARTY.map((c) => (
+                <li key={c.name} className="flex justify-between gap-4 py-1.5">
+                  <span>{c.name}</span>
+                  <span className="text-xs text-muted-foreground">{c.license}</span>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("about.credits")}</CardTitle>
+            <CardDescription>{t("about.creditsHint")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y divide-border/60 text-sm">
+              {CREDITS.map((c) => (
                 <li key={c.name} className="flex justify-between gap-4 py-1.5">
                   <span>{c.name}</span>
                   <span className="text-xs text-muted-foreground">{c.license}</span>

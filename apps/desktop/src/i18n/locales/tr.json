@@ -135,7 +135,9 @@
       "packfile-limit-adjuster": "Yüklenebilecek RPF sayısı sınırını kaldırır (ERR_FIL_PACK_1 hatası).",
       "scripthookv": "Script modlarının oyun fonksiyonlarını çağırmasını sağlar.",
       "shvdn": ".NET ile yazılmış script modlarını çalıştırır.",
-      "openiv": "OpenIV'nin mods klasörü yöntemi için OpenIV.asi'yi sağlar (ileride)."
+      "openiv": "OpenIV'nin mods klasörü yöntemi için OpenIV.asi'yi sağlar (ileride).",
+      "menyoo": "Hikâye modunda araç spawn etmek için trainer (testlerde kullanılır; GTAForge için gerekmez).",
+      "gameconfig-lml": "LML üzerinden oyunun havuz sınırlarını büyütür; update.rpf'ye dokunmaz."
     },
     "actions": {
       "download": "İndir",
@@ -157,6 +159,19 @@
       "installed": "{{name}} kuruldu.",
       "launched": "{{name}} kurulum programı başlatıldı.",
       "uninstalled": "{{name}} kaldırıldı."
+    },
+    "guide": {
+      "title": "Elle kurulum (GTAForge bunu kendisi kurmaz)",
+      "lml": {
+        "step1": "Resmî sayfadan LML'yi indir (LCPDFR hesabı gerekebilir).",
+        "step2": "Zip'i aç. ModLoader klasörünün içindekileri oyun klasörüne kopyala: vfs.dll ve version.dll, GTA5.exe ile aynı klasörde olmalı.",
+        "step3": "ModManager klasörü isteğe bağlıdır; oyun klasörüne koyman gerekmez.",
+        "step4": "Oyunu kapalı tut, GTAForge'a dön: LML \"Kurulu\" görünmeli."
+      },
+      "openFolder": "Oyun klasörünü aç"
+    },
+    "privacy": {
+      "lml": "LML, lisans doğrulaması için sistem verisi gönderebilir (LML lisansına göre)."
     }
   },
   "system": {
@@ -187,7 +202,9 @@
     "coreVersion": "Çekirdek",
     "thirdParty": "Üçüncü parti bileşenler",
     "thirdPartyHint": "Tam lisans metinleri THIRD_PARTY_NOTICES.md dosyasındadır.",
-    "disclaimer": "GTAForge, Rockstar Games veya Take-Two Interactive ile bağlantılı değildir. Grand Theft Auto ve ilgili markalar sahiplerine aittir."
+    "disclaimer": "GTAForge, Rockstar Games veya Take-Two Interactive ile bağlantılı değildir. Grand Theft Auto ve ilgili markalar sahiplerine aittir.",
+    "credits": "Teşekkürler",
+    "creditsHint": "GTAForge'un içinde gelmez; kullanıcı isteğiyle resmî kaynağından indirilir."
   },
   "errors": {
     "E_NO_TAURI": "Bu özellik yalnızca masaüstü uygulamasında çalışır.",
@@ -220,6 +237,7 @@
     "E_OPEN_URL": "Tarayıcı açılamadı.",
     "E_IO": "Dosya işlemi başarısız: {{message}}",
     "E_DB": "Veritabanı hatası: {{message}}",
-    "generic": "Beklenmeyen hata: {{message}}"
+    "generic": "Beklenmeyen hata: {{message}}",
+    "E_OPEN_PATH": "Klasör açılamadı."
   }
 }

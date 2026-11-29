@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, ExternalLink, FileUp, ShieldCheck, Trash2 } from "lucide-react";
+import { Download, ExternalLink, FileUp, FolderOpen, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
@@ -33,6 +33,7 @@ function DependencyRow({
   onPage,
   onPick,
   onUninstall,
+  onOpenFolder,
 }: {
   dep: DepStatus;
   busy: boolean;
@@ -41,6 +42,7 @@ function DependencyRow({
   onPage: () => void;
   onPick: () => void;
   onUninstall: () => void;
+  onOpenFolder: () => void;
 }) {
   const { t } = useTranslation();
   const pct =
@@ -58,6 +60,11 @@ function DependencyRow({
         {dep.installedByGtaforge && <Badge variant="outline">{t("deps.byGtaforge")}</Badge>}
       </div>
       <p className="text-sm text-muted-foreground">{t(`deps.purpose.${dep.id}`)}</p>
+      {dep.privacyNote && (
+        <p className="text-xs text-muted-foreground" data-testid={`privacy-${dep.id}`}>
+          {t(`deps.privacy.${dep.id}`)}
+        </p>
+      )}
       {dep.reasons.map((r) => (
         <p key={r} className="text-xs text-warning">
           {t(`deps.reason.${r}`)}
@@ -86,6 +93,19 @@ function DependencyRow({
       {progress && (
         <p className="text-xs text-muted-foreground">{t("deps.downloading", { percent: pct })}</p>
       )}
+      {dep.manualGuide && dep.state !== "installed" && (
+        <div
+          className="rounded-md border border-border/60 p-3 text-xs"
+          data-testid={`guide-${dep.id}`}
+        >
+          <p className="mb-1 font-medium">{t("deps.guide.title")}</p>
+          <ol className="list-decimal space-y-0.5 pl-4">
+            {[1, 2, 3, 4].map((n) => (
+              <li key={n}>{t(`deps.guide.${dep.id}.step${String(n)}`)}</li>
+            ))}
+          </ol>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         {dep.canDownload && (
           <Button size="sm" onClick={onDownload} disabled={busy}>
@@ -97,6 +117,12 @@ function DependencyRow({
           <ExternalLink aria-hidden />
           {t("deps.actions.openPage")}
         </Button>
+        {dep.manualGuide && (
+          <Button size="sm" variant="secondary" onClick={onOpenFolder} disabled={busy}>
+            <FolderOpen aria-hidden />
+            {t("deps.guide.openFolder")}
+          </Button>
+        )}
         {dep.canInstallFromFile && (
           <Button size="sm" variant="secondary" onClick={onPick} disabled={busy}>
             <FileUp aria-hidden />
@@ -141,6 +167,7 @@ export function DependenciesPanel() {
   };
 
   const openPage = useMutation({ mutationFn: (id: string) => api.depsOpenPage(id) });
+  const openFolder = useMutation({ mutationFn: () => api.openGameFolder() });
   const download = useMutation({
     mutationFn: (id: string) => api.depsDownload(id),
     onSuccess: (p) => {
@@ -194,7 +221,8 @@ export function DependenciesPanel() {
     pick.error ??
     confirm.error ??
     uninstall.error ??
-    openPage.error;
+    openPage.error ??
+    openFolder.error;
   const noGame = isCommandError(deps.error) && deps.error.code === "E_NO_GAME";
 
   return (
@@ -228,6 +256,9 @@ export function DependenciesPanel() {
                 onUninstall={() => {
                   setMessage(null);
                   uninstall.mutate(d.id);
+                }}
+                onOpenFolder={() => {
+                  openFolder.mutate();
                 }}
               />
             ))}

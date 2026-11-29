@@ -23,3 +23,13 @@ export const THIRD_PARTY: readonly ThirdParty[] = [
     url: "https://crates.io",
   },
 ];
+
+// Not bundled: downloaded from the official source when the user asks for it.
+// Credit is a condition of the gameconfig README ("give credit").
+export const CREDITS: readonly ThirdParty[] = [
+  {
+    name: "Gameconfig.xml for LML — Dilapidated, PNWParksFan, Jax765, RDE Team and contributors",
+    license: "Redistribution with credit (README)",
+    url: "https://github.com/pnwparksfan/gameconfig",
+  },
+];

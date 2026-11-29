@@ -104,6 +104,7 @@ pub fn run() {
             commands::prepare_mods_folder,
             commands::deps_status,
             commands::deps_open_page,
+            commands::open_game_folder,
             commands::deps_download,
             commands::deps_pick_file,
             commands::deps_confirm_install,
