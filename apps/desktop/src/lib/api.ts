@@ -47,6 +47,15 @@ export type Fix =
   | "raiseGameconfig"
   | "removeGameconfig";
 
+export interface RollbackPreview {
+  last: { id: string; name: string }[];
+  lastAt: number | null;
+  all: { id: string; name: string }[];
+  gameconfig: { tx: string; chandlingobject: number; disabled: string[] } | null;
+  deps: string[];
+  orphans: string[];
+}
+
 export interface GameconfigPreview {
   current: number | null;
   value: number | null;
@@ -347,6 +356,12 @@ export const api = {
   gameconfigRemove: () => call<null>("gameconfig_remove"),
   modsExportReport: (kind: "json" | "html", content: string) =>
     call<string | null>("mods_export_report", { kind, content }),
+  rollbackPreview: () => call<RollbackPreview>("rollback_preview"),
+  rollbackLast: () => call<number>("rollback_last"),
+  rollbackAll: (includeDeps: boolean) =>
+    call<{ mods: number; gameconfig: boolean; deps: number; folders: number }>("rollback_all", {
+      includeDeps,
+    }),
   modsPickFiles: () => call<string[]>("mods_pick_files"),
   modsPickFolder: () => call<string[]>("mods_pick_folder"),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),

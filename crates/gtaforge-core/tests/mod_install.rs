@@ -641,3 +641,35 @@ fn gtaforge_gameconfig_takes_over_and_gives_back_the_community_mod() {
     );
     assert!(e.game.join("lml/gameconfig/install.xml").is_file());
 }
+
+#[test]
+fn last_install_lists_only_the_mods_of_the_newest_install() {
+    let e = env();
+    put(&e.downloads, "Car A/cara/dlc.rpf", &dlc_rpf("cara"));
+    put(&e.downloads, "Car B/carb/dlc.rpf", &dlc_rpf("carb"));
+    put(&e.downloads, "Car C/carc/dlc.rpf", &dlc_rpf("carc"));
+    let journal = Journal::new(&e.db, &e.backups);
+    assert!(mod_install::last_install(&e.db).expect("none").is_none());
+    let first = vec![analyse(&e, "Car A")];
+    let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &first, &[], 10).expect("p1");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("i1");
+    let second = vec![analyse(&e, "Car B"), analyse(&e, "Car C")];
+    let ids: Vec<String> = second.iter().map(|m| m.analysis.mod_id.clone()).collect();
+    let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &second, &[], 10).expect("p2");
+    let tx = mod_install::commit_install(&e.db, &journal, &e.game, p).expect("i2");
+    let (last_tx, _, last_ids) = mod_install::last_install(&e.db).expect("q").expect("some");
+    assert_eq!(last_tx, tx);
+    let mut want = ids.clone();
+    want.sort();
+    let mut got = last_ids.clone();
+    got.sort();
+    assert_eq!(got, want);
+    // Undoing it leaves Car A.
+    for id in &last_ids {
+        let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, id).expect("plan");
+        mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    }
+    let left = mod_install::installed(&e.db).expect("list");
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].name, "Car A");
+}

@@ -509,5 +509,25 @@
     "failures": "Açılamayan arşivler",
     "saved": "Rapor kaydedildi: {{name}}",
     "failed": "Rapor kaydedilemedi."
+  },
+  "rollback": {
+    "last": "Son kurulumu geri al",
+    "all": "Her şeyi temiz duruma döndür",
+    "lastTitle": "Son kurulum geri alınsın mı?",
+    "lastText": "{{date}} tarihli kurulumla gelen şu modlar kaldırılacak; birleşik paketler kalan araçlarla yeniden kurulur:",
+    "lastConfirm": "Geri al",
+    "allTitle": "Her şey temiz duruma döndürülsün mü?",
+    "allText": "GTAForge’un oyunda yaptığı her şey geri alınacak:",
+    "mods_one": "{{count}} mod kaldırılacak",
+    "mods_other": "{{count}} mod kaldırılacak",
+    "gameconfig": "GTAForge gameconfig’i kaldırılacak, devre dışı bıraktığı mod geri gelecek ({{disabled}})",
+    "orphans": "Sahipsiz GTAForge klasörleri silinecek: {{folders}}",
+    "deps": "GTAForge’un kurduğu bağımlılıkları da kaldır: {{names}}",
+    "journal": "Her adım journal üzerinden yapılır ve yedeklenir. Oyunun orijinal dosyalarına dokunulmaz.",
+    "allConfirm": "Temiz duruma döndür",
+    "nothing": "Geri alınacak bir şey yok.",
+    "lastDone_one": "{{count}} mod kaldırıldı.",
+    "lastDone_other": "{{count}} mod kaldırıldı.",
+    "allDone": "Temiz duruma döndürüldü: {{mods}} mod, {{deps}} bağımlılık, {{folders}} klasör kaldırıldı."
   }
 }

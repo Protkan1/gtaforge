@@ -27,6 +27,9 @@ const api = vi.hoisted(() => ({
   modsAnswer: vi.fn(),
   modsChooseConflict: vi.fn(),
   modsMapFile: vi.fn(),
+  rollbackPreview: vi.fn(),
+  rollbackLast: vi.fn(),
+  rollbackAll: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -567,5 +570,48 @@ describe("installed screen", () => {
     const empty = await screen.findByTestId("empty-garage");
     expect(empty).toHaveTextContent("Henüz araç yok");
     expect(within(empty).getByRole("link", { name: "Kurulum'a git" })).toHaveAttribute("href", "/");
+  });
+});
+
+describe("settings rollback", () => {
+  const preview = {
+    last: [{ id: "m2", name: "Ferrari F40" }],
+    lastAt: 1,
+    all: [
+      { id: "m1", name: "BMW M3 G80" },
+      { id: "m2", name: "Ferrari F40" },
+    ],
+    gameconfig: { tx: "t", chandlingobject: 3000, disabled: ["lml/gameconfig"] },
+    deps: ["heap-adjuster"],
+    orphans: [],
+  };
+
+  it("undoes the last install after showing its mods", async () => {
+    api.rollbackPreview.mockResolvedValue(preview);
+    api.rollbackLast.mockResolvedValue(1);
+    renderAt("/settings");
+    fireEvent.click(await screen.findByRole("button", { name: "Son kurulumu geri al" }));
+    const dialog = await screen.findByTestId("rollback-dialog");
+    expect(dialog).toHaveTextContent("Ferrari F40");
+    expect(dialog).not.toHaveTextContent("BMW M3 G80");
+    expect(api.rollbackLast).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Geri al" }));
+    expect(await screen.findByText("1 mod kaldırıldı.")).toBeInTheDocument();
+  });
+
+  it("resets everything, dependencies only when ticked", async () => {
+    api.rollbackPreview.mockResolvedValue(preview);
+    api.rollbackAll.mockResolvedValue({ mods: 2, gameconfig: true, deps: 0, folders: 0 });
+    renderAt("/settings");
+    fireEvent.click(await screen.findByRole("button", { name: "Her şeyi temiz duruma döndür" }));
+    const dialog = await screen.findByTestId("rollback-dialog");
+    expect(dialog).toHaveTextContent("2 mod kaldırılacak");
+    expect(dialog).toHaveTextContent("lml/gameconfig");
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /heap-adjuster/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Temiz duruma döndür" }));
+    await waitFor(() => {
+      expect(api.rollbackAll).toHaveBeenCalledWith(false);
+    });
+    expect(await screen.findByText(/Temiz duruma döndürüldü: 2 mod/)).toBeInTheDocument();
   });
 });

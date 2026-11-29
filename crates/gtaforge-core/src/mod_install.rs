@@ -1043,6 +1043,30 @@ pub fn batch_usage(batch: &[BatchMod]) -> crate::limits::Usage {
     u
 }
 
+/// The most recent install: its transaction, time and the ids of the mods
+/// it installed that are still installed.
+pub fn last_install(db: &Db) -> Result<Option<(String, i64, Vec<String>)>, InstallError> {
+    use rusqlite::OptionalExtension;
+    let last: Option<(String, i64)> = db
+        .conn
+        .query_row(
+            "SELECT tx_id, installed_at FROM installed_mod ORDER BY installed_at DESC, rowid DESC LIMIT 1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let Some((tx, at)) = last else {
+        return Ok(None);
+    };
+    let mut stmt = db
+        .conn
+        .prepare("SELECT id FROM installed_mod WHERE tx_id = ?1 ORDER BY name")?;
+    let ids = stmt
+        .query_map(params![tx], |r| r.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    Ok(Some((tx, at, ids)))
+}
+
 /// Store folders (`<store>/<id>`) of installed mods.
 pub fn installed_store_dirs(db: &Db) -> Result<Vec<PathBuf>, InstallError> {
     let mut stmt = db.conn.prepare("SELECT store_dir FROM installed_mod")?;

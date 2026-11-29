@@ -688,17 +688,185 @@ pub async fn mods_uninstall(app: AppHandle, id: String) -> CmdResult<String> {
     blocking(app, move |_, state| {
         ensure_game_closed()?;
         let game = current_game(state)?;
+        uninstall_one(state, &game.root, &id)
+    })
+    .await
+}
+
+/// Removes one installed mod through the journal (packs are rebuilt
+/// without it) and deletes its thumbnails.
+fn uninstall_one(state: &AppState, game_root: &Path, id: &str) -> CmdResult<String> {
+    let db = lock(&state.db);
+    let p = mod_install::prepare_uninstall(&db, game_root, &state.paths.build_dir(), id)?;
+    let journal = Journal::new(&db, state.paths.backups());
+    let tx = mod_install::commit_uninstall(&db, &journal, game_root, p).inspect_err(|e| {
+        tracing::error!(error = %e, "uninstall failed");
+    })?;
+    tracing::info!(%tx, mod_id = %id, "mod removed");
+    let (auto, custom) = presentation::thumb_paths(&state.paths.thumbs(), id);
+    let _ = std::fs::remove_file(auto);
+    let _ = std::fs::remove_file(custom);
+    Ok(tx)
+}
+
+/// What "son kurulumu geri al" and "her şeyi temiz duruma döndür" would do.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RollbackPreview {
+    /// Mods of the most recent install (still installed), and when.
+    pub last: Vec<RollbackMod>,
+    pub last_at: Option<i64>,
+    /// Every installed GTAForge mod.
+    pub all: Vec<RollbackMod>,
+    /// GTAForge's gameconfig (its value) and the mods it would give back.
+    pub gameconfig: Option<gtaforge_core::gameconfig::Installed>,
+    /// Dependencies GTAForge installed.
+    pub deps: Vec<String>,
+    /// GTAForge folders in `lml/` no installed mod owns.
+    pub orphans: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RollbackMod {
+    pub id: String,
+    pub name: String,
+}
+
+#[tauri::command]
+pub async fn rollback_preview(app: AppHandle) -> CmdResult<RollbackPreview> {
+    blocking(app, |_, state| {
         let db = lock(&state.db);
-        let p = mod_install::prepare_uninstall(&db, &game.root, &state.paths.build_dir(), &id)?;
+        let all: Vec<RollbackMod> = mod_install::installed(&db)?
+            .into_iter()
+            .map(|m| RollbackMod {
+                name: m
+                    .display_name
+                    .unwrap_or_else(|| presentation::clean_name(&m.name)),
+                id: m.id,
+            })
+            .collect();
+        let (last, last_at) = match mod_install::last_install(&db)? {
+            Some((_, at, ids)) => (
+                all.iter()
+                    .filter(|m| ids.contains(&m.id))
+                    .map(|m| RollbackMod {
+                        id: m.id.clone(),
+                        name: m.name.clone(),
+                    })
+                    .collect(),
+                Some(at),
+            ),
+            None => (Vec::new(), None),
+        };
+        let gameconfig = gtaforge_core::gameconfig::installed(&db)
+            .map_err(|e| CommandError::new(e.code(), e))?;
+        let deps = gtaforge_core::deps::install::installed_deps(&db)?
+            .into_keys()
+            .collect();
+        let orphans = match lock(&state.game).as_ref() {
+            Some(g) => mod_install::orphan_folders(&db, &g.root)?
+                .into_iter()
+                .map(|o| o.folder)
+                .collect(),
+            None => Vec::new(),
+        };
+        Ok(RollbackPreview {
+            last,
+            last_at,
+            all,
+            gameconfig,
+            deps,
+            orphans,
+        })
+    })
+    .await
+}
+
+/// Removes the mods of the most recent install. Returns how many.
+#[tauri::command]
+pub async fn rollback_last(app: AppHandle) -> CmdResult<usize> {
+    blocking(app, |_, state| {
+        ensure_game_closed()?;
+        let game = current_game(state)?;
+        let ids = mod_install::last_install(&lock(&state.db))?
+            .map(|(_, _, ids)| ids)
+            .unwrap_or_default();
+        for id in &ids {
+            uninstall_one(state, &game.root, id)?;
+        }
+        tracing::info!(mods = ids.len(), "last install undone");
+        Ok(ids.len())
+    })
+    .await
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RollbackOutcome {
+    pub mods: usize,
+    pub gameconfig: bool,
+    pub deps: usize,
+    pub folders: usize,
+}
+
+/// Puts the game back to the state before GTAForge: removes every GTAForge
+/// mod, its gameconfig (bringing back the mods it disabled), optionally the
+/// dependencies GTAForge installed, and orphan GTAForge folders. Every step
+/// goes through the journal; it stops at the first failure.
+#[tauri::command]
+pub async fn rollback_all(app: AppHandle, include_deps: bool) -> CmdResult<RollbackOutcome> {
+    blocking(app, move |_, state| {
+        ensure_game_closed()?;
+        let game = current_game(state)?;
+        let ids: Vec<String> = mod_install::installed(&lock(&state.db))?
+            .into_iter()
+            .map(|m| m.id)
+            .collect();
+        for id in &ids {
+            uninstall_one(state, &game.root, id)?;
+        }
+        let db = lock(&state.db);
         let journal = Journal::new(&db, state.paths.backups());
-        let tx = mod_install::commit_uninstall(&db, &journal, &game.root, p).inspect_err(|e| {
-            tracing::error!(error = %e, "uninstall failed");
-        })?;
-        tracing::info!(%tx, mod_id = %id, "mod removed");
-        let (auto, custom) = presentation::thumb_paths(&state.paths.thumbs(), &id);
-        let _ = std::fs::remove_file(auto);
-        let _ = std::fs::remove_file(custom);
-        Ok(tx)
+        let gameconfig = match gtaforge_core::gameconfig::installed(&db)
+            .map_err(|e| CommandError::new(e.code(), e))?
+        {
+            Some(g) => {
+                journal.revert(&g.tx, false)?;
+                gtaforge_core::gameconfig::record(&db, None)
+                    .map_err(|e| CommandError::new(e.code(), e))?;
+                true
+            }
+            None => false,
+        };
+        let mut deps = 0;
+        if include_deps {
+            for id in gtaforge_core::deps::install::installed_deps(&db)?.into_keys() {
+                gtaforge_core::deps::install::uninstall(&journal, &db, &id, false)?;
+                deps += 1;
+            }
+        }
+        let orphans: Vec<String> = mod_install::orphan_folders(&db, &game.root)?
+            .into_iter()
+            .map(|o| o.folder)
+            .collect();
+        if !orphans.is_empty() {
+            let plan = mod_install::orphan_clean_plan(&db, &game.root, &orphans)?;
+            journal.apply(&game.root, &plan)?;
+        }
+        tracing::info!(
+            mods = ids.len(),
+            gameconfig,
+            deps,
+            folders = orphans.len(),
+            "reset to a clean state"
+        );
+        Ok(RollbackOutcome {
+            mods: ids.len(),
+            gameconfig,
+            deps,
+            folders: orphans.len(),
+        })
     })
     .await
 }

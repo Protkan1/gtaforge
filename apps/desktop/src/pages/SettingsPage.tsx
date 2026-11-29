@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { ComingIn, PageHeader } from "@/components/PageHeader";
+import { RollbackCard } from "@/components/RollbackCard";
+import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LANGUAGES, type Language } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -52,15 +53,7 @@ export function SettingsPage() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>{t("settings.rollback")}</CardTitle>
-              <ComingIn milestone="M2" />
-            </div>
-            <CardDescription>{t("settings.rollbackHint")}</CardDescription>
-          </CardHeader>
-        </Card>
+        <RollbackCard />
 
         <Card>
           <CardHeader>

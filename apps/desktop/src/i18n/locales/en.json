@@ -509,5 +509,25 @@
     "failures": "Archives that could not be opened",
     "saved": "Report saved: {{name}}",
     "failed": "The report could not be saved."
+  },
+  "rollback": {
+    "last": "Undo the last install",
+    "all": "Reset everything to a clean state",
+    "lastTitle": "Undo the last install?",
+    "lastText": "These mods from the install of {{date}} will be removed; merged packs are rebuilt with the remaining cars:",
+    "lastConfirm": "Undo",
+    "allTitle": "Reset everything to a clean state?",
+    "allText": "Everything GTAForge did in the game will be undone:",
+    "mods_one": "{{count}} mod will be removed",
+    "mods_other": "{{count}} mods will be removed",
+    "gameconfig": "The GTAForge gameconfig will be removed and the mod it disabled comes back ({{disabled}})",
+    "orphans": "GTAForge folders without an owner will be deleted: {{folders}}",
+    "deps": "Also remove the dependencies GTAForge installed: {{names}}",
+    "journal": "Every step goes through the journal and is backed up. Original game files are not touched.",
+    "allConfirm": "Reset to clean",
+    "nothing": "There is nothing to undo.",
+    "lastDone_one": "{{count}} mod removed.",
+    "lastDone_other": "{{count}} mods removed.",
+    "allDone": "Reset to a clean state: {{mods}} mods, {{deps}} dependencies, {{folders}} folders removed."
   }
 }
