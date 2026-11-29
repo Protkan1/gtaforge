@@ -319,3 +319,15 @@ whose first bytes are not the RPF7 magic. What it is was not determined
 merged pack at the same path and treats a language `.rpf` as "has name
 text". Checked in the game: the car's name should show as with the
 original pack.
+
+## A28 — Display names from a pack's GXT2 text · V (display only)
+
+The report and the Installed screen show "Make Model" from the car's own
+`x64/data/lang/americandlc.rpf/global.gxt2` (layout: source S6). Keys are
+the Jenkins one-at-a-time hash of the **lower-cased** label: on a real pack
+`joaat("bmw")` is exactly the key of the "BMW" text. In the same pack the
+model text is keyed by its own text (`joaat("m3 g80")`), not by the
+`gameName` label, so the game may not show it. Rule: use the make and
+`gameName` labels; if only the make is found and the file holds exactly one
+other text, show that one as the model; otherwise fall back to the cleaned
+file name. This affects only what GTAForge shows, never what it installs.

@@ -58,3 +58,24 @@ into this file (placeholders for paths, no log quotes).
 Expected: report for all five within seconds; packs `gfveh001` (F40,
 Bugatti, avantcps) plus `gfveh002` / `gfveh003` (BMW and 599XX each in a pack
 of their own, because each ships its own language pack, A26).
+
+## Round 3: pictures and readable names (UI)
+
+- Each mod card (report and "Kurulu Modlar") shows a picture: the mod's own
+  best image (names like preview/screenshot/cover first, else the largest
+  jpg/png/webp), made into a 480x270 JPEG thumbnail in the GTAForge data
+  folder (`thumbs\`), never in the game folder. No pictures are fetched from
+  the internet. Images are untrusted: files over 24 MiB or sides over
+  8192 px are refused, decoding is memory-capped.
+- No picture → a placeholder by mod type (car icon on a blue gradient).
+  None of the five test archives ships a picture, so all five show it.
+- "Resmi değiştir" lets the user pick their own jpg/png/webp; it overrides
+  the automatic one and is removed with the mod.
+- Title: the car's name from the mod's own text (GXT2, A28) if present,
+  else the archive name without the gta5-mods prefix (`46759b-`) and the
+  extension; the raw file name is shown in small print.
+  Expected now: BMW → "BMW M3 G80"; the others show their cleaned file name.
+- Kurulu Modlar: picture, title, model names, pack, size, install date;
+  "Izgara" / "Liste" toggle (remembered). Mods installed before this
+  version get their name, size and picture filled in on first open.
+

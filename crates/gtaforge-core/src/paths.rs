@@ -38,6 +38,11 @@ impl AppPaths {
         self.root.join("mods")
     }
 
+    /// Mod thumbnails shown in the UI (never in the game folder).
+    pub fn thumbs(&self) -> PathBuf {
+        self.root.join("thumbs")
+    }
+
     /// Scratch space for building packs before the journal copies them.
     pub fn build_dir(&self) -> PathBuf {
         self.root.join("cache").join("build")

@@ -78,6 +78,7 @@ Open items:
 | `flate2` with the `zlib-rs` backend (raw DEFLATE for RPF) | RPF-a | MIT OR Apache-2.0 / Zlib; already pulled in by `zip` |
 | `sevenz-rust2` (+ `lzma-rust2`) | M2, **in use** (`intake`) | Apache-2.0 (checked 2026-11-29) |
 | `unrar` (UnRAR library) | M2, **in use** (`intake`) | Bindings MIT OR Apache-2.0; bundled UnRAR source under the **UnRAR license**: extraction only, may not be used to build a RAR compressor, not OSI-approved. Allowed to ship; listed in THIRD_PARTY_NOTICES.md and About |
+| `image` 0.25 (jpeg/png/webp only) + `base64` 0.23 | M2, **in use** (`presentation`, mod thumbnails) | MIT OR Apache-2.0; `zune-jpeg` MIT OR Apache-2.0 OR Zlib (checked 2026-11-29) |
 | `quick-xml` | M3 | MIT |
 | AES (only if roadmap step (c) is approved) | — | e.g. RustCrypto `aes`: MIT OR Apache-2.0 |
 | Heap Adjuster / Packfile Limit Adjuster | M4 | **Not bundled**: users are linked to the official download pages |

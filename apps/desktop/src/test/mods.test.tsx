@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
     Promise.resolve(() => undefined),
   ),
   modsCancel: vi.fn(),
+  modsSetImage: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -74,6 +75,9 @@ const report: BatchReport = {
         extras: [],
       },
       readmes: [{ rel: "Add-On/install_instructions.txt", text: "Put it in dlcpacks" }],
+      cleanName: "BMW M3 test",
+      displayName: null,
+      thumbnail: null,
     },
   ],
   conflicts: [
@@ -156,6 +160,9 @@ describe("install screen", () => {
             readmes: [],
           },
           readmes: [],
+          cleanName: "Script",
+          displayName: null,
+          thumbnail: null,
         },
       ],
       conflicts: [],
@@ -236,7 +243,11 @@ describe("installed screen", () => {
   const mods: InstalledMod[] = [
     {
       id: "m1",
-      name: "BMW M3 test",
+      name: "46759b-bmw_m3_test.zip",
+      displayName: "BMW M3 test",
+      cleanName: "bmw_m3_test",
+      thumbnail: null,
+      sizeBytes: 5 * 1024 * 1024,
       installedAt: 1,
       parts: [
         { title: "m3car", models: ["m3car"], pack: "gfveh001", folder: "lml/gtaforge_gfveh001" },
@@ -259,6 +270,26 @@ describe("installed screen", () => {
       expect(api.modsUninstall).toHaveBeenCalledWith("m1");
     });
     expect(await screen.findByText("BMW M3 test kaldırıldı.")).toBeInTheDocument();
+  });
+
+  it("shows picture, names, size and switches grid and list", async () => {
+    localStorage.clear();
+    api.modsInstalled.mockResolvedValue(mods);
+    api.modsSetImage.mockResolvedValue("data:image/jpeg;base64,AAAA");
+    renderAt("/installed");
+    const card = await screen.findByTestId("installed-mod");
+    expect(within(card).getByText("bmw_m3_test")).toBeInTheDocument();
+    expect(within(card).getByText("m3car")).toBeInTheDocument();
+    expect(card).toHaveTextContent("5.0 MB");
+    expect(within(card).getByTestId("thumb-placeholder")).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "Resmi değiştir" }));
+    expect(await within(card).findByTestId("thumb-image")).toBeInTheDocument();
+    expect(api.modsSetImage).toHaveBeenCalledWith("m1");
+
+    expect(screen.getByTestId("installed-grid")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Liste" }));
+    expect(screen.getByTestId("installed-list")).toBeInTheDocument();
+    expect(localStorage.getItem("gtaforge.installed.view")).toBe("list");
   });
 
   it("shows an empty state", async () => {

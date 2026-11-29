@@ -117,6 +117,7 @@ pub fn run() {
             mods::mods_install,
             mods::mods_installed,
             mods::mods_uninstall,
+            mods::mods_set_image,
             mods::mods_pick_files,
             mods::mods_pick_folder,
             commands::deps_download,

@@ -179,6 +179,9 @@ export interface Conflict {
 export interface ModReport {
   analysis: Analysis;
   readmes: { rel: string; text: string }[];
+  cleanName: string;
+  displayName: string | null;
+  thumbnail: string | null;
 }
 
 export interface ItemProgress {
@@ -208,6 +211,10 @@ export interface ModsInstallOutcome {
 export interface InstalledMod {
   id: string;
   name: string;
+  displayName: string | null;
+  cleanName: string;
+  thumbnail: string | null;
+  sizeBytes: number;
   installedAt: number;
   parts: { title: string; models: string[]; pack: string | null; folder: string }[];
 }
@@ -253,6 +260,7 @@ export const api = {
   modsInstall: () => call<ModsInstallOutcome>("mods_install"),
   modsInstalled: () => call<InstalledMod[]>("mods_installed"),
   modsUninstall: (id: string) => call<string>("mods_uninstall", { id }),
+  modsSetImage: (id: string) => call<string | null>("mods_set_image", { id }),
   modsPickFiles: () => call<string[]>("mods_pick_files"),
   modsPickFolder: () => call<string[]>("mods_pick_folder"),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),

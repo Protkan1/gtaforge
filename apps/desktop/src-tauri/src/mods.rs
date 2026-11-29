@@ -11,6 +11,7 @@ use gtaforge_core::intake::{self, IntakeLimits};
 use gtaforge_core::journal::Journal;
 use gtaforge_core::mod_install::{self, BatchMod, DEFAULT_CARS_PER_PACK, InstalledMod};
 use gtaforge_core::modtree::ModTree;
+use gtaforge_core::presentation;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_dialog::DialogExt;
@@ -37,6 +38,12 @@ pub struct Readme {
 pub struct ModReport {
     pub analysis: Analysis,
     pub readmes: Vec<Readme>,
+    /// Archive name without the download prefix and extension.
+    pub clean_name: String,
+    /// "Make Model" from the mod's own text (A28).
+    pub display_name: Option<String>,
+    /// `data:` URL of the thumbnail, if any.
+    pub thumbnail: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -106,17 +113,28 @@ fn conflicts_of(state: &AppState, batch: &[BatchMod]) -> CmdResult<Vec<Conflict>
 fn clean_store(state: &AppState, keep: &[PathBuf]) {
     let store = state.paths.mod_store();
     let installed = mod_install::installed_store_dirs(&lock(&state.db)).unwrap_or_default();
-    let Ok(entries) = std::fs::read_dir(&store) else {
-        return;
-    };
-    for e in entries.flatten() {
-        let dir = e.path();
-        let used = installed
-            .iter()
-            .chain(keep.iter())
-            .any(|p| p.starts_with(&dir));
-        if !used {
-            let _ = std::fs::remove_dir_all(&dir);
+    let mut live: Vec<String> = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(&store) {
+        for e in entries.flatten() {
+            let dir = e.path();
+            if installed
+                .iter()
+                .chain(keep.iter())
+                .any(|p| p.starts_with(&dir))
+            {
+                live.push(e.file_name().to_string_lossy().into_owned());
+            } else {
+                let _ = std::fs::remove_dir_all(&dir);
+            }
+        }
+    }
+    if let Ok(entries) = std::fs::read_dir(state.paths.thumbs()) {
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let id = name.split('.').next().unwrap_or_default();
+            if !live.iter().any(|l| l == id) {
+                let _ = std::fs::remove_file(e.path());
+            }
         }
     }
 }
@@ -134,19 +152,27 @@ pub struct ItemProgress {
     pub stage: &'static str,
     pub code: Option<String>,
     pub message: Option<String>,
-    pub report: Option<std::sync::Arc<ModReportView>>,
+    pub report: Option<std::sync::Arc<ModReport>>,
 }
 
-/// The per-item part of the report, as sent with progress events.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ModReportView {
-    pub analysis: Analysis,
-    pub readmes: Vec<Readme>,
+/// Makes the mod's thumbnail from its best picture, once.
+fn ensure_thumbnail(thumbs: &Path, m: &BatchMod) {
+    let (auto, _) = presentation::thumb_paths(thumbs, &m.analysis.mod_id);
+    if auto.exists() {
+        return;
+    }
+    if let Some(rel) = presentation::pick_image(&m.tree)
+        && let Err(e) = presentation::make_thumbnail(&m.tree.path(&rel), &auto)
+    {
+        tracing::warn!(image = %rel, error = %e, "thumbnail not made");
+    }
 }
 
-fn report_of(m: &BatchMod) -> ModReport {
+fn report_of(thumbs: &Path, m: &BatchMod) -> ModReport {
     ModReport {
+        clean_name: presentation::clean_name(&m.analysis.mod_name),
+        display_name: presentation::display_name(&m.tree, &m.analysis),
+        thumbnail: presentation::thumbnail_url(thumbs, &m.analysis.mod_id),
         readmes: m
             .analysis
             .readmes
@@ -169,11 +195,12 @@ pub async fn mods_analyze(app: AppHandle, paths: Vec<String>) -> CmdResult<Batch
     blocking(app, move |app, state| {
         use std::sync::atomic::{AtomicUsize, Ordering};
         let store = state.paths.mod_store();
+        let thumbs = state.paths.thumbs();
         std::fs::create_dir_all(&store).map_err(|e| CommandError::new("E_IO", e))?;
         state.cancel.store(false, Ordering::Relaxed);
         let total = paths.len();
         let name_of = |p: &str| Path::new(p).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let emit = |index: usize, stage: &'static str, code: Option<String>, message: Option<String>, report: Option<std::sync::Arc<ModReportView>>| {
+        let emit = |index: usize, stage: &'static str, code: Option<String>, message: Option<String>, report: Option<std::sync::Arc<ModReport>>| {
             let ev = ItemProgress { index, total, path: paths[index].clone(), name: name_of(&paths[index]), stage, code, message, report };
             let _ = app.emit("mods://progress", ev);
         };
@@ -216,8 +243,8 @@ pub async fn mods_analyze(app: AppHandle, paths: Vec<String>) -> CmdResult<Batch
                         let stored = match out {
                             Ok(m) => {
                                 tracing::info!(item = %name, secs, claims = m.analysis.claims.len(), "mod analysed");
-                                let r = report_of(&m);
-                                emit(i, "done", None, None, Some(std::sync::Arc::new(ModReportView { analysis: r.analysis, readmes: r.readmes })));
+                                ensure_thumbnail(&thumbs, &m);
+                                emit(i, "done", None, None, Some(std::sync::Arc::new(report_of(&thumbs, &m))));
                                 Ok(m)
                             }
                             Err((code, message)) => {
@@ -244,7 +271,7 @@ pub async fn mods_analyze(app: AppHandle, paths: Vec<String>) -> CmdResult<Batch
         let keep: Vec<PathBuf> = batch.iter().map(|m| m.tree.root.clone()).collect();
         clean_store(state, &keep);
         let conflicts = conflicts_of(state, &batch)?;
-        let mods = batch.iter().map(report_of).collect();
+        let mods = batch.iter().map(|m| report_of(&thumbs, m)).collect();
         let installable = batch.iter().map(|m| installable(&m.analysis)).sum();
         *lock(&state.batch) = batch;
         Ok(BatchReport { mods, conflicts, failures, installable })
@@ -317,9 +344,81 @@ pub async fn mods_install(app: AppHandle) -> CmdResult<ModsInstallOutcome> {
 }
 
 #[tauri::command]
-pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledMod>> {
+pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
     blocking(app, move |_, state| {
-        Ok(mod_install::installed(&lock(&state.db))?)
+        let thumbs = state.paths.thumbs();
+        backfill(state, &thumbs);
+        let list = mod_install::installed(&lock(&state.db))?;
+        Ok(list
+            .into_iter()
+            .map(|m| InstalledView {
+                clean_name: presentation::clean_name(&m.name),
+                thumbnail: presentation::thumbnail_url(&thumbs, &m.id),
+                installed: m,
+            })
+            .collect())
+    })
+    .await
+}
+
+/// Mods installed before names, sizes and thumbnails were recorded get
+/// them once, from their stored copy.
+fn backfill(state: &AppState, thumbs: &Path) {
+    let Ok(list) = mod_install::installed(&lock(&state.db)) else {
+        return;
+    };
+    for m in list.into_iter().filter(|m| m.size_bytes == 0) {
+        let Ok(Some((name, store))) = mod_install::store_of(&lock(&state.db), &m.id) else {
+            continue;
+        };
+        let Ok(tree) = ModTree::from_dir(&m.id, &name, &store) else {
+            continue;
+        };
+        let handlers = handlers::all();
+        let refs: Vec<&dyn Handler> = handlers.iter().map(AsRef::as_ref).collect();
+        let bm = BatchMod {
+            analysis: engine::analyze(&refs, &tree),
+            tree,
+        };
+        ensure_thumbnail(thumbs, &bm);
+        let display = presentation::display_name(&bm.tree, &bm.analysis);
+        let size = bm.tree.files.iter().map(|f| f.size).sum::<u64>().max(1);
+        let _ = mod_install::set_presentation(&lock(&state.db), &m.id, display.as_deref(), size);
+    }
+}
+
+/// An installed mod with what the UI shows for it.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledView {
+    #[serde(flatten)]
+    pub installed: InstalledMod,
+    pub clean_name: String,
+    pub thumbnail: Option<String>,
+}
+
+/// Lets the user pick their own picture for a mod (analysed or installed);
+/// returns the new thumbnail.
+#[tauri::command]
+pub async fn mods_set_image(app: AppHandle, id: String) -> CmdResult<Option<String>> {
+    blocking(app, move |app, state| {
+        if !id.chars().all(|c| c.is_ascii_hexdigit()) || id.is_empty() {
+            return Err(CommandError::new("E_BAD_ID", &id));
+        }
+        let Some(picked) = app
+            .dialog()
+            .file()
+            .add_filter("Image", &["jpg", "jpeg", "png", "webp"])
+            .blocking_pick_file()
+            .and_then(|p| p.into_path().ok())
+        else {
+            return Ok(None);
+        };
+        let thumbs = state.paths.thumbs();
+        let (_, custom) = presentation::thumb_paths(&thumbs, &id);
+        presentation::make_thumbnail(&picked, &custom)
+            .map_err(|e| CommandError::new("E_IMAGE", e))?;
+        Ok(presentation::thumbnail_url(&thumbs, &id))
     })
     .await
 }
@@ -336,6 +435,9 @@ pub async fn mods_uninstall(app: AppHandle, id: String) -> CmdResult<String> {
             tracing::error!(error = %e, "uninstall failed");
         })?;
         tracing::info!(%tx, mod_id = %id, "mod removed");
+        let (auto, custom) = presentation::thumb_paths(&state.paths.thumbs(), &id);
+        let _ = std::fs::remove_file(auto);
+        let _ = std::fs::remove_file(custom);
         Ok(tx)
     })
     .await

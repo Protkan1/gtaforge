@@ -384,6 +384,12 @@ fn real_mods() {
             t1.as_secs_f64(),
             (t0.elapsed() - t1).as_secs_f64()
         );
+        println!(
+            "NAME {:?} | clean {:?} | image {:?}",
+            gtaforge_core::presentation::display_name(&tree, &a),
+            gtaforge_core::presentation::clean_name(&imp.source_name),
+            gtaforge_core::presentation::pick_image(&tree)
+        );
         for c in &a.claims {
             println!(
                 "claim {} score {} files {:?}\n  evidence {:?}\n  warnings {:?}\n  question {:?} blocker {:?}\n  ignored {}",

@@ -58,7 +58,13 @@
     "separate": "ayrı paket",
     "confirmTitle": "{{name}} kaldırılsın mı?",
     "confirmText": "Modun dosyaları oyundan kaldırılır; aynı paketteki diğer araçlar kalır. İşlem journal ile yapılır.",
-    "removed": "{{name}} kaldırıldı."
+    "removed": "{{name}} kaldırıldı.",
+    "grid": "Izgara",
+    "list": "Liste",
+    "size": "Boyut",
+    "date": "Kurulum",
+    "models": "Model",
+    "view": "Görünüm"
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -331,5 +337,8 @@
       "pack_unreadable": "Paket okunamadı: {{a0}}"
     },
     "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)"
+  },
+  "mods": {
+    "changeImage": "Resmi değiştir"
   }
 }

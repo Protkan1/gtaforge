@@ -109,6 +109,8 @@ struct PartRow {
 struct ModRow {
     id: String,
     name: String,
+    display_name: Option<String>,
+    size_bytes: u64,
     store_dir: PathBuf,
     parts: Vec<PartRow>,
 }
@@ -317,6 +319,8 @@ pub fn prepare_install(
         let mut row = ModRow {
             id: m.analysis.mod_id.clone(),
             name: m.analysis.mod_name.clone(),
+            display_name: crate::presentation::display_name(&m.tree, &m.analysis),
+            size_bytes: m.tree.files.iter().map(|f| f.size).sum(),
             store_dir: m.tree.root.clone(),
             parts: Vec::new(),
         };
@@ -508,8 +512,9 @@ pub fn commit_install_with(
     }
     for m in &p.mods {
         t.execute(
-            "INSERT INTO installed_mod (id, name, store_dir, tx_id, installed_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![m.id, m.name, m.store_dir.to_string_lossy(), tx, now],
+            "INSERT INTO installed_mod (id, name, store_dir, tx_id, installed_at, display_name, size_bytes)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![m.id, m.name, m.store_dir.to_string_lossy(), tx, now, m.display_name, m.size_bytes as i64],
         )?;
         for part in &m.parts {
             t.execute(
@@ -539,7 +544,11 @@ pub fn commit_install_with(
 #[serde(rename_all = "camelCase")]
 pub struct InstalledMod {
     pub id: String,
+    /// Archive / folder name as dropped.
     pub name: String,
+    /// "Make Model" from the mod's text, if readable (A28).
+    pub display_name: Option<String>,
+    pub size_bytes: u64,
     pub installed_at: i64,
     pub parts: Vec<InstalledPart>,
 }
@@ -593,13 +602,15 @@ fn load_parts(db: &Db, mod_id: &str) -> Result<Vec<PartRow>, InstallError> {
 /// All installed mods, newest first.
 pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
     let mut stmt = db.conn.prepare(
-        "SELECT id, name, installed_at FROM installed_mod ORDER BY installed_at DESC, name",
+        "SELECT id, name, installed_at, display_name, size_bytes FROM installed_mod ORDER BY installed_at DESC, name",
     )?;
-    let mods: Vec<(String, String, i64)> = stmt
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+    let mods: Vec<(String, String, i64, Option<String>, i64)> = stmt
+        .query_map([], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        })?
         .collect::<Result<_, _>>()?;
     let mut out = Vec::new();
-    for (id, name, installed_at) in mods {
+    for (id, name, installed_at, display_name, size_bytes) in mods {
         let parts = load_parts(db, &id)?
             .into_iter()
             .map(|p| InstalledPart {
@@ -608,7 +619,14 @@ pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
                     .detail
                     .models
                     .iter()
-                    .map(|m| m.model_name.clone())
+                    .map(|m| {
+                        p.changes
+                            .iter()
+                            .find(|c| {
+                                c.kind == "rename" && c.from.eq_ignore_ascii_case(&m.model_name)
+                            })
+                            .map_or_else(|| m.model_name.clone(), |c| c.to.clone())
+                    })
                     .collect(),
                 folder: p
                     .folder
@@ -621,11 +639,45 @@ pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
         out.push(InstalledMod {
             id,
             name,
+            display_name,
+            size_bytes: size_bytes.max(0) as u64,
             installed_at,
             parts,
         });
     }
     Ok(out)
+}
+
+/// Fills in the display name and size of a mod installed before they were
+/// recorded (v3); `None` keeps the stored value.
+pub fn set_presentation(
+    db: &Db,
+    mod_id: &str,
+    display_name: Option<&str>,
+    size_bytes: u64,
+) -> Result<(), InstallError> {
+    db.conn.execute(
+        "UPDATE installed_mod SET display_name = COALESCE(?2, display_name), size_bytes = ?3 WHERE id = ?1",
+        params![mod_id, display_name, size_bytes as i64],
+    )?;
+    Ok(())
+}
+
+/// The stored copy of an installed mod: `(name, store dir)`.
+pub fn store_of(db: &Db, mod_id: &str) -> Result<Option<(String, PathBuf)>, InstallError> {
+    Ok(db
+        .conn
+        .query_row(
+            "SELECT name, store_dir FROM installed_mod WHERE id = ?1",
+            params![mod_id],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    PathBuf::from(r.get::<_, String>(1)?),
+                ))
+            },
+        )
+        .ok())
 }
 
 /// Names and ids of everything installed, for conflict checks.

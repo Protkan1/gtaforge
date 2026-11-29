@@ -58,7 +58,13 @@
     "separate": "separate pack",
     "confirmTitle": "Remove {{name}}?",
     "confirmText": "The mod's files are removed from the game; other cars in the same pack stay. Done through the journal.",
-    "removed": "{{name}} removed."
+    "removed": "{{name}} removed.",
+    "grid": "Grid",
+    "list": "List",
+    "size": "Size",
+    "date": "Installed",
+    "models": "Model",
+    "view": "View"
   },
   "packs": {
     "title": "Mod Packs",
@@ -331,5 +337,8 @@
       "pack_unreadable": "Pack could not be read: {{a0}}"
     },
     "ignoredSummary": "{{count}} unused files (other variants)"
+  },
+  "mods": {
+    "changeImage": "Change picture"
   }
 }

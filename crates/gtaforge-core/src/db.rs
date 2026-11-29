@@ -77,6 +77,9 @@ const MIGRATIONS: &[&str] = &[
         name   TEXT PRIMARY KEY,
         folder TEXT NOT NULL
     );",
+    // v3: what the Installed screen shows.
+    "ALTER TABLE installed_mod ADD COLUMN display_name TEXT;
+    ALTER TABLE installed_mod ADD COLUMN size_bytes INTEGER NOT NULL DEFAULT 0;",
 ];
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;

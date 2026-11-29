@@ -3,6 +3,7 @@ import { FileArchive, FolderOpen, UploadCloud, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { EditableThumb } from "@/components/ModThumb";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -109,8 +110,19 @@ function ModCard({ mod }: { mod: ModReport }) {
   const a = mod.analysis;
   return (
     <Card data-testid="mod-report">
-      <CardHeader>
-        <CardTitle>{a.modName}</CardTitle>
+      <CardHeader className="flex flex-row items-start gap-4">
+        <EditableThumb
+          modId={a.modId}
+          src={mod.thumbnail}
+          kind={a.claims.some((c) => c.detail.type === "vehicle") ? "vehicle" : "other"}
+          title={mod.displayName ?? mod.cleanName}
+          className="w-40 shrink-0"
+        />
+        <div className="min-w-0 space-y-1">
+          <CardTitle>{mod.displayName ?? mod.cleanName}</CardTitle>
+          {mod.displayName && <p className="text-xs text-muted-foreground">{mod.cleanName}</p>}
+          <p className="truncate font-mono text-[10px] text-muted-foreground">{a.modName}</p>
+        </div>
       </CardHeader>
       <CardContent className="space-y-3">
         {a.claims.length === 0 && (

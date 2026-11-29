@@ -29,6 +29,7 @@ pub mod mods_folder;
 pub mod modtree;
 pub mod paths;
 pub mod policy;
+pub mod presentation;
 pub mod vanilla;
 pub mod vehicle_pack;
 pub mod vehicle_rename;

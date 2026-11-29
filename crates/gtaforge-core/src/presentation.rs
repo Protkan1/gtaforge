@@ -1,0 +1,359 @@
+//! What the UI shows for a mod: a readable name, the car's display name
+//! from its own text files, and a small thumbnail. Nothing here touches the
+//! game; thumbnails live in GTAForge's data folder.
+//!
+//! - GXT2 layout from the GTAMods wiki "GXT2" page (see `docs/rpf-format.md`
+//!   sources): `2TXG`, entry count, `(hash, offset from file start)` pairs
+//!   sorted by hash, then a second `2TXG` block with NUL-terminated texts.
+//! - Text keys are the Jenkins one-at-a-time hash of the **lower-cased**
+//!   label; checked on a real pack (`joaat("bmw")` = the "BMW" entry), A28.
+//! - Images are untrusted: size, dimension and allocation limits apply.
+
+use std::collections::BTreeMap;
+use std::io::{Cursor, Read, Seek};
+use std::path::Path;
+
+use crate::engine::{Analysis, PartDetail};
+use crate::handlers::vehicle::VehicleSource;
+use crate::modtree::{FileKind, ModTree};
+use crate::rpf::Archive;
+
+/// Largest image file decoded.
+pub const MAX_IMAGE_FILE: u64 = 24 << 20;
+/// Largest image dimension decoded.
+pub const MAX_IMAGE_SIDE: u32 = 8192;
+/// Thumbnail size (fits inside, keeps the aspect ratio).
+pub const THUMB_W: u32 = 480;
+pub const THUMB_H: u32 = 270;
+
+/// Archive name without a gta5-mods download prefix (`46759b-`) and
+/// without the archive extension.
+pub fn clean_name(source_name: &str) -> String {
+    let mut s = source_name.trim().to_string();
+    for ext in [".zip", ".7z", ".rar"] {
+        if s.to_ascii_lowercase().ends_with(ext) {
+            s.truncate(s.len() - ext.len());
+            break;
+        }
+    }
+    let b = s.as_bytes();
+    if b.len() > 7
+        && b[..6].iter().all(u8::is_ascii_hexdigit)
+        && b[6] == b'-'
+        && b[..6].iter().any(u8::is_ascii_digit)
+    {
+        s = s[7..].to_string();
+    }
+    s.trim().to_string()
+}
+
+/// Jenkins one-at-a-time hash.
+pub fn joaat(s: &str) -> u32 {
+    let mut h: u32 = 0;
+    for &c in s.as_bytes() {
+        h = h.wrapping_add(u32::from(c));
+        h = h.wrapping_add(h << 10);
+        h ^= h >> 6;
+    }
+    h = h.wrapping_add(h << 3);
+    h ^= h >> 11;
+    h.wrapping_add(h << 15)
+}
+
+/// Key of a text label (A28).
+pub fn label_hash(label: &str) -> u32 {
+    joaat(&label.to_ascii_lowercase())
+}
+
+/// Reads a GXT2 file into `hash -> text`. Bounded; errors instead of panics.
+pub fn parse_gxt2(b: &[u8]) -> Result<BTreeMap<u32, String>, String> {
+    const MAX_ENTRIES: usize = 100_000;
+    let u32_at = |at: usize| {
+        b.get(at..at + 4)
+            .map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]]))
+    };
+    if b.get(..4) != Some(b"2TXG".as_slice()) {
+        return Err("not a GXT2 file".into());
+    }
+    let n = u32_at(4).ok_or("truncated")? as usize;
+    if n > MAX_ENTRIES || 8 + n * 8 > b.len() {
+        return Err("bad entry count".into());
+    }
+    let mut out = BTreeMap::new();
+    for i in 0..n {
+        let hash = u32_at(8 + i * 8).ok_or("truncated")?;
+        let off = u32_at(12 + i * 8).ok_or("truncated")? as usize;
+        let rest = b.get(off..).ok_or("offset out of range")?;
+        let end = rest
+            .iter()
+            .position(|&c| c == 0)
+            .ok_or("text not terminated")?;
+        out.insert(
+            hash,
+            String::from_utf8_lossy(&rest[..end.min(1024)]).into_owned(),
+        );
+    }
+    Ok(out)
+}
+
+/// The English text file of a part, if it can be read.
+fn gxt2_of(tree: &ModTree, source: &VehicleSource) -> Option<Vec<u8>> {
+    match source {
+        VehicleSource::Pack { rel } => {
+            let mut a = Archive::open(std::fs::File::open(tree.path(rel)).ok()?).ok()?;
+            let lang = a.find("x64/data/lang/americandlc.rpf")?;
+            let mut n = a.open_nested(lang).ok()?;
+            let g = n.find("global.gxt2")?;
+            n.read(g).ok()
+        }
+        VehicleSource::Loose { dir } => {
+            let f = tree.files.iter().find(|f| {
+                (dir.is_empty() || f.rel.starts_with(&format!("{dir}/")))
+                    && f.name().eq_ignore_ascii_case("global.gxt2")
+            })?;
+            std::fs::read(tree.path(&f.rel)).ok()
+        }
+    }
+}
+
+/// "Make Model" from the mod's own text (A28): labels first; if only the
+/// make label is found and the file holds exactly one other text, that one
+/// is taken as the model name. `None` when nothing can be read.
+pub fn display_name(tree: &ModTree, analysis: &Analysis) -> Option<String> {
+    let v = analysis.claims.iter().find_map(|c| match &c.detail {
+        PartDetail::Vehicle(v) => Some(v),
+        PartDetail::None => None,
+    })?;
+    let m = v.models.first()?;
+    let texts = parse_gxt2(&gxt2_of(tree, &v.source)?).ok()?;
+    let make = (!m.make_name.is_empty())
+        .then(|| texts.get(&label_hash(&m.make_name)))
+        .flatten();
+    let model = texts.get(&label_hash(&m.game_name)).or_else(|| {
+        let others: Vec<&String> = texts
+            .iter()
+            .filter(|(h, _)| make.is_none() || **h != label_hash(&m.make_name))
+            .map(|(_, t)| t)
+            .collect();
+        (make.is_some() && others.len() == 1).then(|| others[0])
+    });
+    let name = match (make, model) {
+        (Some(a), Some(b)) => format!("{a} {b}"),
+        (None, Some(b)) => b.clone(),
+        (Some(a), None) => format!("{a} {}", m.game_name),
+        (None, None) => return None,
+    };
+    let name = name.trim().to_string();
+    (!name.is_empty()).then_some(name)
+}
+
+/// The best picture in a mod: names like preview / screenshot / cover first,
+/// then the largest; only jpg / png / webp within the size limit.
+pub fn pick_image(tree: &ModTree) -> Option<String> {
+    let mut best: Option<(u32, u64, &str)> = None;
+    for f in &tree.files {
+        let ext = f.ext();
+        if f.kind != FileKind::Image
+            || !matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "webp")
+            || f.size > MAX_IMAGE_FILE
+            || f.size < 1024
+        {
+            continue;
+        }
+        let n = f.name().to_ascii_lowercase();
+        let rank = [
+            "preview",
+            "screenshot",
+            "screen",
+            "cover",
+            "thumb",
+            "main",
+            "banner",
+        ]
+        .iter()
+        .position(|k| n.contains(k))
+        .map_or(0, |i| 100 - i as u32);
+        if best.is_none_or(|(r, s, _)| (rank, f.size) > (r, s)) {
+            best = Some((rank, f.size, f.rel.as_str()));
+        }
+    }
+    best.map(|(_, _, rel)| rel.to_string())
+}
+
+/// Decodes an untrusted image and writes a JPEG thumbnail to `dest`.
+pub fn make_thumbnail(source: &Path, dest: &Path) -> Result<(), String> {
+    let meta = std::fs::metadata(source).map_err(|e| e.to_string())?;
+    if meta.len() > MAX_IMAGE_FILE {
+        return Err("image file too large".into());
+    }
+    let mut bytes = Vec::new();
+    std::fs::File::open(source)
+        .map_err(|e| e.to_string())?
+        .take(MAX_IMAGE_FILE)
+        .read_to_end(&mut bytes)
+        .map_err(|e| e.to_string())?;
+    thumbnail_from(Cursor::new(bytes), dest)
+}
+
+fn thumbnail_from<R: std::io::BufRead + Seek>(r: R, dest: &Path) -> Result<(), String> {
+    let mut reader = image::ImageReader::new(r)
+        .with_guessed_format()
+        .map_err(|e| e.to_string())?;
+    match reader.format() {
+        Some(image::ImageFormat::Jpeg | image::ImageFormat::Png | image::ImageFormat::WebP) => {}
+        _ => return Err("unsupported image format".into()),
+    }
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(MAX_IMAGE_SIDE);
+    limits.max_image_height = Some(MAX_IMAGE_SIDE);
+    limits.max_alloc = Some(256 << 20);
+    reader.limits(limits);
+    let img = reader.decode().map_err(|e| e.to_string())?;
+    let thumb = img.thumbnail(THUMB_W, THUMB_H).to_rgb8();
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let tmp = dest.with_extension("tmp");
+    let mut out = std::io::BufWriter::new(std::fs::File::create(&tmp).map_err(|e| e.to_string())?);
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 85)
+        .encode_image(&thumb)
+        .map_err(|e| e.to_string())?;
+    drop(out);
+    std::fs::rename(&tmp, dest).map_err(|e| e.to_string())
+}
+
+/// `data:image/jpeg;base64,…` for a stored thumbnail.
+pub fn data_url(path: &Path) -> Option<String> {
+    use base64::Engine;
+    let bytes = std::fs::read(path).ok()?;
+    if bytes.len() > 2 << 20 {
+        return None;
+    }
+    Some(format!(
+        "data:image/jpeg;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    ))
+}
+
+/// Where a mod's thumbnails live: `<dir>/<id>.jpg` (from the mod) and
+/// `<dir>/<id>.custom.jpg` (picked by the user, preferred).
+pub fn thumb_paths(dir: &Path, mod_id: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+    (
+        dir.join(format!("{mod_id}.jpg")),
+        dir.join(format!("{mod_id}.custom.jpg")),
+    )
+}
+
+/// The thumbnail to show for a mod, user's choice first.
+pub fn thumbnail_url(dir: &Path, mod_id: &str) -> Option<String> {
+    let (auto, custom) = thumb_paths(dir, mod_id);
+    data_url(&custom).or_else(|| data_url(&auto))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clean_names() {
+        assert_eq!(
+            clean_name("46759b-HappyEndgr Ferrari F40 Competizione 1989 V1.1.zip"),
+            "HappyEndgr Ferrari F40 Competizione 1989 V1.1"
+        );
+        assert_eq!(
+            clean_name("d59142-BMW M3 G80 2022 v2.5 - By ElioMinati.rar"),
+            "BMW M3 G80 2022 v2.5 - By ElioMinati"
+        );
+        assert_eq!(clean_name("2021 Bugatti Chiron.7z"), "2021 Bugatti Chiron");
+        assert_eq!(
+            clean_name("abcdef-not-a-prefix.zip"),
+            "abcdef-not-a-prefix",
+            "needs at least one digit"
+        );
+        assert_eq!(clean_name("My Car Folder"), "My Car Folder");
+    }
+
+    #[test]
+    fn joaat_matches_known_values() {
+        // Value seen as the key of the "BMW" text in a real pack (A28).
+        assert_eq!(label_hash("BMW"), 0x4949_a7f8);
+        assert_eq!(joaat(""), 0);
+    }
+
+    #[test]
+    fn gxt2_round_trip_and_bad_input() {
+        // 2 entries, sorted by hash, texts after a second 2TXG block.
+        let (h1, h2) = (label_hash("bmw"), label_hash("m3 g80"));
+        let mut b = b"2TXG".to_vec();
+        b.extend_from_slice(&2u32.to_le_bytes());
+        let data_start = 8 + 16;
+        let t1 = data_start + 8;
+        let t2 = t1 + 4;
+        let mut keys = vec![(h1, t1), (h2, t2)];
+        keys.sort();
+        for (h, o) in &keys {
+            b.extend_from_slice(&h.to_le_bytes());
+            b.extend_from_slice(&(*o as u32).to_le_bytes());
+        }
+        b.extend_from_slice(b"2TXG");
+        b.extend_from_slice(&0u32.to_le_bytes());
+        b.extend_from_slice(b"BMW\0M3 G80\0");
+        let m = parse_gxt2(&b).expect("parse");
+        assert_eq!(m[&h1], "BMW");
+        assert_eq!(m[&h2], "M3 G80");
+        for bad in [&b"2TXG"[..], b"XXXX\0\0\0\0", &b[..20]] {
+            assert!(parse_gxt2(bad).is_err());
+        }
+    }
+
+    #[test]
+    fn thumbnails_are_made_and_garbage_is_refused() {
+        let t = tempfile::tempdir().expect("tmp");
+        let png = t.path().join("shot.png");
+        let img = image::RgbImage::from_fn(1200, 800, |x, y| {
+            image::Rgb([(x % 255) as u8, (y % 255) as u8, 90])
+        });
+        img.save(&png).expect("save");
+        let dest = t.path().join("thumbs/x.jpg");
+        make_thumbnail(&png, &dest).expect("thumb");
+        let out = image::open(&dest).expect("open");
+        assert!(out.width() <= THUMB_W && out.height() <= THUMB_H);
+        assert!(
+            data_url(&dest)
+                .expect("url")
+                .starts_with("data:image/jpeg;base64,")
+        );
+
+        let junk = t.path().join("junk.png");
+        std::fs::write(&junk, b"\x89PNG\r\n\x1a\nnot really").expect("write");
+        assert!(make_thumbnail(&junk, &t.path().join("j.jpg")).is_err());
+        // A huge declared size is refused by the dimension limit.
+        let big = t.path().join("big.png");
+        image::GrayImage::new(MAX_IMAGE_SIDE + 1, 1)
+            .save(&big)
+            .expect("save");
+        assert!(make_thumbnail(&big, &t.path().join("b.jpg")).is_err());
+    }
+
+    #[test]
+    fn preview_named_picture_wins_over_a_larger_one() {
+        let t = tempfile::tempdir().expect("tmp");
+        let write = |rel: &str, len: usize| {
+            let p = t.path().join(rel);
+            std::fs::create_dir_all(p.parent().expect("parent")).expect("dir");
+            std::fs::write(p, vec![0u8; len]).expect("write");
+        };
+        write("Add-On/textures/big.png", 900_000);
+        write("Add-On/preview.jpg", 50_000);
+        write("tiny.webp", 10);
+        write("readme.txt", 10);
+        let tree = ModTree::from_dir("id", "m", t.path()).expect("tree");
+        assert_eq!(pick_image(&tree).as_deref(), Some("Add-On/preview.jpg"));
+        std::fs::remove_file(t.path().join("Add-On/preview.jpg")).expect("rm");
+        let tree = ModTree::from_dir("id", "m", t.path()).expect("tree");
+        assert_eq!(
+            pick_image(&tree).as_deref(),
+            Some("Add-On/textures/big.png")
+        );
+    }
+}
