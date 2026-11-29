@@ -24,6 +24,7 @@ const api = vi.hoisted(() => ({
   ),
   modsCancel: vi.fn(),
   modsSetImage: vi.fn(),
+  modsAnswer: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -249,6 +250,59 @@ describe("install screen", () => {
     await waitFor(() => {
       expect(screen.queryByTestId("shutter")).not.toBeInTheDocument();
     });
+  });
+
+  it("asks which variant to install and re-analyses with the answer", async () => {
+    const first = report.mods[0];
+    const claim = first?.analysis.claims[0];
+    if (!first || !claim) throw new Error("fixture");
+    const asking: BatchReport = {
+      ...report,
+      conflicts: [],
+      installable: 0,
+      mods: [
+        {
+          ...first,
+          analysis: {
+            ...first.analysis,
+            claims: [
+              {
+                ...claim,
+                question: {
+                  key: "variant:dlc:m3car",
+                  code: "choose_variant",
+                  options: [
+                    {
+                      id: "Badged/m3car",
+                      label: { code: "variant_folder", args: ["Badged/m3car"] },
+                    },
+                    {
+                      id: "Debadged/m3car",
+                      label: { code: "variant_folder", args: ["Debadged/m3car"] },
+                    },
+                  ],
+                  suggested: null,
+                },
+              },
+            ],
+          },
+        },
+      ],
+    };
+    api.modsPickFiles.mockResolvedValue(["x.zip"]);
+    api.modsAnalyze.mockResolvedValue(asking);
+    api.modsAnswer.mockResolvedValue({ ...report, conflicts: [] });
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const row = await screen.findByTestId("mod-report");
+    expect(within(row).getByTestId("row-status")).toHaveTextContent("Seçim gerekiyor");
+    expect(screen.getByRole("button", { name: "Kurulacak araç yok" })).toBeDisabled();
+    fireEvent.click(within(row).getByRole("button", { expanded: false, name: /BMW M3 test/ }));
+    fireEvent.click(within(row).getByRole("button", { name: "Debadged/m3car" }));
+    await waitFor(() => {
+      expect(api.modsAnswer).toHaveBeenCalledWith("m1", "variant:dlc:m3car", "Debadged/m3car");
+    });
+    expect(await screen.findByRole("button", { name: "1 aracı kur" })).toBeEnabled();
   });
 
   it("a failed install shows the error and keeps the report", async () => {

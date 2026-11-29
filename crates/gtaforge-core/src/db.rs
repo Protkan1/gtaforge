@@ -97,6 +97,13 @@ const MIGRATIONS: &[&str] = &[
     INSERT INTO tx_step_v4 SELECT tx_id, idx, op, rel_path, source, backup, new_sha, existed, state FROM tx_step;
     DROP TABLE tx_step;
     ALTER TABLE tx_step_v4 RENAME TO tx_step;",
+    // v5: the user's answers per mod (variants, manual mappings, conflicts).
+    "CREATE TABLE mod_answer (
+        mod_id TEXT NOT NULL,
+        key    TEXT NOT NULL,
+        value  TEXT NOT NULL,
+        PRIMARY KEY (mod_id, key)
+    );",
 ];
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;

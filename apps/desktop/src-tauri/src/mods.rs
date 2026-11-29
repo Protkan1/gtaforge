@@ -252,8 +252,6 @@ pub async fn mods_analyze(app: AppHandle, paths: Vec<String>) -> CmdResult<Batch
         std::thread::scope(|scope| {
             for _ in 0..workers {
                 scope.spawn(|| {
-                    let handlers = handlers::all();
-                    let refs: Vec<&dyn Handler> = handlers.iter().map(AsRef::as_ref).collect();
                     loop {
                         let i = next.fetch_add(1, Ordering::Relaxed);
                         if i >= total {
@@ -274,7 +272,7 @@ pub async fn mods_analyze(app: AppHandle, paths: Vec<String>) -> CmdResult<Batch
                                 ModTree::from_import(&imp).map_err(|e| ("E_IO".to_string(), e.to_string()))
                             })
                             .map(|tree| {
-                                let analysis = engine::analyze(&refs, &tree);
+                                let analysis = analyse(state, &tree);
                                 BatchMod { tree, analysis }
                             });
                         let secs = t0.elapsed().as_secs_f64();
@@ -308,11 +306,66 @@ pub async fn mods_analyze(app: AppHandle, paths: Vec<String>) -> CmdResult<Batch
         }
         let keep: Vec<PathBuf> = batch.iter().map(|m| m.tree.root.clone()).collect();
         clean_store(state, &keep);
-        let conflicts = conflicts_of(state, &batch)?;
-        let mods = batch.iter().map(|m| report_of(&thumbs, m)).collect();
-        let installable = batch.iter().map(|m| installable(&m.analysis)).sum();
+        let report = batch_report(state, &thumbs, &batch, failures)?;
         *lock(&state.batch) = batch;
-        Ok(BatchReport { mods, conflicts, failures, installable })
+        Ok(report)
+    })
+    .await
+}
+
+/// Analyses `tree` with the handlers configured by the mod's stored answers.
+fn analyse(state: &AppState, tree: &ModTree) -> engine::Analysis {
+    let answers = gtaforge_core::answers::load(&lock(&state.db), &tree.id).unwrap_or_default();
+    let hs = handlers::with_answers(&answers);
+    let refs: Vec<&dyn Handler> = hs.iter().map(AsRef::as_ref).collect();
+    engine::analyze(&refs, tree)
+}
+
+fn batch_report(
+    state: &AppState,
+    thumbs: &Path,
+    batch: &[BatchMod],
+    failures: Vec<ImportFailure>,
+) -> CmdResult<BatchReport> {
+    Ok(BatchReport {
+        mods: batch.iter().map(|m| report_of(thumbs, m)).collect(),
+        conflicts: conflicts_of(state, batch)?,
+        failures,
+        installable: batch.iter().map(|m| installable(&m.analysis)).sum(),
+    })
+}
+
+/// Answers a question of an analysed mod (e.g. which variant to install).
+/// The answer is stored for the mod and the mod is analysed again; returns
+/// the whole updated report. Earlier failures of the batch are not repeated.
+#[tauri::command]
+pub async fn mods_answer(
+    app: AppHandle,
+    mod_id: String,
+    key: String,
+    value: String,
+) -> CmdResult<BatchReport> {
+    blocking(app, move |_, state| {
+        let thumbs = state.paths.thumbs();
+        let mut batch = lock(&state.batch);
+        let Some(m) = batch.iter_mut().find(|m| m.analysis.mod_id == mod_id) else {
+            return Err(CommandError::new("E_BAD_ID", &mod_id));
+        };
+        let valid = m.analysis.claims.iter().any(|c| {
+            c.question
+                .as_ref()
+                .is_some_and(|q| q.key == key && q.options.iter().any(|o| o.id == value))
+        });
+        if !valid {
+            return Err(CommandError::new(
+                "E_BAD_ANSWER",
+                format!("{key} = {value}"),
+            ));
+        }
+        gtaforge_core::answers::save(&lock(&state.db), &mod_id, &key, Some(&value))?;
+        m.analysis = analyse(state, &m.tree);
+        tracing::info!(mod_id = %mod_id, %key, %value, "question answered");
+        batch_report(state, &thumbs, &batch, Vec::new())
     })
     .await
 }
@@ -421,10 +474,8 @@ fn backfill(state: &AppState, thumbs: &Path) {
         let Ok(tree) = ModTree::from_dir(&m.id, &name, &store) else {
             continue;
         };
-        let handlers = handlers::all();
-        let refs: Vec<&dyn Handler> = handlers.iter().map(AsRef::as_ref).collect();
         let bm = BatchMod {
-            analysis: engine::analyze(&refs, &tree),
+            analysis: analyse(state, &tree),
             tree,
         };
         ensure_thumbnail(thumbs, &bm);

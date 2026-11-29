@@ -51,6 +51,9 @@ pub struct Ignored {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Question {
+    /// Stable id of what is asked, unique within the mod (stored with the
+    /// answer, `crate::answers`).
+    pub key: String,
     pub code: String,
     pub options: Vec<Choice>,
     /// Option id GTAForge suggests, if any.

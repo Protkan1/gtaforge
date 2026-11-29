@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ModThumb } from "@/components/ModThumb";
+import { Button } from "@/components/ui/button";
 import { NoteBox } from "@/components/ui/note";
 import type { Claim, Conflict, ModReport } from "@/lib/api";
 import { confidenceOf, type ConfidenceLevel } from "@/lib/confidence";
@@ -102,7 +103,57 @@ function FileListNote({
   );
 }
 
-function ClaimDetails({ claim }: { claim: Claim }) {
+export type AnswerFn = (key: string, value: string) => void;
+
+/** The user picks one of the equal variants; GTAForge re-analyses the mod. */
+function QuestionBox({
+  claim,
+  onAnswer,
+  busy,
+}: {
+  claim: Claim;
+  onAnswer: AnswerFn | undefined;
+  busy: boolean;
+}) {
+  const { t } = useTranslation();
+  const q = claim.question;
+  if (!q) return null;
+  return (
+    <NoteBox level="warning">
+      <p>{t(`report.question.${q.code}`)}</p>
+      <div
+        className="mt-2 flex flex-wrap gap-2"
+        role="group"
+        aria-label={t(`report.question.${q.code}`)}
+      >
+        {q.options.map((o) => (
+          <Button
+            key={o.id}
+            size="sm"
+            variant="secondary"
+            disabled={!onAnswer || busy}
+            onClick={() => {
+              onAnswer?.(q.key, o.id);
+            }}
+          >
+            <span className="font-mono text-xs">{o.id}</span>
+          </Button>
+        ))}
+      </div>
+      {!onAnswer && <p className="mt-1 text-xs">{t("report.question.afterAnalysis")}</p>}
+    </NoteBox>
+  );
+}
+
+function ClaimDetails({
+  claim,
+  onAnswer,
+  busy,
+}: {
+  claim: Claim;
+  onAnswer: AnswerFn | undefined;
+  busy: boolean;
+}) {
   const { t } = useTranslation();
   const note = useNote();
   return (
@@ -112,7 +163,7 @@ function ClaimDetails({ claim }: { claim: Claim }) {
         <ConfidenceLabel claim={claim} />
       </div>
       {claim.blocker && <NoteBox level="blocker">{note("blocker", claim.blocker)}</NoteBox>}
-      {claim.question && <NoteBox level="warning">{t("report.question.choose_variant")}</NoteBox>}
+      <QuestionBox claim={claim} onAnswer={onAnswer} busy={busy} />
       {claim.warnings.map((n, i) => (
         <NoteBox key={`w${String(i)}`} level="warning">
           {note("warning", n)}
@@ -164,13 +215,19 @@ export function ManifestRow({
   mod,
   conflicts,
   index = 0,
+  onAnswer,
+  busy = false,
 }: {
   mod: ModReport;
   conflicts: Conflict[];
   index?: number;
+  /** Set once the whole batch is analysed. */
+  onAnswer?: AnswerFn | undefined;
+  busy?: boolean;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const asks = mod.analysis.claims.some((c) => c.question !== null);
   const a = mod.analysis;
   const models = vehicleModels(mod);
   const mine = conflictsFor(a.modId, conflicts);
@@ -226,6 +283,11 @@ export function ManifestRow({
           <div className="shrink-0 text-right text-sm" data-testid="row-status">
             {blocked ? (
               <span className="text-destructive">{t("report.status.blocked")}</span>
+            ) : asks ? (
+              <span className="inline-flex items-center gap-1 text-warning">
+                <CircleAlert className="size-3.5" aria-hidden />
+                {t("report.status.choose")}
+              </span>
             ) : (
               <>
                 <span
@@ -265,7 +327,12 @@ export function ManifestRow({
               <NoteBox level="blocker">{t("report.nothingRecognised")}</NoteBox>
             )}
             {a.claims.map((c, i) => (
-              <ClaimDetails key={`${c.title}-${String(i)}`} claim={c} />
+              <ClaimDetails
+                key={`${c.title}-${String(i)}`}
+                claim={c}
+                onAnswer={onAnswer}
+                busy={busy}
+              />
             ))}
             {mine.map((c) => (
               <ConflictNote key={`${c.kind}:${c.value}`} c={c} />

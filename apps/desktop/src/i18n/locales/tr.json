@@ -344,7 +344,8 @@
       "installed": "(kurulu: {{mods}})"
     },
     "question": {
-      "choose_variant": "Birden fazla eşit varyant var; hangisinin kurulacağı seçilmeli (bu ilk sürümde kurulmaz)."
+      "choose_variant": "Bu modda birbirine eşit birden fazla varyant var. Hangisi kurulsun?",
+      "afterAnalysis": "Seçim, analiz bitince yapılabilir."
     },
     "evidence": {
       "dlc_rpf_found": "dlc.rpf bulundu: {{a0}}",
@@ -388,7 +389,8 @@
       "warnings_zero": "Uyarı yok",
       "conflicts_one": "{{count}} çakışma",
       "conflicts_other": "{{count}} çakışma",
-      "conflicts_zero": "Çakışma yok"
+      "conflicts_zero": "Çakışma yok",
+      "choose": "Seçim gerekiyor"
     }
   },
   "mods": {

@@ -197,6 +197,7 @@ impl Handler for VehicleHandler {
                 _ => (
                     0,
                     Some(Question {
+                        key: format!("{}{key}", crate::answers::VARIANT),
                         code: "choose_variant".into(),
                         options: group
                             .iter()

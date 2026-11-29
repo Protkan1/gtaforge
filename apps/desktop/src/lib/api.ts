@@ -151,6 +151,7 @@ export interface Claim {
   infos: Note[];
   needs: string[];
   question: {
+    key: string;
     code: string;
     options: { id: string; label: Note }[];
     suggested: string | null;
@@ -296,6 +297,8 @@ export const api = {
   modsSetImage: (id: string) => call<string | null>("mods_set_image", { id }),
   doctorOrphans: () => call<OrphanFolder[]>("doctor_orphans"),
   doctorCleanOrphans: (folders: string[]) => call<string>("doctor_clean_orphans", { folders }),
+  modsAnswer: (modId: string, key: string, value: string) =>
+    call<BatchReport>("mods_answer", { modId, key, value }),
   modsPickFiles: () => call<string[]>("mods_pick_files"),
   modsPickFolder: () => call<string[]>("mods_pick_folder"),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),

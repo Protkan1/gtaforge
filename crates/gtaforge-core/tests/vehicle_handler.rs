@@ -248,6 +248,18 @@ fn equally_near_variants_make_the_user_choose() {
     assert!(a.claims[0].question.is_none());
     assert_eq!(a.claims[0].files, ["Debadged/m3car/dlc.rpf"]);
     assert!(a.is_clear());
+
+    // The question key carries the group, so a stored answer configures
+    // the handlers (`handlers::with_answers`).
+    assert_eq!(q.key, "variant:dlc:m3car");
+    let mut answers = std::collections::BTreeMap::new();
+    answers.insert(q.key.clone(), "Debadged/m3car".to_string());
+    let hs = gtaforge_core::handlers::with_answers(&answers);
+    let refs: Vec<&dyn gtaforge_core::engine::Handler> = hs.iter().map(AsRef::as_ref).collect();
+    let tree = gtaforge_core::modtree::ModTree::from_dir("id", "m", &root).expect("tree");
+    let a = gtaforge_core::engine::analyze(&refs, &tree);
+    assert!(a.claims[0].question.is_none());
+    assert_eq!(a.claims[0].files, ["Debadged/m3car/dlc.rpf"]);
 }
 
 #[test]

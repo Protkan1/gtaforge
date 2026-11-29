@@ -222,6 +222,13 @@ export function InstallPage() {
     },
   });
   const cancel = useMutation({ mutationFn: () => api.modsCancel() });
+  const answer = useMutation({
+    mutationFn: (a: { modId: string; key: string; value: string }) =>
+      api.modsAnswer(a.modId, a.key, a.value),
+    onSuccess: (r) => {
+      setReport((old) => (old ? { ...r, failures: old.failures } : r));
+    },
+  });
 
   const failedItems = items.filter((it) => it.stage === "failed");
   const busy = analyze.isPending || install.isPending || pick.isPending;
@@ -268,7 +275,7 @@ export function InstallPage() {
   // is not an error for the user.
   const analyzeError =
     (analyze.error as { code?: string } | null)?.code === "E_ANALYSIS_BUSY" ? null : analyze.error;
-  const error = analyzeError ?? install.error ?? pick.error;
+  const error = analyzeError ?? install.error ?? pick.error ?? answer.error;
   // Finished items are shown at once, before the whole batch is done.
   const early: ModReport[] = report
     ? []
@@ -341,7 +348,16 @@ export function InstallPage() {
           />
           <ul className="space-y-2">
             {report.mods.map((m, i) => (
-              <ManifestRow key={m.analysis.modId} mod={m} conflicts={report.conflicts} index={i} />
+              <ManifestRow
+                key={m.analysis.modId}
+                mod={m}
+                conflicts={report.conflicts}
+                index={i}
+                busy={answer.isPending}
+                onAnswer={(key, value) => {
+                  answer.mutate({ modId: m.analysis.modId, key, value });
+                }}
+              />
             ))}
           </ul>
           <AnimatePresence>

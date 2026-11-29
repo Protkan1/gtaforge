@@ -344,7 +344,8 @@
       "installed": "(installed: {{mods}})"
     },
     "question": {
-      "choose_variant": "Several equal variants; one must be chosen (not installed in this first version)."
+      "choose_variant": "This mod has several equal variants. Which one should be installed?",
+      "afterAnalysis": "You can choose once the analysis is finished."
     },
     "evidence": {
       "dlc_rpf_found": "dlc.rpf found: {{a0}}",
@@ -388,7 +389,8 @@
       "warnings_zero": "No warnings",
       "conflicts_one": "{{count}} conflict",
       "conflicts_other": "{{count}} conflicts",
-      "conflicts_zero": "No conflicts"
+      "conflicts_zero": "No conflicts",
+      "choose": "Choice needed"
     }
   },
   "mods": {
