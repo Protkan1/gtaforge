@@ -148,11 +148,15 @@ impl ModTree {
         Ok(s.strip_prefix('\u{feff}').map(str::to_string).unwrap_or(s))
     }
 
-    /// Files whose name looks like the author's notes.
+    /// The author's notes: text files named like a readme, and any `.txt`,
+    /// `.md` or `.nfo` file (these are never installed).
     pub fn readmes(&self) -> Vec<&ModFile> {
         self.files
             .iter()
-            .filter(|f| is_readme(f.name()) && f.kind == FileKind::Text)
+            .filter(|f| {
+                f.kind == FileKind::Text
+                    && (is_readme(f.name()) || NOTE_EXTS.contains(&f.ext().as_str()))
+            })
             .collect()
     }
 }
@@ -175,6 +179,8 @@ pub fn is_readme(name: &str) -> bool {
     }) && (n.ends_with(".txt") || n.ends_with(".md") || !n.contains('.'))
 }
 
+/// Extensions that are always notes, never mod content.
+const NOTE_EXTS: &[&str] = &["txt", "md", "nfo"];
 const TEXT_EXTS: &[&str] = &[
     "txt", "md", "ini", "cfg", "lua", "cs", "vb", "json", "log", "nfo",
 ];

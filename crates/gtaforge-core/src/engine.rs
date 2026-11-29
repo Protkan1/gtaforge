@@ -89,6 +89,18 @@ pub struct Claim {
     /// Dependency ids from `data/dependencies.json`.
     pub needs: Vec<String>,
     pub question: Option<Question>,
+    /// Set when the part cannot be installed at all (e.g. an encrypted pack).
+    pub blocker: Option<Note>,
+    /// Handler-specific facts used for planning and the report.
+    pub detail: PartDetail,
+}
+
+/// Handler-specific facts of a claim.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase", tag = "type")]
+pub enum PartDetail {
+    None,
+    Vehicle(Box<crate::handlers::vehicle::VehicleDetail>),
 }
 
 /// A mod type GTAForge can recognise.
@@ -133,7 +145,7 @@ impl Analysis {
             && self
                 .claims
                 .iter()
-                .all(|c| c.score >= CONFIDENT && c.question.is_none())
+                .all(|c| c.score >= CONFIDENT && c.question.is_none() && c.blocker.is_none())
     }
 }
 
@@ -234,6 +246,8 @@ mod tests {
                 warnings: vec![],
                 needs: vec![],
                 question: None,
+                blocker: None,
+                detail: PartDetail::None,
             }]
         }
     }

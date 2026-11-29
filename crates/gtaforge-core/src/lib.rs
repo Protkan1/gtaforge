@@ -16,6 +16,7 @@ pub mod deps;
 pub mod doctor;
 pub mod engine;
 pub mod game;
+pub mod handlers;
 pub mod hash;
 pub mod intake;
 pub mod journal;
@@ -27,6 +28,7 @@ pub mod modtree;
 pub mod paths;
 pub mod policy;
 pub mod vehicle_rename;
+pub mod xmldom;
 
 pub use gtaforge_rpf as rpf;
 

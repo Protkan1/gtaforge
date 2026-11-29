@@ -1,0 +1,680 @@
+//! Add-on vehicle handler: ready `dlc.rpf` packs and loose cars.
+//!
+//! What it reads (all verified on real packs on the test machine, see
+//! `docs/manual-tests/`):
+//! - `setup2.xml` (`deviceName`, `nameHash`) and `content.xml` (`dataFiles`:
+//!   `dlc_<name>:/path`, `%PLATFORM%` = `x64`, `fileType`). Meta files are
+//!   found through `content.xml`, because packs put them in different
+//!   folders (`common/data/…` or `data/…`).
+//! - `vehicles.meta` `InitDatas/Item` (`modelName`, `txdName`, `handlingId`,
+//!   `gameName`, `vehicleMakeName`, `audioNameHash`, `vehicleClass`).
+//! - `handling.meta` items for the limit advisor (A24).
+//! - `carcols.meta` modkit, siren and light ids for conflict checks (§5).
+//! - Language packs `x64/data/lang/*.rpf` with `.gxt2` text.
+//!
+//! Variants (task 2.4a): folders named `FiveM` (or holding `fxmanifest.lua` /
+//! `__resource.lua`), `Replace` and `Enhanced` are left out with a reason.
+//! When the same pack appears several times (e.g. `Add-On/` and
+//! `debadged/Add-On/`), the one nearest to the mod root wins; if two are
+//! equally near, the user is asked.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::{Read, Seek};
+
+use crate::engine::{Choice, Claim, Handler, Ignored, Note, PartDetail, PartKind, Question};
+use crate::modtree::{FileKind, ModFile, ModTree, RpfEncryption};
+use crate::rpf::format::SIZE24_MAX;
+use crate::rpf::{Archive, EntryKind};
+use crate::xmldom::{self, Element};
+
+/// Largest meta file read from a pack.
+const MAX_META: u64 = 16 << 20;
+/// Score of a complete pack / complete loose car.
+const SCORE_PACK: u8 = 95;
+const SCORE_LOOSE: u8 = 85;
+const SCORE_INCOMPLETE: u8 = 50;
+
+/// One vehicle model of a part.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VehicleModel {
+    pub model_name: String,
+    pub txd_name: String,
+    pub handling_id: String,
+    pub game_name: String,
+    pub make_name: String,
+    pub audio_name: String,
+    pub vehicle_class: String,
+}
+
+/// Where the part comes from.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase", tag = "type")]
+pub enum VehicleSource {
+    /// A ready `dlc.rpf` (`rel` in the mod tree).
+    Pack { rel: String },
+    /// Loose files below `dir` (`""` = mod root).
+    Loose { dir: String },
+}
+
+/// Facts about one vehicle part.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VehicleDetail {
+    pub source: VehicleSource,
+    /// `setup2.xml` `nameHash` (packs only).
+    pub dlc_name: Option<String>,
+    pub models: Vec<VehicleModel>,
+    /// `CHandlingData` + non-NULL `SubHandlingData` items (A24).
+    pub handling_items: u32,
+    pub modkit_ids: Vec<u32>,
+    pub siren_ids: Vec<u32>,
+    pub light_ids: Vec<u32>,
+    /// RPF archives the game opens for this part as shipped (dlc + nested).
+    pub archives: u32,
+    /// Resources of 16 MiB or more (A19 rule: never merged, no RPF written).
+    pub large_resources: Vec<String>,
+    /// Language packs with text are present.
+    pub has_name_text: bool,
+}
+
+/// The add-on vehicle handler. `choices` holds the user's answers to
+/// variant questions: group key → chosen candidate root.
+#[derive(Debug, Default, Clone)]
+pub struct VehicleHandler {
+    pub choices: BTreeMap<String, String>,
+}
+
+impl VehicleHandler {
+    pub fn with_choice(mut self, group: &str, root: &str) -> Self {
+        self.choices.insert(group.into(), root.into());
+        self
+    }
+}
+
+/// A place where a car could come from, before variants are resolved.
+#[derive(Debug, Clone)]
+struct Candidate {
+    /// Folder that holds the part (pack's folder, or the loose root).
+    root: String,
+    files: Vec<String>,
+    key: String,
+    title: String,
+    score: u8,
+    evidence: Vec<Note>,
+    warnings: Vec<Note>,
+    blocker: Option<Note>,
+    detail: VehicleDetail,
+}
+
+fn depth(path: &str) -> usize {
+    if path.is_empty() {
+        0
+    } else {
+        path.split('/').count()
+    }
+}
+
+fn under(rel: &str, dir: &str) -> bool {
+    dir.is_empty()
+        || rel.len() > dir.len() && rel.starts_with(dir) && rel.as_bytes()[dir.len()] == b'/'
+}
+
+/// Variant folders that are never installed as add-ons, with the reason.
+fn variant_roots(tree: &ModTree) -> Vec<(String, &'static str)> {
+    let mut out: Vec<(String, &'static str)> = Vec::new();
+    let mut add = |dir: String, code: &'static str| {
+        if !out.iter().any(|(d, _)| under(&dir, d) || *d == dir) {
+            out.retain(|(d, _)| !under(d, &dir));
+            out.push((dir, code));
+        }
+    };
+    for f in &tree.files {
+        let parts: Vec<&str> = f.rel.split('/').collect();
+        for (i, p) in parts[..parts.len() - 1].iter().enumerate() {
+            let code = match p.to_ascii_lowercase().as_str() {
+                "fivem" => "variant_fivem",
+                "replace" => "variant_replace",
+                "enhanced" => "variant_enhanced",
+                _ => continue,
+            };
+            add(parts[..=i].join("/"), code);
+        }
+        let n = f.name().to_ascii_lowercase();
+        if n == "fxmanifest.lua" || n == "__resource.lua" {
+            add(f.dir().to_string(), "variant_fivem");
+        }
+    }
+    out
+}
+
+impl Handler for VehicleHandler {
+    fn id(&self) -> &'static str {
+        "vehicle-addon"
+    }
+
+    fn detect(&self, tree: &ModTree) -> Vec<Claim> {
+        let excluded = variant_roots(tree);
+        let excluded_by = |rel: &str| excluded.iter().find(|(d, _)| under(rel, d) || d.is_empty());
+
+        let mut cands: Vec<Candidate> = Vec::new();
+        for f in &tree.files {
+            if excluded_by(&f.rel).is_some() {
+                continue;
+            }
+            if f.name().eq_ignore_ascii_case("dlc.rpf") && matches!(f.kind, FileKind::Rpf { .. }) {
+                cands.push(pack_candidate(tree, f));
+            }
+        }
+        let pack_dirs: Vec<String> = cands.iter().map(|c| c.root.clone()).collect();
+        for c in loose_candidates(tree, &|rel| {
+            excluded_by(rel).is_some() || pack_dirs.iter().any(|d| under(rel, d))
+        }) {
+            cands.push(c);
+        }
+
+        // Group equal packs / cars and pick one variant per group.
+        let mut groups: BTreeMap<String, Vec<Candidate>> = BTreeMap::new();
+        for c in cands {
+            groups.entry(c.key.clone()).or_default().push(c);
+        }
+        let mut claims = Vec::new();
+        let mut ignored_all: Vec<Ignored> = excluded_files(tree, &excluded);
+        for (key, mut group) in groups {
+            group.sort_by(|a, b| {
+                depth(&a.root)
+                    .cmp(&depth(&b.root))
+                    .then_with(|| a.root.cmp(&b.root))
+            });
+            let chosen_root = self.choices.get(&key).cloned();
+            let (pick, question) = match chosen_root {
+                Some(r) if group.iter().any(|c| c.root == r) => {
+                    (group.iter().position(|c| c.root == r).unwrap_or(0), None)
+                }
+                _ if group.len() == 1 => (0, None),
+                _ if depth(&group[0].root) < depth(&group[1].root) => (0, None),
+                _ => (
+                    0,
+                    Some(Question {
+                        code: "choose_variant".into(),
+                        options: group
+                            .iter()
+                            .map(|c| Choice {
+                                id: c.root.clone(),
+                                label: Note::new("variant_folder", &[&c.root]),
+                            })
+                            .collect(),
+                        suggested: None,
+                    }),
+                ),
+            };
+            let chosen = group.remove(pick);
+            for other in &group {
+                for rel in &other.files {
+                    ignored_all.push(Ignored {
+                        rel: rel.clone(),
+                        reason: Note::new("variant_alternative", &[&other.root, &chosen.root]),
+                    });
+                }
+            }
+            let mut evidence = chosen.evidence.clone();
+            if !group.is_empty() && question.is_none() {
+                evidence.push(Note::new("variant_chosen", &[&chosen.root]));
+            }
+            claims.push(Claim {
+                handler: self.id().into(),
+                kind: PartKind::VehicleAddon,
+                title: chosen.title.clone(),
+                files: chosen.files.clone(),
+                ignored: Vec::new(),
+                score: chosen.score,
+                evidence,
+                warnings: chosen.warnings.clone(),
+                needs: vec!["lml".into()],
+                question,
+                blocker: chosen.blocker.clone(),
+                detail: PartDetail::Vehicle(Box::new(chosen.detail.clone())),
+            });
+        }
+        // Ignored files are reported once, on the first claim.
+        if let Some(first) = claims.first_mut() {
+            first.ignored = ignored_all;
+        }
+        claims
+    }
+}
+
+fn excluded_files(tree: &ModTree, excluded: &[(String, &'static str)]) -> Vec<Ignored> {
+    let mut out = Vec::new();
+    for f in &tree.files {
+        if let Some((dir, code)) = excluded.iter().find(|(d, _)| under(&f.rel, d)) {
+            out.push(Ignored {
+                rel: f.rel.clone(),
+                reason: Note::new(code, &[dir]),
+            });
+        }
+    }
+    out
+}
+
+// ------------------------------------------------------------------ packs
+
+fn pack_candidate(tree: &ModTree, f: &ModFile) -> Candidate {
+    let root = f.dir().to_string();
+    let mut c = Candidate {
+        root: root.clone(),
+        files: vec![f.rel.clone()],
+        key: format!("pack:{}", f.rel),
+        title: root.rsplit('/').next().unwrap_or("dlc").to_string(),
+        score: SCORE_INCOMPLETE,
+        evidence: vec![Note::new("dlc_rpf_found", &[&f.rel])],
+        warnings: Vec::new(),
+        blocker: None,
+        detail: VehicleDetail {
+            source: VehicleSource::Pack { rel: f.rel.clone() },
+            dlc_name: None,
+            models: Vec::new(),
+            handling_items: 0,
+            modkit_ids: Vec::new(),
+            siren_ids: Vec::new(),
+            light_ids: Vec::new(),
+            archives: 1,
+            large_resources: Vec::new(),
+            has_name_text: false,
+        },
+    };
+    if let FileKind::Rpf { encryption } = f.kind
+        && !matches!(encryption, RpfEncryption::Open | RpfEncryption::None)
+    {
+        c.blocker = Some(Note::new("pack_encrypted", &[&f.rel]));
+        return c;
+    }
+    let file = match std::fs::File::open(tree.path(&f.rel)) {
+        Ok(file) => file,
+        Err(e) => {
+            c.blocker = Some(Note::new("pack_unreadable", &[&f.rel, &e.to_string()]));
+            return c;
+        }
+    };
+    match Archive::open(file) {
+        Ok(mut a) => read_pack(&mut a, &f.rel, &mut c),
+        Err(e) => c.blocker = Some(Note::new("pack_unreadable", &[&f.rel, &e.to_string()])),
+    }
+    c
+}
+
+fn read_text<R: Read + Seek>(a: &mut Archive<R>, path: &str) -> Option<Result<String, String>> {
+    let id = a.find(path)?;
+    if a.entry(id).is_some_and(|e| e.kind.size() > MAX_META) {
+        return Some(Err("file too large".into()));
+    }
+    Some(
+        a.read(id)
+            .map(|b| String::from_utf8_lossy(&b).into_owned())
+            .map_err(|e| e.to_string()),
+    )
+}
+
+fn parse_in<R: Read + Seek>(
+    a: &mut Archive<R>,
+    path: &str,
+    warnings: &mut Vec<Note>,
+) -> Option<Element> {
+    match read_text(a, path)? {
+        Ok(t) => match xmldom::parse(&t) {
+            Ok(e) => Some(e),
+            Err(err) => {
+                warnings.push(Note::new("xml_broken", &[path, &err]));
+                None
+            }
+        },
+        Err(err) => {
+            warnings.push(Note::new("xml_broken", &[path, &err]));
+            None
+        }
+    }
+}
+
+/// `dlc_name:/%PLATFORM%/x/y` → `x64/x/y`.
+fn content_path(filename: &str) -> String {
+    let p = filename.split_once(":/").map_or(filename, |(_, p)| p);
+    p.replace("%PLATFORM%", "x64")
+        .replace('\\', "/")
+        .trim_start_matches('/')
+        .to_string()
+}
+
+fn read_pack<R: Read + Seek>(a: &mut Archive<R>, rel: &str, c: &mut Candidate) {
+    let mut warnings = Vec::new();
+    if let Some(setup) = parse_in(a, "setup2.xml", &mut warnings) {
+        c.detail.dlc_name = setup.text_at("nameHash").map(str::to_string);
+        if let Some(n) = &c.detail.dlc_name {
+            c.key = format!("dlc:{}", n.to_ascii_lowercase());
+            c.title = n.clone();
+        }
+    } else {
+        warnings.push(Note::new("setup2_missing", &[rel]));
+    }
+    let mut data_files: Vec<(String, String)> = Vec::new();
+    if let Some(content) = parse_in(a, "content.xml", &mut warnings) {
+        if let Some(df) = content.child("dataFiles") {
+            for item in df.children_named("Item") {
+                if let (Some(f), Some(t)) = (item.text_at("filename"), item.text_at("fileType")) {
+                    data_files.push((content_path(f), t.to_string()));
+                }
+            }
+        }
+    } else {
+        warnings.push(Note::new("content_missing", &[rel]));
+    }
+
+    // Archive-wide facts: nested archives, resources, language packs.
+    let mut yfts: BTreeSet<String> = BTreeSet::new();
+    let mut audio = false;
+    scan_archive(a, "", &mut c.detail, &mut yfts, &mut audio, 0);
+
+    for (path, ty) in &data_files {
+        let exists = a.find(path).is_some();
+        if !exists {
+            warnings.push(Note::new("content_file_missing", &[path, ty]));
+            continue;
+        }
+        match ty.as_str() {
+            "VEHICLE_METADATA_FILE" => {
+                if let Some(doc) = parse_in(a, path, &mut warnings) {
+                    c.detail.models.extend(models_of(&doc));
+                }
+            }
+            "HANDLING_FILE" => {
+                if let Some(doc) = parse_in(a, path, &mut warnings) {
+                    c.detail.handling_items += handling_items(&doc);
+                }
+            }
+            "CARCOLS_FILE" => {
+                if let Some(doc) = parse_in(a, path, &mut warnings) {
+                    carcols_ids(&doc, &mut c.detail);
+                }
+            }
+            _ => {}
+        }
+    }
+    finish(c, &yfts, audio, warnings, SCORE_PACK);
+}
+
+fn scan_archive<R: Read + Seek>(
+    a: &mut Archive<R>,
+    prefix: &str,
+    d: &mut VehicleDetail,
+    yfts: &mut BTreeSet<String>,
+    audio: &mut bool,
+    nesting: u32,
+) {
+    let items: Vec<_> = a
+        .list()
+        .into_iter()
+        .map(|(id, e)| (id, e.path.clone(), e.name.to_ascii_lowercase(), e.kind))
+        .collect();
+    for (id, path, name, kind) in items {
+        let full = if prefix.is_empty() {
+            path.clone()
+        } else {
+            format!("{prefix}/{path}")
+        };
+        if name.ends_with(".gxt2") && full.to_ascii_lowercase().contains("/lang/") {
+            d.has_name_text = true;
+        }
+        if name.ends_with(".awc") || name.ends_with(".rel") {
+            *audio = true;
+        }
+        match kind {
+            EntryKind::Resource { size, .. } => {
+                if size >= SIZE24_MAX {
+                    d.large_resources.push(full.clone());
+                }
+                if let Some(stem) = name.strip_suffix(".yft") {
+                    yfts.insert(stem.to_string());
+                }
+            }
+            EntryKind::Binary { .. } if name.ends_with(".rpf") && nesting < 4 => {
+                d.archives += 1;
+                if let Ok(mut n) = a.open_nested(id) {
+                    scan_archive(&mut n, &full, d, yfts, audio, nesting + 1);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn finish(
+    c: &mut Candidate,
+    yfts: &BTreeSet<String>,
+    audio: bool,
+    mut warnings: Vec<Note>,
+    full_score: u8,
+) {
+    if c.detail.models.is_empty() {
+        warnings.push(Note::new("no_vehicle_models", &[&c.root]));
+        c.score = SCORE_INCOMPLETE;
+    } else {
+        let names: Vec<&str> = c
+            .detail
+            .models
+            .iter()
+            .map(|m| m.model_name.as_str())
+            .collect();
+        c.evidence
+            .push(Note::new("models_found", &[&names.join(", ")]));
+        c.score = full_score;
+        if c.title.is_empty() || c.title == "dlc" {
+            c.title = names.join(", ");
+        }
+    }
+    for m in &c.detail.models {
+        let lower = m.model_name.to_ascii_lowercase();
+        if !yfts.contains(&lower) {
+            warnings.push(Note::new("model_file_missing", &[&m.model_name]));
+            c.score = c.score.min(SCORE_INCOMPLETE);
+        } else if !yfts.contains(&format!("{lower}_hi")) {
+            warnings.push(Note::new("lod_hi_missing", &[&m.model_name]));
+        }
+        if !c.detail.has_name_text && !m.game_name.is_empty() {
+            warnings.push(Note::new(
+                "name_text_missing",
+                &[&m.model_name, &m.game_name],
+            ));
+        }
+        if !audio && !m.audio_name.is_empty() && !m.audio_name.eq_ignore_ascii_case(&m.model_name) {
+            warnings.push(Note::new("audio_reused", &[&m.model_name, &m.audio_name]));
+        }
+    }
+    if !c.detail.large_resources.is_empty() {
+        warnings.push(Note::new(
+            "large_resource_separate",
+            &[&c.detail.large_resources.join(", ")],
+        ));
+    }
+    c.warnings = warnings;
+}
+
+// ------------------------------------------------------------------ meta
+
+fn models_of(doc: &Element) -> Vec<VehicleModel> {
+    let Some(datas) = doc.child("InitDatas") else {
+        return Vec::new();
+    };
+    datas
+        .children_named("Item")
+        .filter_map(|it| {
+            let model_name = it.text_at("modelName")?.to_string();
+            let t = |k: &str| it.text_at(k).unwrap_or_default().to_string();
+            Some(VehicleModel {
+                txd_name: t("txdName"),
+                handling_id: t("handlingId"),
+                game_name: t("gameName"),
+                make_name: t("vehicleMakeName"),
+                audio_name: t("audioNameHash"),
+                vehicle_class: t("vehicleClass"),
+                model_name,
+            })
+        })
+        .collect()
+}
+
+fn handling_items(doc: &Element) -> u32 {
+    let Some(data) = doc.child("HandlingData") else {
+        return 0;
+    };
+    let mut n = 0;
+    for item in data.children_named("Item") {
+        n += 1;
+        if let Some(sub) = item.child("SubHandlingData") {
+            n += sub
+                .children_named("Item")
+                .filter(|s| {
+                    s.attr("type")
+                        .is_some_and(|t| !t.eq_ignore_ascii_case("NULL"))
+                })
+                .count() as u32;
+        }
+    }
+    n
+}
+
+fn carcols_ids(doc: &Element, d: &mut VehicleDetail) {
+    let ids = |section: &str| -> Vec<u32> {
+        doc.child(section)
+            .map(|s| {
+                s.children_named("Item")
+                    .filter_map(|i| i.child("id")?.attr("value")?.trim().parse().ok())
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    d.modkit_ids.extend(ids("Kits"));
+    d.siren_ids.extend(ids("Sirens"));
+    d.light_ids.extend(ids("Lights"));
+}
+
+// ------------------------------------------------------------------ loose
+
+/// Loose cars: a folder with a `vehicles.meta` (`CVehicleModelInfo__InitDataList`)
+/// whose models have `.yft` files under the same root. A meta in a folder
+/// named `data` (LML / FiveM layout) uses the parent folder as the root.
+fn loose_candidates(tree: &ModTree, skip: &dyn Fn(&str) -> bool) -> Vec<Candidate> {
+    let mut roots: BTreeMap<String, Vec<&ModFile>> = BTreeMap::new();
+    for f in &tree.files {
+        if skip(&f.rel) {
+            continue;
+        }
+        if let FileKind::Xml { root } = &f.kind
+            && root.eq_ignore_ascii_case("CVehicleModelInfo__InitDataList")
+        {
+            let dir = f.dir();
+            let r = match dir.rsplit_once('/') {
+                Some((parent, last)) if last.eq_ignore_ascii_case("data") => parent.to_string(),
+                None if dir.eq_ignore_ascii_case("data") => String::new(),
+                _ => dir.to_string(),
+            };
+            roots.entry(r).or_default().push(f);
+        }
+    }
+    let mut out = Vec::new();
+    for (root, metas) in roots {
+        let files: Vec<String> = tree
+            .files
+            .iter()
+            .filter(|f| under(&f.rel, &root) && !skip(&f.rel))
+            .map(|f| f.rel.clone())
+            .collect();
+        let mut warnings = Vec::new();
+        let mut detail = VehicleDetail {
+            source: VehicleSource::Loose { dir: root.clone() },
+            dlc_name: None,
+            models: Vec::new(),
+            handling_items: 0,
+            modkit_ids: Vec::new(),
+            siren_ids: Vec::new(),
+            light_ids: Vec::new(),
+            archives: 0,
+            large_resources: Vec::new(),
+            has_name_text: false,
+        };
+        let parse_file = |f: &ModFile, warnings: &mut Vec<Note>| -> Option<Element> {
+            let text = tree.read_text(&f.rel, MAX_META).ok()?;
+            match xmldom::parse(&text) {
+                Ok(e) => Some(e),
+                Err(err) => {
+                    warnings.push(Note::new("xml_broken", &[&f.rel, &err]));
+                    None
+                }
+            }
+        };
+        for m in &metas {
+            if let Some(doc) = parse_file(m, &mut warnings) {
+                detail.models.extend(models_of(&doc));
+            }
+        }
+        let mut yfts = BTreeSet::new();
+        let mut audio = false;
+        for rel in &files {
+            let Some(f) = tree.get(rel) else { continue };
+            let name = f.name().to_ascii_lowercase();
+            match &f.kind {
+                FileKind::Xml { root } if root.eq_ignore_ascii_case("CHandlingDataMgr") => {
+                    if let Some(doc) = parse_file(f, &mut warnings) {
+                        detail.handling_items += handling_items(&doc);
+                    }
+                }
+                FileKind::Xml { root }
+                    if root.eq_ignore_ascii_case("CVehicleModelInfoVarGlobal") =>
+                {
+                    if let Some(doc) = parse_file(f, &mut warnings) {
+                        carcols_ids(&doc, &mut detail);
+                    }
+                }
+                FileKind::Resource { .. } => {
+                    if f.size >= u64::from(SIZE24_MAX) {
+                        detail.large_resources.push(rel.clone());
+                    }
+                    if let Some(stem) = name.strip_suffix(".yft") {
+                        yfts.insert(stem.to_string());
+                    }
+                }
+                FileKind::Rpf { .. } => {
+                    detail.archives += 1;
+                    if name.ends_with(".rpf") && f.rel.to_ascii_lowercase().contains("/lang/") {
+                        detail.has_name_text = true;
+                    }
+                }
+                _ => {}
+            }
+            if name.ends_with(".awc") || name.ends_with(".rel") {
+                audio = true;
+            }
+            if name.ends_with(".gxt2") {
+                detail.has_name_text = true;
+            }
+        }
+        let mut names: Vec<String> = detail
+            .models
+            .iter()
+            .map(|m| m.model_name.to_ascii_lowercase())
+            .collect();
+        names.sort();
+        let mut c = Candidate {
+            root: root.clone(),
+            files,
+            key: format!("loose:{}", names.join(",")),
+            title: String::new(),
+            score: SCORE_LOOSE,
+            evidence: vec![Note::new("vehicles_meta_found", &[&metas[0].rel])],
+            warnings: Vec::new(),
+            blocker: None,
+            detail,
+        };
+        finish(&mut c, &yfts, audio, warnings, SCORE_LOOSE);
+        out.push(c);
+    }
+    out
+}
