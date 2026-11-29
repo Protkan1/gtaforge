@@ -14,6 +14,7 @@
 pub mod db;
 pub mod deps;
 pub mod doctor;
+pub mod engine;
 pub mod game;
 pub mod hash;
 pub mod intake;
@@ -22,6 +23,7 @@ pub mod lml;
 pub mod logging;
 pub mod mask;
 pub mod mods_folder;
+pub mod modtree;
 pub mod paths;
 pub mod policy;
 pub mod vehicle_rename;

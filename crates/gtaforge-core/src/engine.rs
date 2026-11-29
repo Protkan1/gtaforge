@@ -1,0 +1,280 @@
+//! Detection engine: handlers claim the files of a [`ModTree`]; the resolver
+//! finds overlaps and files nobody claimed.
+//!
+//! Rules (spec §4, `docs/milestones/M2.md`):
+//! - Each handler knows one mod type and claims only files it can prove,
+//!   with a confidence score (0–100) and the evidence for it.
+//! - A file belongs to at most one claim. Files claimed twice are reported
+//!   as overlaps and the user decides.
+//! - Files nobody claims (except the author's notes and pictures) are
+//!   **unclaimed**; they are never installed by guessing, only after the
+//!   user maps them by hand.
+//! - Evidence, warnings and questions are codes with arguments, so the UI
+//!   can show them in Turkish and English.
+
+use std::collections::BTreeMap;
+
+use crate::modtree::{FileKind, ModTree};
+
+/// Below this score a claim is shown as uncertain (yellow) and needs the
+/// user's confirmation.
+pub const CONFIDENT: u8 = 70;
+
+/// A message code with arguments, translated by the UI
+/// (`report.<kind>.<code>`).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Note {
+    pub code: String,
+    pub args: Vec<String>,
+}
+
+impl Note {
+    pub fn new(code: &str, args: &[&str]) -> Self {
+        Self {
+            code: code.into(),
+            args: args.iter().map(|a| (*a).to_string()).collect(),
+        }
+    }
+}
+
+/// A file a handler saw and deliberately leaves out (another variant, a
+/// FiveM build, …), with the reason.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Ignored {
+    pub rel: String,
+    pub reason: Note,
+}
+
+/// A choice the user must make before the claim can be planned.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Question {
+    pub code: String,
+    pub options: Vec<Choice>,
+    /// Option id GTAForge suggests, if any.
+    pub suggested: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Choice {
+    pub id: String,
+    pub label: Note,
+}
+
+/// What kind of part a claim is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PartKind {
+    VehicleAddon,
+}
+
+/// One handler's claim on part of a mod.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Claim {
+    pub handler: String,
+    pub kind: PartKind,
+    /// Short name for the report (e.g. the pack or car name).
+    pub title: String,
+    /// Files this claim installs or reads, `ModFile::rel`.
+    pub files: Vec<String>,
+    pub ignored: Vec<Ignored>,
+    /// 0–100; below [`CONFIDENT`] the user must confirm.
+    pub score: u8,
+    pub evidence: Vec<Note>,
+    pub warnings: Vec<Note>,
+    /// Dependency ids from `data/dependencies.json`.
+    pub needs: Vec<String>,
+    pub question: Option<Question>,
+}
+
+/// A mod type GTAForge can recognise.
+pub trait Handler: Send + Sync {
+    fn id(&self) -> &'static str;
+    /// Claims for `tree`; empty if this handler finds nothing it can prove.
+    fn detect(&self, tree: &ModTree) -> Vec<Claim>;
+}
+
+/// A file claimed by more than one claim.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Overlap {
+    pub rel: String,
+    /// Indexes into [`Analysis::claims`].
+    pub claims: Vec<usize>,
+}
+
+/// The engine's view of one mod.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Analysis {
+    pub mod_id: String,
+    pub mod_name: String,
+    /// Highest score first.
+    pub claims: Vec<Claim>,
+    pub overlaps: Vec<Overlap>,
+    /// Files no claim uses or ignores (pictures and notes excluded).
+    pub unclaimed: Vec<String>,
+    /// The author's notes, shown in the report, never acted on.
+    pub readmes: Vec<String>,
+    /// Pictures and other files that are only informative.
+    pub extras: Vec<String>,
+}
+
+impl Analysis {
+    /// True when the user has nothing to decide for this mod.
+    pub fn is_clear(&self) -> bool {
+        self.overlaps.is_empty()
+            && self.unclaimed.is_empty()
+            && !self.claims.is_empty()
+            && self
+                .claims
+                .iter()
+                .all(|c| c.score >= CONFIDENT && c.question.is_none())
+    }
+}
+
+/// Runs every handler on `tree` and resolves the claims.
+pub fn analyze(handlers: &[&dyn Handler], tree: &ModTree) -> Analysis {
+    let mut claims: Vec<Claim> = handlers.iter().flat_map(|h| h.detect(tree)).collect();
+    claims.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| a.title.cmp(&b.title)));
+
+    let mut owners: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (i, c) in claims.iter().enumerate() {
+        for f in &c.files {
+            let e = owners.entry(f.as_str()).or_default();
+            if !e.contains(&i) {
+                e.push(i);
+            }
+        }
+    }
+    let overlaps = owners
+        .iter()
+        .filter(|(_, v)| v.len() > 1)
+        .map(|(rel, v)| Overlap {
+            rel: (*rel).to_string(),
+            claims: v.clone(),
+        })
+        .collect();
+
+    let used = |rel: &str| {
+        owners.contains_key(rel)
+            || claims
+                .iter()
+                .any(|c| c.ignored.iter().any(|i| i.rel == rel))
+    };
+    let readmes: Vec<String> = tree.readmes().iter().map(|f| f.rel.clone()).collect();
+    let mut unclaimed = Vec::new();
+    let mut extras = Vec::new();
+    for f in &tree.files {
+        if used(&f.rel) || readmes.contains(&f.rel) {
+            continue;
+        }
+        if f.kind == FileKind::Image {
+            extras.push(f.rel.clone());
+        } else {
+            unclaimed.push(f.rel.clone());
+        }
+    }
+    Analysis {
+        mod_id: tree.id.clone(),
+        mod_name: tree.name.clone(),
+        claims,
+        overlaps,
+        unclaimed,
+        readmes,
+        extras,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::modtree::ModFile;
+
+    fn tree(files: &[(&str, FileKind)]) -> ModTree {
+        let files = files
+            .iter()
+            .map(|(rel, kind)| ModFile {
+                rel: (*rel).into(),
+                size: 1,
+                kind: kind.clone(),
+            })
+            .collect();
+        ModTree::from_files("id", "mod", std::path::Path::new("."), files)
+    }
+
+    /// Claims every file under `prefix` with a fixed score.
+    struct Prefix(&'static str, &'static str, u8);
+    impl Handler for Prefix {
+        fn id(&self) -> &'static str {
+            self.0
+        }
+        fn detect(&self, t: &ModTree) -> Vec<Claim> {
+            let files: Vec<String> = t
+                .files
+                .iter()
+                .filter(|f| f.rel.starts_with(self.1))
+                .map(|f| f.rel.clone())
+                .collect();
+            if files.is_empty() {
+                return vec![];
+            }
+            vec![Claim {
+                handler: self.0.into(),
+                kind: PartKind::VehicleAddon,
+                title: self.1.into(),
+                files,
+                ignored: vec![],
+                score: self.2,
+                evidence: vec![Note::new("test", &[self.1])],
+                warnings: vec![],
+                needs: vec![],
+                question: None,
+            }]
+        }
+    }
+
+    #[test]
+    fn unclaimed_files_readmes_and_extras_are_separated() {
+        let t = tree(&[
+            ("car/dlc.rpf", FileKind::Other),
+            ("readme.txt", FileKind::Text),
+            ("screenshot.jpg", FileKind::Image),
+            ("weird.bin", FileKind::Other),
+        ]);
+        let a = analyze(&[&Prefix("veh", "car/", 95)], &t);
+        assert_eq!(a.claims.len(), 1);
+        assert_eq!(a.readmes, ["readme.txt"]);
+        assert_eq!(a.extras, ["screenshot.jpg"]);
+        assert_eq!(a.unclaimed, ["weird.bin"]);
+        assert!(!a.is_clear(), "an unclaimed file needs a decision");
+    }
+
+    #[test]
+    fn overlapping_claims_are_reported_and_sorted_by_score() {
+        let t = tree(&[("a/x", FileKind::Other), ("a/y", FileKind::Other)]);
+        let a = analyze(&[&Prefix("low", "a/", 40), &Prefix("high", "a/x", 90)], &t);
+        assert_eq!(a.claims[0].handler, "high");
+        assert_eq!(
+            a.overlaps,
+            [Overlap {
+                rel: "a/x".into(),
+                claims: vec![0, 1]
+            }]
+        );
+        assert!(a.unclaimed.is_empty());
+        assert!(!a.is_clear());
+    }
+
+    #[test]
+    fn a_single_confident_claim_is_clear_and_low_scores_are_not() {
+        let t = tree(&[("car/dlc.rpf", FileKind::Other)]);
+        assert!(analyze(&[&Prefix("veh", "car/", 95)], &t).is_clear());
+        assert!(!analyze(&[&Prefix("veh", "car/", CONFIDENT - 1)], &t).is_clear());
+        assert!(!analyze(&[], &t).is_clear(), "nothing recognised");
+    }
+}
