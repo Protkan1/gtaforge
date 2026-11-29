@@ -22,6 +22,7 @@ pub mod mask;
 pub mod mods_folder;
 pub mod paths;
 pub mod policy;
+pub mod vehicle_rename;
 
 pub use gtaforge_rpf as rpf;
 
