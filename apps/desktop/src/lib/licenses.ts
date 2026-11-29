@@ -18,6 +18,21 @@ export const THIRD_PARTY: readonly ThirdParty[] = [
   { name: "Radix UI", license: "MIT", url: "https://www.radix-ui.com" },
   { name: "Lucide", license: "ISC", url: "https://lucide.dev" },
   {
+    name: "sevenz-rust2, lzma-rust2 (7z)",
+    license: "Apache-2.0",
+    url: "https://crates.io/crates/sevenz-rust2",
+  },
+  {
+    name: "unrar (Rust bindings)",
+    license: "MIT OR Apache-2.0",
+    url: "https://crates.io/crates/unrar",
+  },
+  {
+    name: "UnRAR (Alexander Roshal)",
+    license: "UnRAR license (extraction only)",
+    url: "https://www.rarlab.com",
+  },
+  {
     name: "tokio, serde, tracing, thiserror",
     license: "MIT OR Apache-2.0",
     url: "https://crates.io",

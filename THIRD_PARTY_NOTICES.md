@@ -24,6 +24,9 @@ Grand Theft Auto and related marks belong to their respective owners.
 | Lucide icons | ISC | https://github.com/lucide-icons/lucide |
 | class-variance-authority, clsx, tailwind-merge | Apache-2.0 / MIT / MIT | npm |
 | Rust crates: serde, tracing, tracing-subscriber, tracing-appender, thiserror | MIT OR Apache-2.0 | https://crates.io |
+| sevenz-rust2, lzma-rust2 (7z extraction) | Apache-2.0 | https://crates.io/crates/sevenz-rust2 |
+| unrar, unrar_sys (Rust bindings) | MIT OR Apache-2.0 | https://crates.io/crates/unrar |
+| UnRAR library by Alexander Roshal (bundled C++ source, unmodified, RAR extraction only) | UnRAR license (see below) | https://www.rarlab.com |
 
 ## Downloaded at the user's request (not bundled)
 
@@ -37,3 +40,13 @@ agreement forbids copying or transferring the software).
 A complete, machine-generated list of transitive Rust and npm dependencies will
 be produced at release time (`cargo about` / `license-checker`); this is tracked
 in `docs/licenses.md`.
+
+## UnRAR license
+
+GTAForge uses the UnRAR source code, unmodified, only to extract RAR
+archives. From the UnRAR license: "UnRAR source code may be used in any
+software to handle RAR archives without limitations free of charge, but
+cannot be used to develop RAR (WinRAR) compatible archiver and to re-create
+RAR compression algorithm, which is proprietary." All copyrights to RAR and
+UnRAR belong to Alexander Roshal. The full license text ships with the
+`unrar_sys` crate (`vendor/unrar/license.txt`).
