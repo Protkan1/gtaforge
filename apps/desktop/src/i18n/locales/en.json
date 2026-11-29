@@ -321,22 +321,25 @@
       "vehicles_meta_found": "vehicles.meta found: {{a0}}"
     },
     "warning": {
-      "audio_reused": "{{a0}} uses a base-game engine sound ({{a1}})",
       "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
       "content_file_missing": "content.xml lists a file the pack lacks: {{a0}}",
       "lod_hi_missing": "{{a0}}: _hi LOD model missing",
       "model_file_missing": "{{a0}}: model file (.yft) missing",
-      "large_resource_separate": "File of 16 MiB or more: {{a0}}",
       "xml_broken": "Broken XML: {{a0}}",
       "no_vehicle_models": "No vehicle model found: {{a0}}",
       "setup2_missing": "setup2.xml missing: {{a0}}",
-      "content_missing": "content.xml missing: {{a0}}"
+      "content_missing": "content.xml missing: {{a0}}",
+      "audio_unknown": "{{a0}}: engine sound \"{{a1}}\" is neither in the mod nor a base-game car; the sound may not work"
     },
     "blocker": {
       "pack_encrypted": "Pack is encrypted and cannot be installed: {{a0}}",
       "pack_unreadable": "Pack could not be read: {{a0}}"
     },
-    "ignoredSummary": "{{count}} unused files (other variants)"
+    "ignoredSummary": "{{count}} unused files (other variants)",
+    "info": {
+      "audio_reused": "{{a0}} uses a base-game engine sound ({{a1}})",
+      "large_resource_separate": "File of 16 MiB or more: {{a0}}"
+    }
   },
   "mods": {
     "changeImage": "Change picture"

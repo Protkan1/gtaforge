@@ -29,7 +29,7 @@ export function AboutPage() {
               {versions.map(([k, v]) => (
                 <div key={k} className="flex justify-between py-1.5">
                   <dt className="text-muted-foreground">{k}</dt>
-                  <dd className="font-mono text-xs">{v}</dd>
+                  <dd className="text-xs tabular-nums">{v}</dd>
                 </div>
               ))}
             </dl>

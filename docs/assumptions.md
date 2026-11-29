@@ -331,3 +331,19 @@ model text is keyed by its own text (`joaat("m3 g80")`), not by the
 `gameName` labels; if only the make is found and the file holds exactly one
 other text, show that one as the model; otherwise fall back to the cleaned
 file name. This affects only what GTAForge shows, never what it installs.
+
+## A29 — Note classes: blocker / warning / info · D (owner, 2026-11-29)
+
+Every detection note is one of three classes:
+
+- **blocker:** the part cannot be installed (encrypted or unreadable pack).
+- **warning** (`--warn` colour, counted in the summary): a real problem the
+  user should look at — missing model/LOD/content files, broken XML, no
+  name text, no vehicle models, low confidence (score below 70), a
+  conflict, or an engine sound that is neither shipped by the mod nor the
+  name of a base-game vehicle (`audio_unknown`; what the game does with an
+  unknown sound name was not checked, so GTAForge only points it out).
+- **info** (neutral, not counted): facts that need no action — a base-game
+  engine sound (`audio_reused`; most add-on cars use one), a large
+  resource installed as a separate pack (A19), the chosen variant,
+  ignored files.

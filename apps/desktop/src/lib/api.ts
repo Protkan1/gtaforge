@@ -134,6 +134,8 @@ export interface Claim {
   score: number;
   evidence: Note[];
   warnings: Note[];
+  /** Neutral facts that need no action (A29). */
+  infos: Note[];
   needs: string[];
   question: {
     code: string;

@@ -103,6 +103,7 @@ struct Candidate {
     score: u8,
     evidence: Vec<Note>,
     warnings: Vec<Note>,
+    infos: Vec<Note>,
     blocker: Option<Note>,
     detail: VehicleDetail,
 }
@@ -230,6 +231,7 @@ impl Handler for VehicleHandler {
                 score: chosen.score,
                 evidence,
                 warnings: chosen.warnings.clone(),
+                infos: chosen.infos.clone(),
                 needs: vec!["lml".into()],
                 question,
                 blocker: chosen.blocker.clone(),
@@ -269,6 +271,7 @@ fn pack_candidate(tree: &ModTree, f: &ModFile) -> Candidate {
         score: SCORE_INCOMPLETE,
         evidence: vec![Note::new("dlc_rpf_found", &[&f.rel])],
         warnings: Vec::new(),
+        infos: Vec::new(),
         blocker: None,
         detail: VehicleDetail {
             source: VehicleSource::Pack { rel: f.rel.clone() },
@@ -487,11 +490,19 @@ fn finish(
             ));
         }
         if !audio && !m.audio_name.is_empty() && !m.audio_name.eq_ignore_ascii_case(&m.model_name) {
-            warnings.push(Note::new("audio_reused", &[&m.model_name, &m.audio_name]));
+            // A base-game sound is normal for add-on cars: information only.
+            // A sound that is neither in the mod nor a base-game car may be
+            // missing, so that one stays a warning (A29).
+            if crate::vanilla::is_vanilla_vehicle(&m.audio_name) {
+                c.infos
+                    .push(Note::new("audio_reused", &[&m.model_name, &m.audio_name]));
+            } else {
+                warnings.push(Note::new("audio_unknown", &[&m.model_name, &m.audio_name]));
+            }
         }
     }
     if !c.detail.large_resources.is_empty() {
-        warnings.push(Note::new(
+        c.infos.push(Note::new(
             "large_resource_separate",
             &[&c.detail.large_resources.join(", ")],
         ));
@@ -672,6 +683,7 @@ fn loose_candidates(tree: &ModTree, skip: &dyn Fn(&str) -> bool) -> Vec<Candidat
             score: SCORE_LOOSE,
             evidence: vec![Note::new("vehicles_meta_found", &[&metas[0].rel])],
             warnings: Vec::new(),
+            infos: Vec::new(),
             blocker: None,
             detail,
         };

@@ -10,9 +10,9 @@ export function Layout() {
   const { t } = useTranslation();
   return (
     <div className="flex h-full">
-      <aside className="flex w-56 shrink-0 flex-col border-r bg-card/40">
+      <aside className="flex w-56 shrink-0 flex-col bg-card/50">
         <div className="px-5 py-5">
-          <div className="text-lg font-bold tracking-tight">
+          <div className="font-display text-xl">
             <span className="text-primary">GTA</span>Forge
           </div>
           <div className="text-xs text-muted-foreground">{t("app.tagline")}</div>
@@ -27,8 +27,8 @@ export function Layout() {
                 cn(
                   "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
                   isActive
-                    ? "bg-accent font-medium text-foreground"
-                    : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                    ? "bg-raised font-medium text-foreground shadow-[inset_2px_0_0_var(--primary)]"
+                    : "text-muted-foreground hover:bg-raised/60 hover:text-foreground",
                 )
               }
             >

@@ -74,7 +74,7 @@ function DependencyRow({
         {dep.installedVersion && (
           <>
             <dt className="text-muted-foreground">{t("deps.installedVersion")}</dt>
-            <dd className="font-mono">{dep.installedVersion}</dd>
+            <dd className="tabular-nums">{dep.installedVersion}</dd>
           </>
         )}
         {dep.latestVersion && (

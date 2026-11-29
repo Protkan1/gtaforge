@@ -37,7 +37,7 @@ export function Dialog({
         aria-modal="true"
         aria-label={title}
         className={cn(
-          "relative w-full max-w-lg rounded-lg border bg-card p-5 text-card-foreground shadow-xl",
+          "relative w-full max-w-lg rounded-lg bg-raised p-5 text-card-foreground shadow-2xl shadow-black/40",
           className,
         )}
       >

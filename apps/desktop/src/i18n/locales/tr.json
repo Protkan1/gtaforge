@@ -321,22 +321,25 @@
       "vehicles_meta_found": "vehicles.meta bulundu: {{a0}}"
     },
     "warning": {
-      "audio_reused": "{{a0}} oyunun kendi motor sesini kullanıyor ({{a1}})",
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
       "content_file_missing": "content.xml'de listelenen dosya pakette yok: {{a0}}",
       "lod_hi_missing": "{{a0}}: _hi LOD modeli eksik",
       "model_file_missing": "{{a0}}: model dosyası (.yft) eksik",
-      "large_resource_separate": "16 MiB üstü dosya: {{a0}}",
       "xml_broken": "Bozuk XML: {{a0}}",
       "no_vehicle_models": "Araç modeli bulunamadı: {{a0}}",
       "setup2_missing": "setup2.xml eksik: {{a0}}",
-      "content_missing": "content.xml eksik: {{a0}}"
+      "content_missing": "content.xml eksik: {{a0}}",
+      "audio_unknown": "{{a0}}: motor sesi \"{{a1}}\" ne modda ne oyunda bulunan bir araç adı; ses çalışmayabilir"
     },
     "blocker": {
       "pack_encrypted": "Paket şifreli, kurulamaz: {{a0}}",
       "pack_unreadable": "Paket okunamadı: {{a0}}"
     },
-    "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)"
+    "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)",
+    "info": {
+      "audio_reused": "{{a0}} oyunun kendi motor sesini kullanıyor ({{a1}})",
+      "large_resource_separate": "16 MiB üstü dosya: {{a0}}"
+    }
   },
   "mods": {
     "changeImage": "Resmi değiştir"

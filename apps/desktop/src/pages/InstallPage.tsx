@@ -59,6 +59,9 @@ function ClaimView({ claim }: { claim: Claim }) {
         {claim.evidence.map((n, i) => (
           <li key={`e${String(i)}`}>✓ {note("evidence", n)}</li>
         ))}
+        {claim.infos.map((n, i) => (
+          <li key={`i${String(i)}`}>{note("info", n)}</li>
+        ))}
         {claim.warnings.map((n, i) => (
           <li key={`w${String(i)}`} className="text-warning">
             ⚠ {note("warning", n)}

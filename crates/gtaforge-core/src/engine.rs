@@ -85,7 +85,11 @@ pub struct Claim {
     /// 0–100; below [`CONFIDENT`] the user must confirm.
     pub score: u8,
     pub evidence: Vec<Note>,
+    /// Real problems the user should look at (missing files, no name text,
+    /// low confidence...).
     pub warnings: Vec<Note>,
+    /// Neutral facts that need no action (e.g. a base-game engine sound).
+    pub infos: Vec<Note>,
     /// Dependency ids from `data/dependencies.json`.
     pub needs: Vec<String>,
     pub question: Option<Question>,
@@ -244,6 +248,7 @@ mod tests {
                 score: self.2,
                 evidence: vec![Note::new("test", &[self.1])],
                 warnings: vec![],
+                infos: vec![],
                 needs: vec![],
                 question: None,
                 blocker: None,

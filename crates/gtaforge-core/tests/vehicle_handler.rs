@@ -69,7 +69,7 @@ fn dlc_rpf(model: &str, hi: bool) -> Vec<u8> {
         .expect("add");
     b.add_file(
         "data/vehicles.meta",
-        vehicles_meta(model, "SOMECAR").into_bytes(),
+        vehicles_meta(model, "ADDER").into_bytes(),
     )
     .expect("add");
     b.add_file("data/handling.meta", handling_meta(model).into_bytes())
@@ -129,7 +129,7 @@ fn multi_variant_mod(root: &Path) {
     put(
         root,
         "FiveM/m3car/data/Car/vehicles.meta",
-        vehicles_meta("m3car", "SOMECAR").as_bytes(),
+        vehicles_meta("m3car", "ADDER").as_bytes(),
     );
     put(
         root,
@@ -219,10 +219,11 @@ fn multi_variant_mod_picks_badged_add_on_and_ignores_the_rest() {
     assert!(v.has_name_text);
     assert!(v.large_resources.is_empty());
     assert!(
-        codes(&c.warnings).contains(&"audio_reused"),
-        "{:?}",
-        c.warnings
+        codes(&c.infos).contains(&"audio_reused"),
+        "a base-game sound is information, not a warning: {:?}",
+        c.infos
     );
+    assert!(!codes(&c.warnings).contains(&"audio_reused"));
     assert!(!codes(&c.warnings).contains(&"name_text_missing"));
 }
 
@@ -305,6 +306,34 @@ fn loose_car_in_lml_layout_with_warnings() {
 }
 
 #[test]
+fn engine_sound_is_info_for_base_game_and_warning_otherwise() {
+    for (sound, info, warn) in [("ADDER", true, false), ("SOMEMODSOUND", false, true)] {
+        let t = tempfile::tempdir().expect("tmp");
+        let root = t.path().join("Car");
+        put(&root, "sndcar/stream/sndcar.yft", &rsc(162, b"m"));
+        put(&root, "sndcar/stream/sndcar_hi.yft", &rsc(162, b"m"));
+        put(
+            &root,
+            "sndcar/data/vehicles.meta",
+            vehicles_meta("sndcar", sound).as_bytes(),
+        );
+        put(
+            &root,
+            "sndcar/data/handling.meta",
+            handling_meta("sndcar").as_bytes(),
+        );
+        let a = analyze(&root, &VehicleHandler::default());
+        let c = &a.claims[0];
+        assert_eq!(codes(&c.infos).contains(&"audio_reused"), info, "{sound}");
+        assert_eq!(
+            codes(&c.warnings).contains(&"audio_unknown"),
+            warn,
+            "{sound}"
+        );
+    }
+}
+
+#[test]
 fn large_resources_are_flagged_for_the_a19_rule() {
     let t = tempfile::tempdir().expect("tmp");
     let root = t.path().join("HD");
@@ -321,7 +350,7 @@ fn large_resources_are_flagged_for_the_a19_rule() {
     let a = analyze(&root, &VehicleHandler::default());
     let v = vehicle(&a, 0);
     assert_eq!(v.large_resources, ["hdcar/stream/hdcar.ytd"]);
-    assert!(codes(&a.claims[0].warnings).contains(&"large_resource_separate"));
+    assert!(codes(&a.claims[0].infos).contains(&"large_resource_separate"));
 }
 
 #[test]

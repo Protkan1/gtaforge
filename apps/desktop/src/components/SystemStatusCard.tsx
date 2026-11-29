@@ -11,7 +11,7 @@ function Row({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4 py-1.5 text-sm">
       <span className="text-muted-foreground">{label}</span>
-      <span className="font-mono text-xs">{value}</span>
+      <span className="text-xs tabular-nums">{value}</span>
     </div>
   );
 }

@@ -1,31 +1,36 @@
 @import "tailwindcss";
 
-/* Dark-first design tokens (shadcn/ui convention). Light theme can be added later
-   by defining the same variables under :root without .dark. */
-@custom-variant dark (&:is(.dark *));
+/* "Night garage in Los Santos": dark asphalt and sodium street-lamp orange.
+   Dark theme only (owner decision). Token names follow the shadcn/ui
+   convention so the copied components pick them up; the extra tokens below
+   (surface-raised, warn-surface, plate-*) are ours. */
 
-:root,
-.dark {
-  --background: oklch(0.16 0.006 285);
-  --foreground: oklch(0.96 0.003 285);
-  --card: oklch(0.2 0.006 285);
-  --card-foreground: oklch(0.96 0.003 285);
-  --muted: oklch(0.26 0.006 285);
-  --muted-foreground: oklch(0.7 0.012 285);
-  --border: oklch(0.3 0.008 285);
-  --input: oklch(0.3 0.008 285);
-  --ring: oklch(0.7 0.17 50);
-  --primary: oklch(0.7 0.18 48);
-  --primary-foreground: oklch(0.16 0.006 285);
-  --secondary: oklch(0.27 0.006 285);
-  --secondary-foreground: oklch(0.96 0.003 285);
-  --accent: oklch(0.28 0.01 285);
-  --accent-foreground: oklch(0.96 0.003 285);
-  --destructive: oklch(0.62 0.21 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  --warning: oklch(0.8 0.15 85);
-  --success: oklch(0.72 0.17 150);
-  --radius: 0.6rem;
+:root {
+  --background: #1a1d23; /* asphalt */
+  --foreground: #e8eaed; /* plate white */
+  --card: #23272f; /* wet asphalt: rows, cards, strips */
+  --card-foreground: #e8eaed;
+  --surface-raised: #2b3039; /* open row, menus, details panel */
+  --muted: #2b3039;
+  --muted-foreground: #8b919c; /* fog grey */
+  --border: #353a45;
+  --input: #353a45;
+  --ring: #f2a33a;
+  --primary: #f2a33a; /* sodium lamp: primary action and key states only */
+  --primary-foreground: #1a1d23;
+  --secondary: #2b3039;
+  --secondary-foreground: #e8eaed;
+  /* shadcn "accent" is the hover surface, not our accent colour. */
+  --accent: #2b3039;
+  --accent-foreground: #e8eaed;
+  --destructive: #e5605a;
+  --destructive-foreground: #1a1d23;
+  --warning: #d2bc7e; /* pale mustard, set apart from the lamp orange */
+  --warn-surface: #2f2b21;
+  --success: #5fb38a;
+  --plate-bg: #f1f2ee;
+  --plate-ink: #1e2a4a;
+  --radius: 0.375rem; /* 6 px: rows */
 }
 
 @theme inline {
@@ -33,6 +38,7 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-raised: var(--surface-raised);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
@@ -47,12 +53,16 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-warning: var(--warning);
+  --color-warn-surface: var(--warn-surface);
   --color-success: var(--success);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "Cascadia Code", Consolas, monospace;
+  --color-plate: var(--plate-bg);
+  --color-plate-ink: var(--plate-ink);
+  --radius-sm: 0.1875rem; /* 3 px: plate */
+  --radius-md: var(--radius); /* 6 px: rows, buttons */
+  --radius-lg: 0.625rem; /* 10 px: garage cards */
+  --font-sans: "Archivo Variable", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  /* Monospace only for real code, spawn names in code context and paths. */
+  --font-mono: "Cascadia Mono", Consolas, monospace;
 }
 
 @layer base {
@@ -67,6 +77,30 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-sans);
+    font-size: 14px;
     color-scheme: dark;
   }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@utility font-display {
+  /* Page titles: slightly wide grotesk. */
+  font-stretch: 112%;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+@utility font-car {
+  /* Car names. */
+  font-stretch: 100%;
+  font-weight: 800;
+}
+
+@utility font-plate {
+  /* Text on the San Andreas plate: narrow and bold. */
+  font-stretch: 70%;
+  font-weight: 700;
 }
