@@ -143,6 +143,17 @@
       },
       "gtaforgeLeftovers": {
         "emptyLeftovers": "Boş kalmış eski GTAForge klasörleri: {{folders}}. Zararsızdır; tek tıkla silinebilir."
+      },
+      "limits": {
+        "ok": "Araç sınırı yeterli: chandlingobject {{current}} (önerilen {{needed}}, {{items}} handling kaydı).",
+        "advised": "Araç sınırı: chandlingobject {{current}}; kurulu araçlar için önerilen {{needed}} (güvenlik payıyla).",
+        "needed": "Araç sınırı aşılabilir: chandlingobject {{current}}, en az {{needed}} olmalı.",
+        "noGameconfig": "Gameconfig modu bulunamadı; çok sayıda add-on araç onsuz çöker.",
+        "unknownBuild": "Bu oyun sürümü için ölçülmüş sınır değeri yok."
+      },
+      "archives": {
+        "near": "Arşiv sayısı sınıra yaklaşıyor: tahminen {{estimate}} / {{limit}}.",
+        "over": "Arşiv sayısı sınırı aşıyor: tahminen {{estimate}} / {{limit}}."
       }
     },
     "fix": {
@@ -452,5 +463,17 @@
     },
     "mapped_one": "{{count}} dosya elle eşlendi.",
     "mapped_other": "{{count}} dosya elle eşlendi."
+  },
+  "limits": {
+    "handling": {
+      "raiseAdvised": "Araç sınırı: gameconfig’teki chandlingobject {{current}}. Kurulu ve yeni araçlarla ({{items}} handling kaydı) önerilen değer {{needed}}; şimdiki değer ölçülen ihtiyacı karşılıyor ama güvenlik payı yok.",
+      "raiseNeeded": "Araç sınırı aşılabilir: chandlingobject {{current}}, en az {{needed}} olmalı ({{items}} handling kaydı). Bu değer yükseltilmezse oyun hikâye modu yüklenirken çökebilir.",
+      "noGameconfig": "Oyunda gameconfig modu bulunamadı. Birkaç add-on araçtan fazlası onsuz çöker; Doctor → Gerekli Bağımlılıklar’dan kur.",
+      "unknownBuild": "Bu oyun sürümü için ölçülmüş sınır değerleri yok; limit danışmanı öneri vermiyor."
+    },
+    "archives": {
+      "near": "Arşiv sayısı sınıra yaklaşıyor: tahminen {{estimate}} / {{limit}} (ArchiveCount ve Packfile Limit Adjuster’ın küçüğü).",
+      "over": "Arşiv sayısı sınırı aşıyor: tahminen {{estimate}} / {{limit}}. Bu kadar paketle oyun açılmayabilir."
+    }
   }
 }

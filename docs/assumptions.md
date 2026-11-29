@@ -364,3 +364,27 @@ through the journal as a separate "manual" part and removed with the mod.
 The dialog warns that `.asi`/`.dll` files run when the game starts.
 `lml\` and `mods\` targets are not offered yet: placing loose files there
 needs mod-type knowledge (handlers, later milestones).
+
+## A31 — Limit advisor, read-only part · D (GTAForge, 2026-11-29)
+
+`core::limits` (M2 2.7) uses the per-build numbers in `data/limits.json`
+(3889: base handling usage at most 2100, 25 % margin, rounded up to 500,
+base game about 3 750 archives). It finds the LML mod that replaces
+`common/data/gameconfig.xml`, reads `chandlingobject` and `ArchiveCount`
+from it and `packfile_list_size` from `PackfileLimitAdjuster.ini`, and adds
+the handling items and archives of installed and planned GTAForge cars:
+
+- `chandlingobject` ≥ rule value (A24) → OK;
+- ≥ 2100 + H but below the rule value → "advised" (information): the
+  measured need is covered, the margin is not;
+- below 2100 + H → warning. This is conservative: T8 passed 400 cars with
+  2500, which only fits if sub-items do not count (A24 open point);
+- archives: per-car count (upper estimate, merged packs share some)
+  against the lower of `ArchiveCount` and the PLA setting; warning above
+  90 %.
+
+An unknown build gets no advice (spec §6). Writing a raised gameconfig is
+**not** done yet: the community gameconfig mod already replaces the same
+game file, and what LML does with two replacements of one file is not
+documented (rule 5). Owner decision pending.
+

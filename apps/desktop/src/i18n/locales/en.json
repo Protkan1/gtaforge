@@ -143,6 +143,17 @@
       },
       "gtaforgeLeftovers": {
         "emptyLeftovers": "Empty old GTAForge folders: {{folders}}. Harmless; one click removes them."
+      },
+      "limits": {
+        "ok": "Car limit is enough: chandlingobject {{current}} (advised {{needed}}, {{items}} handling entries).",
+        "advised": "Car limit: chandlingobject {{current}}; advised for the installed cars: {{needed}} (with margin).",
+        "needed": "The car limit may be exceeded: chandlingobject {{current}}, should be at least {{needed}}.",
+        "noGameconfig": "No gameconfig mod found; many add-on cars crash without one.",
+        "unknownBuild": "No measured limits for this game build."
+      },
+      "archives": {
+        "near": "The archive count is close to the limit: about {{estimate}} / {{limit}}.",
+        "over": "The archive count exceeds the limit: about {{estimate}} / {{limit}}."
       }
     },
     "fix": {
@@ -452,5 +463,17 @@
     },
     "mapped_one": "{{count}} file mapped by hand.",
     "mapped_other": "{{count}} files mapped by hand."
+  },
+  "limits": {
+    "handling": {
+      "raiseAdvised": "Car limit: chandlingobject in the gameconfig is {{current}}. With the installed and new cars ({{items}} handling entries) the advised value is {{needed}}; the current one covers the measured need but leaves no margin.",
+      "raiseNeeded": "The car limit may be exceeded: chandlingobject is {{current}} and should be at least {{needed}} ({{items}} handling entries). Unless it is raised, the game may crash while story mode loads.",
+      "noGameconfig": "No gameconfig mod found in the game. More than a few add-on cars crash without one; install it from Doctor → Required dependencies.",
+      "unknownBuild": "No measured limits for this game build; the limit advisor gives no advice."
+    },
+    "archives": {
+      "near": "The archive count is close to the limit: about {{estimate}} / {{limit}} (the lower of ArchiveCount and the Packfile Limit Adjuster).",
+      "over": "The archive count exceeds the limit: about {{estimate}} / {{limit}}. The game may not start with this many packs."
+    }
   }
 }

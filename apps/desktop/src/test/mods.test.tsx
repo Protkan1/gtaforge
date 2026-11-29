@@ -110,6 +110,19 @@ const report: BatchReport = {
   failures: [],
   installable: 1,
   mapped: 0,
+  limits: {
+    build: 3889,
+    handlingInstalled: 10,
+    handlingNew: 2,
+    handlingStatus: "raiseAdvised",
+    chandlingobject: 2500,
+    chandlingobjectNeeded: 3000,
+    gameconfigFile: "lml/gameconfig/versions/3889/gameconfig.xml",
+    gameconfigKnown: true,
+    archivesEstimate: 5500,
+    archiveLimit: 6024,
+    archiveStatus: "near",
+  },
 };
 
 beforeEach(() => {
@@ -158,6 +171,9 @@ describe("install screen", () => {
     expect(within(card).getByTestId("row-status")).toHaveTextContent("1 uyarı");
     expect(within(card).getByTestId("row-status")).toHaveTextContent("1 çakışma");
     expect(screen.getByTestId("summary-bar")).toHaveTextContent("1 araç · 1 çakışma · 1 uyarı");
+    const limits = screen.getByTestId("limit-notes");
+    expect(limits).toHaveTextContent("önerilen değer 3000");
+    expect(limits).toHaveTextContent("tahminen 5500 / 6024");
     // Details open in place; a base-game engine sound is information.
     fireEvent.click(within(card).getByRole("button", { expanded: false, name: /BMW M3 test/ }));
     expect(within(card).getByText("m3car", { selector: "span.font-medium" })).toBeInTheDocument();

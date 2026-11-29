@@ -1,0 +1,13 @@
+{
+  "source": "Owner tests T4-T8 on build 3889 (docs/manual-tests/T4-T8-limits.md), rule A24",
+  "builds": [
+    {
+      "build": 3889,
+      "gameconfigSha256": "bfcce0c90911d0480c869b4ee9f882d0f0cca8bbf329231251c8888e5be01058",
+      "baseHandlingMax": 2100,
+      "margin": 1.25,
+      "roundTo": 500,
+      "baseArchives": 3750
+    }
+  ]
+}

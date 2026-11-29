@@ -66,6 +66,8 @@ pub struct BatchReport {
     pub installable: usize,
     /// Number of unrecognised files the user mapped to a target.
     pub mapped: usize,
+    /// Limit advisor for installed + this batch (`None` without a game).
+    pub limits: Option<gtaforge_core::limits::Advice>,
 }
 
 #[derive(Debug, Serialize)]
@@ -427,6 +429,15 @@ fn batch_report(
         failures,
         installable: batch.iter().map(|m| installable(&m.analysis)).sum(),
         mapped: batch.iter().map(mapped_count).sum(),
+        limits: lock(&state.game).clone().map(|g| {
+            let installed = mod_install::installed_usage(&lock(&state.db)).unwrap_or_default();
+            gtaforge_core::limits::advise(
+                g.build,
+                &g.root,
+                installed,
+                mod_install::batch_usage(batch),
+            )
+        }),
     })
 }
 

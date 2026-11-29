@@ -227,6 +227,22 @@ export interface BatchReport {
   installable: number;
   /** Unrecognised files the user mapped to a target. */
   mapped: number;
+  /** Limit advisor for installed + this batch; null without a game. */
+  limits: LimitAdvice | null;
+}
+
+export interface LimitAdvice {
+  build: number | null;
+  handlingInstalled: number;
+  handlingNew: number;
+  handlingStatus: "ok" | "raiseAdvised" | "raiseNeeded" | "noGameconfig" | "unknownBuild";
+  chandlingobject: number | null;
+  chandlingobjectNeeded: number | null;
+  gameconfigFile: string | null;
+  gameconfigKnown: boolean;
+  archivesEstimate: number | null;
+  archiveLimit: number | null;
+  archiveStatus: "ok" | "near" | "over" | "unknown";
 }
 
 /** `mods://install-progress`: merged packs, then journal steps. */

@@ -229,6 +229,10 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
         let fs = RealGameFs::new(&game.root);
         let orphans = gtaforge_core::mod_install::orphan_folders(&lock(&state.db), &game.root)
             .unwrap_or_default();
+        let usage =
+            gtaforge_core::mod_install::installed_usage(&lock(&state.db)).unwrap_or_default();
+        let limits =
+            gtaforge_core::limits::advise(game.build, &game.root, usage, Default::default());
         let checks = doctor::run(
             &DoctorInput {
                 game: &game,
@@ -236,6 +240,7 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
                 deps: &deps,
                 build_change,
                 orphans: &orphans,
+                limits: Some(&limits),
             },
             &SystemProbes,
             &SystemProbes,

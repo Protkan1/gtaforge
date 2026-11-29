@@ -156,6 +156,8 @@ pub struct DoctorInput<'a> {
     pub build_change: Option<(u32, u32)>,
     /// GTAForge folders in `lml/` that no installed mod owns.
     pub orphans: &'a [crate::mod_install::OrphanFolder],
+    /// Limit advisor for the installed add-ons.
+    pub limits: Option<&'a crate::limits::Advice>,
 }
 
 impl std::fmt::Debug for dyn GameFs + '_ {
@@ -248,6 +250,41 @@ pub fn run(input: &DoctorInput<'_>, procs: &dyn ProcessProbe, disks: &dyn DiskPr
         );
     }
 
+    if let Some(a) = input.limits {
+        use crate::limits::{ArchiveStatus, HandlingStatus};
+        let c = match a.handling_status {
+            HandlingStatus::Ok => check("limits", "ok", Severity::Ok),
+            HandlingStatus::RaiseAdvised => check("limits", "advised", Severity::Info),
+            HandlingStatus::RaiseNeeded => check("limits", "needed", Severity::Warning),
+            HandlingStatus::NoGameconfig => {
+                check("limits", "noGameconfig", Severity::Warning).fix(Fix::OpenDependencies)
+            }
+            HandlingStatus::UnknownBuild => check("limits", "unknownBuild", Severity::Info),
+        };
+        out.push(
+            c.param(
+                "current",
+                a.chandlingobject.map_or("—".into(), |v| v.to_string()),
+            )
+            .param(
+                "needed",
+                a.chandlingobject_needed
+                    .map_or("—".into(), |v| v.to_string()),
+            )
+            .param("items", a.handling_installed),
+        );
+        let arch = |code| {
+            check("archives", code, Severity::Warning)
+                .param("estimate", a.archives_estimate.unwrap_or(0))
+                .param("limit", a.archive_limit.unwrap_or(0))
+        };
+        match a.archive_status {
+            ArchiveStatus::Near => out.push(arch("near")),
+            ArchiveStatus::Over => out.push(arch("over")),
+            ArchiveStatus::Ok | ArchiveStatus::Unknown => {}
+        }
+    }
+
     if SHOW_OPENIV_BACKEND {
         out.push(openiv_backend_check(input, g));
     }
@@ -330,6 +367,7 @@ mod tests {
                 deps: &deps,
                 build_change: None,
                 orphans: &[],
+                limits: None,
             },
             &Procs(procs),
             &Disk(free),
@@ -356,6 +394,7 @@ mod tests {
                     deps: &deps,
                     build_change: None,
                     orphans,
+                    limits: None,
                 },
                 &Procs(vec![]),
                 &Disk(Some(100 * GB)),
@@ -398,6 +437,63 @@ mod tests {
             by_id(&c, "gtaforgeLeftovers").params["folders"],
             "lml/gtaforge_gfveh001"
         );
+    }
+
+    #[test]
+    fn limit_advice_becomes_checks() {
+        use crate::limits::{Advice, ArchiveStatus, HandlingStatus};
+        let fs = MemGameFs::new().with_file("GTA5.exe", b"x");
+        let g = game(GameEdition::Legacy, Some(3889));
+        let deps = statuses(
+            &Manifest::embedded().expect("m"),
+            &fs,
+            &FakeVersionReader::default(),
+            g.build,
+            &InstalledMap::new(),
+        );
+        let advice = |h, a| Advice {
+            build: Some(3889),
+            handling_installed: 900,
+            handling_new: 0,
+            handling_status: h,
+            chandlingobject: Some(2500),
+            chandlingobject_needed: Some(4000),
+            gameconfig_file: None,
+            gameconfig_known: true,
+            archives_estimate: Some(5800),
+            archive_limit: Some(6024),
+            archive_status: a,
+        };
+        let go = |a: &Advice| {
+            run(
+                &DoctorInput {
+                    game: &g,
+                    fs: &fs,
+                    deps: &deps,
+                    build_change: None,
+                    orphans: &[],
+                    limits: Some(a),
+                },
+                &Procs(vec![]),
+                &Disk(Some(100 * GB)),
+            )
+        };
+        let c = go(&advice(HandlingStatus::RaiseNeeded, ArchiveStatus::Near));
+        let l = by_id(&c, "limits");
+        assert_eq!((l.code, l.severity), ("needed", Severity::Warning));
+        assert_eq!(
+            (l.params["current"].as_str(), l.params["needed"].as_str()),
+            ("2500", "4000")
+        );
+        assert_eq!(by_id(&c, "archives").code, "near");
+        let c = go(&advice(HandlingStatus::Ok, ArchiveStatus::Ok));
+        assert_eq!(by_id(&c, "limits").severity, Severity::Ok);
+        assert!(!c.iter().any(|x| x.id == "archives"));
+        let c = go(&advice(
+            HandlingStatus::NoGameconfig,
+            ArchiveStatus::Unknown,
+        ));
+        assert_eq!(by_id(&c, "limits").fix, Some(Fix::OpenDependencies));
     }
 
     #[test]
@@ -454,6 +550,7 @@ mod tests {
                     deps: &[],
                     build_change: None,
                     orphans: &[],
+                    limits: None,
                 },
                 &g,
             )

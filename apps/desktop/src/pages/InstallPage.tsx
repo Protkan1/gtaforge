@@ -11,11 +11,13 @@ import { ModThumb } from "@/components/ModThumb";
 import { PageHeader } from "@/components/PageHeader";
 import { Shutter } from "@/components/Shutter";
 import { Button } from "@/components/ui/button";
+import { NoteBox } from "@/components/ui/note";
 import {
   api,
   type BatchReport,
   inTauri,
   type InstallProgress,
+  type LimitAdvice,
   type ItemProgress,
   type ModReport,
   type ModsInstallOutcome,
@@ -94,6 +96,32 @@ function SummaryBar({
               : t("install.nothing")}
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** The limit advisor's verdict for installed + planned cars (A24). */
+function LimitNotes({ advice }: { advice: LimitAdvice }) {
+  const { t } = useTranslation();
+  const params = {
+    current: advice.chandlingobject ?? "—",
+    needed: advice.chandlingobjectNeeded ?? "—",
+    items: advice.handlingInstalled + advice.handlingNew,
+    estimate: advice.archivesEstimate ?? 0,
+    limit: advice.archiveLimit ?? 0,
+  };
+  const h = advice.handlingStatus;
+  const a = advice.archiveStatus;
+  return (
+    <div className="mb-3 space-y-2" data-testid="limit-notes">
+      {h !== "ok" && (
+        <NoteBox level={h === "raiseNeeded" || h === "noGameconfig" ? "warning" : "info"}>
+          {t(`limits.handling.${h}`, params)}
+        </NoteBox>
+      )}
+      {(a === "near" || a === "over") && (
+        <NoteBox level="warning">{t(`limits.archives.${a}`, params)}</NoteBox>
+      )}
     </div>
   );
 }
@@ -372,6 +400,7 @@ export function InstallPage() {
               install.mutate();
             }}
           />
+          {report.limits && <LimitNotes advice={report.limits} />}
           <ul className="space-y-2">
             {report.mods.map((m, i) => (
               <ManifestRow

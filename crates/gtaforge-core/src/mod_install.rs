@@ -1005,6 +1005,41 @@ pub fn orphan_folders(db: &Db, game_root: &Path) -> Result<Vec<OrphanFolder>, In
     Ok(out)
 }
 
+/// Handling items and archives of every installed vehicle part (limit
+/// advisor, `crate::limits`).
+pub fn installed_usage(db: &Db) -> Result<crate::limits::Usage, InstallError> {
+    let mut stmt = db.conn.prepare("SELECT detail_json FROM installed_part")?;
+    let rows: Vec<String> = stmt
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let mut u = crate::limits::Usage::default();
+    for json in rows {
+        let d: VehicleDetail =
+            serde_json::from_str(&json).map_err(|e| InstallError::Corrupt(e.to_string()))?;
+        u.handling += d.handling_items;
+        u.archives += d.archives;
+    }
+    Ok(u)
+}
+
+/// Usage of the parts of an analysed batch that would be installed.
+pub fn batch_usage(batch: &[BatchMod]) -> crate::limits::Usage {
+    let mut u = crate::limits::Usage::default();
+    for m in batch {
+        for c in &m.analysis.claims {
+            if let PartDetail::Vehicle(d) = &c.detail
+                && c.blocker.is_none()
+                && c.question.is_none()
+                && c.score >= CONFIDENT
+            {
+                u.handling += d.handling_items;
+                u.archives += d.archives;
+            }
+        }
+    }
+    u
+}
+
 /// Store folders (`<store>/<id>`) of installed mods.
 pub fn installed_store_dirs(db: &Db) -> Result<Vec<PathBuf>, InstallError> {
     let mut stmt = db.conn.prepare("SELECT store_dir FROM installed_mod")?;
