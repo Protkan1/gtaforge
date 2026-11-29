@@ -194,7 +194,7 @@ Names are UTF-8, at most 1024 bytes, no `/`, `\`, NUL, `.` or `..`. Paths are
 unique ignoring ASCII case. These are our own safety rules, not documented
 format limits.
 
-## A18 — Compression default · O (both options work in game)
+## A18 — Compression default · D (owner 2026-11-29: `.meta`/`.xml` deflate, resources and nested `.rpf` stored)
 
 **Update 2026-11-29:** both stored (A2a) and deflated `.meta`/`.xml` (A2b)
 load in the game. The third-party pack also deflates its `.meta`/`.xml`.

@@ -48,6 +48,9 @@ from M0 was removed after M0 (see "History" below).
   `detect → analyze → plan`. A plan becomes a `journal::Plan`.
 - **Install backend:** LML (`lml/<mod>/install.xml`) or the OpenIV `mods/`
   folder, as decided in `docs/rpf-options.md`.
+- **M2 (approved):** see `docs/milestones/M2.md`: intake → `ModTree` →
+  handlers → resolver → report → one journal transaction; merged packs and
+  the limit advisor for vehicles.
 - **Long-running work:** runs in `spawn_blocking` with progress events. A
   cancellation token is added together with the first batch install (M2).
 
