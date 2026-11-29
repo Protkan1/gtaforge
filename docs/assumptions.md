@@ -278,3 +278,14 @@ With the community gameconfig (`chandlingobject 2500`) 400 cars load and
 installed add-ons. Still assumed: that sub-items count at most once each,
 and that the base-game usage (≤ 2100) stays the same until the next game
 update. Details: `docs/manual-tests/T4-T8-limits.md`.
+
+## A25 — `carcols.meta` ids can be given new values · V
+
+Conflict resolution (M2 2.5) may change a pack's own modkit / siren / light
+id in `carcols.meta` (`Kits|Sirens|Lights/Item/id@value`). Seen in real
+packs: `carvariations.meta` refers to kits by **name** (`1254_m3g80_modkit`),
+and to sirens/lights by number (`sirenSettings` / `lightSettings value`),
+usually base-game ones. We assume the game identifies a kit by its numeric
+id, that the kit name may keep its old number prefix, and that base-game
+ids are below the highest id seen in installed packs (base-game ids are not
+known). To be checked in the game with two cars that share a modkit id.
