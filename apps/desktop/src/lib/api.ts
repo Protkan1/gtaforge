@@ -176,8 +176,24 @@ export interface Conflict {
   suggestions: Resolution[];
 }
 
+export interface ModReport {
+  analysis: Analysis;
+  readmes: { rel: string; text: string }[];
+}
+
+export interface ItemProgress {
+  index: number;
+  total: number;
+  path: string;
+  name: string;
+  stage: "queued" | "unpacking" | "analysing" | "done" | "failed" | "cancelled";
+  code: string | null;
+  message: string | null;
+  report: ModReport | null;
+}
+
 export interface BatchReport {
-  mods: { analysis: Analysis; readmes: { rel: string; text: string }[] }[];
+  mods: ModReport[];
   conflicts: Conflict[];
   failures: { path: string; code: string; message: string }[];
   installable: number;
@@ -233,12 +249,19 @@ export const api = {
   depsUninstall: (id: string) => call<string>("deps_uninstall", { id }),
   firstRunCheck: () => call<FirstRun>("first_run_check"),
   modsAnalyze: (paths: string[]) => call<BatchReport>("mods_analyze", { paths }),
+  modsCancel: () => call<null>("mods_cancel"),
   modsInstall: () => call<ModsInstallOutcome>("mods_install"),
   modsInstalled: () => call<InstalledMod[]>("mods_installed"),
   modsUninstall: (id: string) => call<string>("mods_uninstall", { id }),
   modsPickFiles: () => call<string[]>("mods_pick_files"),
   modsPickFolder: () => call<string[]>("mods_pick_folder"),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),
+  onModsProgress: (handler: (p: ItemProgress) => void): Promise<UnlistenFn> =>
+    inTauri()
+      ? listen<ItemProgress>("mods://progress", (ev) => {
+          handler(ev.payload);
+        })
+      : Promise.resolve(() => undefined),
   onDownloadProgress: (handler: (p: DownloadProgress) => void): Promise<UnlistenFn> =>
     inTauri()
       ? listen<DownloadProgress>("deps://progress", (ev) => {

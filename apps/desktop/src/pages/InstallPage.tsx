@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { FileArchive, FolderOpen, UploadCloud } from "lucide-react";
+import { FileArchive, FolderOpen, UploadCloud, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { PageHeader } from "@/components/PageHeader";
-import { Badge } from "@/components/ui/badge";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -13,6 +13,8 @@ import {
   type Claim,
   type Conflict,
   inTauri,
+  type ItemProgress,
+  type ModReport,
   type ModsInstallOutcome,
   type Note,
   QK,
@@ -102,15 +104,82 @@ function ConflictView({ c }: { c: Conflict }) {
   );
 }
 
+function ModCard({ mod }: { mod: ModReport }) {
+  const { t } = useTranslation();
+  const a = mod.analysis;
+  return (
+    <Card data-testid="mod-report">
+      <CardHeader>
+        <CardTitle>{a.modName}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {a.claims.length === 0 && (
+          <p className="text-sm text-warning">{t("report.nothingRecognised")}</p>
+        )}
+        {a.claims.map((c, i) => (
+          <ClaimView key={`${c.title}-${String(i)}`} claim={c} />
+        ))}
+        {a.unclaimed.length > 0 && (
+          <div className="text-xs">
+            <p className="text-warning">{t("report.unclaimed", { count: a.unclaimed.length })}</p>
+            <ul className="font-mono text-muted-foreground">
+              {a.unclaimed.map((u) => (
+                <li key={u}>{u}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {mod.readmes.map((r) => (
+          <details key={r.rel} className="text-xs">
+            <summary>{t("report.readme", { file: r.rel })}</summary>
+            <pre className="mt-1 max-h-48 overflow-auto rounded bg-muted p-2 whitespace-pre-wrap">
+              {r.text}
+            </pre>
+          </details>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+const STAGE_VARIANT: Record<ItemProgress["stage"], NonNullable<BadgeProps["variant"]>> = {
+  queued: "outline",
+  unpacking: "warning",
+  analysing: "warning",
+  done: "success",
+  failed: "destructive",
+  cancelled: "outline",
+};
+
+/** One row per dropped item, live while the analysis runs. */
+function ProgressList({ items }: { items: ItemProgress[] }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  return (
+    <ul className="space-y-1" data-testid="progress">
+      {items.map((it) => (
+        <li
+          key={it.index}
+          className="flex flex-wrap items-center gap-2 text-sm"
+          data-stage={it.stage}
+        >
+          <Badge variant={STAGE_VARIANT[it.stage]}>{t(`install.stage.${it.stage}`)}</Badge>
+          <span className="font-mono text-xs">{it.name}</span>
+          {it.stage === "failed" && (
+            <span className="text-xs text-destructive">
+              {errorText({ code: it.code ?? "E_INSTALL", message: it.message ?? "" })}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Report({ report }: { report: BatchReport }) {
   const { t } = useTranslation();
   return (
     <div className="space-y-4">
-      {report.failures.map((f) => (
-        <p key={f.path} role="alert" className="text-sm text-destructive">
-          {f.path}: {f.message}
-        </p>
-      ))}
       {report.conflicts.length > 0 && (
         <Card>
           <CardHeader>
@@ -126,40 +195,8 @@ function Report({ report }: { report: BatchReport }) {
           </CardContent>
         </Card>
       )}
-      {report.mods.map(({ analysis: a, readmes }) => (
-        <Card key={a.modId} data-testid="mod-report">
-          <CardHeader>
-            <CardTitle>{a.modName}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {a.claims.length === 0 && (
-              <p className="text-sm text-warning">{t("report.nothingRecognised")}</p>
-            )}
-            {a.claims.map((c, i) => (
-              <ClaimView key={`${c.title}-${String(i)}`} claim={c} />
-            ))}
-            {a.unclaimed.length > 0 && (
-              <div className="text-xs">
-                <p className="text-warning">
-                  {t("report.unclaimed", { count: a.unclaimed.length })}
-                </p>
-                <ul className="font-mono text-muted-foreground">
-                  {a.unclaimed.map((u) => (
-                    <li key={u}>{u}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {readmes.map((r) => (
-              <details key={r.rel} className="text-xs">
-                <summary>{t("report.readme", { file: r.rel })}</summary>
-                <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap rounded bg-muted p-2">
-                  {r.text}
-                </pre>
-              </details>
-            ))}
-          </CardContent>
-        </Card>
+      {report.mods.map((m) => (
+        <ModCard key={m.analysis.modId} mod={m} />
       ))}
     </div>
   );
@@ -172,11 +209,32 @@ export function InstallPage() {
   const [report, setReport] = useState<BatchReport | null>(null);
   const [done, setDone] = useState<ModsInstallOutcome | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [items, setItems] = useState<ItemProgress[]>([]);
+
+  // Live progress of the running analysis.
+  useEffect(() => {
+    const un = api.onModsProgress((p) => {
+      setItems((prev) => {
+        const next = prev.filter((x) => x.index !== p.index);
+        next.push(p);
+        return next.sort((a, b) => a.index - b.index);
+      });
+    });
+    return () => {
+      void un.then((f) => {
+        f();
+      });
+    };
+  }, []);
 
   const analyze = useMutation({
     mutationFn: (paths: string[]) => api.modsAnalyze(paths),
-    onSuccess: (r) => {
+    onMutate: () => {
       setDone(null);
+      setReport(null);
+      setItems([]);
+    },
+    onSuccess: (r) => {
       setReport(r);
     },
   });
@@ -185,6 +243,7 @@ export function InstallPage() {
     onSuccess: (out) => {
       setDone(out);
       setReport(null);
+      setItems([]);
       void qc.invalidateQueries({ queryKey: QK.installed });
     },
   });
@@ -194,6 +253,7 @@ export function InstallPage() {
       if (paths.length > 0) analyze.mutate(paths);
     },
   });
+  const cancel = useMutation({ mutationFn: () => api.modsCancel() });
 
   // Files dropped on the window (Tauri gives real paths).
   useEffect(() => {
@@ -219,6 +279,10 @@ export function InstallPage() {
 
   const busy = analyze.isPending || install.isPending || pick.isPending;
   const error = analyze.error ?? install.error ?? pick.error;
+  // Finished items are shown at once, before the whole batch is done.
+  const early: ModReport[] = report
+    ? []
+    : items.flatMap((it) => (it.stage === "done" && it.report ? [it.report] : []));
 
   return (
     <>
@@ -252,8 +316,27 @@ export function InstallPage() {
             <FolderOpen aria-hidden />
             {t("install.pickFolder")}
           </Button>
+          {analyze.isPending && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={cancel.isPending}
+              onClick={() => {
+                cancel.mutate();
+              }}
+            >
+              <X aria-hidden />
+              {t("install.cancel")}
+            </Button>
+          )}
         </div>
       </div>
+
+      {items.length > 0 && (
+        <div className="mt-4">
+          <ProgressList items={items} />
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="mt-3 text-sm text-destructive">
@@ -280,6 +363,14 @@ export function InstallPage() {
         </Card>
       )}
 
+      {early.length > 0 && (
+        <div className="mt-4 space-y-4">
+          {early.map((m) => (
+            <ModCard key={m.analysis.modId} mod={m} />
+          ))}
+        </div>
+      )}
+
       {report && (
         <div className="mt-4 space-y-4">
           <div className="flex items-center justify-between">
@@ -287,18 +378,19 @@ export function InstallPage() {
             <div className="flex gap-2">
               <Button
                 variant="ghost"
+                disabled={busy}
                 onClick={() => {
                   setReport(null);
+                  setItems([]);
                 }}
-                disabled={busy}
               >
                 {t("common.cancel")}
               </Button>
               <Button
+                disabled={busy || report.installable === 0}
                 onClick={() => {
                   install.mutate();
                 }}
-                disabled={busy || report.installable === 0}
               >
                 {install.isPending ? t("common.working") : t("install.confirm")}
               </Button>

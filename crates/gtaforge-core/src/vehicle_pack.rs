@@ -125,11 +125,25 @@ pub fn read_tree<R: Read + Seek>(
                 out.insert(format!("{}/", full(&path)), Vec::new());
             }
         } else if path.to_ascii_lowercase().ends_with(".rpf") {
-            let mut n = a.open_nested(id)?;
-            if n.list().is_empty() {
-                out.insert(format!("{}/", full(&path)), Vec::new());
+            // A `.rpf` that does not open as an OPEN RPF7 archive is copied
+            // byte for byte (A27).
+            let nested = match a.open_nested(id) {
+                Ok(mut n) => {
+                    let mut inner = BTreeMap::new();
+                    if n.list().is_empty() {
+                        inner.insert(format!("{}/", full(&path)), Vec::new());
+                    }
+                    read_tree(&mut n, &full(&path), &mut inner)?;
+                    Some(inner)
+                }
+                Err(_) => None,
+            };
+            match nested {
+                Some(inner) => out.extend(inner),
+                None => {
+                    out.insert(full(&path), a.read(id)?);
+                }
             }
-            read_tree(&mut n, &full(&path), out)?;
         } else {
             out.insert(full(&path), a.read(id)?);
         }
@@ -645,6 +659,34 @@ mod tests {
         let entries = content_entries(&files);
         let unique: BTreeSet<_> = entries.iter().collect();
         assert_eq!(unique.len(), entries.len());
+    }
+
+    #[test]
+    fn an_rpf_that_does_not_open_is_kept_byte_for_byte() {
+        // Build a pack whose language "rpf" is opaque bytes (seen in real packs).
+        let mut b = Builder::new();
+        b.add_file(
+            "setup2.xml",
+            b"<SSetupData><nameHash>opq</nameHash></SSetupData>".to_vec(),
+        )
+        .expect("add");
+        b.add_file("content.xml", b"<CDataFileMgr__ContentsOfDataFileXml><dataFiles/></CDataFileMgr__ContentsOfDataFileXml>".to_vec()).expect("add");
+        let opaque: Vec<u8> = vec![0x7d, 0x91, 0x51, 0x6b, 0x6e, 0x6f, 0x74];
+        b.add_file("x64/data/lang/americandlc.rpf", opaque.clone())
+            .expect("add");
+        let mut a = Archive::from_bytes(b.to_bytes().expect("build")).expect("open");
+        let mut files = BTreeMap::new();
+        read_tree(&mut a, "", &mut files).expect("tree");
+        assert_eq!(files["x64/data/lang/americandlc.rpf"], opaque);
+        let car = car_from_pack("opq", &files);
+        let out = build_pack("p", &[&car])
+            .expect("pack")
+            .to_bytes()
+            .expect("bytes");
+        let mut a = Archive::from_bytes(out).expect("open");
+        let mut back = BTreeMap::new();
+        read_tree(&mut a, "", &mut back).expect("tree");
+        assert_eq!(back["x64/data/lang/americandlc.rpf"], opaque);
     }
 
     #[test]

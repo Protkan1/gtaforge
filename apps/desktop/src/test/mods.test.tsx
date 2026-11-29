@@ -1,7 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import type { BatchReport, InstalledMod } from "@/lib/api";
+import type { BatchReport, InstalledMod, ItemProgress } from "@/lib/api";
 import { makeQueryClient } from "@/lib/queryClient";
 import { routes } from "@/router";
 
@@ -15,6 +15,10 @@ const api = vi.hoisted(() => ({
   modsPickFiles: vi.fn(),
   modsPickFolder: vi.fn(),
   onDownloadProgress: vi.fn(() => Promise.resolve(() => undefined)),
+  onModsProgress: vi.fn<(h: unknown) => Promise<() => void>>(() =>
+    Promise.resolve(() => undefined),
+  ),
+  modsCancel: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -172,6 +176,59 @@ describe("install screen", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Onayla ve kur" }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.getByTestId("mod-report")).toBeInTheDocument();
+  });
+});
+
+describe("install progress", () => {
+  it("shows each archive's stage, finished cards early, errors per archive and cancel", async () => {
+    let push: (p: ItemProgress) => void = () => undefined;
+    api.onModsProgress.mockImplementation((h: unknown) => {
+      push = h as (p: ItemProgress) => void;
+      return Promise.resolve(() => undefined);
+    });
+    let finish: (r: BatchReport) => void = () => undefined;
+    api.modsPickFiles.mockResolvedValue(["a.zip", "b.7z"]);
+    api.modsAnalyze.mockReturnValue(
+      new Promise<BatchReport>((res) => {
+        finish = res;
+      }),
+    );
+    api.modsCancel.mockResolvedValue(null);
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    await waitFor(() => {
+      expect(api.modsAnalyze).toHaveBeenCalled();
+    });
+    const base = { total: 2, path: "", code: null, message: null, report: null };
+    act(() => {
+      push({ ...base, index: 0, name: "a.zip", stage: "done", report: report.mods[0] ?? null });
+      push({ ...base, index: 1, name: "b.7z", stage: "unpacking" });
+    });
+    const rows = await screen.findByTestId("progress");
+    expect(within(rows).getByText("bitti")).toBeInTheDocument();
+    expect(within(rows).getByText("açılıyor")).toBeInTheDocument();
+    expect(await screen.findByTestId("mod-report")).toHaveTextContent("BMW M3 test");
+
+    fireEvent.click(screen.getByRole("button", { name: "İptal" }));
+    await waitFor(() => {
+      expect(api.modsCancel).toHaveBeenCalled();
+    });
+    act(() => {
+      push({
+        ...base,
+        index: 1,
+        name: "b.7z",
+        stage: "failed",
+        code: "E_INTAKE_ENCRYPTED",
+        message: "x",
+      });
+    });
+    expect(await within(rows).findByText("Arşiv şifreli.")).toBeInTheDocument();
+
+    act(() => {
+      finish({ ...report, failures: [{ path: "b.7z", code: "E_INTAKE_ENCRYPTED", message: "x" }] });
+    });
+    expect(await screen.findByRole("button", { name: "Onayla ve kur" })).toBeEnabled();
   });
 });
 

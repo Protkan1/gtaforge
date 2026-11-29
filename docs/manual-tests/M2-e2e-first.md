@@ -30,3 +30,31 @@ are not in this version.
 
 For each step: pass / fail, load time, names shown, any crash. Results go
 into this file (placeholders for paths, no log quotes).
+
+## Round 1 findings (2026-11-29) and fixes
+
+- Game detection and a single archive worked (Ferrari F40 zip: score 95,
+  engine-sound warning, author's note shown).
+- **Five archives at once looked stuck** ("Çalışıyor…", no progress, only
+  one result). Cause, measured on the test machine with the same five
+  archives: the app was not hung; 7z extraction read the archive through an
+  unbuffered file and took ~45 s per 7z even in a release build (the dev
+  build is slower still). The UI showed nothing in the meantime.
+  Fix: buffered reading — the same 7z now unpacks in 0.7 s (release) /
+  3 s (dev build); all five archives take ~3.4 s (release).
+- Analysis now runs up to 4 archives in parallel; every archive has its own
+  stage (queued / unpacking / analysing / done / failed / cancelled),
+  finished archives show their report at once, a failing archive shows its
+  error in its own row and the others continue, and an "İptal" button stops
+  the analysis (checked per file and per MiB). Analysis, install and
+  removal are written to the GTAForge log.
+- Found while re-testing: two packs carry a language `.rpf` that is not an
+  OPEN RPF7 archive; it is now copied byte for byte (A27). An empty `.txt`
+  counts as an author's note.
+- Doctor no longer shows the OpenIV mods-folder row (LML is the default).
+
+## Round 2 (same five archives)
+
+Expected: report for all five within seconds; packs `gfveh001` (F40,
+Bugatti, avantcps) plus `gfveh002` / `gfveh003` (BMW and 599XX each in a pack
+of their own, because each ships its own language pack, A26).

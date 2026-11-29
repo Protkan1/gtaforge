@@ -233,3 +233,30 @@ fn real_rar_archives_unpack() {
         assert!(!imp.files.is_empty());
     }
 }
+
+#[test]
+fn cancelling_stops_and_removes_the_staging_folder() {
+    use std::sync::atomic::AtomicBool;
+    let t = tempfile::tempdir().expect("tmp");
+    let src = t.path().join("x.7z");
+    write(
+        &src,
+        &sevenz_bytes(&[("a.bin", b"aaaa"), ("b.bin", b"bbbb")]),
+    );
+    let staging = t.path().join("st");
+    let cancel = AtomicBool::new(true);
+    let r =
+        gtaforge_core::intake::import_cancellable(&src, &staging, IntakeLimits::default(), &cancel);
+    assert!(matches!(r, Err(IntakeError::Cancelled)), "{r:?}");
+    let left: Vec<_> = std::fs::read_dir(&staging)
+        .map(|d| d.flatten().collect())
+        .unwrap_or_default();
+    assert!(left.is_empty(), "staging cleaned up");
+    let ok = gtaforge_core::intake::import_cancellable(
+        &src,
+        &staging,
+        IntakeLimits::default(),
+        &AtomicBool::new(false),
+    );
+    assert!(ok.is_ok());
+}

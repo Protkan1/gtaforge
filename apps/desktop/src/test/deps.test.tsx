@@ -74,6 +74,10 @@ const api = vi.hoisted(() => ({
   detectGames: vi.fn(),
   ackBuildChange: vi.fn(),
   onDownloadProgress: vi.fn(() => Promise.resolve(() => undefined)),
+  onModsProgress: vi.fn<(h: unknown) => Promise<() => void>>(() =>
+    Promise.resolve(() => undefined),
+  ),
+  modsCancel: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => {

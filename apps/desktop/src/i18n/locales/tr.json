@@ -38,7 +38,16 @@
     "done": "Kurulum tamamlandı. Paketler: {{packs}}",
     "skippedPart": "Kurulmadı: {{part}}",
     "testHint": "Oyunu aç ve araçları model adlarıyla spawn et.",
-    "toInstalled": "Kurulu modlara git"
+    "toInstalled": "Kurulu modlara git",
+    "stage": {
+      "queued": "sırada",
+      "unpacking": "açılıyor",
+      "analysing": "analiz ediliyor",
+      "done": "bitti",
+      "failed": "hata",
+      "cancelled": "iptal"
+    },
+    "cancel": "İptal"
   },
   "installed": {
     "title": "Kurulu Modlar",
@@ -258,7 +267,13 @@
     "E_MOD_ALREADY_INSTALLED": "Bu mod zaten kurulu.",
     "E_NOTHING_TO_INSTALL": "Kurulacak bir şey yok.",
     "E_INSTALL": "Kurulum yapılamadı: {{message}}",
-    "E_MOD_NOT_INSTALLED": "Mod kurulu değil."
+    "E_MOD_NOT_INSTALLED": "Mod kurulu değil.",
+    "E_CANCELLED": "İptal edildi.",
+    "E_INTAKE_UNSUPPORTED": "Desteklenmeyen dosya (zip, 7z, rar veya klasör olmalı).",
+    "E_INTAKE_ENCRYPTED": "Arşiv şifreli.",
+    "E_INTAKE_MULTIVOLUME": "Çok parçalı RAR desteklenmiyor.",
+    "E_INTAKE_TOO_DEEP": "Arşivler çok derin iç içe.",
+    "E_INTAKE_EMPTY": "Arşivde dosya yok."
   },
   "report": {
     "score": "güven {{score}}",

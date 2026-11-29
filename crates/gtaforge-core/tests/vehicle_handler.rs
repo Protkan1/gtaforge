@@ -373,10 +373,17 @@ fn real_mods() {
             },
             ..IntakeLimits::default()
         };
+        let t0 = std::time::Instant::now();
         let imp = import(Path::new(p), t.path(), limits).expect("import");
+        let t1 = t0.elapsed();
         let tree = ModTree::from_import(&imp).expect("tree");
         let h = VehicleHandler::default();
         let a = engine::analyze(&[&h as &dyn Handler], &tree);
+        println!(
+            "TIME {p}: import {:.1}s, analyse {:.1}s",
+            t1.as_secs_f64(),
+            (t0.elapsed() - t1).as_secs_f64()
+        );
         for c in &a.claims {
             println!(
                 "claim {} score {} files {:?}\n  evidence {:?}\n  warnings {:?}\n  question {:?} blocker {:?}\n  ignored {}",

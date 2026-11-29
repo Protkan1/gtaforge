@@ -27,6 +27,8 @@ pub struct AppState {
     pub pending: Mutex<HashMap<String, Prepared>>,
     /// The analysed mods waiting on the Install screen.
     pub batch: Mutex<Vec<gtaforge_core::mod_install::BatchMod>>,
+    /// Set by `mods_cancel` to stop a running analysis.
+    pub cancel: std::sync::atomic::AtomicBool,
     _log_guard: Option<gtaforge_core::logging::LogGuard>,
 }
 
@@ -85,6 +87,7 @@ fn setup_state(app: &tauri::App) -> Result<AppState, Box<dyn std::error::Error>>
         game: Mutex::new(game),
         pending: Mutex::new(HashMap::new()),
         batch: Mutex::new(Vec::new()),
+        cancel: std::sync::atomic::AtomicBool::new(false),
         _log_guard: log_guard,
     })
 }
@@ -110,6 +113,7 @@ pub fn run() {
             commands::deps_open_page,
             commands::open_game_folder,
             mods::mods_analyze,
+            mods::mods_cancel,
             mods::mods_install,
             mods::mods_installed,
             mods::mods_uninstall,

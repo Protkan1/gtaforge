@@ -310,3 +310,12 @@ known). To be checked in the game with two cars that share a modkit id.
 - a merged pack lists only **one** `TEXTFILE_METAFILE` (`dlctext.meta`):
   the one of the car that ships language packs, otherwise the first car's.
 Checked in the game with the first merged real cars (M2 manual test).
+
+## A27 — Nested `.rpf` files that are not OPEN RPF7 · V
+
+Two real packs (same author) contain `x64/data/lang/americandlc.rpf`
+whose first bytes are not the RPF7 magic. What it is was not determined
+(rule 5: no guessing). GTAForge copies such a file byte for byte into the
+merged pack at the same path and treats a language `.rpf` as "has name
+text". Checked in the game: the car's name should show as with the
+original pack.

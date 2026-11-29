@@ -260,6 +260,10 @@ pub fn sniff(path: &Path, rel: &str, size: u64) -> io::Result<FileKind> {
     if IMAGE_EXTS.contains(&ext.as_str()) {
         return Ok(FileKind::Image);
     }
+    // An empty notes file (seen in a real mod) is still a note.
+    if head.is_empty() && NOTE_EXTS.contains(&ext.as_str()) {
+        return Ok(FileKind::Text);
+    }
     let looks_text = !head.is_empty() && !head.contains(&0) && std::str::from_utf8(&head).is_ok();
     if looks_text
         && (TEXT_EXTS.contains(&ext.as_str()) || is_readme(rel.rsplit('/').next().unwrap_or(rel)))

@@ -12,7 +12,7 @@ use gtaforge_core::journal::Journal;
 use gtaforge_core::mod_install::{self, BatchMod, DEFAULT_CARS_PER_PACK, InstalledMod};
 use gtaforge_core::modtree::ModTree;
 use serde::Serialize;
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::AppState;
@@ -121,63 +121,146 @@ fn clean_store(state: &AppState, keep: &[PathBuf]) {
     }
 }
 
-/// Imports and analyses dropped folders / archives. Replaces any earlier
-/// batch. Nothing is written to the game.
+/// Progress of one dropped item, sent as `mods://progress` while
+/// [`mods_analyze`] runs. `report` is set when the item is done.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ItemProgress {
+    pub index: usize,
+    pub total: usize,
+    pub path: String,
+    pub name: String,
+    /// `queued`, `unpacking`, `analysing`, `done`, `failed`, `cancelled`.
+    pub stage: &'static str,
+    pub code: Option<String>,
+    pub message: Option<String>,
+    pub report: Option<std::sync::Arc<ModReportView>>,
+}
+
+/// The per-item part of the report, as sent with progress events.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModReportView {
+    pub analysis: Analysis,
+    pub readmes: Vec<Readme>,
+}
+
+fn report_of(m: &BatchMod) -> ModReport {
+    ModReport {
+        readmes: m
+            .analysis
+            .readmes
+            .iter()
+            .map(|rel| Readme {
+                rel: rel.clone(),
+                text: m.tree.read_text(rel, 16 * 1024).unwrap_or_default(),
+            })
+            .collect(),
+        analysis: m.analysis.clone(),
+    }
+}
+
+/// Imports and analyses dropped folders / archives, several at a time.
+/// Every item reports its own progress (`mods://progress`); a failing item
+/// does not stop the others. Replaces any earlier batch. Nothing is written
+/// to the game. [`mods_cancel`] stops it.
 #[tauri::command]
 pub async fn mods_analyze(app: AppHandle, paths: Vec<String>) -> CmdResult<BatchReport> {
-    blocking(app, move |_, state| {
+    blocking(app, move |app, state| {
+        use std::sync::atomic::{AtomicUsize, Ordering};
         let store = state.paths.mod_store();
         std::fs::create_dir_all(&store).map_err(|e| CommandError::new("E_IO", e))?;
-        let handlers = handlers::all();
-        let refs: Vec<&dyn Handler> = handlers.iter().map(AsRef::as_ref).collect();
+        state.cancel.store(false, Ordering::Relaxed);
+        let total = paths.len();
+        let name_of = |p: &str| Path::new(p).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let emit = |index: usize, stage: &'static str, code: Option<String>, message: Option<String>, report: Option<std::sync::Arc<ModReportView>>| {
+            let ev = ItemProgress { index, total, path: paths[index].clone(), name: name_of(&paths[index]), stage, code, message, report };
+            let _ = app.emit("mods://progress", ev);
+        };
+        for i in 0..total {
+            emit(i, "queued", None, None, None);
+        }
+        let results: std::sync::Mutex<Vec<Option<Result<BatchMod, ImportFailure>>>> =
+            std::sync::Mutex::new((0..total).map(|_| None).collect());
+        let next = AtomicUsize::new(0);
+        let workers = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 4).min(total.max(1));
+        std::thread::scope(|scope| {
+            for _ in 0..workers {
+                scope.spawn(|| {
+                    let handlers = handlers::all();
+                    let refs: Vec<&dyn Handler> = handlers.iter().map(AsRef::as_ref).collect();
+                    loop {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        if i >= total {
+                            break;
+                        }
+                        let p = &paths[i];
+                        let name = name_of(p);
+                        if state.cancel.load(Ordering::Relaxed) {
+                            emit(i, "cancelled", Some("E_CANCELLED".into()), None, None);
+                            continue;
+                        }
+                        let t0 = std::time::Instant::now();
+                        emit(i, "unpacking", None, None, None);
+                        let out = intake::import_cancellable(Path::new(p), &store, IntakeLimits::default(), &state.cancel)
+                            .map_err(|e| (e.code().to_string(), e.to_string()))
+                            .and_then(|imp| {
+                                emit(i, "analysing", None, None, None);
+                                ModTree::from_import(&imp).map_err(|e| ("E_IO".to_string(), e.to_string()))
+                            })
+                            .map(|tree| {
+                                let analysis = engine::analyze(&refs, &tree);
+                                BatchMod { tree, analysis }
+                            });
+                        let secs = t0.elapsed().as_secs_f64();
+                        let stored = match out {
+                            Ok(m) => {
+                                tracing::info!(item = %name, secs, claims = m.analysis.claims.len(), "mod analysed");
+                                let r = report_of(&m);
+                                emit(i, "done", None, None, Some(std::sync::Arc::new(ModReportView { analysis: r.analysis, readmes: r.readmes })));
+                                Ok(m)
+                            }
+                            Err((code, message)) => {
+                                let stage = if code == "E_CANCELLED" { "cancelled" } else { "failed" };
+                                tracing::warn!(item = %name, secs, %code, %message, "mod not analysed");
+                                emit(i, stage, Some(code.clone()), Some(message.clone()), None);
+                                Err(ImportFailure { path: p.clone(), code, message })
+                            }
+                        };
+                        lock(&results)[i] = Some(stored);
+                    }
+                });
+            }
+        });
         let mut batch = Vec::new();
         let mut failures = Vec::new();
-        for p in &paths {
-            match intake::import(Path::new(p), &store, IntakeLimits::default()) {
-                Ok(imp) => match ModTree::from_import(&imp) {
-                    Ok(tree) => {
-                        let analysis = engine::analyze(&refs, &tree);
-                        batch.push(BatchMod { tree, analysis });
-                    }
-                    Err(e) => failures.push(ImportFailure {
-                        path: p.clone(),
-                        code: "E_IO".into(),
-                        message: e.to_string(),
-                    }),
-                },
-                Err(e) => failures.push(ImportFailure {
-                    path: p.clone(),
-                    code: e.code().into(),
-                    message: e.to_string(),
-                }),
+        for (i, r) in results.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner).into_iter().enumerate() {
+            match r {
+                Some(Ok(m)) => batch.push(m),
+                Some(Err(f)) => failures.push(f),
+                None => failures.push(ImportFailure { path: paths[i].clone(), code: "E_CANCELLED".into(), message: "cancelled".into() }),
             }
         }
         let keep: Vec<PathBuf> = batch.iter().map(|m| m.tree.root.clone()).collect();
         clean_store(state, &keep);
         let conflicts = conflicts_of(state, &batch)?;
-        let mods = batch
-            .iter()
-            .map(|m| ModReport {
-                readmes: m
-                    .analysis
-                    .readmes
-                    .iter()
-                    .map(|rel| Readme {
-                        rel: rel.clone(),
-                        text: m.tree.read_text(rel, 16 * 1024).unwrap_or_default(),
-                    })
-                    .collect(),
-                analysis: m.analysis.clone(),
-            })
-            .collect();
+        let mods = batch.iter().map(report_of).collect();
         let installable = batch.iter().map(|m| installable(&m.analysis)).sum();
         *lock(&state.batch) = batch;
-        Ok(BatchReport {
-            mods,
-            conflicts,
-            failures,
-            installable,
-        })
+        Ok(BatchReport { mods, conflicts, failures, installable })
+    })
+    .await
+}
+
+/// Asks a running [`mods_analyze`] to stop.
+#[tauri::command]
+pub async fn mods_cancel(app: AppHandle) -> CmdResult<()> {
+    blocking(app, move |_, state| {
+        state
+            .cancel
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        tracing::info!("analysis cancel requested");
+        Ok(())
     })
     .await
 }
@@ -219,7 +302,11 @@ pub async fn mods_install(app: AppHandle) -> CmdResult<ModsInstallOutcome> {
         let packs = prepared.packs.clone();
         let skipped = prepared.skipped.clone();
         let journal = Journal::new(&db, state.paths.backups());
-        let tx = mod_install::commit_install(&db, &journal, &game.root, prepared)?;
+        let t0 = std::time::Instant::now();
+        let tx = mod_install::commit_install(&db, &journal, &game.root, prepared).inspect_err(|e| {
+            tracing::error!(error = %e, "install failed");
+        })?;
+        tracing::info!(%tx, packs = ?packs, skipped = skipped.len(), secs = t0.elapsed().as_secs_f64(), "mods installed");
         Ok(ModsInstallOutcome {
             tx_id: tx,
             packs,
@@ -245,7 +332,11 @@ pub async fn mods_uninstall(app: AppHandle, id: String) -> CmdResult<String> {
         let db = lock(&state.db);
         let p = mod_install::prepare_uninstall(&db, &game.root, &state.paths.build_dir(), &id)?;
         let journal = Journal::new(&db, state.paths.backups());
-        Ok(mod_install::commit_uninstall(&db, &journal, &game.root, p)?)
+        let tx = mod_install::commit_uninstall(&db, &journal, &game.root, p).inspect_err(|e| {
+            tracing::error!(error = %e, "uninstall failed");
+        })?;
+        tracing::info!(%tx, mod_id = %id, "mod removed");
+        Ok(tx)
     })
     .await
 }

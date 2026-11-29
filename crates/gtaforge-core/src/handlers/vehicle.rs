@@ -420,7 +420,9 @@ fn scan_archive<R: Read + Seek>(
         } else {
             format!("{prefix}/{path}")
         };
-        if name.ends_with(".gxt2") && full.to_ascii_lowercase().contains("/lang/") {
+        let in_lang = full.to_ascii_lowercase().contains("/lang/");
+        if in_lang && (name.ends_with(".gxt2") || name.ends_with(".rpf")) {
+            // A language pack, even one we cannot open (A27), carries text.
             d.has_name_text = true;
         }
         if name.ends_with(".awc") || name.ends_with(".rel") {

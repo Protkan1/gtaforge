@@ -38,7 +38,16 @@
     "done": "Installed. Packs: {{packs}}",
     "skippedPart": "Not installed: {{part}}",
     "testHint": "Start the game and spawn the cars by model name.",
-    "toInstalled": "Go to installed mods"
+    "toInstalled": "Go to installed mods",
+    "stage": {
+      "queued": "queued",
+      "unpacking": "unpacking",
+      "analysing": "analysing",
+      "done": "done",
+      "failed": "failed",
+      "cancelled": "cancelled"
+    },
+    "cancel": "Cancel"
   },
   "installed": {
     "title": "Installed mods",
@@ -258,7 +267,13 @@
     "E_MOD_ALREADY_INSTALLED": "This mod is already installed.",
     "E_NOTHING_TO_INSTALL": "Nothing to install.",
     "E_INSTALL": "Install failed: {{message}}",
-    "E_MOD_NOT_INSTALLED": "The mod is not installed."
+    "E_MOD_NOT_INSTALLED": "The mod is not installed.",
+    "E_CANCELLED": "Cancelled.",
+    "E_INTAKE_UNSUPPORTED": "Unsupported file (must be zip, 7z, rar or a folder).",
+    "E_INTAKE_ENCRYPTED": "The archive is password-protected.",
+    "E_INTAKE_MULTIVOLUME": "Multi-part RAR is not supported.",
+    "E_INTAKE_TOO_DEEP": "Archives are nested too deeply.",
+    "E_INTAKE_EMPTY": "The archive holds no files."
   },
   "report": {
     "score": "confidence {{score}}",

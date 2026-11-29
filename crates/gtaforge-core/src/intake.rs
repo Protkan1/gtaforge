@@ -18,6 +18,7 @@
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::deps::archive::{self, ArchiveError, Limits};
 use crate::hash::sha256_file;
@@ -59,6 +60,8 @@ pub enum IntakeError {
     Encrypted(String),
     #[error("multi-part RAR archives are not supported: {0}")]
     MultiVolume(String),
+    #[error("cancelled")]
+    Cancelled,
     #[error("no files found in {0}")]
     Empty(String),
     #[error("archives are nested deeper than {0} levels")]
@@ -76,6 +79,7 @@ impl IntakeError {
             IntakeError::MultiVolume(_) => "E_INTAKE_MULTIVOLUME",
             IntakeError::TooDeep(_) => "E_INTAKE_TOO_DEEP",
             IntakeError::Empty(_) => "E_INTAKE_EMPTY",
+            IntakeError::Cancelled => "E_CANCELLED",
             IntakeError::Io(_) => "E_IO",
         }
     }
@@ -139,6 +143,41 @@ pub fn import(
     staging: &Path,
     limits: IntakeLimits,
 ) -> Result<Imported, IntakeError> {
+    import_cancellable(source, staging, limits, &AtomicBool::new(false))
+}
+
+/// [`import`] that stops with [`IntakeError::Cancelled`] soon after
+/// `cancel` becomes true (checked per entry and per MiB written). The
+/// partial staging folder is removed.
+pub fn import_cancellable(
+    source: &Path,
+    staging: &Path,
+    limits: IntakeLimits,
+    cancel: &AtomicBool,
+) -> Result<Imported, IntakeError> {
+    let r = import_inner(source, staging, limits, cancel);
+    if let Err(IntakeError::Cancelled) = &r
+        && let Ok(id) = item_id(source)
+    {
+        let _ = fs::remove_dir_all(staging.join(id));
+    }
+    r
+}
+
+fn item_id(source: &Path) -> Result<String, IntakeError> {
+    Ok(if fs::symlink_metadata(source)?.is_dir() {
+        folder_id(source)?
+    } else {
+        sha256_file(source)?
+    })
+}
+
+fn import_inner(
+    source: &Path,
+    staging: &Path,
+    limits: IntakeLimits,
+    cancel: &AtomicBool,
+) -> Result<Imported, IntakeError> {
     let source_name = source
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -159,7 +198,7 @@ pub fn import(
         fs::remove_dir_all(&base)?;
     }
     let root = base.join("files");
-    let mut budget = Budget::new(limits.archive);
+    let mut budget = Budget::new(limits.archive, cancel);
     match kind {
         SourceKind::Folder => copy_folder(source, &root, &mut budget)?,
         _ => unpack(kind, source, &root, &mut budget, &source_name)?,
@@ -182,18 +221,28 @@ pub fn import(
 }
 
 /// Running totals for one import, shared by all nested archives.
-struct Budget {
+struct Budget<'c> {
     limits: Limits,
     entries: usize,
     total: u64,
+    cancel: &'c AtomicBool,
 }
 
-impl Budget {
-    fn new(limits: Limits) -> Self {
+impl<'c> Budget<'c> {
+    fn new(limits: Limits, cancel: &'c AtomicBool) -> Self {
         Self {
             limits,
             entries: 0,
             total: 0,
+            cancel,
+        }
+    }
+
+    fn check(&self) -> Result<(), IntakeError> {
+        if self.cancel.load(Ordering::Relaxed) {
+            Err(IntakeError::Cancelled)
+        } else {
+            Ok(())
         }
     }
 
@@ -220,9 +269,25 @@ impl Budget {
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent)?;
         }
+        self.check()?;
         let cap = self.remaining() + 1;
-        let mut w = fs::File::create(target)?;
-        let written = io::copy(&mut r.take(cap), &mut w)?;
+        let mut w = io::BufWriter::with_capacity(1 << 20, fs::File::create(target)?);
+        let mut r = r.take(cap);
+        let mut buf = vec![0u8; 1 << 20];
+        let mut written = 0u64;
+        loop {
+            let n = r.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            w.write_all(&buf[..n])?;
+            written += n as u64;
+            if self.cancel.load(Ordering::Relaxed) {
+                drop(w);
+                let _ = fs::remove_file(target);
+                return Err(IntakeError::Cancelled);
+            }
+        }
         w.flush()?;
         if written >= cap {
             drop(w);
@@ -253,6 +318,7 @@ fn unpack(
     budget: &mut Budget,
     name: &str,
 ) -> Result<(), IntakeError> {
+    budget.check()?;
     fs::create_dir_all(dest)?;
     let before = budget.total;
     match kind {
@@ -284,7 +350,10 @@ fn unpack(
 
 fn unpack_7z(path: &Path, dest: &Path, budget: &mut Budget, name: &str) -> Result<(), IntakeError> {
     use sevenz_rust2::{ArchiveReader, Password};
-    let mut reader = ArchiveReader::open(path, Password::empty()).map_err(|e| {
+    // Buffered: the LZMA decoder reads the archive in tiny pieces; an
+    // unbuffered File made extraction about 60x slower (measured).
+    let file = io::BufReader::with_capacity(1 << 20, fs::File::open(path)?);
+    let mut reader = ArchiveReader::new(file, Password::empty()).map_err(|e| {
         let msg = e.to_string();
         if msg.to_ascii_lowercase().contains("password") {
             IntakeError::Encrypted(name.to_string())
@@ -295,6 +364,7 @@ fn unpack_7z(path: &Path, dest: &Path, budget: &mut Budget, name: &str) -> Resul
     let mut failure: Option<IntakeError> = None;
     let result = reader.for_each_entries(|entry, data| {
         let step = (|| -> Result<(), IntakeError> {
+            budget.check()?;
             if entry.is_anti_item() {
                 return Ok(());
             }
@@ -363,6 +433,7 @@ fn unpack_rar(
         return Err(IntakeError::Encrypted(name.to_string()));
     }
     loop {
+        budget.check()?;
         let Some(header) = open.read_header().map_err(invalid)? else {
             break;
         };
@@ -405,6 +476,7 @@ fn copy_folder(src: &Path, dest: &Path, budget: &mut Budget) -> Result<(), Intak
     let mut items: Vec<_> = fs::read_dir(src)?.collect::<io::Result<_>>()?;
     items.sort_by_key(|e| e.file_name());
     for item in items {
+        budget.check()?;
         let name = item
             .file_name()
             .into_string()
