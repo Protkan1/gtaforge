@@ -25,6 +25,7 @@ const api = vi.hoisted(() => ({
   modsCancel: vi.fn(),
   modsSetImage: vi.fn(),
   modsAnswer: vi.fn(),
+  modsChooseConflict: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -101,6 +102,7 @@ const report: BatchReport = {
       vanilla: true,
       installed: [],
       suggestions: [{ type: "rename", part: "m1#0", from: "sentinel", to: "sentinel2" }],
+      chosen: [],
     },
   ],
   failures: [],
@@ -303,6 +305,50 @@ describe("install screen", () => {
       expect(api.modsAnswer).toHaveBeenCalledWith("m1", "variant:dlc:m3car", "Debadged/m3car");
     });
     expect(await screen.findByRole("button", { name: "1 aracı kur" })).toBeEnabled();
+  });
+
+  it("lets the user skip a conflicting car or give it a name of their own", async () => {
+    api.modsPickFiles.mockResolvedValue(["x.zip"]);
+    api.modsAnalyze.mockResolvedValue(report);
+    const renamed: BatchReport = {
+      ...report,
+      conflicts: [
+        {
+          ...(report.conflicts[0] ?? ({} as never)),
+          suggestions: [{ type: "rename", part: "m1#0", from: "sentinel", to: "mysent" }],
+          chosen: ["m1#0"],
+        },
+      ],
+    };
+    api.modsChooseConflict.mockResolvedValue(renamed);
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const row = await screen.findByTestId("mod-report");
+    fireEvent.click(within(row).getByRole("button", { expanded: false, name: /BMW M3 test/ }));
+    fireEvent.change(within(row).getByRole("textbox", { name: "Yeni model adı" }), {
+      target: { value: "mysent" },
+    });
+    fireEvent.click(within(row).getByRole("button", { name: "Bu adı kullan" }));
+    await waitFor(() => {
+      expect(api.modsChooseConflict).toHaveBeenCalledWith(
+        "m1",
+        "modelName",
+        "sentinel",
+        "rename:mysent",
+      );
+    });
+    expect(
+      await within(row).findByText(/sentinel → mysent.*\(senin seçimin\)/),
+    ).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole("button", { name: "Bu aracı kurma" }));
+    await waitFor(() => {
+      expect(api.modsChooseConflict).toHaveBeenLastCalledWith(
+        "m1",
+        "modelName",
+        "sentinel",
+        "skip",
+      );
+    });
   });
 
   it("a failed install shows the error and keeps the report", async () => {

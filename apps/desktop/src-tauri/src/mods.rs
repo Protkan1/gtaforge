@@ -84,7 +84,41 @@ fn installable(a: &Analysis) -> usize {
         .count()
 }
 
+/// Conflicts of the batch with the user's stored choices applied (what
+/// the report shows and what the install uses).
 fn conflicts_of(state: &AppState, batch: &[BatchMod]) -> CmdResult<Vec<Conflict>> {
+    let (parts, installed) = conflict_parts(state, batch)?;
+    let refs: Vec<PartRef<'_>> = parts
+        .iter()
+        .map(|(k, d)| PartRef { key: k, detail: d })
+        .collect();
+    let mut found = conflicts::find(&refs, &installed);
+    let mut answers: std::collections::BTreeMap<
+        String,
+        std::collections::BTreeMap<String, String>,
+    > = std::collections::BTreeMap::new();
+    for c in &mut found {
+        let key = c.answer_key();
+        let parts: Vec<String> = c.suggestions.iter().map(|s| s.part().to_string()).collect();
+        for part in parts {
+            let mod_id = part.split('#').next().unwrap_or_default().to_string();
+            let mine = answers.entry(mod_id.clone()).or_insert_with(|| {
+                gtaforge_core::answers::load(&lock(&state.db), &mod_id).unwrap_or_default()
+            });
+            if let Some(choice) = mine.get(&key).and_then(|v| conflicts::Choice::parse(v)) {
+                conflicts::apply_choice(c, &part, &choice);
+            }
+        }
+    }
+    Ok(found)
+}
+
+type ConflictParts = (
+    Vec<(String, gtaforge_core::handlers::vehicle::VehicleDetail)>,
+    conflicts::InstalledIndex,
+);
+
+fn conflict_parts(state: &AppState, batch: &[BatchMod]) -> CmdResult<ConflictParts> {
     let installed = mod_install::installed_index(&lock(&state.db))?;
     let parts: Vec<(String, _)> = batch
         .iter()
@@ -100,12 +134,66 @@ fn conflicts_of(state: &AppState, batch: &[BatchMod]) -> CmdResult<Vec<Conflict>
                     PartDetail::None => None,
                 })
         })
+        .map(|(k, v)| (k, *v))
         .collect();
-    let refs: Vec<PartRef<'_>> = parts
-        .iter()
-        .map(|(k, d)| PartRef { key: k, detail: d })
-        .collect();
-    Ok(conflicts::find(&refs, &installed))
+    Ok((parts, installed))
+}
+
+/// The user settles one conflict for a part of `mod_id`: `suggested`,
+/// `skip` or `rename:<name>` (name conflicts only; the name is checked).
+/// Stored for the mod; returns the updated report.
+#[tauri::command]
+pub async fn mods_choose_conflict(
+    app: AppHandle,
+    mod_id: String,
+    kind: String,
+    value: String,
+    choice: String,
+) -> CmdResult<BatchReport> {
+    blocking(app, move |_, state| {
+        let thumbs = state.paths.thumbs();
+        let batch = lock(&state.batch);
+        let parsed = conflicts::Choice::parse(&choice)
+            .ok_or_else(|| CommandError::new("E_BAD_ANSWER", &choice))?;
+        let (parts, installed) = conflict_parts(state, &batch)?;
+        let refs: Vec<PartRef<'_>> = parts
+            .iter()
+            .map(|(k, d)| PartRef { key: k, detail: d })
+            .collect();
+        let found = conflicts::find(&refs, &installed);
+        let Some(c) = found
+            .iter()
+            .find(|c| c.kind.as_str() == kind && c.value == value)
+        else {
+            return Err(CommandError::new("E_BAD_ANSWER", format!("{kind}:{value}")));
+        };
+        let Some(part) = c
+            .suggestions
+            .iter()
+            .map(conflicts::Resolution::part)
+            .find(|p| p.split('#').next() == Some(mod_id.as_str()))
+        else {
+            return Err(CommandError::new("E_BAD_ANSWER", &mod_id));
+        };
+        let mut check = c.clone();
+        if !conflicts::apply_choice(&mut check, part, &parsed) {
+            return Err(CommandError::new("E_BAD_ANSWER", &choice));
+        }
+        if let conflicts::Choice::Rename(name) = &parsed {
+            conflicts::check_new_name(name, &refs, &installed)
+                .map_err(|p| CommandError::new(p.code(), name))?;
+        }
+        let stored = (parsed != conflicts::Choice::Suggested).then(|| parsed.as_answer());
+        gtaforge_core::answers::save(
+            &lock(&state.db),
+            &mod_id,
+            &c.answer_key(),
+            stored.as_deref(),
+        )?;
+        tracing::info!(mod_id = %mod_id, %kind, %value, %choice, "conflict choice");
+        batch_report(state, &thumbs, &batch, Vec::new())
+    })
+    .await
 }
 
 /// Deletes store folders that belong neither to an installed mod nor to

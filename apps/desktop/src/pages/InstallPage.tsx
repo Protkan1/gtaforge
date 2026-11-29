@@ -222,6 +222,13 @@ export function InstallPage() {
     },
   });
   const cancel = useMutation({ mutationFn: () => api.modsCancel() });
+  const choose = useMutation({
+    mutationFn: (a: { modId: string; kind: string; value: string; choice: string }) =>
+      api.modsChooseConflict(a.modId, a.kind, a.value, a.choice),
+    onSuccess: (r) => {
+      setReport((old) => (old ? { ...r, failures: old.failures } : r));
+    },
+  });
   const answer = useMutation({
     mutationFn: (a: { modId: string; key: string; value: string }) =>
       api.modsAnswer(a.modId, a.key, a.value),
@@ -275,7 +282,7 @@ export function InstallPage() {
   // is not an error for the user.
   const analyzeError =
     (analyze.error as { code?: string } | null)?.code === "E_ANALYSIS_BUSY" ? null : analyze.error;
-  const error = analyzeError ?? install.error ?? pick.error ?? answer.error;
+  const error = analyzeError ?? install.error ?? pick.error ?? answer.error ?? choose.error;
   // Finished items are shown at once, before the whole batch is done.
   const early: ModReport[] = report
     ? []
@@ -353,9 +360,12 @@ export function InstallPage() {
                 mod={m}
                 conflicts={report.conflicts}
                 index={i}
-                busy={answer.isPending}
+                busy={answer.isPending || choose.isPending}
                 onAnswer={(key, value) => {
                   answer.mutate({ modId: m.analysis.modId, key, value });
+                }}
+                onChoose={(kind, value, choice) => {
+                  choose.mutate({ modId: m.analysis.modId, kind, value, choice });
                 }}
               />
             ))}

@@ -36,17 +36,35 @@ function ConfidenceLabel({ claim }: { claim: Claim }) {
   );
 }
 
-function ConflictNote({ c }: { c: Conflict }) {
+export type ChooseFn = (kind: string, value: string, choice: string) => void;
+
+/** A conflict for this mod's part: the planned fix and the user's options. */
+function ConflictNote({
+  c,
+  modId,
+  onChoose,
+  busy,
+}: {
+  c: Conflict;
+  modId: string;
+  onChoose: ChooseFn | undefined;
+  busy: boolean;
+}) {
   const { t } = useTranslation();
-  const first = c.suggestions[0];
+  const [name, setName] = useState("");
+  const mine = c.suggestions.find((s) => s.part.startsWith(`${modId}#`));
   const fix =
-    first === undefined
+    mine === undefined
       ? ""
-      : first.type === "rename"
-        ? t("report.fix.rename", { from: first.from, to: first.to })
-        : first.type === "reassignId"
-          ? t("report.fix.reassignId", { from: first.from, to: first.to })
+      : mine.type === "rename"
+        ? t("report.fix.rename", { from: mine.from, to: mine.to })
+        : mine.type === "reassignId"
+          ? t("report.fix.reassignId", { from: mine.from, to: mine.to })
           : t("report.fix.skip");
+  const own = mine !== undefined && c.chosen.includes(mine.part);
+  const choose = (choice: string) => {
+    onChoose?.(c.kind, c.value, choice);
+  };
   return (
     <NoteBox level="warning">
       <div data-testid="conflict">
@@ -54,8 +72,64 @@ function ConflictNote({ c }: { c: Conflict }) {
         {c.vanilla && ` ${t("report.conflict.vanilla")}`}
         {c.installed.length > 0 &&
           ` ${t("report.conflict.installed", { mods: c.installed.join(", ") })}`}
-        {fix && <span className="block text-muted-foreground">{fix}</span>}
+        {fix && (
+          <span className="block text-muted-foreground">
+            {fix}
+            {own && ` ${t("report.fix.yours")}`}
+          </span>
+        )}
       </div>
+      {mine && onChoose && (
+        <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="conflict-choices">
+          {own && (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => {
+                choose("suggested");
+              }}
+            >
+              {t("report.fix.useSuggestion")}
+            </Button>
+          )}
+          {mine.type !== "skip" && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                choose("skip");
+              }}
+            >
+              {t("report.fix.skipThis")}
+            </Button>
+          )}
+          {mine.type === "rename" && (
+            <form
+              className="flex items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (name.trim()) choose(`rename:${name.trim()}`);
+              }}
+            >
+              <input
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                }}
+                placeholder={mine.to}
+                aria-label={t("report.fix.newName")}
+                className="h-8 w-36 rounded-md border border-input bg-background px-2 font-mono text-xs text-foreground"
+                maxLength={32}
+              />
+              <Button size="sm" variant="secondary" type="submit" disabled={busy || !name.trim()}>
+                {t("report.fix.useName")}
+              </Button>
+            </form>
+          )}
+        </div>
+      )}
     </NoteBox>
   );
 }
@@ -216,6 +290,7 @@ export function ManifestRow({
   conflicts,
   index = 0,
   onAnswer,
+  onChoose,
   busy = false,
 }: {
   mod: ModReport;
@@ -223,6 +298,7 @@ export function ManifestRow({
   index?: number;
   /** Set once the whole batch is analysed. */
   onAnswer?: AnswerFn | undefined;
+  onChoose?: ChooseFn | undefined;
   busy?: boolean;
 }) {
   const { t } = useTranslation();
@@ -335,7 +411,13 @@ export function ManifestRow({
               />
             ))}
             {mine.map((c) => (
-              <ConflictNote key={`${c.kind}:${c.value}`} c={c} />
+              <ConflictNote
+                key={`${c.kind}:${c.value}`}
+                c={c}
+                modId={a.modId}
+                onChoose={onChoose}
+                busy={busy}
+              />
             ))}
             {a.unclaimed.length > 0 && (
               <FileListNote

@@ -29,6 +29,19 @@ impl ConflictKind {
     fn is_id(self) -> bool {
         matches!(self, Self::ModkitId | Self::SirenId | Self::LightId)
     }
+
+    /// The serialised name (`modelName`, …), used in stored answer keys.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::ModelName => "modelName",
+            Self::TxdName => "txdName",
+            Self::HandlingId => "handlingId",
+            Self::PackName => "packName",
+            Self::ModkitId => "modkitId",
+            Self::SirenId => "sirenId",
+            Self::LightId => "lightId",
+        }
+    }
 }
 
 /// How to settle a conflict for one part.
@@ -52,6 +65,15 @@ pub enum Resolution {
     Skip { part: String },
 }
 
+impl Resolution {
+    /// The part key this resolution is for.
+    pub fn part(&self) -> &str {
+        match self {
+            Self::Rename { part, .. } | Self::ReassignId { part, .. } | Self::Skip { part } => part,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Conflict {
@@ -64,6 +86,131 @@ pub struct Conflict {
     pub installed: Vec<String>,
     /// Suggested resolution per affected part, first one is the default.
     pub suggestions: Vec<Resolution>,
+    /// Parts whose resolution is the user's own choice, not the suggestion.
+    pub chosen: Vec<String>,
+}
+
+impl Conflict {
+    /// Key of the user's choice for this conflict (`crate::answers`).
+    pub fn answer_key(&self) -> String {
+        format!(
+            "{}{}:{}",
+            crate::answers::CONFLICT,
+            self.kind.as_str(),
+            self.value
+        )
+    }
+}
+
+/// The user's choice for one part of a conflict, as stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Choice {
+    /// Keep GTAForge's suggestion.
+    Suggested,
+    /// Do not install the part.
+    Skip,
+    /// Rename the model to this name (name conflicts only).
+    Rename(String),
+}
+
+impl Choice {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "suggested" => Some(Self::Suggested),
+            "skip" => Some(Self::Skip),
+            _ => s
+                .strip_prefix("rename:")
+                .map(|n| Self::Rename(n.to_ascii_lowercase())),
+        }
+    }
+
+    pub fn as_answer(&self) -> String {
+        match self {
+            Self::Suggested => "suggested".into(),
+            Self::Skip => "skip".into(),
+            Self::Rename(n) => format!("rename:{n}"),
+        }
+    }
+}
+
+/// Why a custom name cannot be used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NameProblem {
+    /// Not a valid model name (letters, digits, `_`, starts with a letter, length).
+    Invalid,
+    /// A base-game vehicle has this name.
+    Vanilla,
+    /// Another car of the batch or an installed mod uses it.
+    Taken,
+}
+
+impl NameProblem {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Invalid => "E_NAME_INVALID",
+            Self::Vanilla => "E_NAME_VANILLA",
+            Self::Taken => "E_NAME_TAKEN",
+        }
+    }
+}
+
+/// May a car be renamed to `name`?
+pub fn check_new_name(
+    name: &str,
+    parts: &[PartRef<'_>],
+    installed: &InstalledIndex,
+) -> Result<(), NameProblem> {
+    let name = name.to_ascii_lowercase();
+    if validate_model_name(&name).is_err() {
+        return Err(NameProblem::Invalid);
+    }
+    if is_vanilla_vehicle(&name) {
+        return Err(NameProblem::Vanilla);
+    }
+    let names = [
+        ConflictKind::ModelName,
+        ConflictKind::TxdName,
+        ConflictKind::HandlingId,
+    ];
+    let in_batch = parts.iter().any(|p| {
+        values(p.detail)
+            .iter()
+            .any(|(k, v)| names.contains(k) && *v == name)
+    });
+    let installed_uses = names.iter().any(|k| installed.taken(*k).any(|v| v == name));
+    if in_batch || installed_uses {
+        return Err(NameProblem::Taken);
+    }
+    Ok(())
+}
+
+/// Applies the user's choice for `part`; a rename is only possible where
+/// GTAForge suggested a rename (the name must have passed
+/// [`check_new_name`]).
+pub fn apply_choice(conflict: &mut Conflict, part: &str, choice: &Choice) -> bool {
+    let Some(s) = conflict.suggestions.iter_mut().find(|s| s.part() == part) else {
+        return false;
+    };
+    let ok = match (choice, &*s) {
+        (Choice::Suggested, _) => true,
+        (Choice::Skip, _) => {
+            *s = Resolution::Skip { part: part.into() };
+            true
+        }
+        (Choice::Rename(to), Resolution::Rename { from, .. }) => {
+            *s = Resolution::Rename {
+                part: part.into(),
+                from: from.clone(),
+                to: to.clone(),
+            };
+            true
+        }
+        (Choice::Rename(_), _) => false,
+    };
+    if ok && *choice != Choice::Suggested {
+        conflict.chosen.push(part.to_string());
+    }
+    ok
 }
 
 /// A batch part to check.
@@ -214,6 +361,7 @@ pub fn find(parts: &[PartRef<'_>], installed: &InstalledIndex) -> Vec<Conflict> 
             vanilla,
             installed: owners,
             suggestions,
+            chosen: Vec::new(),
         });
     }
     out
@@ -398,6 +546,75 @@ mod tests {
             large_resources: vec![],
             has_name_text: false,
         }
+    }
+
+    #[test]
+    fn user_choices_replace_suggestions_and_new_names_are_checked() {
+        let a = detail("m3car", Some(1254), "packa");
+        let b = detail("m3car", Some(1254), "packb");
+        let parts = [
+            PartRef {
+                key: "a#0",
+                detail: &a,
+            },
+            PartRef {
+                key: "b#0",
+                detail: &b,
+            },
+        ];
+        let mut installed = InstalledIndex::default();
+        installed.add("Old Mod", &detail("oldcar", None, "x"));
+        let mut c = find(&parts, &installed);
+        let model = c
+            .iter_mut()
+            .find(|c| c.kind == ConflictKind::ModelName)
+            .expect("model");
+        assert_eq!(model.answer_key(), "conflict:modelName:m3car");
+
+        assert_eq!(check_new_name("m3g80", &parts, &installed), Ok(()));
+        assert_eq!(
+            check_new_name("M3CAR", &parts, &installed),
+            Err(NameProblem::Taken)
+        );
+        assert_eq!(
+            check_new_name("oldcar", &parts, &installed),
+            Err(NameProblem::Taken)
+        );
+        assert_eq!(
+            check_new_name("adder", &parts, &installed),
+            Err(NameProblem::Vanilla)
+        );
+        assert_eq!(
+            check_new_name("9bad name", &parts, &installed),
+            Err(NameProblem::Invalid)
+        );
+
+        let choice = Choice::parse("rename:M3G80").expect("parse");
+        assert_eq!(choice.as_answer(), "rename:m3g80");
+        assert!(apply_choice(model, "b#0", &choice));
+        assert_eq!(
+            model.suggestions[0],
+            Resolution::Rename {
+                part: "b#0".into(),
+                from: "m3car".into(),
+                to: "m3g80".into()
+            }
+        );
+        assert_eq!(model.chosen, ["b#0"]);
+        assert!(
+            !apply_choice(model, "a#0", &Choice::Skip),
+            "a keeps its name"
+        );
+
+        // An id conflict cannot be "renamed", only skipped.
+        let kit = c
+            .iter_mut()
+            .find(|c| c.kind == ConflictKind::ModkitId)
+            .expect("kit");
+        assert!(!apply_choice(kit, "b#0", &Choice::Rename("x".into())));
+        assert!(apply_choice(kit, "b#0", &Choice::Skip));
+        assert_eq!(kit.suggestions[0], Resolution::Skip { part: "b#0".into() });
+        assert_eq!(Choice::parse("whatever"), None);
     }
 
     #[test]

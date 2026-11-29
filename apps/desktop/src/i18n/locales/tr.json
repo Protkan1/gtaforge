@@ -311,7 +311,11 @@
     "E_INTAKE_ENCRYPTED": "Arşiv şifreli.",
     "E_INTAKE_MULTIVOLUME": "Çok parçalı RAR desteklenmiyor.",
     "E_INTAKE_TOO_DEEP": "Arşivler çok derin iç içe.",
-    "E_INTAKE_EMPTY": "Arşivde dosya yok."
+    "E_INTAKE_EMPTY": "Arşivde dosya yok.",
+    "E_NAME_INVALID": "Bu ad kullanılamaz: harfle başlamalı, sadece harf, rakam ve _ içermeli, en fazla 11 karakter olmalı.",
+    "E_NAME_VANILLA": "Bu ad oyunun kendi bir aracına ait.",
+    "E_NAME_TAKEN": "Bu adı başka bir araç kullanıyor.",
+    "E_BAD_ANSWER": "Bu seçim artık geçerli değil; raporu yenile."
   },
   "report": {
     "score": "Tanıma puanı: {{score}} / 100",
@@ -330,7 +334,12 @@
     "fix": {
       "rename": "{{from}} → {{to}} olarak yeniden adlandırılacak",
       "reassignId": "ID {{from}} → {{to}}",
-      "skip": "bu parça kurulmayacak"
+      "skip": "bu parça kurulmayacak",
+      "yours": "(senin seçimin)",
+      "useSuggestion": "Öneriye dön",
+      "skipThis": "Bu aracı kurma",
+      "newName": "Yeni model adı",
+      "useName": "Bu adı kullan"
     },
     "conflict": {
       "modelName": "Aynı model adı: {{value}}",

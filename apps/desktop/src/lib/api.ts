@@ -195,6 +195,8 @@ export interface Conflict {
   vanilla: boolean;
   installed: string[];
   suggestions: Resolution[];
+  /** Parts whose resolution is the user's own choice. */
+  chosen: string[];
 }
 
 export interface ModReport {
@@ -299,6 +301,8 @@ export const api = {
   doctorCleanOrphans: (folders: string[]) => call<string>("doctor_clean_orphans", { folders }),
   modsAnswer: (modId: string, key: string, value: string) =>
     call<BatchReport>("mods_answer", { modId, key, value }),
+  modsChooseConflict: (modId: string, kind: string, value: string, choice: string) =>
+    call<BatchReport>("mods_choose_conflict", { modId, kind, value, choice }),
   modsPickFiles: () => call<string[]>("mods_pick_files"),
   modsPickFolder: () => call<string[]>("mods_pick_folder"),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),

@@ -311,7 +311,11 @@
     "E_INTAKE_ENCRYPTED": "The archive is password-protected.",
     "E_INTAKE_MULTIVOLUME": "Multi-part RAR is not supported.",
     "E_INTAKE_TOO_DEEP": "Archives are nested too deeply.",
-    "E_INTAKE_EMPTY": "The archive holds no files."
+    "E_INTAKE_EMPTY": "The archive holds no files.",
+    "E_NAME_INVALID": "This name cannot be used: start with a letter, only letters, digits and _, at most 11 characters.",
+    "E_NAME_VANILLA": "A base-game vehicle has this name.",
+    "E_NAME_TAKEN": "Another car uses this name.",
+    "E_BAD_ANSWER": "This choice is no longer valid; refresh the report."
   },
   "report": {
     "score": "Recognition score: {{score}} / 100",
@@ -330,7 +334,12 @@
     "fix": {
       "rename": "renamed {{from}} → {{to}}",
       "reassignId": "id {{from}} → {{to}}",
-      "skip": "this part is skipped"
+      "skip": "this part is skipped",
+      "yours": "(your choice)",
+      "useSuggestion": "Back to the suggestion",
+      "skipThis": "Do not install this car",
+      "newName": "New model name",
+      "useName": "Use this name"
     },
     "conflict": {
       "modelName": "Same model name: {{value}}",

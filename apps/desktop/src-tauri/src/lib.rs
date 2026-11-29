@@ -123,6 +123,7 @@ pub fn run() {
             mods::mods_uninstall,
             mods::mods_set_image,
             mods::mods_answer,
+            mods::mods_choose_conflict,
             commands::doctor_orphans,
             commands::doctor_clean_orphans,
             mods::mods_pick_files,
