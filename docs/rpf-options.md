@@ -45,9 +45,9 @@ would mean NG decryption (RPF roadmap step (c)) is never needed.
 | gameconfig / pool limits | `<FileReplacement><GamePath>update:/common/data/gameconfig.xml</GamePath>…` [src 11]. An RDE-team gameconfig package for LML says "You do not need to change the file in update.rpf" [src 5]. |
 | Other `install.xml` features | Replacements (`FileReplacement(s)`, `FileEntryReplacement`), resource groups, DataFile types such as `VEHICLE_METADATA_FILE` and `DLC_ITYP_REQUEST` [src 11]. There is no formal schema; the full list of DataFile types is not stated. |
 | Version and build | 0.4 Build 9692. The changelog says "Improved compatibility with build 3889" [src 9]. Enhanced support: not stated. |
-| OpenIV.asi | Not stated as a requirement for LML itself. However, the author (LMS) wrote in a comment that user-made RPFs need OpenIV.asi unless they are re-encrypted [src 9]. So an OPEN `dlc.rpf` loaded through LML probably still needs OpenIV.asi (inference). |
-| How it is launched | Whether it is an ASI, a launcher, or tied to RAGE Plugin Hook: **not stated** in the pages we read. The add-on vehicle guide spawns cars from the RPH console [src 12], which only shows the two are used together. Not verified. |
-| License and terms | **Not stated.** No license text, redistribution terms or source code on the pages we read. The site has general terms of use [src 9] that we have not read. |
+| OpenIV.asi | **Verified not needed (T2/T5, 2026-11-29):** LML loaded a user-made OPEN `dlc.rpf` with no OpenIV.asi installed, contrary to the author comment that user-made RPFs need OpenIV.asi unless re-encrypted [src 9]. |
+| How it is launched | **Verified (T1):** through `version.dll` (a proxy DLL in the game root), automatically with the game. Not an ASI, no launcher, no RAGE Plugin Hook. Removing `version.dll` disables it. Files: `ModLoader\*` into the game root; LML creates `lml\mods.xml` and its own logs. |
+| License and terms | `license.txt` in the zip: personal non-commercial use, no copying/distribution/transfer, no reverse engineering, may send system data for license verification. **Owner decision:** GTAForge never installs LML, it only detects it and guides the user (`docs/licenses.md`). |
 | Known problems | All are reported by users and still unresolved in the captured text: crashes with multi-car DLCs, an incompatibility with ScriptHookVDotNet (a `TypeInitializationException`), and antivirus false positives on `ModManagerUI.exe` [src 9]. Replacements cannot be loaded while the game runs [src 11]. The software is labelled early access [src 13]. |
 
 **Implication for GTAForge** (inference):
@@ -112,9 +112,9 @@ would mean NG decryption (RPF roadmap step (c)) is never needed.
 
 | Need | Without touching update.rpf? | How |
 |---|---|---|
-| Add-on `dlc.rpf` | **Yes, via LML** (documented, not tested) | `install.xml` `<DlcRpf>` |
-| Loose add-on vehicle | **Yes, via LML** (documented, not tested) | `<StreamingFiles>` + `<DataFiles>` |
-| gameconfig pool limits | **Yes, via LML** (documented, not tested) | `<FileReplacement>` of `update:/common/data/gameconfig.xml` |
+| Add-on `dlc.rpf` | **Yes, via LML** (verified T2, A2) | `install.xml` `<DlcRpf>` |
+| Loose add-on vehicle | **Yes, via LML** (verified T3) | `<StreamingFiles>` + `<DataFiles>` |
+| gameconfig pool limits | **Yes, via LML** (verified T4: replacement logged; raising `chandlingobject` lifted the car limit) | `<FileReplacement>` of `update:/common/data/gameconfig.xml` |
 | Heap / packfile limits | Yes | Heap Adjuster + Packfile Limit Adjuster ASIs (user installs them) |
 | Pure OpenIV `mods\` method | No | Needs NG (step (c)) |
 
@@ -150,7 +150,10 @@ root-level `.asi`/`.dll` files). Test with Story Mode only.
 
 | # | Test | Pass criterion |
 |---|---|---|
-Results so far (2026-11-29, `docs/manual-tests/`): **T1, T2, T3, T5 pass.**
+Results (2026-11-29, `docs/manual-tests/`): **T1, T2, T3, T4, T5 and T8 pass**
+(T8: 500 add-on cars with LML, the community gameconfig with
+`chandlingobject` raised, Heap Adjuster and Packfile Limit Adjuster; see
+`T4-T8-limits.md`). T6 and T7 not run.
 LML starts through `version.dll` with the game; it finds `lml\<mod>\install.xml`
 by itself; an OPEN `dlc.rpf` loads without OpenIV.asi.
 

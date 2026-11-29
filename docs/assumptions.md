@@ -71,7 +71,7 @@ Obsolete: there is no sidecar any more.
 ## A8 — Checkout path with an apostrophe · D (dev only)
 
 `tauri-winres` writes `'` as `\'` in `resource.rc`, which RC.EXE cannot read.
-The owner is moving the repo to `<REPO_DIR>`. Keeping it in place and
+The owner moved the repo to a path without an apostrophe. Keeping it in place and
 setting `CARGO_TARGET_DIR` outside the checkout also works
 (`docs/dev-setup.md`).
 
@@ -115,14 +115,20 @@ we add its sha256 to `data/dependencies.json`. Until then GTAForge only links
 to the official page. LML's install file layout is also unknown (test T1 in
 `docs/rpf-options.md`).
 
-## A14 — HeapAdjuster / Packfile Limit Adjuster hashes come from VirusTotal links · V
+## A14 — HeapAdjuster / Packfile Limit Adjuster hashes come from VirusTotal links · D (verified 2026-11-29)
+
+**Result:** the owner's downloads match exactly:
+`225d5d-HeapAdjuster-ini.zip` = `a7f8ca3d…2524`,
+`f817a9-PackfileLimitAdjuster.zip` = `b3d17fc9…5479`. So the VirusTotal hash
+is the hash of the uploaded zip.
+
 
 The only hash shown on these pages is inside the VirusTotal link. We assume it
 is the hash of the uploaded archive. If the file the owner downloads does not
 match, the install is refused, and the hash will be corrected from that
 download.
 
-## A10 — Registering dlcpacks without editing `update.rpf` · O (T1–T3, T5 passed; decision pending)
+## A10 — Registering dlcpacks without editing `update.rpf` · D (LML is the default backend, owner 2026-11-29)
 
 **Update 2026-11-29:** T1, T2, T3 and T5 passed on Legacy 3889
 (`docs/manual-tests/`). LML loads add-on `dlc.rpf` packs and loose add-on
@@ -226,3 +232,39 @@ S2 and S3 say they were written with help from CodeWalker's source code. We
 read only their prose and field tables, never code, and copied nothing. Under
 clean-room practice, facts from a spec someone else wrote are allowed, but the
 owner should confirm this is acceptable.
+
+## A21 — Names inside resources do not matter for a renamed add-on car · D (verified 2026-11-29, T8)
+
+`vehicle_rename` renames `.yft`/`.ytd` files and every text reference, but
+never edits resource bytes. We assume the game links model, textures and
+handling only through file names and the `.meta` fields. Hint: the avantcps
+resources do not contain the string `avantcps` at all. Verified when the
+renamed copies spawn in the T8 stress test.
+
+## A22 — Model names up to 11 characters are safe · D (verified 2026-11-29: `avantcps100` spawns)
+
+`vehicle_rename::MAX_MODEL_NAME = 11` (e.g. `avantcps100`). No source states
+the game's limit for `modelName`/`gameName`; 11 is our own bound, checked
+in T8 with `avantcps01`…`avantcps100`.
+
+## A23 — Several cars in one add-on pack · D (verified 2026-11-29: 1, 40 and 50 merged packs of 10 cars)
+
+For the merged-pack stress test (`stress build-merged`) we assume one
+`content.xml` may list several files of the same type
+(`VEHICLE_METADATA_FILE`, `HANDLING_FILE`, `VEHICLE_VARIATION_FILE`,
+`VEHICLE_SHOP_DLC_FILE`, one per car under `common/data/<car>/`), that all
+cars' resources can share one nested `vehicles.rpf`, and that one shared
+`vehiclelayouts.meta` / `dlctext.meta` per pack is enough when the source
+copies are identical. File types come from the source pack's own
+`content.xml`. Checked when cars from a merged pack spawn (T8).
+
+## A24 — `chandlingobject` sets the add-on car limit · D (verified 2026-11-29, T8)
+
+With the community gameconfig (`chandlingobject 2500`) 400 cars load and
+450 crash while the game mounts its own `handling.meta` files; raising only
+`chandlingobject` to 5000 lets 450 and 500 load. Limit-advisor rule (build
+3889): `setting = max(community value, ceil500(1.25 × (2100 + H)))`, with
+`H` = handling items (`CHandlingData` + non-NULL `SubHandlingData`) of all
+installed add-ons. Still assumed: that sub-items count at most once each,
+and that the base-game usage (≤ 2100) stays the same until the next game
+update. Details: `docs/manual-tests/T4-T8-limits.md`.
