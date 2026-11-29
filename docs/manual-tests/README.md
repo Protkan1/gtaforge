@@ -32,7 +32,8 @@ backups in `<BACKUP_DIR>` (all outside the repo; actual paths are in
 - On uninstall, remove the mod's entry from `lml\mods.xml` (LML keeps stale
   entries). Implemented as `gtaforge-core::lml::prune_mods_xml`; on the test
   machine 552 stale entries left by the stress test were removed through the
-  journal (2026-11-29).
+  journal (2026-11-29); the game then reached Story Mode normally with LML
+  reading the pruned file (verified by the owner).
 - **Limit advisor (owner decision 2026-11-29).** No fixed car limit. GTAForge
   tracks, for the installed set: number of add-on cars, their total size, and
   the number of RPF archives the game will open (per pack: `dlc.rpf` plus
