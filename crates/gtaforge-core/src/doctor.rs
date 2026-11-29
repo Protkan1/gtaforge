@@ -150,6 +150,8 @@ pub struct DoctorInput<'a> {
     pub fs: &'a dyn GameFs,
     pub deps: &'a [DepStatus],
     pub build_change: Option<(u32, u32)>,
+    /// GTAForge folders in `lml/` that no installed mod owns.
+    pub orphans: &'a [crate::mod_install::OrphanFolder],
 }
 
 impl std::fmt::Debug for dyn GameFs + '_ {
@@ -213,6 +215,28 @@ pub fn run(input: &DoctorInput<'_>, procs: &dyn ProcessProbe, disks: &dyn DiskPr
         check("dependencies", "missing", Severity::Error)
             .param("names", missing_required.join(", "))
             .fix(Fix::OpenDependencies)
+    });
+
+    let with_files: Vec<&str> = input
+        .orphans
+        .iter()
+        .filter(|o| !o.empty)
+        .map(|o| o.folder.as_str())
+        .collect();
+    let empty: Vec<&str> = input
+        .orphans
+        .iter()
+        .filter(|o| o.empty)
+        .map(|o| o.folder.as_str())
+        .collect();
+    out.push(if !with_files.is_empty() {
+        check("gtaforgeFolders", "orphans", Severity::Warning)
+            .param("folders", with_files.join(", "))
+    } else if !empty.is_empty() {
+        check("gtaforgeFolders", "emptyLeftovers", Severity::Info)
+            .param("folders", empty.join(", "))
+    } else {
+        check("gtaforgeFolders", "ok", Severity::Ok)
     });
 
     if SHOW_OPENIV_BACKEND {
@@ -296,10 +320,53 @@ mod tests {
                 fs,
                 deps: &deps,
                 build_change: None,
+                orphans: &[],
             },
             &Procs(procs),
             &Disk(free),
         )
+    }
+
+    #[test]
+    fn orphaned_gtaforge_folders_are_reported() {
+        use crate::mod_install::OrphanFolder;
+        let fs = MemGameFs::new().with_file("GTA5.exe", b"x");
+        let g = game(GameEdition::Legacy, Some(3889));
+        let deps = statuses(
+            &Manifest::embedded().expect("m"),
+            &fs,
+            &FakeVersionReader::default(),
+            g.build,
+            &InstalledMap::new(),
+        );
+        let go = |orphans: &[OrphanFolder]| {
+            let c = run(
+                &DoctorInput {
+                    game: &g,
+                    fs: &fs,
+                    deps: &deps,
+                    build_change: None,
+                    orphans,
+                },
+                &Procs(vec![]),
+                &Disk(Some(100 * GB)),
+            );
+            by_id(&c, "gtaforgeFolders").clone()
+        };
+        assert_eq!(go(&[]).severity, Severity::Ok);
+        let empty = OrphanFolder {
+            folder: "lml/gtaforge_gfveh001".into(),
+            empty: true,
+        };
+        let full = OrphanFolder {
+            folder: "lml/gtaforge_gfveh002".into(),
+            empty: false,
+        };
+        let c = go(std::slice::from_ref(&empty));
+        assert_eq!((c.code, c.severity), ("emptyLeftovers", Severity::Info));
+        let c = go(&[empty, full]);
+        assert_eq!((c.code, c.severity), ("orphans", Severity::Warning));
+        assert_eq!(c.params["folders"], "lml/gtaforge_gfveh002");
     }
 
     #[test]
@@ -355,6 +422,7 @@ mod tests {
                     fs,
                     deps: &[],
                     build_change: None,
+                    orphans: &[],
                 },
                 &g,
             )

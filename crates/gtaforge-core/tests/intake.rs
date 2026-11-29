@@ -260,3 +260,16 @@ fn cancelling_stops_and_removes_the_staging_folder() {
     );
     assert!(ok.is_ok());
 }
+
+#[test]
+fn locked_files_count_as_transient_other_errors_do_not() {
+    use gtaforge_core::intake::IntakeError;
+    let denied = IntakeError::Io(std::io::Error::from_raw_os_error(5));
+    let sharing = IntakeError::Io(std::io::Error::from_raw_os_error(32));
+    let missing = IntakeError::Io(std::io::Error::from(std::io::ErrorKind::NotFound));
+    assert!(denied.is_transient());
+    assert!(sharing.is_transient());
+    assert!(!missing.is_transient());
+    assert!(!IntakeError::Cancelled.is_transient());
+    assert!(!IntakeError::Encrypted("x".into()).is_transient());
+}

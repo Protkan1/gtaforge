@@ -263,6 +263,7 @@ impl<'a> Journal<'a> {
             .conn
             .execute("UPDATE tx SET state = 'committed' WHERE id = ?1", [&id])?;
         tracing::info!(tx = %id, kind = %plan.kind, steps = plan.ops.len(), "transaction committed");
+        remove_emptied_dirs(game_root, plan);
         Ok(id)
     }
 
@@ -532,5 +533,31 @@ impl<'a> Journal<'a> {
             .conn
             .query_row("SELECT state FROM tx WHERE id = ?1", [tx], |r| r.get(0))
             .optional()?)
+    }
+}
+
+/// After a committed plan, removes folders its `Remove` steps left empty
+/// (e.g. `lml/gtaforge_gfveh001/` once its pack is gone). Only folders at
+/// least two levels deep are touched, so `lml/`, `mods/` and `scripts/`
+/// themselves always stay, and `remove_dir` only succeeds on an empty
+/// folder. A revert recreates them through `create_parents`.
+fn remove_emptied_dirs(root: &Path, plan: &Plan) {
+    let mut dirs = std::collections::BTreeSet::new();
+    for op in &plan.ops {
+        if let Op::Remove { rel } = op {
+            let mut parts: Vec<&str> = rel.split('/').collect();
+            parts.pop();
+            while parts.len() >= 2 {
+                dirs.insert(parts.join("/"));
+                parts.pop();
+            }
+        }
+    }
+    let mut dirs: Vec<String> = dirs.into_iter().collect();
+    dirs.sort_by_key(|d| std::cmp::Reverse(d.matches('/').count()));
+    for d in dirs {
+        if std::fs::remove_dir(root.join(&d)).is_ok() {
+            tracing::info!(dir = %d, "empty folder removed");
+        }
     }
 }

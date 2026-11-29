@@ -227,12 +227,15 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
             None => None,
         };
         let fs = RealGameFs::new(&game.root);
+        let orphans = gtaforge_core::mod_install::orphan_folders(&lock(&state.db), &game.root)
+            .unwrap_or_default();
         let checks = doctor::run(
             &DoctorInput {
                 game: &game,
                 fs: &fs,
                 deps: &deps,
                 build_change,
+                orphans: &orphans,
             },
             &SystemProbes,
             &SystemProbes,

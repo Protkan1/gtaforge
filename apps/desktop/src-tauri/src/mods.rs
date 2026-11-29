@@ -186,6 +186,20 @@ fn report_of(thumbs: &Path, m: &BatchMod) -> ModReport {
     }
 }
 
+/// Drops repeated paths (same file dropped twice, or given twice with a
+/// different spelling), keeping the first.
+fn dedupe_paths(paths: Vec<String>) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    paths
+        .into_iter()
+        .filter(|p| {
+            let key = std::fs::canonicalize(p)
+                .map_or_else(|_| p.to_lowercase(), |c| c.to_string_lossy().to_lowercase());
+            seen.insert(key)
+        })
+        .collect()
+}
+
 /// Imports and analyses dropped folders / archives, several at a time.
 /// Every item reports its own progress (`mods://progress`); a failing item
 /// does not stop the others. Replaces any earlier batch. Nothing is written
@@ -194,6 +208,19 @@ fn report_of(thumbs: &Path, m: &BatchMod) -> ModReport {
 pub async fn mods_analyze(app: AppHandle, paths: Vec<String>) -> CmdResult<BatchReport> {
     blocking(app, move |app, state| {
         use std::sync::atomic::{AtomicUsize, Ordering};
+        // One analysis at a time.
+        if state.analysing.swap(true, Ordering::AcqRel) {
+            tracing::info!("analysis already running; request ignored");
+            return Err(CommandError::new("E_ANALYSIS_BUSY", "an analysis is already running"));
+        }
+        struct Running<'a>(&'a std::sync::atomic::AtomicBool);
+        impl Drop for Running<'_> {
+            fn drop(&mut self) {
+                self.0.store(false, Ordering::Release);
+            }
+        }
+        let _running = Running(&state.analysing);
+        let paths = dedupe_paths(paths);
         let store = state.paths.mod_store();
         let thumbs = state.paths.thumbs();
         std::fs::create_dir_all(&store).map_err(|e| CommandError::new("E_IO", e))?;
@@ -475,4 +502,22 @@ pub async fn mods_pick_folder(app: AppHandle) -> CmdResult<Vec<String>> {
             .unwrap_or_default())
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::dedupe_paths;
+
+    #[test]
+    fn repeated_paths_are_dropped() {
+        let dir = std::env::temp_dir().join(format!("gtaforge-dedupe-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        let a = dir.join("a.zip");
+        std::fs::write(&a, b"x").expect("write");
+        let a = a.to_string_lossy().into_owned();
+        let other = dir.join("b.zip").to_string_lossy().into_owned();
+        let out = dedupe_paths(vec![a.clone(), a.to_uppercase(), other.clone(), a.clone()]);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(out, vec![a, other]);
+    }
 }

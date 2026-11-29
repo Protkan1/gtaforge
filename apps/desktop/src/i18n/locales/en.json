@@ -123,6 +123,11 @@
         "ready": "OpenIV method ready (OpenIV.asi and mods/update/update.rpf present).",
         "noModsCopy": "OpenIV.asi is present but mods/update/update.rpf is not. I can prepare it if you use the OpenIV method.",
         "notInstalled": "OpenIV method not set up (not needed for the LML method)."
+      },
+      "gtaforgeFolders": {
+        "ok": "Every GTAForge folder in lml\\ belongs to an installed mod.",
+        "emptyLeftovers": "Empty old GTAForge folders: {{folders}}. They are harmless; you can delete them.",
+        "orphans": "GTAForge folders that belong to no installed mod: {{folders}}. The game still loads their cars, but GTAForge cannot remove them."
       }
     },
     "fix": {

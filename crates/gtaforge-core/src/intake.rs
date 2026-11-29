@@ -83,7 +83,22 @@ impl IntakeError {
             IntakeError::Io(_) => "E_IO",
         }
     }
+
+    /// A Windows file lock or a scanner holding the file for a moment
+    /// (access denied, sharing / lock violation). Worth a short retry.
+    pub fn is_transient(&self) -> bool {
+        let io = match self {
+            IntakeError::Io(e) | IntakeError::Archive(ArchiveError::Io(e)) => e,
+            _ => return false,
+        };
+        // 5 = access denied, 32 = sharing violation, 33 = lock violation.
+        matches!(io.raw_os_error(), Some(5 | 32 | 33))
+            || io.kind() == io::ErrorKind::PermissionDenied
+    }
 }
+
+/// Waits between attempts when a source or staging file is briefly locked.
+pub const TRANSIENT_RETRY_DELAYS_MS: [u64; 4] = [100, 250, 500, 1000];
 
 /// One unpacked file, relative to [`Imported::root`], `/`-separated.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -155,7 +170,19 @@ pub fn import_cancellable(
     limits: IntakeLimits,
     cancel: &AtomicBool,
 ) -> Result<Imported, IntakeError> {
-    let r = import_inner(source, staging, limits, cancel);
+    let mut r = import_inner(source, staging, limits, cancel);
+    // A transient lock is retried a few times; every attempt starts from a
+    // clean staging folder (import_inner removes an existing one).
+    for delay in TRANSIENT_RETRY_DELAYS_MS {
+        match &r {
+            Err(e) if e.is_transient() && !cancel.load(Ordering::Relaxed) => {
+                tracing::info!(source = %source.display(), error = %e, delay_ms = delay, "transient I/O error, retrying");
+                std::thread::sleep(std::time::Duration::from_millis(delay));
+                r = import_inner(source, staging, limits, cancel);
+            }
+            _ => break,
+        }
+    }
     if let Err(IntakeError::Cancelled) = &r
         && let Ok(id) = item_id(source)
     {

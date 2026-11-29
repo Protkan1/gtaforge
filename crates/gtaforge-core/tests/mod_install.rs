@@ -186,6 +186,10 @@ fn install_merges_cars_and_uninstall_rebuilds_the_pack() {
     let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &hd.id).expect("plan");
     mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove hd");
     assert!(!e.game.join("lml/gtaforge_hdcar/stream/hdcar.ytd").exists());
+    assert!(
+        !e.game.join("lml/gtaforge_hdcar").exists(),
+        "emptied folder is removed"
+    );
     let xml = std::fs::read_to_string(e.game.join("lml/mods.xml")).expect("mods.xml");
     assert!(
         !xml.contains("gtaforge_hdcar") && xml.contains("gtaforge_gfveh001"),
@@ -197,6 +201,23 @@ fn install_merges_cars_and_uninstall_rebuilds_the_pack() {
     let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &b.id).expect("plan");
     mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove b");
     assert!(!e.game.join("lml/gtaforge_gfveh001/dlc.rpf").exists());
+    assert!(!e.game.join("lml/gtaforge_gfveh001").exists());
+    assert!(e.game.join("lml").is_dir(), "lml itself stays");
+    // Folders no installed mod owns are found (read-only).
+    std::fs::create_dir_all(e.game.join("lml/gtaforge_gfveh009")).expect("dir");
+    put(&e.game, "lml/gtaforge_stray/dlc.rpf", b"x");
+    put(&e.game, "lml/othermod/dlc.rpf", b"x");
+    let orphans = mod_install::orphan_folders(&e.db, &e.game).expect("orphans");
+    assert_eq!(
+        orphans
+            .iter()
+            .map(|o| (o.folder.as_str(), o.empty))
+            .collect::<Vec<_>>(),
+        [
+            ("lml/gtaforge_gfveh009", true),
+            ("lml/gtaforge_stray", false)
+        ]
+    );
     assert!(mod_install::installed(&e.db).expect("list").is_empty());
     assert!(
         !std::fs::read_to_string(e.game.join("lml/mods.xml"))

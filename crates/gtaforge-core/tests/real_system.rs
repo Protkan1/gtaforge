@@ -47,6 +47,7 @@ fn print_real_discovery_and_doctor() {
                 fs: &fs,
                 deps: &deps,
                 build_change: None,
+                orphans: &[],
             },
             &SystemProbes,
             &SystemProbes,

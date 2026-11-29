@@ -275,10 +275,23 @@ export function InstallPage() {
   });
   const cancel = useMutation({ mutationFn: () => api.modsCancel() });
 
+  const failedItems = items.filter((it) => it.stage === "failed");
+  const busy = analyze.isPending || install.isPending || pick.isPending;
+  const busyRef = useRef(busy);
+  const analyzeRef = useRef(analyze.mutate);
+  useEffect(() => {
+    busyRef.current = busy;
+    analyzeRef.current = analyze.mutate;
+  });
+
   // Files dropped on the window (Tauri gives real paths).
   useEffect(() => {
     if (!inTauri()) return;
+    // The listener is registered asynchronously: if the page is gone (or
+    // React re-runs the effect) before it is ready, remove it at once, or
+    // every drop would start one analysis per leaked listener.
     let un: (() => void) | undefined;
+    let gone = false;
     void import("@tauri-apps/api/webview").then(({ getCurrentWebview }) =>
       getCurrentWebview()
         .onDragDropEvent((ev) => {
@@ -286,23 +299,28 @@ export function InstallPage() {
           else if (ev.payload.type === "leave") setDragging(false);
           else {
             setDragging(false);
-            if (ev.payload.paths.length > 0) {
+            if (ev.payload.paths.length > 0 && !busyRef.current) {
               setDrops((n) => n + 1);
-              analyze.mutate(ev.payload.paths);
+              analyzeRef.current(ev.payload.paths);
             }
           }
         })
         .then((f) => {
-          un = f;
+          if (gone) f();
+          else un = f;
         }),
     );
-    return () => un?.();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- subscribe once
+    return () => {
+      gone = true;
+      un?.();
+    };
   }, []);
 
-  const failedItems = items.filter((it) => it.stage === "failed");
-  const busy = analyze.isPending || install.isPending || pick.isPending;
-  const error = analyze.error ?? install.error ?? pick.error;
+  // A second analysis request while one runs is refused by the backend and
+  // is not an error for the user.
+  const analyzeError =
+    (analyze.error as { code?: string } | null)?.code === "E_ANALYSIS_BUSY" ? null : analyze.error;
+  const error = analyzeError ?? install.error ?? pick.error;
   // Finished items are shown at once, before the whole batch is done.
   const early: ModReport[] = report
     ? []

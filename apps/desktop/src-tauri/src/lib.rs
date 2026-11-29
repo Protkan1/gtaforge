@@ -29,6 +29,9 @@ pub struct AppState {
     pub batch: Mutex<Vec<gtaforge_core::mod_install::BatchMod>>,
     /// Set by `mods_cancel` to stop a running analysis.
     pub cancel: std::sync::atomic::AtomicBool,
+    /// Set while `mods_analyze` runs; a second call is refused (the mod
+    /// store is shared, two runs would trip over each other's files).
+    pub analysing: std::sync::atomic::AtomicBool,
     _log_guard: Option<gtaforge_core::logging::LogGuard>,
 }
 
@@ -88,6 +91,7 @@ fn setup_state(app: &tauri::App) -> Result<AppState, Box<dyn std::error::Error>>
         pending: Mutex::new(HashMap::new()),
         batch: Mutex::new(Vec::new()),
         cancel: std::sync::atomic::AtomicBool::new(false),
+        analysing: std::sync::atomic::AtomicBool::new(false),
         _log_guard: log_guard,
     })
 }

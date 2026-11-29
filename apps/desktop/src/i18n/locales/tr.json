@@ -123,6 +123,11 @@
         "ready": "OpenIV yöntemi hazır (OpenIV.asi ve mods/update/update.rpf var).",
         "noModsCopy": "OpenIV.asi var ama mods/update/update.rpf yok. OpenIV yöntemini kullanacaksan hazırlayabilirim.",
         "notInstalled": "OpenIV yöntemi kurulu değil (LML yöntemi için gerekmez)."
+      },
+      "gtaforgeFolders": {
+        "ok": "lml\\ içindeki GTAForge klasörlerinin hepsi kurulu modlara ait.",
+        "emptyLeftovers": "Boş kalmış eski GTAForge klasörleri var: {{folders}}. Zararsızdır; istersen silebilirsin.",
+        "orphans": "Hiçbir kurulu moda ait olmayan GTAForge klasörleri var: {{folders}}. İçlerindeki araçlar oyunda yüklenmeye devam eder ama GTAForge onları kaldıramaz."
       }
     },
     "fix": {

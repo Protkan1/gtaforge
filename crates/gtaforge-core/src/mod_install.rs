@@ -712,6 +712,55 @@ pub fn installed_index(db: &Db) -> Result<crate::conflicts::InstalledIndex, Inst
     Ok(ix)
 }
 
+/// A `lml/gtaforge_*` folder in the game that no installed mod owns.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrphanFolder {
+    /// Game-relative, e.g. `lml/gtaforge_gfveh001`.
+    pub folder: String,
+    /// No files inside (left over, harmless).
+    pub empty: bool,
+}
+
+/// GTAForge folders under `lml/` that the database does not know about:
+/// left-overs of a removal, or files from another GTAForge database.
+/// Read-only.
+pub fn orphan_folders(db: &Db, game_root: &Path) -> Result<Vec<OrphanFolder>, InstallError> {
+    let mut known: BTreeSet<String> = BTreeSet::new();
+    {
+        let mut stmt = db.conn.prepare("SELECT name FROM gf_pack")?;
+        for name in stmt.query_map([], |r| r.get::<_, String>(0))? {
+            known.insert(pack_folder(&name?).to_ascii_lowercase());
+        }
+        let mut stmt = db
+            .conn
+            .prepare("SELECT folder FROM installed_part WHERE folder IS NOT NULL")?;
+        for f in stmt.query_map([], |r| r.get::<_, String>(0))? {
+            known.insert(f?.to_ascii_lowercase());
+        }
+    }
+    let mut out = Vec::new();
+    let Ok(entries) = fs::read_dir(game_root.join("lml")) else {
+        return Ok(out);
+    };
+    for e in entries.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if !name.to_ascii_lowercase().starts_with(FOLDER_PREFIX) || !e.path().is_dir() {
+            continue;
+        }
+        let folder = format!("lml/{name}");
+        if known.contains(&folder.to_ascii_lowercase()) {
+            continue;
+        }
+        let empty = fs::read_dir(e.path())
+            .map(|mut d| d.next().is_none())
+            .unwrap_or(false);
+        out.push(OrphanFolder { folder, empty });
+    }
+    out.sort_by(|a, b| a.folder.cmp(&b.folder));
+    Ok(out)
+}
+
 /// Store folders (`<store>/<id>`) of installed mods.
 pub fn installed_store_dirs(db: &Db) -> Result<Vec<PathBuf>, InstallError> {
     let mut stmt = db.conn.prepare("SELECT store_dir FROM installed_mod")?;
