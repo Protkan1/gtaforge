@@ -30,7 +30,7 @@ pub struct CommandError {
 }
 
 impl CommandError {
-    fn new(code: &str, message: impl ToString) -> Self {
+    pub(crate) fn new(code: &str, message: impl ToString) -> Self {
         Self {
             code: code.to_owned(),
             message: message.to_string(),
@@ -61,14 +61,14 @@ impl From<gtaforge_core::db::DbError> for CommandError {
     }
 }
 
-type CmdResult<T> = Result<T, CommandError>;
+pub(crate) type CmdResult<T> = Result<T, CommandError>;
 
-fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+pub(crate) fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// Run blocking work off the UI thread with access to the app state.
-async fn blocking<T, F>(app: AppHandle, f: F) -> CmdResult<T>
+pub(crate) async fn blocking<T, F>(app: AppHandle, f: F) -> CmdResult<T>
 where
     T: Send + 'static,
     F: FnOnce(&AppHandle, &AppState) -> CmdResult<T> + Send + 'static,
@@ -81,13 +81,13 @@ where
     .map_err(|e| CommandError::new("E_INTERNAL", e))?
 }
 
-fn current_game(state: &AppState) -> CmdResult<GameInstall> {
+pub(crate) fn current_game(state: &AppState) -> CmdResult<GameInstall> {
     lock(&state.game)
         .clone()
         .ok_or_else(|| CommandError::new("E_NO_GAME", "no game selected"))
 }
 
-fn ensure_game_closed() -> CmdResult<()> {
+pub(crate) fn ensure_game_closed() -> CmdResult<()> {
     let running = SystemProbes.running(GAME_PROCESSES);
     if running.is_empty() {
         Ok(())

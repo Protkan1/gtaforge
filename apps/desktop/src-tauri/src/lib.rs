@@ -3,6 +3,7 @@
 //! core.
 
 mod commands;
+mod mods;
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -24,6 +25,8 @@ pub struct AppState {
     /// Verified, prepared installs waiting for the user's confirmation, keyed
     /// by dependency id.
     pub pending: Mutex<HashMap<String, Prepared>>,
+    /// The analysed mods waiting on the Install screen.
+    pub batch: Mutex<Vec<gtaforge_core::mod_install::BatchMod>>,
     _log_guard: Option<gtaforge_core::logging::LogGuard>,
 }
 
@@ -81,6 +84,7 @@ fn setup_state(app: &tauri::App) -> Result<AppState, Box<dyn std::error::Error>>
         manifest,
         game: Mutex::new(game),
         pending: Mutex::new(HashMap::new()),
+        batch: Mutex::new(Vec::new()),
         _log_guard: log_guard,
     })
 }
@@ -105,6 +109,12 @@ pub fn run() {
             commands::deps_status,
             commands::deps_open_page,
             commands::open_game_folder,
+            mods::mods_analyze,
+            mods::mods_install,
+            mods::mods_installed,
+            mods::mods_uninstall,
+            mods::mods_pick_files,
+            mods::mods_pick_folder,
             commands::deps_download,
             commands::deps_pick_file,
             commands::deps_confirm_install,

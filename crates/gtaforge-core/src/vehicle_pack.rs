@@ -382,8 +382,19 @@ pub fn build_pack(pack: &str, cars: &[&CarFiles]) -> Result<Builder, PackError> 
     let mut nested: BTreeMap<String, Builder> = BTreeMap::new();
     let mut empty_nested: BTreeSet<String> = BTreeSet::new();
     let mut has_resources = false;
-    for car in cars {
+    // One text definition per pack: the car that ships language packs, or
+    // the first one (A26).
+    let has_lang = |c: &CarFiles| {
+        c.extras
+            .iter()
+            .any(|e| e.path.to_ascii_lowercase().contains("/lang/"))
+    };
+    let text_owner = cars.iter().position(|c| has_lang(c)).unwrap_or(0);
+    for (ci, car) in cars.iter().enumerate() {
         for m in &car.metas {
+            if m.file_type.as_deref() == Some("TEXTFILE_METAFILE") && ci != text_owner {
+                continue;
+            }
             let base = m.path.rsplit('/').next().unwrap_or(&m.path);
             let path = format!("common/data/{}/{base}", car.key);
             claim(&path)?;

@@ -29,11 +29,27 @@
   "install": {
     "title": "Mod Kurulumu",
     "description": "İndirdiğin mod arşivlerini (zip / 7z / rar) veya klasörlerini buraya bırak. Kurulumdan önce bir rapor gösterilir; onaylamadan hiçbir dosyaya dokunulmaz.",
-    "dropzone": "Modları buraya sürükle-bırak"
+    "dropzone": "Modları buraya sürükle-bırak",
+    "working": "Çalışıyor…",
+    "pickFiles": "Arşiv seç…",
+    "pickFolder": "Klasör seç…",
+    "summary": "Kurulabilecek araç parçası: {{count}}",
+    "confirm": "Onayla ve kur",
+    "done": "Kurulum tamamlandı. Paketler: {{packs}}",
+    "skippedPart": "Kurulmadı: {{part}}",
+    "testHint": "Oyunu aç ve araçları model adlarıyla spawn et.",
+    "toInstalled": "Kurulu modlara git"
   },
   "installed": {
     "title": "Kurulu Modlar",
-    "description": "Kurulu modlar, ekledikleri dosyalar ve kaldırma seçenekleri burada listelenecek."
+    "description": "GTAForge'un kurduğu modlar. Bir modu kaldırınca bulunduğu paket o mod olmadan yeniden oluşturulur.",
+    "empty": "Henüz GTAForge ile kurulmuş bir mod yok.",
+    "remove": "Kaldır",
+    "inPack": "paket {{pack}}",
+    "separate": "ayrı paket",
+    "confirmTitle": "{{name}} kaldırılsın mı?",
+    "confirmText": "Modun dosyaları oyundan kaldırılır; aynı paketteki diğer araçlar kalır. İşlem journal ile yapılır.",
+    "removed": "{{name}} kaldırıldı."
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -238,6 +254,67 @@
     "E_IO": "Dosya işlemi başarısız: {{message}}",
     "E_DB": "Veritabanı hatası: {{message}}",
     "generic": "Beklenmeyen hata: {{message}}",
-    "E_OPEN_PATH": "Klasör açılamadı."
+    "E_OPEN_PATH": "Klasör açılamadı.",
+    "E_MOD_ALREADY_INSTALLED": "Bu mod zaten kurulu.",
+    "E_NOTHING_TO_INSTALL": "Kurulacak bir şey yok.",
+    "E_INSTALL": "Kurulum yapılamadı: {{message}}",
+    "E_MOD_NOT_INSTALLED": "Mod kurulu değil."
+  },
+  "report": {
+    "score": "güven {{score}}",
+    "largeNote": "Büyük doku/model dosyası nedeniyle ayrı paket olarak kurulacak.",
+    "ignored": {
+      "variant_alternative": "başka bir varyant ({{a1}} seçildi)",
+      "variant_fivem": "FiveM sürümü",
+      "variant_replace": "Replace sürümü (ileride)",
+      "variant_enhanced": "Enhanced sürümü"
+    },
+    "unclaimed": "Tanınmayan {{count}} dosya kurulmayacak:",
+    "nothingRecognised": "Bu modda kurulabilecek bir şey tanınmadı.",
+    "readme": "Yazarın notu: {{file}}",
+    "conflicts": "Çakışmalar",
+    "conflictsHint": "Kurulumda her çakışma için önerilen çözüm uygulanır.",
+    "fix": {
+      "rename": "{{from}} → {{to}} olarak yeniden adlandırılacak",
+      "reassignId": "ID {{from}} → {{to}}",
+      "skip": "bu parça kurulmayacak"
+    },
+    "conflict": {
+      "modelName": "Aynı model adı: {{value}}",
+      "txdName": "Aynı doku sözlüğü adı: {{value}}",
+      "handlingId": "Aynı handling adı: {{value}}",
+      "packName": "Aynı paket adı: {{value}}",
+      "modkitId": "Aynı modkit ID: {{value}}",
+      "sirenId": "Aynı siren ID: {{value}}",
+      "lightId": "Aynı ışık ID: {{value}}",
+      "vanilla": "(oyunun kendi aracı)",
+      "installed": "(kurulu: {{mods}})"
+    },
+    "question": {
+      "choose_variant": "Birden fazla eşit varyant var; hangisinin kurulacağı seçilmeli (bu ilk sürümde kurulmaz)."
+    },
+    "evidence": {
+      "dlc_rpf_found": "dlc.rpf bulundu: {{a0}}",
+      "models_found": "Araç modelleri: {{a0}}",
+      "variant_chosen": "Seçilen varyant: {{a0}}",
+      "vehicles_meta_found": "vehicles.meta bulundu: {{a0}}"
+    },
+    "warning": {
+      "audio_reused": "{{a0}} oyunun kendi motor sesini kullanıyor ({{a1}})",
+      "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
+      "content_file_missing": "content.xml'de listelenen dosya pakette yok: {{a0}}",
+      "lod_hi_missing": "{{a0}}: _hi LOD modeli eksik",
+      "model_file_missing": "{{a0}}: model dosyası (.yft) eksik",
+      "large_resource_separate": "16 MiB üstü dosya: {{a0}}",
+      "xml_broken": "Bozuk XML: {{a0}}",
+      "no_vehicle_models": "Araç modeli bulunamadı: {{a0}}",
+      "setup2_missing": "setup2.xml eksik: {{a0}}",
+      "content_missing": "content.xml eksik: {{a0}}"
+    },
+    "blocker": {
+      "pack_encrypted": "Paket şifreli, kurulamaz: {{a0}}",
+      "pack_unreadable": "Paket okunamadı: {{a0}}"
+    },
+    "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)"
   }
 }

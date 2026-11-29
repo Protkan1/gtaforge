@@ -118,6 +118,84 @@ export class CommandFailure extends Error implements CommandError {
   }
 }
 
+// ---- Mods (M2)
+
+export interface Note {
+  code: string;
+  args: string[];
+}
+
+export interface Claim {
+  handler: string;
+  kind: "vehicleAddon";
+  title: string;
+  files: string[];
+  ignored: { rel: string; reason: Note }[];
+  score: number;
+  evidence: Note[];
+  warnings: Note[];
+  needs: string[];
+  question: {
+    code: string;
+    options: { id: string; label: Note }[];
+    suggested: string | null;
+  } | null;
+  blocker: Note | null;
+  detail:
+    | { type: "none" }
+    | {
+        type: "vehicle";
+        models: { modelName: string; gameName: string; makeName: string }[];
+        dlcName: string | null;
+        largeResources: string[];
+        handlingItems: number;
+      };
+}
+
+export interface Analysis {
+  modId: string;
+  modName: string;
+  claims: Claim[];
+  overlaps: { rel: string; claims: number[] }[];
+  unclaimed: string[];
+  readmes: string[];
+  extras: string[];
+}
+
+export type Resolution =
+  | { type: "rename"; part: string; from: string; to: string }
+  | { type: "reassignId"; part: string; kind: string; from: number; to: number }
+  | { type: "skip"; part: string };
+
+export interface Conflict {
+  kind: string;
+  value: string;
+  parts: string[];
+  vanilla: boolean;
+  installed: string[];
+  suggestions: Resolution[];
+}
+
+export interface BatchReport {
+  mods: { analysis: Analysis; readmes: { rel: string; text: string }[] }[];
+  conflicts: Conflict[];
+  failures: { path: string; code: string; message: string }[];
+  installable: number;
+}
+
+export interface ModsInstallOutcome {
+  txId: string;
+  packs: string[];
+  skipped: string[];
+}
+
+export interface InstalledMod {
+  id: string;
+  name: string;
+  installedAt: number;
+  parts: { title: string; models: string[]; pack: string | null; folder: string }[];
+}
+
 export function isCommandError(e: unknown): e is CommandError {
   return (
     typeof e === "object" &&
@@ -154,6 +232,12 @@ export const api = {
   depsCancel: (id: string) => call<null>("deps_cancel", { id }),
   depsUninstall: (id: string) => call<string>("deps_uninstall", { id }),
   firstRunCheck: () => call<FirstRun>("first_run_check"),
+  modsAnalyze: (paths: string[]) => call<BatchReport>("mods_analyze", { paths }),
+  modsInstall: () => call<ModsInstallOutcome>("mods_install"),
+  modsInstalled: () => call<InstalledMod[]>("mods_installed"),
+  modsUninstall: (id: string) => call<string>("mods_uninstall", { id }),
+  modsPickFiles: () => call<string[]>("mods_pick_files"),
+  modsPickFolder: () => call<string[]>("mods_pick_folder"),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),
   onDownloadProgress: (handler: (p: DownloadProgress) => void): Promise<UnlistenFn> =>
     inTauri()
@@ -169,6 +253,7 @@ export const QK = {
   doctor: ["doctor"] as const,
   deps: ["deps"] as const,
   firstRun: ["firstRun"] as const,
+  installed: ["installed"] as const,
 };
 
 export const SYSTEM_INFO_KEY = QK.systemInfo;

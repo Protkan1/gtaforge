@@ -27,13 +27,29 @@
     "working": "Working…"
   },
   "install": {
-    "title": "Install Mods",
-    "description": "Drop downloaded mod archives (zip / 7z / rar) or folders here. A report is shown before anything is installed; no file is touched until you confirm.",
-    "dropzone": "Drag and drop mods here"
+    "title": "Install mods",
+    "description": "Drop your downloaded mod archives (zip / 7z / rar) or folders here. A report is shown first; nothing is touched before you confirm.",
+    "dropzone": "Drag and drop mods here",
+    "working": "Working…",
+    "pickFiles": "Pick archives…",
+    "pickFolder": "Pick a folder…",
+    "summary": "Vehicle parts that can be installed: {{count}}",
+    "confirm": "Confirm and install",
+    "done": "Installed. Packs: {{packs}}",
+    "skippedPart": "Not installed: {{part}}",
+    "testHint": "Start the game and spawn the cars by model name.",
+    "toInstalled": "Go to installed mods"
   },
   "installed": {
-    "title": "Installed Mods",
-    "description": "Installed mods, the files they added and uninstall options will be listed here."
+    "title": "Installed mods",
+    "description": "Mods GTAForge installed. Removing a mod rebuilds its pack without it.",
+    "empty": "No mods installed with GTAForge yet.",
+    "remove": "Remove",
+    "inPack": "pack {{pack}}",
+    "separate": "separate pack",
+    "confirmTitle": "Remove {{name}}?",
+    "confirmText": "The mod's files are removed from the game; other cars in the same pack stay. Done through the journal.",
+    "removed": "{{name}} removed."
   },
   "packs": {
     "title": "Mod Packs",
@@ -238,6 +254,67 @@
     "E_IO": "File operation failed: {{message}}",
     "E_DB": "Database error: {{message}}",
     "generic": "Unexpected error: {{message}}",
-    "E_OPEN_PATH": "Could not open the folder."
+    "E_OPEN_PATH": "Could not open the folder.",
+    "E_MOD_ALREADY_INSTALLED": "This mod is already installed.",
+    "E_NOTHING_TO_INSTALL": "Nothing to install.",
+    "E_INSTALL": "Install failed: {{message}}",
+    "E_MOD_NOT_INSTALLED": "The mod is not installed."
+  },
+  "report": {
+    "score": "confidence {{score}}",
+    "largeNote": "Installed as a separate pack because of a large texture/model file.",
+    "ignored": {
+      "variant_alternative": "another variant ({{a1}} chosen)",
+      "variant_fivem": "FiveM build",
+      "variant_replace": "Replace build (later)",
+      "variant_enhanced": "Enhanced build"
+    },
+    "unclaimed": "{{count}} unrecognised files will not be installed:",
+    "nothingRecognised": "Nothing installable was recognised in this mod.",
+    "readme": "Author's note: {{file}}",
+    "conflicts": "Conflicts",
+    "conflictsHint": "The suggested fix is applied for every conflict.",
+    "fix": {
+      "rename": "renamed {{from}} → {{to}}",
+      "reassignId": "id {{from}} → {{to}}",
+      "skip": "this part is skipped"
+    },
+    "conflict": {
+      "modelName": "Same model name: {{value}}",
+      "txdName": "Same texture dictionary: {{value}}",
+      "handlingId": "Same handling id: {{value}}",
+      "packName": "Same pack name: {{value}}",
+      "modkitId": "Same modkit id: {{value}}",
+      "sirenId": "Same siren id: {{value}}",
+      "lightId": "Same light id: {{value}}",
+      "vanilla": "(base-game vehicle)",
+      "installed": "(installed: {{mods}})"
+    },
+    "question": {
+      "choose_variant": "Several equal variants; one must be chosen (not installed in this first version)."
+    },
+    "evidence": {
+      "dlc_rpf_found": "dlc.rpf found: {{a0}}",
+      "models_found": "Vehicle models: {{a0}}",
+      "variant_chosen": "Chosen variant: {{a0}}",
+      "vehicles_meta_found": "vehicles.meta found: {{a0}}"
+    },
+    "warning": {
+      "audio_reused": "{{a0}} uses a base-game engine sound ({{a1}})",
+      "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
+      "content_file_missing": "content.xml lists a file the pack lacks: {{a0}}",
+      "lod_hi_missing": "{{a0}}: _hi LOD model missing",
+      "model_file_missing": "{{a0}}: model file (.yft) missing",
+      "large_resource_separate": "File of 16 MiB or more: {{a0}}",
+      "xml_broken": "Broken XML: {{a0}}",
+      "no_vehicle_models": "No vehicle model found: {{a0}}",
+      "setup2_missing": "setup2.xml missing: {{a0}}",
+      "content_missing": "content.xml missing: {{a0}}"
+    },
+    "blocker": {
+      "pack_encrypted": "Pack is encrypted and cannot be installed: {{a0}}",
+      "pack_unreadable": "Pack could not be read: {{a0}}"
+    },
+    "ignoredSummary": "{{count}} unused files (other variants)"
   }
 }

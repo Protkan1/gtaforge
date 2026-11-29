@@ -628,6 +628,39 @@ pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
     Ok(out)
 }
 
+/// Names and ids of everything installed, for conflict checks.
+pub fn installed_index(db: &Db) -> Result<crate::conflicts::InstalledIndex, InstallError> {
+    let mut ix = crate::conflicts::InstalledIndex::default();
+    let mut stmt = db.conn.prepare("SELECT id, name FROM installed_mod")?;
+    let mods: Vec<(String, String)> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    for (id, name) in mods {
+        for p in load_parts(db, &id)? {
+            // Renamed parts are indexed under their new names.
+            let mut d = p.detail.clone();
+            for c in p.changes.iter().filter(|c| c.kind == "rename") {
+                for m in &mut d.models {
+                    if m.model_name.eq_ignore_ascii_case(&c.from) {
+                        m.model_name = c.to.clone();
+                    }
+                }
+            }
+            ix.add(&name, &d);
+        }
+    }
+    Ok(ix)
+}
+
+/// Store folders (`<store>/<id>`) of installed mods.
+pub fn installed_store_dirs(db: &Db) -> Result<Vec<PathBuf>, InstallError> {
+    let mut stmt = db.conn.prepare("SELECT store_dir FROM installed_mod")?;
+    let dirs: Vec<String> = stmt
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    Ok(dirs.into_iter().map(PathBuf::from).collect())
+}
+
 /// Everything needed to remove one mod.
 #[derive(Debug)]
 pub struct PreparedUninstall {

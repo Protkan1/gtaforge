@@ -303,3 +303,54 @@ fn a_failing_write_leaves_game_and_registry_unchanged() {
         "already installed"
     );
 }
+
+/// Real mods on the test machine, installed into a temporary fake game:
+/// `GTAFORGE_TEST_MODS=<a>;<b> cargo test -p gtaforge-core --test mod_install -- --ignored --nocapture`
+#[test]
+#[ignore = "needs real mods via GTAFORGE_TEST_MODS"]
+fn real_mods_into_a_fake_game() {
+    let Ok(list) = std::env::var("GTAFORGE_TEST_MODS") else {
+        return;
+    };
+    let e = env();
+    let limits = IntakeLimits {
+        archive: gtaforge_core::deps::archive::Limits {
+            max_total_bytes: 8 << 30,
+            ..Default::default()
+        },
+        ..IntakeLimits::default()
+    };
+    let h = VehicleHandler::default();
+    let batch: Vec<BatchMod> = list
+        .split(';')
+        .filter(|p| !p.is_empty())
+        .map(|p| {
+            let imp = import(Path::new(p), &e.store, limits).expect("import");
+            let tree = ModTree::from_import(&imp).expect("tree");
+            let analysis = engine::analyze(&[&h as &dyn Handler], &tree);
+            BatchMod { tree, analysis }
+        })
+        .collect();
+    let journal = Journal::new(&e.db, &e.backups);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).expect("prepare");
+    println!(
+        "packs {:?} skipped {:?} ops {}",
+        p.packs,
+        p.skipped,
+        p.plan.ops.len()
+    );
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    let mut a = Archive::open(
+        std::fs::File::open(e.game.join("lml/gtaforge_gfveh001/dlc.rpf")).expect("open"),
+    )
+    .expect("rpf");
+    let mut files = BTreeMap::new();
+    read_tree(&mut a, "", &mut files).expect("tree");
+    for k in files.keys() {
+        if !k.contains("_mods.rpf/") {
+            println!("  {k} ({} bytes)", files[k].len());
+        }
+    }
+    println!("{}", String::from_utf8_lossy(&files["content.xml"]));
+}

@@ -1,0 +1,212 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import type { BatchReport, InstalledMod } from "@/lib/api";
+import { makeQueryClient } from "@/lib/queryClient";
+import { routes } from "@/router";
+
+const api = vi.hoisted(() => ({
+  systemInfo: vi.fn(),
+  firstRunCheck: vi.fn(),
+  modsAnalyze: vi.fn(),
+  modsInstall: vi.fn(),
+  modsInstalled: vi.fn(),
+  modsUninstall: vi.fn(),
+  modsPickFiles: vi.fn(),
+  modsPickFolder: vi.fn(),
+  onDownloadProgress: vi.fn(() => Promise.resolve(() => undefined)),
+}));
+
+vi.mock("@/lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api")>();
+  return { ...actual, api };
+});
+
+function renderAt(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(
+    <QueryClientProvider client={makeQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+}
+
+const report: BatchReport = {
+  mods: [
+    {
+      analysis: {
+        modId: "m1",
+        modName: "BMW M3 test",
+        claims: [
+          {
+            handler: "vehicle-addon",
+            kind: "vehicleAddon",
+            title: "m3car",
+            files: ["Add-On/m3car/dlc.rpf"],
+            ignored: [
+              {
+                rel: "FiveM/m3car/stream/m3car.yft",
+                reason: { code: "variant_fivem", args: ["FiveM"] },
+              },
+            ],
+            score: 95,
+            evidence: [{ code: "variant_chosen", args: ["Add-On/m3car"] }],
+            warnings: [{ code: "audio_reused", args: ["m3car", "CYPHER"] }],
+            needs: ["lml"],
+            question: null,
+            blocker: null,
+            detail: {
+              type: "vehicle",
+              models: [{ modelName: "m3car", gameName: "m3car", makeName: "MAKER" }],
+              dlcName: "m3car",
+              largeResources: [],
+              handlingItems: 2,
+            },
+          },
+        ],
+        overlaps: [],
+        unclaimed: [],
+        readmes: ["Add-On/install_instructions.txt"],
+        extras: [],
+      },
+      readmes: [{ rel: "Add-On/install_instructions.txt", text: "Put it in dlcpacks" }],
+    },
+  ],
+  conflicts: [
+    {
+      kind: "modelName",
+      value: "sentinel",
+      parts: ["m1#0"],
+      vanilla: true,
+      installed: [],
+      suggestions: [{ type: "rename", part: "m1#0", from: "sentinel", to: "sentinel2" }],
+    },
+  ],
+  failures: [],
+  installable: 1,
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  api.systemInfo.mockResolvedValue({
+    appVersion: "0.1.0",
+    coreVersion: "0.1.0",
+    rpfVersion: "0.1.0",
+    rpfCapabilities: {
+      readOpen: true,
+      writeOpen: true,
+      readEncrypted: false,
+      writeEncrypted: false,
+    },
+    game: {
+      root: "C:\\Games\\GTAV",
+      edition: "legacy",
+      sources: ["steam"],
+      exeVersion: null,
+      build: 3889,
+    },
+    buildChange: null,
+  });
+  api.firstRunCheck.mockResolvedValue({
+    hasGame: true,
+    missingRequired: [],
+    showDependencies: false,
+  });
+});
+
+describe("install screen", () => {
+  it("pick → report → confirm installs and shows the result", async () => {
+    api.modsPickFiles.mockResolvedValue(["C:\\Downloads\\car.rar"]);
+    api.modsAnalyze.mockResolvedValue(report);
+    api.modsInstall.mockResolvedValue({ txId: "tx1", packs: ["gfveh001"], skipped: [] });
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    await waitFor(() => {
+      expect(api.modsAnalyze).toHaveBeenCalledWith(["C:\\Downloads\\car.rar"]);
+    });
+    const card = await screen.findByTestId("mod-report");
+    expect(within(card).getByText("m3car", { selector: "span.font-medium" })).toBeInTheDocument();
+    expect(
+      within(card).getByText(/oyunun kendi motor sesini kullanıyor \(CYPHER\)/),
+    ).toBeInTheDocument();
+    expect(within(card).getByText(/Seçilen varyant: Add-On\/m3car/)).toBeInTheDocument();
+    expect(within(card).getByText(/Kullanılmayan 1 dosya/)).toBeInTheDocument();
+    expect(screen.getByTestId("conflict")).toHaveTextContent("sentinel → sentinel2");
+    expect(screen.getByTestId("conflict")).toHaveTextContent("oyunun kendi aracı");
+
+    fireEvent.click(screen.getByRole("button", { name: "Onayla ve kur" }));
+    expect(await screen.findByTestId("install-done")).toHaveTextContent("gfveh001");
+    expect(api.modsInstall).toHaveBeenCalledTimes(1);
+  });
+
+  it("nothing installable disables the confirm button", async () => {
+    api.modsPickFolder.mockResolvedValue(["C:\\Mods\\Script"]);
+    api.modsAnalyze.mockResolvedValue({
+      ...report,
+      mods: [
+        {
+          analysis: {
+            ...(report.mods[0]?.analysis ?? ({} as never)),
+            claims: [],
+            unclaimed: ["MyScript.asi"],
+            readmes: [],
+          },
+          readmes: [],
+        },
+      ],
+      conflicts: [],
+      installable: 0,
+    });
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Klasör seç/ }));
+    expect(await screen.findByText(/Tanınmayan 1 dosya kurulmayacak/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Onayla ve kur" })).toBeDisabled();
+  });
+
+  it("a failed install shows the error and keeps the report", async () => {
+    api.modsPickFiles.mockResolvedValue(["x.zip"]);
+    api.modsAnalyze.mockResolvedValue(report);
+    api.modsInstall.mockRejectedValue({ code: "E_GAME_RUNNING", message: "GTA5.exe" });
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Onayla ve kur" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByTestId("mod-report")).toBeInTheDocument();
+  });
+});
+
+describe("installed screen", () => {
+  const mods: InstalledMod[] = [
+    {
+      id: "m1",
+      name: "BMW M3 test",
+      installedAt: 1,
+      parts: [
+        { title: "m3car", models: ["m3car"], pack: "gfveh001", folder: "lml/gtaforge_gfveh001" },
+      ],
+    },
+  ];
+
+  it("lists mods and removes one after confirmation", async () => {
+    api.modsInstalled.mockResolvedValue(mods);
+    api.modsUninstall.mockResolvedValue("tx2");
+    renderAt("/installed");
+    const card = await screen.findByTestId("installed-mod");
+    expect(within(card).getByText("BMW M3 test")).toBeInTheDocument();
+    expect(within(card).getByText("paket gfveh001")).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "Kaldır" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(api.modsUninstall).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kaldır" }));
+    await waitFor(() => {
+      expect(api.modsUninstall).toHaveBeenCalledWith("m1");
+    });
+    expect(await screen.findByText("BMW M3 test kaldırıldı.")).toBeInTheDocument();
+  });
+
+  it("shows an empty state", async () => {
+    api.modsInstalled.mockResolvedValue([]);
+    renderAt("/installed");
+    expect(await screen.findByText(/Henüz GTAForge ile kurulmuş bir mod yok/)).toBeInTheDocument();
+  });
+});

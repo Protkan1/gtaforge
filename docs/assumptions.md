@@ -306,5 +306,7 @@ known). To be checked in the game with two cars that share a modkit id.
 - language packs (`x64/data/lang/*.rpf`) are not listed in `content.xml`
   (the real pack does not list them; `dlctext.meta` points to them), and
   two cars with language packs never share a pack, because GXT2 text files
-  cannot be merged without a documented format.
+  cannot be merged without a documented format;
+- a merged pack lists only **one** `TEXTFILE_METAFILE` (`dlctext.meta`):
+  the one of the car that ships language packs, otherwise the first car's.
 Checked in the game with the first merged real cars (M2 manual test).

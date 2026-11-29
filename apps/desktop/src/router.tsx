@@ -3,7 +3,8 @@ import { Layout } from "@/components/Layout";
 import { AboutPage } from "@/pages/AboutPage";
 import { DoctorPage } from "@/pages/DoctorPage";
 import { InstallPage } from "@/pages/InstallPage";
-import { InstalledModsPage, PacksPage } from "@/pages/PlaceholderPages";
+import { InstalledModsPage } from "@/pages/InstalledModsPage";
+import { PacksPage } from "@/pages/PlaceholderPages";
 import { SettingsPage } from "@/pages/SettingsPage";
 
 export const routes: RouteObject[] = [
