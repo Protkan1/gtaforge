@@ -142,7 +142,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | File | What |
 |---|---|
 | `docs/architecture.md` | Module map, current state, history |
-| `docs/assumptions.md` | Every assumption and decision (A1–A34); status D/V/O/X |
+| `docs/assumptions.md` | Every assumption and decision (A1–A35); status D/V/O/X |
 | `docs/rpf-format.md` | Clean-room rules, disclosure, sources, RPF roadmap (a)/(b)/(c) |
 | `docs/rpf-options.md` | RPF-b research: LML can load dlcpacks and replace gameconfig without touching update.rpf; owner test plan T1–T8 |
 | `docs/dependencies.md` | Dependencies screen rules and states |
@@ -175,7 +175,10 @@ builds unsigned installers on `v*` tags and on manual runs.
   `docs/milestones/M3.md` (3.1–3.5 done: PE facts, script handler, needs,
   checks, install / removal; SHVDN per build: A33; `.asi` data folders: A34), test archives
   in `docs/manual-tests/M3-materials.md`, owner test list
-  `docs/manual-tests/M3-scripts.md`. Before every push run
+  `docs/manual-tests/M3-scripts.md`.
+- **M3.5 (compatibility) implemented** (2026-11-30, `docs/milestones/M3.5.md`):
+  labels, tick boxes, re-check of installed mods, disable / enable; waiting
+  for the owner's `docs/manual-tests/M3.5-compat.md` and A35. Before every push run
   `sh tools/check-before-push.sh`.
 - Open items for the owner: A18 (compression default), A19 (resources of
   16 MiB or more, no sample yet), A20 (sources derived from CodeWalker),

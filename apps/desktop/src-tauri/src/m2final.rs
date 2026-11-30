@@ -448,6 +448,16 @@ fn m3_scripts_auto() {
             .map(|(_, i)| i.clone())
             .expect(part)
     };
+    // M3.5: disable takes the files out, enable brings them back.
+    crate::mods::disable_mod(&state, &id("SimplePolice"), &|_| {}).expect("disable");
+    let gone = !game_root.join("scripts/SimplePoliceMenu.dll").exists();
+    crate::mods::enable_mod(&state, &id("SimplePolice"), &|_| {}).expect("enable");
+    check!(
+        log,
+        "M3.5 disable / enable",
+        gone && game_root.join("scripts/SimplePoliceMenu.dll").is_file(),
+        "Police Menu out of the game while disabled, back after enable"
+    );
     uninstall_many(&state, &game_root, &[id("LemonUI")], &|_| {}).expect("remove lemon");
     check!(
         log,
