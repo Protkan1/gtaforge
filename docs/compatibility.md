@@ -2,7 +2,7 @@
 
 Owner request (after M2): show before installing whether a mod fits the
 user's game build, and re-check installed mods when the game updates.
-Status: **proposal**, not started. Suggested milestone: **M3.5**, right
+Status: **planned** in `docs/milestones/M3.5.md`, waiting for the owner. Suggested milestone: **M3.5**, right
 after M3 (see the end).
 
 ## Goals
