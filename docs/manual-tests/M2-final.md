@@ -101,3 +101,28 @@ Notes:
   fails if there is no report within 60 s (hang) or it takes 30 s or
   more. It reports in about 0.2 s; with the old code back it failed on the
   timeout, so it catches this bug.
+
+### E1, A1, A2, A3, E2 (2026-11-30, after the fix)
+
+Checked by Claude in the game folder and GTAForge's database (game
+closed):
+- **E1 PASSED.** One `install-mods` transaction holds the 100 cars **and**
+  the gameconfig steps: the community `lml\gameconfig\` files were backed
+  up and removed, `lml\gtaforge_gameconfig\` written (name "Gameconfig
+  3889 (GTAForge, chandlingobject 3000)"). The record lists the disabled
+  mod with that transaction. No dialog was shown (owner).
+- **A1 PASSED** (install side): 105 cars installed in 13 merged packs
+  (`gfveh004` … `gfveh013` new). 208 handling items in total, so A24 asks
+  for 1.25 × (2100 + 208) rounded up to 500 = **3000**, the value written.
+- **A2 PASSED** (owner): Doctor shows one line "Oyun limitleri: GTAForge
+  tarafından yönetiliyor", no button; all GTAForge folders in `lml\`
+  belong to installed mods.
+- **A3** (owner): the first start failed with Rockstar Launcher error
+  7002.1. Not GTAForge: a DPI-bypass tool running on the machine broke the
+  launcher's connection; with it closed the game started. Spawn results
+  for `bcps01`, `bcps50`, `bcps100` and the load time: see below.
+- **E2 PASSED.** `ModManager.log` of that start (copied right after it,
+  kept outside the repo): LML parsed `gtaforge_gameconfig` and the 13
+  packs, added the gameconfig resource from
+  `gtaforge_gameconfig/versions/3889/gameconfig.xml` and all 13 packs; no
+  errors or warnings; nothing about the old `gameconfig` folder.
