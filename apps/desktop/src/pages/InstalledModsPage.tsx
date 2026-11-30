@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ImagePlus, Info, LayoutGrid, List, Trash2, X } from "lucide-react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { ImagePlus, Info, LayoutGrid, List, Search, Trash2, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EmptyGarage } from "@/components/EmptyGarage";
 import { ModThumb } from "@/components/ModThumb";
@@ -12,6 +13,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { ActionMenu } from "@/components/ui/menu";
 import { api, type InstalledMod, QK } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
+import { type GarageKind, type GarageSort, garageView, kindOf, titleOf } from "@/lib/garage";
 import { useMotionOff } from "@/lib/motion";
 import { useErrorText } from "@/lib/useErrorText";
 import { cn } from "@/lib/utils";
@@ -25,10 +27,6 @@ function loadView(): View {
   } catch {
     return "grid";
   }
-}
-
-function titleOf(m: InstalledMod): string {
-  return m.displayName ?? m.cleanName;
 }
 
 function useDate() {
@@ -79,7 +77,7 @@ function DetailsPanel({
       </div>
       <ModThumb
         src={thumb}
-        kind={models.length > 0 ? "vehicle" : "other"}
+        kind={kindOf(mod)}
         title={titleOf(mod)}
         models={models}
         vehicleClass={mod.parts[0]?.classes[0]}
@@ -130,6 +128,89 @@ function DetailsPanel({
   );
 }
 
+/** From this many cards on, only the visible rows are rendered. */
+const VIRTUALIZE_AT = 40;
+const CARD_MIN = 272; // 17rem
+const GAP = 16;
+
+/** Width of an element, followed on resize. */
+function useWidth(ref: React.RefObject<HTMLElement | null>): number {
+  const [w, setW] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setW(el.clientWidth);
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      setW(el.clientWidth);
+    });
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+    };
+  }, [ref]);
+  return w;
+}
+
+/** Only the rows in view are in the DOM (100+ cars stay smooth). */
+function VirtualRows({
+  items,
+  view,
+  render,
+}: {
+  items: InstalledMod[];
+  view: View;
+  render: (m: InstalledMod) => React.ReactNode;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const width = useWidth(box);
+  const cols = view === "grid" ? Math.max(1, Math.floor((width + GAP) / (CARD_MIN + GAP))) : 1;
+  const rows = Math.ceil(items.length / cols);
+  const [margin, setMargin] = useState(0);
+  const scroller = () => box.current?.closest("main") ?? null;
+  useLayoutEffect(() => {
+    const el = box.current;
+    const main = el?.closest("main");
+    if (!el || !main) return;
+    setMargin(el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop);
+  }, [view, items.length]);
+  // The virtualizer's functions are only used in this component's own render.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const v = useVirtualizer({
+    count: rows,
+    getScrollElement: scroller,
+    estimateSize: () => (view === "grid" ? 300 : 96),
+    overscan: 3,
+    scrollMargin: margin,
+    initialRect: { width: 1000, height: 900 },
+  });
+  return (
+    <div
+      ref={box}
+      data-testid={`installed-${view}`}
+      data-virtual="true"
+      style={{ height: v.getTotalSize(), position: "relative" }}
+    >
+      {v.getVirtualItems().map((r) => (
+        <ul
+          key={r.key}
+          data-index={r.index}
+          ref={v.measureElement}
+          className="absolute inset-x-0 top-0 grid"
+          style={{
+            transform: `translateY(${String(r.start - margin)}px)`,
+            gridTemplateColumns: `repeat(${String(cols)}, minmax(0, 1fr))`,
+            gap: view === "grid" ? GAP : 8,
+            paddingBottom: view === "grid" ? GAP : 8,
+          }}
+        >
+          {items.slice(r.index * cols, r.index * cols + cols).map(render)}
+        </ul>
+      ))}
+    </div>
+  );
+}
+
 export function InstalledModsPage() {
   const { t } = useTranslation();
   const errorText = useErrorText();
@@ -142,6 +223,9 @@ export function InstalledModsPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [images, setImages] = useState<Record<string, string>>({});
   const [view, setViewState] = useState<View>(loadView);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<GarageSort>("name");
+  const [kind, setKind] = useState<GarageKind>("all");
   const setView = (v: View) => {
     setViewState(v);
     try {
@@ -170,6 +254,91 @@ export function InstalledModsPage() {
   };
   const error = list.error ?? remove.error;
   const thumbOf = (m: InstalledMod) => images[m.id] ?? m.thumbnail;
+  const all = useMemo(() => list.data ?? [], [list.data]);
+  const shown = useMemo(() => garageView(all, { query, kind, sort }), [all, query, kind, sort]);
+  const virtual = shown.length >= VIRTUALIZE_AT;
+
+  const card = (m: InstalledMod, animated: boolean) => {
+    const models = m.parts.flatMap((p) => p.models);
+    const meta = [m.sizeBytes > 0 ? formatBytes(m.sizeBytes) : null, date(m.installedAt)].filter(
+      Boolean,
+    );
+    const body = (
+      <>
+        <ModThumb
+          src={thumbOf(m)}
+          kind={kindOf(m)}
+          title={titleOf(m)}
+          models={models}
+          vehicleClass={m.parts[0]?.classes[0]}
+          size={view === "grid" ? "lg" : "sm"}
+          className={view === "grid" ? "rounded-b-none" : "w-36"}
+        />
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 items-start justify-between gap-2",
+            view === "grid" && "px-4 pt-3 pb-4",
+          )}
+        >
+          <div className="min-w-0 space-y-0.5">
+            <p className="font-car truncate text-[15px]">{titleOf(m)}</p>
+            {m.displayName && (
+              <p className="truncate text-xs text-muted-foreground">{m.cleanName}</p>
+            )}
+            <p className="text-xs text-muted-foreground tabular-nums">{meta.join(" · ")}</p>
+          </div>
+          <ActionMenu
+            label={t("installed.actions", { name: titleOf(m) })}
+            items={[
+              {
+                label: t("installed.detailsItem"),
+                icon: <Info aria-hidden />,
+                onSelect: () => {
+                  setDetails(m);
+                },
+              },
+              {
+                label: t("mods.changeImage"),
+                icon: <ImagePlus aria-hidden />,
+                onSelect: () => {
+                  changeImage(m.id);
+                },
+              },
+              {
+                label: t("installed.remove"),
+                icon: <Trash2 aria-hidden />,
+                danger: true,
+                onSelect: () => {
+                  setConfirm(m);
+                },
+              },
+            ]}
+          />
+        </div>
+      </>
+    );
+    const className = cn(
+      "rounded-lg bg-card",
+      view === "grid" ? "overflow-visible" : "flex items-center gap-4 p-3",
+    );
+    return animated ? (
+      <motion.li
+        key={m.id}
+        layout={!off}
+        initial={false}
+        exit={off ? { opacity: 0 } : { opacity: 0, x: -48, scale: 0.94 }}
+        transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
+        data-testid="installed-mod"
+        className={className}
+      >
+        {body}
+      </motion.li>
+    ) : (
+      <li key={m.id} data-testid="installed-mod" className={className}>
+        {body}
+      </li>
+    );
+  };
 
   return (
     <>
@@ -202,93 +371,84 @@ export function InstalledModsPage() {
         </p>
       )}
       {list.data?.length === 0 && <EmptyGarage />}
-      <ul
-        data-testid={`installed-${view}`}
-        className={
-          view === "grid"
-            ? "grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-4"
-            : "space-y-2"
-        }
-      >
-        <AnimatePresence initial={false}>
-          {list.data?.map((m) => {
-            const models = m.parts.flatMap((p) => p.models);
-            const kind = models.length > 0 ? "vehicle" : "other";
-            const meta = [
-              m.sizeBytes > 0 ? formatBytes(m.sizeBytes) : null,
-              date(m.installedAt),
-            ].filter(Boolean);
-            const menu = (
-              <ActionMenu
-                label={t("installed.actions", { name: titleOf(m) })}
-                items={[
-                  {
-                    label: t("installed.detailsItem"),
-                    icon: <Info aria-hidden />,
-                    onSelect: () => {
-                      setDetails(m);
-                    },
-                  },
-                  {
-                    label: t("mods.changeImage"),
-                    icon: <ImagePlus aria-hidden />,
-                    onSelect: () => {
-                      changeImage(m.id);
-                    },
-                  },
-                  {
-                    label: t("installed.remove"),
-                    icon: <Trash2 aria-hidden />,
-                    danger: true,
-                    onSelect: () => {
-                      setConfirm(m);
-                    },
-                  },
-                ]}
-              />
-            );
-            return (
-              <motion.li
-                key={m.id}
-                layout={!off}
-                initial={false}
-                exit={off ? { opacity: 0 } : { opacity: 0, x: -48, scale: 0.94 }}
-                transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
-                data-testid="installed-mod"
-                className={cn(
-                  "rounded-lg bg-card",
-                  view === "grid" ? "overflow-visible" : "flex items-center gap-4 p-3",
-                )}
-              >
-                <ModThumb
-                  src={thumbOf(m)}
-                  kind={kind}
-                  title={titleOf(m)}
-                  models={models}
-                  vehicleClass={m.parts[0]?.classes[0]}
-                  size={view === "grid" ? "lg" : "sm"}
-                  className={view === "grid" ? "rounded-b-none" : "w-36"}
-                />
-                <div
-                  className={cn(
-                    "flex min-w-0 flex-1 items-start justify-between gap-2",
-                    view === "grid" && "px-4 pt-3 pb-4",
-                  )}
-                >
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="font-car truncate text-[15px]">{titleOf(m)}</p>
-                    {m.displayName && (
-                      <p className="truncate text-xs text-muted-foreground">{m.cleanName}</p>
-                    )}
-                    <p className="text-xs text-muted-foreground tabular-nums">{meta.join(" · ")}</p>
-                  </div>
-                  {menu}
-                </div>
-              </motion.li>
-            );
-          })}
-        </AnimatePresence>
-      </ul>
+      {all.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="garage-toolbar">
+          <label className="relative min-w-56 flex-1">
+            <span className="sr-only">{t("installed.search")}</span>
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+            <input
+              type="search"
+              value={query}
+              placeholder={t("installed.searchHint")}
+              onChange={(e) => {
+                setQuery(e.target.value);
+              }}
+              className="h-9 w-full rounded-md bg-card pr-3 pl-8 text-sm placeholder:text-muted-foreground"
+            />
+          </label>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            {t("installed.kind")}
+            <select
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value as GarageKind);
+              }}
+              className="h-9 rounded-md bg-card px-2 text-foreground"
+            >
+              {(["all", "vehicle", "other"] as const).map((k) => (
+                <option key={k} value={k}>
+                  {t(`installed.kinds.${k}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            {t("installed.sort")}
+            <select
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value as GarageSort);
+              }}
+              className="h-9 rounded-md bg-card px-2 text-foreground"
+            >
+              {(["name", "date", "size"] as const).map((k) => (
+                <option key={k} value={k}>
+                  {t(`installed.sorts.${k}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
+            {shown.length === all.length
+              ? t("installed.count", { count: all.length })
+              : t("installed.countOf", { count: shown.length, total: all.length })}
+          </span>
+        </div>
+      )}
+      {all.length > 0 && shown.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t("installed.noMatch")}</p>
+      )}
+      {virtual ? (
+        <VirtualRows items={shown} view={view} render={(m) => card(m, false)} />
+      ) : (
+        <ul
+          // A new search, filter or sort shows the new list at once; only a
+          // removal animates (exit) within the same list.
+          key={`${query}|${kind}|${sort}`}
+          data-testid={`installed-${view}`}
+          className={
+            view === "grid"
+              ? "grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-4"
+              : "space-y-2"
+          }
+        >
+          <AnimatePresence initial={false}>{shown.map((m) => card(m, true))}</AnimatePresence>
+        </ul>
+      )}
+
       <AnimatePresence>
         {details && (
           <DetailsPanel

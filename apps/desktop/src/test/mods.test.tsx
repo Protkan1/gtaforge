@@ -515,6 +515,84 @@ describe("installed screen", () => {
     },
   ];
 
+  const car = (i: number): InstalledMod => ({
+    id: `c${String(i)}`,
+    name: `bcps${String(i).padStart(2, "0")}.zip`,
+    displayName: null,
+    cleanName: `bcps${String(i).padStart(2, "0")}`,
+    thumbnail: null,
+    sizeBytes: i * 1000,
+    installedAt: 1000 + i,
+    parts: [
+      {
+        title: `bcps${String(i)}`,
+        models: [`bcps${String(i).padStart(2, "0")}`],
+        classes: ["VC_SUPER"],
+        pack: "gfveh004",
+        folder: "lml/gtaforge_gfveh004",
+      },
+    ],
+  });
+
+  it("searches, filters and sorts the garage", async () => {
+    const script: InstalledMod = {
+      ...car(200),
+      id: "s1",
+      name: "TrainerV.rar",
+      cleanName: "TrainerV",
+    };
+    script.parts = [{ title: "manual", models: [], classes: [], pack: null, folder: "." }];
+    api.modsInstalled.mockResolvedValue([car(10), car(2), car(1), script]);
+    renderAt("/installed");
+    await screen.findAllByTestId("installed-mod");
+    const names = () =>
+      screen.getAllByTestId("installed-mod").map((c) => c.querySelector("p")?.textContent);
+    // Name order counts numbers: bcps01, bcps02, bcps10.
+    expect(names()).toEqual(["bcps01", "bcps02", "bcps10", "TrainerV"]);
+    fireEvent.change(screen.getByLabelText("Sırala"), { target: { value: "date" } });
+    expect(names()).toEqual(["TrainerV", "bcps10", "bcps02", "bcps01"]);
+    fireEvent.change(screen.getByLabelText("Tür"), { target: { value: "vehicle" } });
+    expect(names()).toEqual(["bcps10", "bcps02", "bcps01"]);
+    expect(screen.getByTestId("garage-toolbar")).toHaveTextContent("3 / 4 mod");
+    fireEvent.change(screen.getByLabelText("Tür"), { target: { value: "all" } });
+    // Model name, file name; Turkish İ/ı match i.
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "BCPS02" } });
+    expect(names()).toEqual(["bcps02"]);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "traınerv.rar" } });
+    expect(names()).toEqual(["TrainerV"]);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "yok böyle" } });
+    expect(screen.getByText("Aramana uyan mod yok.")).toBeInTheDocument();
+  });
+
+  it("renders only the visible rows of a big garage", async () => {
+    // jsdom has no layout: give elements the size of a window.
+    const size = { offsetWidth: 1000, offsetHeight: 800, clientWidth: 1000, clientHeight: 800 };
+    const saved = Object.keys(size).map(
+      (k) => [k, Object.getOwnPropertyDescriptor(HTMLElement.prototype, k)] as const,
+    );
+    for (const [k, v] of Object.entries(size))
+      Object.defineProperty(HTMLElement.prototype, k, { configurable: true, get: () => v });
+    const rect = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue(DOMRect.fromRect({ x: 0, y: 0, width: 1000, height: 800 }));
+    onTestFinished(() => {
+      rect.mockRestore();
+      for (const [k, d] of saved) if (d) Object.defineProperty(HTMLElement.prototype, k, d);
+    });
+    api.modsInstalled.mockResolvedValue(Array.from({ length: 150 }, (_, i) => car(i + 1)));
+    renderAt("/installed");
+    await screen.findAllByTestId("installed-mod");
+    const box = screen.getByTestId("installed-grid");
+    expect(box).toHaveAttribute("data-virtual", "true");
+    const rendered = screen.getAllByTestId("installed-mod").length;
+    expect(rendered).toBeGreaterThan(0);
+    expect(rendered).toBeLessThan(150);
+    expect(screen.getByTestId("garage-toolbar")).toHaveTextContent("150 mod");
+    // The last car is one search away.
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "bcps150" } });
+    expect(screen.getAllByTestId("installed-mod")).toHaveLength(1);
+  });
+
   it("lists mods and removes one after confirmation", async () => {
     api.modsInstalled.mockResolvedValue(mods);
     api.modsUninstall.mockResolvedValue("tx2");

@@ -77,7 +77,25 @@
     "details": "{{name}} details",
     "detailsItem": "Details",
     "actions": "Actions for {{name}}",
-    "manualFiles": "Files mapped by hand"
+    "manualFiles": "Files mapped by hand",
+    "search": "Search the garage",
+    "searchHint": "Name, model name or file name",
+    "kind": "Type",
+    "kinds": {
+      "all": "All",
+      "vehicle": "Vehicles",
+      "other": "Other"
+    },
+    "sort": "Sort",
+    "sorts": {
+      "name": "Name",
+      "date": "Installed",
+      "size": "Size"
+    },
+    "count_one": "{{count}} mod",
+    "count_other": "{{count}} mods",
+    "countOf": "{{count}} of {{total}} mods",
+    "noMatch": "No mod matches your search."
   },
   "packs": {
     "title": "Mod Packs",

@@ -1,0 +1,47 @@
+import type { InstalledMod } from "@/lib/api";
+
+export type GarageSort = "name" | "date" | "size";
+export type GarageKind = "all" | "vehicle" | "other";
+
+export function titleOf(m: InstalledMod): string {
+  return m.displayName ?? m.cleanName;
+}
+
+export function kindOf(m: InstalledMod): Exclude<GarageKind, "all"> {
+  return m.parts.some((p) => p.models.length > 0) ? "vehicle" : "other";
+}
+
+/** Lower case without locale surprises (Turkish dotted / dotless i match i). */
+function norm(s: string): string {
+  return s.toLowerCase().replace(/ı/g, "i").replace(/i̇/g, "i");
+}
+
+/**
+ * The Garage list for a search text (name, model names, file name), a
+ * kind filter and a sort: name A–Z (numbers counted, `car2` before
+ * `car10`), newest first, or largest first.
+ */
+export function garageView(
+  mods: readonly InstalledMod[],
+  opts: { query: string; kind: GarageKind; sort: GarageSort },
+): InstalledMod[] {
+  const words = norm(opts.query).split(/\s+/).filter(Boolean);
+  const out = mods.filter((m) => {
+    if (opts.kind !== "all" && kindOf(m) !== opts.kind) return false;
+    if (words.length === 0) return true;
+    const hay = norm(
+      [titleOf(m), m.cleanName, m.name, ...m.parts.flatMap((p) => p.models)].join(" "),
+    );
+    return words.every((w) => hay.includes(w));
+  });
+  const byName = (a: InstalledMod, b: InstalledMod) =>
+    titleOf(a).localeCompare(titleOf(b), undefined, { numeric: true, sensitivity: "base" });
+  out.sort((a, b) =>
+    opts.sort === "date"
+      ? b.installedAt - a.installedAt || byName(a, b)
+      : opts.sort === "size"
+        ? b.sizeBytes - a.sizeBytes || byName(a, b)
+        : byName(a, b),
+  );
+  return out;
+}

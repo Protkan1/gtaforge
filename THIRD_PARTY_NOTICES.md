@@ -23,6 +23,7 @@ Grand Theft Auto and related marks belong to their respective owners.
 | Radix UI | MIT | https://github.com/radix-ui/primitives |
 | Lucide icons | ISC | https://github.com/lucide-icons/lucide |
 | Motion (animations) | MIT | https://github.com/motiondivision/motion |
+| TanStack Virtual (list virtualisation) | MIT | https://github.com/TanStack/virtual |
 | Archivo typeface (via @fontsource-variable/archivo) | SIL Open Font License 1.1 | https://github.com/Omnibus-Type/Archivo |
 | class-variance-authority, clsx, tailwind-merge | Apache-2.0 / MIT / MIT | npm |
 | Rust crates: serde, tracing, tracing-subscriber, tracing-appender, thiserror | MIT OR Apache-2.0 | https://crates.io |

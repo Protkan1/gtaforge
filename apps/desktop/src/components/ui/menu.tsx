@@ -1,6 +1,8 @@
 import { Ellipsis } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useFloating } from "@/lib/placement";
 import { cn } from "@/lib/utils";
 
 export interface MenuItem {
@@ -10,7 +12,11 @@ export interface MenuItem {
   onSelect: () => void;
 }
 
-/** "⋯" button with a small menu; Escape or a click outside closes it. */
+/**
+ * "⋯" button with a small menu; Escape or a click outside closes it. The
+ * menu opens below the button, or above it when there is no room, and is
+ * kept inside the window (it lives in a portal, so lists cannot clip it).
+ */
 export function ActionMenu({
   label,
   items,
@@ -21,12 +27,15 @@ export function ActionMenu({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const { style, side } = useFloating(button, menu, open, { prefer: "below", align: "end" });
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (!button.current?.contains(t) && !menu.current?.contains(t)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
@@ -40,8 +49,9 @@ export function ActionMenu({
   }, [open]);
 
   return (
-    <div ref={root} className={cn("relative", className)}>
+    <div className={cn("relative", className)}>
       <button
+        ref={button}
         type="button"
         aria-label={label}
         aria-haspopup="menu"
@@ -54,38 +64,45 @@ export function ActionMenu({
       >
         <Ellipsis className="size-4" aria-hidden />
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            role="menu"
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.12 }}
-            className="absolute right-0 z-30 mt-1 min-w-44 rounded-md bg-raised p-1 shadow-xl shadow-black/40"
-          >
-            {items.map((it) => (
-              <button
-                key={it.label}
-                type="button"
-                role="menuitem"
-                className={cn(
-                  "flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm hover:bg-card [&_svg]:size-4",
-                  it.danger ? "text-destructive" : "text-foreground",
-                )}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setOpen(false);
-                  it.onSelect();
-                }}
-              >
-                {it.icon}
-                {it.label}
-              </button>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {createPortal(
+        <AnimatePresence>
+          {open && (
+            <motion.div
+              ref={menu}
+              role="menu"
+              aria-label={label}
+              data-side={side}
+              style={style}
+              initial={{ opacity: 0, y: side === "below" ? -4 : 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.12 }}
+              className="z-50 min-w-44 rounded-md bg-raised p-1 shadow-xl shadow-black/40"
+            >
+              {items.map((it) => (
+                <button
+                  key={it.label}
+                  type="button"
+                  role="menuitem"
+                  className={cn(
+                    "flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm hover:bg-card [&_svg]:size-4",
+                    it.danger ? "text-destructive" : "text-foreground",
+                  )}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setOpen(false);
+                    it.onSelect();
+                  }}
+                >
+                  {it.icon}
+                  {it.label}
+                </button>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
     </div>
   );
 }

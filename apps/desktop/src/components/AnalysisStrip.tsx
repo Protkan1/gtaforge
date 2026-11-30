@@ -1,10 +1,12 @@
 import { ChevronDown, CircleCheck, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import type { ItemProgress } from "@/lib/api";
 import { useMotionOff } from "@/lib/motion";
+import { useFloating } from "@/lib/placement";
 import { useErrorText } from "@/lib/useErrorText";
 import { cn } from "@/lib/utils";
 
@@ -26,9 +28,24 @@ function Segment({ item }: { item: ItemProgress }) {
   const off = useMotionOff();
   const working = item.stage === "unpacking" || item.stage === "analysing";
   const label = `${item.name} · ${t(`install.stage.${item.stage}`)}`;
+  const anchor = useRef<HTMLDivElement>(null);
+  const tip = useRef<HTMLSpanElement>(null);
+  const [hover, setHover] = useState(false);
+  const { style } = useFloating(anchor, tip, hover, { prefer: "above", align: "center" });
+  const show = () => {
+    setHover(true);
+  };
+  const hide = () => {
+    setHover(false);
+  };
   return (
     <div
-      className="group/seg relative h-2 min-w-3 flex-1 rounded-full bg-border outline-offset-4"
+      ref={anchor}
+      className="relative h-2 min-w-3 flex-1 rounded-full bg-border outline-offset-4"
+      onMouseEnter={show}
+      onMouseLeave={hide}
+      onFocus={show}
+      onBlur={hide}
       tabIndex={0}
       aria-label={label}
       data-stage={item.stage}
@@ -61,12 +78,18 @@ function Segment({ item }: { item: ItemProgress }) {
           transition={{ duration: 0.4 }}
         />
       )}
-      <span
-        role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 -translate-x-1/2 rounded-md bg-raised px-2.5 py-1.5 text-xs whitespace-nowrap text-foreground opacity-0 shadow-lg shadow-black/30 transition-opacity duration-150 group-hover/seg:opacity-100 group-focus/seg:opacity-100"
-      >
-        {label}
-      </span>
+      {hover &&
+        createPortal(
+          <span
+            ref={tip}
+            role="tooltip"
+            style={style}
+            className="pointer-events-none z-50 rounded-md bg-raised px-2.5 py-1.5 text-xs whitespace-nowrap text-foreground shadow-lg shadow-black/30"
+          >
+            {label}
+          </span>,
+          document.body,
+        )}
     </div>
   );
 }

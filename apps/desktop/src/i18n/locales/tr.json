@@ -77,7 +77,25 @@
     "details": "{{name}} ayrıntıları",
     "detailsItem": "Ayrıntılar",
     "actions": "{{name}} için işlemler",
-    "manualFiles": "Elle eşlenen dosyalar"
+    "manualFiles": "Elle eşlenen dosyalar",
+    "search": "Garajda ara",
+    "searchHint": "Ad, model adı veya dosya adı",
+    "kind": "Tür",
+    "kinds": {
+      "all": "Tümü",
+      "vehicle": "Araçlar",
+      "other": "Diğer"
+    },
+    "sort": "Sırala",
+    "sorts": {
+      "name": "Ad",
+      "date": "Kurulum tarihi",
+      "size": "Boyut"
+    },
+    "count_one": "{{count}} mod",
+    "count_other": "{{count}} mod",
+    "countOf": "{{count}} / {{total}} mod",
+    "noMatch": "Aramana uyan mod yok."
   },
   "packs": {
     "title": "Mod Paketleri",

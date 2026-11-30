@@ -126,3 +126,22 @@ closed):
   packs, added the gameconfig resource from
   `gtaforge_gameconfig/versions/3889/gameconfig.xml` and all 13 packs; no
   errors or warnings; nothing about the old `gameconfig` folder.
+
+### A1 times, A3, A4 (2026-11-30)
+
+- **A1 PASSED.** Owner's times: analysis 12.4 s (drop to report about
+  15 s); "Kur" to "100 araç 10 pakete kuruldu" about 1 min; drop to
+  installed about 1.5 min in total. Spec target: 100 cars in about
+  10 minutes.
+- **A3 PASSED.** Story Mode loaded as fast as before the 100 cars;
+  `bcps01`, `bcps50`, `bcps100` spawned and looked normal; no crash.
+- **A4 PASSED.** The RS 4 Avant was removed from the Garage (dialog fine,
+  card slid out, no error). Its removal transaction rewrote only
+  `lml\gtaforge_gfveh001\dlc.rpf`, which now holds the F40 and the
+  Bugatti; no gameconfig step (the value is not lowered on removal, A32);
+  104 mods left. In game `xkf40competizione` and `bcps` spawned,
+  `avantcps` gave "Invalid Model" as expected; no crash. The log of that
+  start lists all 13 packs and the gameconfig, no errors.
+- Owner design findings: the Garage's ⋯ menu on the bottom row opens below
+  the window edge ("Kaldır" hidden); with 105 cars the Garage needs
+  search, sort and a filter, and a virtualised list. Fixed before B1.
