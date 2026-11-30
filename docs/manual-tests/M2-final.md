@@ -47,3 +47,36 @@ this file (no paths, no log quotes).
 | E3 | Settings → Gelişmiş → untick "Oyun limitlerini GTAForge yönetsin" | "önceki hâl geri geldi"; `gtaforge_gameconfig\` gone, `gameconfig\` back; Doctor shows the limit as a warning or info with a hint to Settings |
 | E4 | Tick it again | `gtaforge_gameconfig\` back (cars are installed), `gameconfig\` gone again |
 | E5 | D3 ("Her şeyi temiz duruma döndür") | Also removes GTAForge's gameconfig and brings `gameconfig\` back |
+
+## Run 1 (started 2026-11-30)
+
+Order agreed with the owner: E1 → A1 → A2 → A3 (+E2) → A4 → B1 → B2 → B3 →
+B4 → C1 → C2 → C3 → D1 → D2 → E3 → E4 → D3 + E5. Claude prepares the
+material, checks that the game is closed before game steps, copies
+`ModManager.log` right after the important game starts (kept outside the
+repo) and records the results here.
+
+### Material (`<WORK_DIR>\m2-final\`, outside the repo)
+
+Made with `examples/stress.rs` (`build-zips`, new) from one real add-on
+car pack already in GTAForge's store (a Bugatti, model `bcps`), checked
+with `stress analyse` (GTAForge's own detection):
+
+| Folder | What | Size |
+|---|---|---|
+| `A1\` | 100 zip archives `bcps01.zip` … `bcps100.zip`, one car each (model renamed to `bcpsNN`, `<vehicleClass>` cycled VC_SUPER, VC_SUV, VC_VAN, VC_SEDAN, VC_SPORT for different silhouettes; only the class changes, the car type stays a car) | 100 files, 2 342 MB |
+| `B1\` | `B1 BMW as gfdup01.zip` and `B1 Chiron as gfdup01.zip`: two different cars both renamed to model `gfdup01` | 2 files, 63 MB |
+| `B3\` | `B3 Chiron two variants (gfvar01).zip`: `Version A - sport` and `Version B - suv`, same depth → variant question | 1 file, 47 MB |
+| `C1\` | folder `C1 Chiron with extras (gfmisc01)`: the car, `notes.bin` (random bytes) and `sample_plugin.asi` (a one-line text placeholder, not a plugin, contains no code) | 3 files, 23 MB |
+| B4 | the owner's RS 4 Avant archive (Legacy / Enhanced folders) in `<DOWNLOADS_DIR>` | — |
+
+Notes:
+- Every Bugatti copy shows the same three warnings as the original pack
+  (two content files listed in `content.xml` but missing, no name text);
+  the original is installed and spawns, so these are expected.
+- The RS 4 Avant is installed already (e2e test), so A4 removes **that**
+  car; B4 then installs it again from its archive.
+- Before E1 the game has the community `lml\gameconfig\`, no
+  `gtaforge_gameconfig\`, five installed cars in three merged packs, no
+  GTAForge gameconfig recorded.
+

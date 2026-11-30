@@ -4,7 +4,18 @@
 //! cargo run -p gtaforge-core --example stress -- build <dlc.rpf> <model> <out> <first> <last>
 //! cargo run -p gtaforge-core --example stress -- install <game> <staged> <state> <label>
 //! cargo run -p gtaforge-core --example stress -- revert <game> <state> <tx>
+//! cargo run -p gtaforge-core --example stress -- build-zips <dlc.rpf> <model> <out> <first> <last> <classes>
 //! ```
+//!
+//! `analyse <store> <path>...` runs intake and detection like the app (read
+//! only; unpacked copies go to `<store>`) and prints what was found.
+//!
+//! `build-zips` makes drop-in test archives for the app (M2-final A1): one
+//! `<out>/<model>NN.zip` per copy holding `<model>NN/dlc.rpf`, renamed like
+//! `build`. `<classes>` is a comma list (e.g. `VC_SPORT,VC_SUV,VC_VAN`);
+//! copy NN gets the next one as its `<vehicleClass>` in `vehicles.meta`, so
+//! the Garage shows different silhouettes. Only the class changes; `-`
+//! keeps it. `<model>` may be `old:new` to name the copies `newNN`.
 //!
 //! `build` reads one add-on pack, renames its model to `<model>NN` for every
 //! NN in `first..=last` (`vehicle_rename`), and writes one LML mod per copy:
@@ -56,6 +67,15 @@ fn main() -> ExitCode {
             install(Path::new(game), Path::new(staged), Path::new(state), label)
         }
         ["revert", game, state, tx] => revert(Path::new(game), Path::new(state), tx),
+        ["analyse", store, paths @ ..] => analyse(Path::new(store), paths),
+        ["build-zips", src, model, out, first, last, classes] => build_zips(
+            Path::new(src),
+            model,
+            Path::new(out),
+            first.parse().unwrap_or(0),
+            last.parse().unwrap_or(0),
+            classes,
+        ),
         ["prune-mods-xml", game, state] => prune_mods_xml(Path::new(game), Path::new(state)),
         _ => {
             eprintln!("usage: stress build <dlc.rpf> <model> <out> <first> <last>");
@@ -64,6 +84,9 @@ fn main() -> ExitCode {
             );
             eprintln!("       stress install <game> <staged> <state> <label>");
             eprintln!("       stress revert <game> <state> <tx>");
+            eprintln!(
+                "       stress build-zips <dlc.rpf> <model> <out> <first> <last> <VC_A,VC_B,...>"
+            );
             eprintln!("       stress prune-mods-xml <game> <state>");
             return ExitCode::from(2);
         }
@@ -173,6 +196,126 @@ fn build(src: &Path, model: &str, out: &Path, first: u32, last: u32) -> Res<()> 
         fs::write(dir.join("install.xml"), install_xml(&name)).map_err(|e| e.to_string())?;
     }
     println!("wrote {} mods to {}", last - first + 1, out.display());
+    Ok(())
+}
+
+fn analyse(store: &Path, paths: &[&str]) -> Res<()> {
+    use gtaforge_core::engine::{self, Handler, PartDetail};
+    use gtaforge_core::intake::{IntakeLimits, import};
+    use gtaforge_core::modtree::ModTree;
+    let hs = gtaforge_core::handlers::with_answers(&BTreeMap::new());
+    let refs: Vec<&dyn Handler> = hs.iter().map(AsRef::as_ref).collect();
+    for p in paths {
+        let imp =
+            import(Path::new(p), store, IntakeLimits::default()).map_err(|e| e.to_string())?;
+        let tree = ModTree::from_import(&imp).map_err(|e| e.to_string())?;
+        let a = engine::analyze(&refs, &tree);
+        println!("== {} ({} files)", a.mod_name, tree.files.len());
+        for c in &a.claims {
+            let codes = |v: &[engine::Note]| v.iter().map(|n| n.code.clone()).collect::<Vec<_>>();
+            println!(
+                "  claim {:?} '{}' score {} files {} warnings {:?} infos {:?} question {} blocker {}",
+                c.kind,
+                c.title,
+                c.score,
+                c.files.len(),
+                codes(&c.warnings),
+                codes(&c.infos),
+                c.question.as_ref().map_or("-".into(), |q| format!("{q:?}")),
+                c.blocker.as_ref().map_or("-", |b| b.code.as_str()),
+            );
+            if let PartDetail::Vehicle(d) = &c.detail {
+                for m in &d.models {
+                    println!(
+                        "    model {} class {} handling items {}",
+                        m.model_name, m.vehicle_class, d.handling_items
+                    );
+                }
+            }
+            for i in &c.ignored {
+                println!("    ignored {} ({})", i.rel, i.reason.code);
+            }
+        }
+        println!(
+            "  unclaimed {:?} readmes {:?} overlaps {}",
+            a.unclaimed,
+            a.readmes,
+            a.overlaps.len()
+        );
+    }
+    Ok(())
+}
+
+fn set_vehicle_class(meta: &[u8], class: &str) -> Res<Vec<u8>> {
+    let text = String::from_utf8_lossy(meta);
+    let lower = text.to_ascii_lowercase();
+    let open = "<vehicleclass>";
+    let s = lower
+        .find(open)
+        .ok_or("vehicles.meta has no <vehicleClass>")?
+        + open.len();
+    let e = lower[s..]
+        .find("</vehicleclass>")
+        .ok_or("unterminated <vehicleClass>")?
+        + s;
+    Ok(format!("{}{class}{}", &text[..s], &text[e..]).into_bytes())
+}
+
+fn build_zips(
+    src: &Path,
+    model: &str,
+    out: &Path,
+    first: u32,
+    last: u32,
+    classes: &str,
+) -> Res<()> {
+    use std::io::Write;
+    if first == 0 || last < first {
+        return Err("first/last must be numbers with 1 <= first <= last".into());
+    }
+    // `old:new` renames `old` to `newNN` (two different cars with one name).
+    let (model, target) = model.split_once(':').unwrap_or((model, model));
+    let classes: Vec<&str> = classes.split(',').filter(|c| !c.is_empty()).collect();
+    if classes.is_empty() {
+        return Err("give at least one vehicle class".into());
+    }
+    let mut a = Archive::open(fs::File::open(src).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
+    let mut files = BTreeMap::new();
+    read_tree(&mut a, "", &mut files)?;
+    fs::create_dir_all(out).map_err(|e| e.to_string())?;
+    let mut total = 0u64;
+    for (k, i) in (first..=last).enumerate() {
+        let name = format!("{target}{i:02}");
+        let (mut renamed, _) = rename_pack(&files, model, &name).map_err(|e| e.to_string())?;
+        let class = classes[k % classes.len()];
+        for (path, data) in renamed.iter_mut() {
+            if class != "-" && path.to_ascii_lowercase().ends_with("vehicles.meta") {
+                *data = set_vehicle_class(data, class)?;
+            }
+        }
+        let mut rpf = std::io::Cursor::new(Vec::new());
+        to_builder(&renamed)?
+            .write(&mut rpf)
+            .map_err(|e| e.to_string())?;
+        let path = out.join(format!("{name}.zip"));
+        let mut z = zip::ZipWriter::new(fs::File::create(&path).map_err(|e| e.to_string())?);
+        let opts = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored)
+            .large_file(true);
+        z.start_file(format!("{name}/dlc.rpf"), opts)
+            .map_err(|e| e.to_string())?;
+        z.write_all(rpf.get_ref()).map_err(|e| e.to_string())?;
+        z.finish().map_err(|e| e.to_string())?;
+        total += fs::metadata(&path).map_err(|e| e.to_string())?.len();
+        println!("{name}: {class}");
+    }
+    println!(
+        "wrote {} archives, {} MB, to {}",
+        last - first + 1,
+        total >> 20,
+        out.display()
+    );
     Ok(())
 }
 

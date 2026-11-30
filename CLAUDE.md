@@ -154,6 +154,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | `docs/spec-original.md` | The owner's original spec (Turkish). Later decisions in `docs/` replace parts of it (no C# sidecar / CodeWalker, no `dlclist.xml` / `update.rpf` editing, LML backend). Milestone mapping: `docs/milestones/M2.md` |
 | `docs/milestones/M2.md` | Approved M2 plan, later milestones, spec check |
 | `docs/handlers.md` | Detection engine, claims, answers, vehicle handler, how to add a handler |
+| `docs/compatibility.md` | Proposal: game build ↔ mod compatibility (M3.5) |
 
 ## Current state (2026-11-29)
 
