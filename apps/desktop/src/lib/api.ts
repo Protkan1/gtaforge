@@ -370,6 +370,10 @@ export interface InstalledMod {
   }[];
   /** The key that opens a script's menu, when its .ini says so. */
   menuKey?: string | null;
+  /** Disabled for a while (M3.5): out of the game, stored copy kept. */
+  disabled?: boolean;
+  /** Why it looks risky on this game build (M3.5). */
+  risk?: Compat | null;
 }
 
 export function isCommandError(e: unknown): e is CommandError {
@@ -413,6 +417,9 @@ export const api = {
   modsCurrent: () => call<BatchReport | null>("mods_current"),
   modsPending: () => call<string[]>("mods_pending"),
   modsDiscard: () => call<null>("mods_discard"),
+  modsDisable: (id: string) => call<null>("mods_disable", { id }),
+  modsEnable: (id: string) => call<ModsInstallOutcome>("mods_enable", { id }),
+  modsForgetDisabled: (id: string) => call<null>("mods_forget_disabled", { id }),
   modsInstall: (exclude: string[] = []) => call<ModsInstallOutcome>("mods_install", { exclude }),
   modsInstalled: () => call<InstalledMod[]>("mods_installed"),
   modsUninstall: (id: string) => call<string>("mods_uninstall", { id }),
@@ -432,9 +439,10 @@ export const api = {
   rollbackPreview: () => call<RollbackPreview>("rollback_preview"),
   rollbackLast: () => call<number>("rollback_last"),
   rollbackAll: (includeDeps: boolean) =>
-    call<{ mods: number; gameconfig: boolean; deps: number; folders: number }>("rollback_all", {
-      includeDeps,
-    }),
+    call<{ mods: number; disabled: number; gameconfig: boolean; deps: number; folders: number }>(
+      "rollback_all",
+      { includeDeps },
+    ),
   modsPickFiles: () => call<string[]>("mods_pick_files"),
   modsPickFolder: () => call<string[]>("mods_pick_folder"),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),

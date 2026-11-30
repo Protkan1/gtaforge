@@ -95,7 +95,8 @@
       "all": "Tümü",
       "vehicle": "Araçlar",
       "other": "Diğer",
-      "script": "Script’ler"
+      "script": "Script’ler",
+      "disabled": "Devre dışı"
     },
     "sort": "Sırala",
     "sorts": {
@@ -116,7 +117,18 @@
     "confirmLibrary": "Kütüphane dosyası oyundan kaldırılır (onu kullanan başka mod yok).",
     "confirmLibraryUsed_one": "Bu kütüphaneyi kullanan {{count}} mod var; dosya onun için kalacak, sadece kayıt kaldırılır.",
     "confirmLibraryUsed_other": "Bu kütüphaneyi kullanan {{count}} mod var; dosya onlar için kalacak, sadece kayıt kaldırılır.",
-    "menuKey": "Menü tuşu"
+    "menuKey": "Menü tuşu",
+    "disabledBadge": "Devre dışı",
+    "riskBadge": "⚠ Bu oyun sürümünde riskli",
+    "disable": "Geçici olarak devre dışı bırak",
+    "enable": "Etkinleştir",
+    "forget": "Kalıcı olarak sil",
+    "disableTitle": "{{name}} devre dışı bırakılsın mı?",
+    "disableText": "Modun dosyaları oyundan kaldırılır, kopyası saklanır; istediğinde “Etkinleştir” ile geri gelir. İşlem journal ile yapılır.",
+    "forgetTitle": "{{name}} kalıcı olarak silinsin mi?",
+    "forgetText": "Saklanan kopya silinir; mod bir daha etkinleştirilemez (arşivi yeniden bırakman gerekir).",
+    "disabledMsg": "{{name}} devre dışı bırakıldı.",
+    "enabledMsg": "{{name}} etkinleştirildi."
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -198,6 +210,12 @@
       "archives": {
         "near": "Arşiv sayısı sınıra yaklaşıyor: tahminen {{estimate}} / {{limit}}.",
         "over": "Arşiv sayısı sınırı aşıyor: tahminen {{estimate}} / {{limit}}."
+      },
+      "modRisks": {
+        "risky": "{{count}} kurulu mod bu oyun sürümünde riskli görünüyor; Garaj’da işaretli."
+      },
+      "disabledMods": {
+        "stored": "{{count}} mod devre dışı; saklanan kopyalar {{size}} yer kaplıyor."
       }
     },
     "fix": {
@@ -636,7 +654,9 @@
     "lastDone_other": "{{count}} mod kaldırıldı.",
     "allDone": "Temiz duruma döndürüldü: {{mods}} mod, {{deps}} bağımlılık, {{folders}} klasör kaldırıldı.",
     "allDoneGameconfig": "GTAForge gameconfig’i kaldırıldı, önceki gameconfig geri geldi.",
-    "danger": "Tehlikeli işlem: GTAForge’un oyunda yaptığı her şeyi geri alır."
+    "danger": "Tehlikeli işlem: GTAForge’un oyunda yaptığı her şeyi geri alır.",
+    "allDoneDisabled_one": "{{count}} devre dışı modun kopyası silindi.",
+    "allDoneDisabled_other": "{{count}} devre dışı modun kopyası silindi."
   },
   "removal": {
     "starting": "Hazırlanıyor…",
@@ -649,7 +669,8 @@
     "keepOpen": "Pencereyi kapatma, işlem sürüyor.",
     "removeOne": "Mod kaldırılıyor",
     "last": "Son kurulum geri alınıyor",
-    "all": "Temiz duruma döndürülüyor"
+    "all": "Temiz duruma döndürülüyor",
+    "disable": "Mod devre dışı bırakılıyor"
   },
   "needs": {
     "title": "Script’lerin ihtiyaçları (kurulumu engellemez, ama script’ler bunlar olmadan çalışmaz):",

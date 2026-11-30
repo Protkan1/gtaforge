@@ -29,6 +29,9 @@ const api = vi.hoisted(() => ({
   modsCurrent: vi.fn(),
   modsPending: vi.fn(),
   modsDiscard: vi.fn(),
+  modsDisable: vi.fn(),
+  modsEnable: vi.fn(),
+  modsForgetDisabled: vi.fn(),
   modsSetImage: vi.fn(),
   modsAnswer: vi.fn(),
   modsChooseConflict: vi.fn(),
@@ -1103,6 +1106,54 @@ describe("installed screen", () => {
     expect(within(panel).getByTestId("part-files")).toHaveTextContent(
       "scripts\\SimplePoliceMenu.ini",
     );
+  });
+
+  it("disabled mods are grey and have their own filter; risky ones are marked", async () => {
+    const off: InstalledMod = { ...car(5), id: "off", cleanName: "bcps05", disabled: true };
+    const risky: InstalledMod = {
+      ...car(6),
+      id: "risky",
+      cleanName: "bcps06",
+      risk: {
+        label: "unknown",
+        reasons: [{ code: "runtime_open", args: ["Script Hook V"] }],
+        hints: [],
+        defaultInstall: true,
+      },
+    };
+    api.modsInstalled.mockResolvedValue([car(1), off, risky]);
+    api.modsEnable.mockResolvedValue({ txId: "t", packs: [], skipped: [], kept: [] });
+    api.modsDisable.mockResolvedValue(null);
+    renderAt("/installed");
+    await screen.findAllByTestId("installed-mod");
+    fireEvent.change(screen.getByLabelText("Tür"), { target: { value: "disabled" } });
+    const cards = screen.getAllByTestId("installed-mod");
+    expect(cards).toHaveLength(1);
+    const card = cards[0] as HTMLElement;
+    expect(card).toHaveClass("grayscale");
+    expect(within(card).getByTestId("disabled-badge")).toHaveTextContent("Devre dışı");
+    fireEvent.click(within(card).getByRole("button", { name: /için işlemler/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Etkinleştir" }));
+    await waitFor(() => {
+      expect(api.modsEnable).toHaveBeenCalledWith("off");
+    });
+    fireEvent.change(screen.getByLabelText("Tür"), { target: { value: "all" } });
+    const riskyCard = screen
+      .getAllByTestId("installed-mod")
+      .find((c) => c.textContent.includes("bcps06"));
+    if (!riskyCard) throw new Error("card");
+    expect(within(riskyCard).getByTestId("risk-badge")).toHaveAttribute(
+      "title",
+      expect.stringContaining("Script Hook V eksik veya uymuyor"),
+    );
+    fireEvent.click(within(riskyCard).getByRole("button", { name: /için işlemler/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Geçici olarak devre dışı bırak" }));
+    const dialog = await screen.findByRole("dialog", { name: /devre dışı bırakılsın/ });
+    expect(dialog).toHaveTextContent("kopyası saklanır");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Geçici olarak devre dışı bırak" }));
+    await waitFor(() => {
+      expect(api.modsDisable).toHaveBeenCalledWith("risky");
+    });
   });
 
   it("lists mods and removes one after confirmation", async () => {

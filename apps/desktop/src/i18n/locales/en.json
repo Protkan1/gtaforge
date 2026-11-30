@@ -95,7 +95,8 @@
       "all": "All",
       "vehicle": "Vehicles",
       "other": "Other",
-      "script": "Scripts"
+      "script": "Scripts",
+      "disabled": "Disabled"
     },
     "sort": "Sort",
     "sorts": {
@@ -116,7 +117,18 @@
     "confirmLibrary": "The library file is removed from the game (no other mod uses it).",
     "confirmLibraryUsed_one": "{{count}} mod uses this library; the file stays for it, only the record is removed.",
     "confirmLibraryUsed_other": "{{count}} mods use this library; the file stays for them, only the record is removed.",
-    "menuKey": "Menu key"
+    "menuKey": "Menu key",
+    "disabledBadge": "Disabled",
+    "riskBadge": "⚠ Risky on this game version",
+    "disable": "Disable for a while",
+    "enable": "Enable",
+    "forget": "Delete for good",
+    "disableTitle": "Disable {{name}}?",
+    "disableText": "The mod’s files leave the game, its copy is kept; “Enable” brings it back. Done through the journal.",
+    "forgetTitle": "Delete {{name}} for good?",
+    "forgetText": "The stored copy is deleted; the mod cannot be enabled again (drop its archive again).",
+    "disabledMsg": "{{name}} disabled.",
+    "enabledMsg": "{{name}} enabled."
   },
   "packs": {
     "title": "Mod Packs",
@@ -198,6 +210,12 @@
       "archives": {
         "near": "The archive count is close to the limit: about {{estimate}} / {{limit}}.",
         "over": "The archive count exceeds the limit: about {{estimate}} / {{limit}}."
+      },
+      "modRisks": {
+        "risky": "{{count}} installed mods look risky on this game version; marked in the Garage."
+      },
+      "disabledMods": {
+        "stored": "{{count}} mods disabled; their stored copies take {{size}}."
       }
     },
     "fix": {
@@ -636,7 +654,9 @@
     "lastDone_other": "{{count}} mods removed.",
     "allDone": "Reset to a clean state: {{mods}} mods, {{deps}} dependencies, {{folders}} folders removed.",
     "allDoneGameconfig": "GTAForge’s gameconfig was removed, the previous gameconfig is back.",
-    "danger": "Dangerous: undoes everything GTAForge did in the game."
+    "danger": "Dangerous: undoes everything GTAForge did in the game.",
+    "allDoneDisabled_one": "The copy of {{count}} disabled mod was deleted.",
+    "allDoneDisabled_other": "The copies of {{count}} disabled mods were deleted."
   },
   "removal": {
     "starting": "Preparing…",
@@ -649,7 +669,8 @@
     "keepOpen": "Do not close the window, the work is still running.",
     "removeOne": "Removing the mod",
     "last": "Undoing the last install",
-    "all": "Resetting to a clean state"
+    "all": "Resetting to a clean state",
+    "disable": "Disabling the mod"
   },
   "needs": {
     "title": "What the scripts need (does not stop the install, but the scripts do not run without it):",

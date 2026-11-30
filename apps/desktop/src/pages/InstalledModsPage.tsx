@@ -1,6 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ImagePlus, Info, LayoutGrid, List, Search, Trash2, X } from "lucide-react";
+import {
+  ImagePlus,
+  Info,
+  LayoutGrid,
+  List,
+  Power,
+  PowerOff,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,6 +28,7 @@ import { formatBytes } from "@/lib/format";
 import { type GarageKind, type GarageSort, garageView, kindOf, titleOf } from "@/lib/garage";
 import { useMotionOff } from "@/lib/motion";
 import { useErrorText } from "@/lib/useErrorText";
+import { useNote } from "@/lib/useNote";
 import { useRemoveProgress } from "@/lib/useRemoveProgress";
 import { cn } from "@/lib/utils";
 
@@ -276,7 +287,36 @@ export function InstalledModsPage() {
       void qc.invalidateQueries({ queryKey: QK.installed });
     },
   });
-  const removing = useRemoveProgress(remove.isPending);
+  const note = useNote();
+  const [askDisable, setAskDisable] = useState<InstalledMod | null>(null);
+  const [askForget, setAskForget] = useState<InstalledMod | null>(null);
+  const disable = useMutation({
+    mutationFn: (id: string) => api.modsDisable(id),
+    onSuccess: (_r, id) => {
+      const m = list.data?.find((x) => x.id === id);
+      setAskDisable(null);
+      setMessage(t("installed.disabledMsg", { name: m ? titleOf(m) : id }));
+      void qc.invalidateQueries({ queryKey: QK.installed });
+    },
+  });
+  const enable = useMutation({
+    mutationFn: (id: string) => api.modsEnable(id),
+    onSuccess: (_r, id) => {
+      const m = list.data?.find((x) => x.id === id);
+      setMessage(t("installed.enabledMsg", { name: m ? titleOf(m) : id }));
+      void qc.invalidateQueries({ queryKey: QK.installed });
+    },
+  });
+  const forget = useMutation({
+    mutationFn: (id: string) => api.modsForgetDisabled(id),
+    onSuccess: (_r, id) => {
+      const m = list.data?.find((x) => x.id === id);
+      setAskForget(null);
+      setMessage(t("installed.removed", { name: m ? titleOf(m) : id }));
+      void qc.invalidateQueries({ queryKey: QK.installed });
+    },
+  });
+  const removing = useRemoveProgress(remove.isPending || disable.isPending);
   /** What removing this mod does, in words that fit its kind. */
   const confirmText = (m: InstalledMod) => {
     const lib = m.parts.find((p) => p.kind === "scriptLibrary");
@@ -330,33 +370,74 @@ export function InstalledModsPage() {
             )}
             <Renamed pairs={renamedOf(m)} />
             <p className="text-xs text-muted-foreground tabular-nums">{meta.join(" · ")}</p>
+            {m.disabled && (
+              <p className="text-xs font-medium text-muted-foreground" data-testid="disabled-badge">
+                {t("installed.disabledBadge")}
+              </p>
+            )}
+            {m.risk && (
+              <p
+                className="text-xs font-medium text-warning"
+                title={m.risk.reasons.map((n) => note("compatReason", n)).join(" ")}
+                data-testid="risk-badge"
+              >
+                {t("installed.riskBadge")}
+              </p>
+            )}
           </div>
           <ActionMenu
             label={t("installed.actions", { name: titleOf(m) })}
-            items={[
-              {
-                label: t("installed.detailsItem"),
-                icon: <Info aria-hidden />,
-                onSelect: () => {
-                  setDetails(m);
-                },
-              },
-              {
-                label: t("mods.changeImage"),
-                icon: <ImagePlus aria-hidden />,
-                onSelect: () => {
-                  changeImage(m.id);
-                },
-              },
-              {
-                label: t("installed.remove"),
-                icon: <Trash2 aria-hidden />,
-                danger: true,
-                onSelect: () => {
-                  setConfirm(m);
-                },
-              },
-            ]}
+            items={
+              m.disabled
+                ? [
+                    {
+                      label: t("installed.enable"),
+                      icon: <Power aria-hidden />,
+                      onSelect: () => {
+                        enable.mutate(m.id);
+                      },
+                    },
+                    {
+                      label: t("installed.forget"),
+                      icon: <Trash2 aria-hidden />,
+                      danger: true,
+                      onSelect: () => {
+                        setAskForget(m);
+                      },
+                    },
+                  ]
+                : [
+                    {
+                      label: t("installed.detailsItem"),
+                      icon: <Info aria-hidden />,
+                      onSelect: () => {
+                        setDetails(m);
+                      },
+                    },
+                    {
+                      label: t("mods.changeImage"),
+                      icon: <ImagePlus aria-hidden />,
+                      onSelect: () => {
+                        changeImage(m.id);
+                      },
+                    },
+                    {
+                      label: t("installed.disable"),
+                      icon: <PowerOff aria-hidden />,
+                      onSelect: () => {
+                        setAskDisable(m);
+                      },
+                    },
+                    {
+                      label: t("installed.remove"),
+                      icon: <Trash2 aria-hidden />,
+                      danger: true,
+                      onSelect: () => {
+                        setConfirm(m);
+                      },
+                    },
+                  ]
+            }
           />
         </div>
       </>
@@ -364,6 +445,7 @@ export function InstalledModsPage() {
     const className = cn(
       "rounded-lg bg-card",
       view === "grid" ? "overflow-visible" : "flex items-center gap-4 p-3",
+      m.disabled && "opacity-60 grayscale",
     );
     return animated ? (
       <motion.li
@@ -442,7 +524,7 @@ export function InstalledModsPage() {
               }}
               className="h-9 rounded-md bg-card px-2 text-foreground"
             >
-              {(["all", "vehicle", "script", "other"] as const).map((k) => (
+              {(["all", "vehicle", "script", "other", "disabled"] as const).map((k) => (
                 <option key={k} value={k}>
                   {t(`installed.kinds.${k}`)}
                 </option>
@@ -494,7 +576,12 @@ export function InstalledModsPage() {
       )}
 
       <AnimatePresence>
-        {remove.isPending && <RemovalOverlay progress={removing} title={t("removal.removeOne")} />}
+        {(remove.isPending || disable.isPending) && (
+          <RemovalOverlay
+            progress={removing}
+            title={disable.isPending ? t("removal.disable") : t("removal.removeOne")}
+          />
+        )}
       </AnimatePresence>
       <AnimatePresence>
         {details && (
@@ -543,6 +630,64 @@ export function InstalledModsPage() {
         }
       >
         <p className="text-sm">{confirm ? confirmText(confirm) : ""}</p>
+      </Dialog>
+      <Dialog
+        open={askDisable !== null && !disable.isPending}
+        title={t("installed.disableTitle", { name: askDisable ? titleOf(askDisable) : "" })}
+        onClose={() => {
+          setAskDisable(null);
+        }}
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setAskDisable(null);
+              }}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              onClick={() => {
+                if (askDisable) disable.mutate(askDisable.id);
+              }}
+            >
+              {t("installed.disable")}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm">{t("installed.disableText")}</p>
+      </Dialog>
+      <Dialog
+        open={askForget !== null}
+        title={t("installed.forgetTitle", { name: askForget ? titleOf(askForget) : "" })}
+        onClose={() => {
+          setAskForget(null);
+        }}
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setAskForget(null);
+              }}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={forget.isPending}
+              onClick={() => {
+                if (askForget) forget.mutate(askForget.id);
+              }}
+            >
+              {t("installed.forget")}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm">{t("installed.forgetText")}</p>
       </Dialog>
     </>
   );

@@ -40,6 +40,7 @@ export function RollbackCard() {
             .then((o) =>
               [
                 t("rollback.allDone", { mods: o.mods, deps: o.deps, folders: o.folders }),
+                o.disabled > 0 ? t("rollback.allDoneDisabled", { count: o.disabled }) : "",
                 o.gameconfig ? t("rollback.allDoneGameconfig") : "",
               ]
                 .filter(Boolean)
