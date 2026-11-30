@@ -9,6 +9,7 @@ import { Dropzone } from "@/components/Dropzone";
 import { ManifestRow } from "@/components/Manifest";
 import { ModThumb } from "@/components/ModThumb";
 import { PageHeader } from "@/components/PageHeader";
+import { Renamed } from "@/components/Renamed";
 import { Shutter } from "@/components/Shutter";
 import { Button } from "@/components/ui/button";
 import { ActionMenu } from "@/components/ui/menu";
@@ -16,6 +17,7 @@ import { NoteBox } from "@/components/ui/note";
 import {
   api,
   type BatchReport,
+  type Conflict,
   inTauri,
   type InstallProgress,
   type LimitAdvice,
@@ -26,7 +28,7 @@ import {
 } from "@/lib/api";
 import { reportHtml, reportJson } from "@/lib/exportReport";
 import { useMotionOff } from "@/lib/motion";
-import { modBlocked, modWarnings, vehicleModels } from "@/lib/report";
+import { allResolved, modBlocked, modWarnings, vehicleModels } from "@/lib/report";
 import { useErrorText } from "@/lib/useErrorText";
 import { useNote } from "@/lib/useNote";
 import { useToasts } from "@/store/toast";
@@ -117,6 +119,9 @@ function SummaryBar({
         <span className="text-muted-foreground">
           {" · "}
           {t("summary.conflicts", { count: report.conflicts.length })}
+          {report.conflicts.length > 0 &&
+            allResolved(report.conflicts) &&
+            ` · ${t("summary.allResolved")}`}
           {" · "}
         </span>
         <span className={warnings > 0 ? "text-warning" : "text-muted-foreground"}>
@@ -173,7 +178,15 @@ function LimitNotes({ advice, managed }: { advice: LimitAdvice; managed: boolean
 }
 
 /** After the shutter opens: the new cars switch their headlights on, one by one. */
-function InstalledCards({ mods, outcome }: { mods: ModReport[]; outcome: ModsInstallOutcome }) {
+function InstalledCards({
+  mods,
+  conflicts,
+  outcome,
+}: {
+  mods: ModReport[];
+  conflicts: Conflict[];
+  outcome: ModsInstallOutcome;
+}) {
   const { t } = useTranslation();
   const off = useMotionOff();
   const shown = mods.filter((m) => !modBlocked(m));
@@ -195,7 +208,7 @@ function InstalledCards({ mods, outcome }: { mods: ModReport[]; outcome: ModsIns
       ))}
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
         {shown.map((m, i) => {
-          const models = vehicleModels(m);
+          const models = vehicleModels(m, conflicts);
           const title = m.displayName ?? m.cleanName;
           return (
             <motion.li
@@ -212,7 +225,10 @@ function InstalledCards({ mods, outcome }: { mods: ModReport[]; outcome: ModsIns
                 models={models.map((x) => x.name)}
                 vehicleClass={models[0]?.vehicleClass}
               />
-              <p className="font-car truncate px-3 py-2.5">{title}</p>
+              <div className="px-3 py-2.5">
+                <p className="font-car truncate">{title}</p>
+                <Renamed pairs={models} />
+              </div>
               {!off && (
                 // headlight beam sweeping over the new card
                 <motion.span
@@ -236,7 +252,11 @@ export function InstallPage() {
   const errorText = useErrorText();
   const qc = useQueryClient();
   const [report, setReport] = useState<BatchReport | null>(null);
-  const [done, setDone] = useState<{ outcome: ModsInstallOutcome; mods: ModReport[] } | null>(null);
+  const [done, setDone] = useState<{
+    outcome: ModsInstallOutcome;
+    mods: ModReport[];
+    conflicts: Conflict[];
+  } | null>(null);
   const [installProgress, setInstallProgress] = useState<InstallProgress | null>(null);
   const [dragging, setDragging] = useState(false);
   const [items, setItems] = useState<ItemProgress[]>([]);
@@ -294,7 +314,7 @@ export function InstallPage() {
       setInstallProgress(null);
     },
     onSuccess: (out) => {
-      setDone({ outcome: out, mods: report?.mods ?? [] });
+      setDone({ outcome: out, mods: report?.mods ?? [], conflicts: report?.conflicts ?? [] });
       setReport(null);
       setItems([]);
       void qc.invalidateQueries({ queryKey: QK.installed });
@@ -375,7 +395,8 @@ export function InstallPage() {
   const analyzeError =
     (analyze.error as { code?: string } | null)?.code === "E_ANALYSIS_BUSY" ? null : analyze.error;
   const error =
-    analyzeError ?? install.error ?? pick.error ?? answer.error ?? choose.error ?? map.error;
+    // A refused name is shown next to its input, not here.
+    analyzeError ?? install.error ?? pick.error ?? answer.error ?? map.error;
   // Finished items are shown at once, before the whole batch is done.
   const early: ModReport[] = report
     ? []
@@ -423,7 +444,9 @@ export function InstallPage() {
         </p>
       )}
 
-      {done && <InstalledCards mods={done.mods} outcome={done.outcome} />}
+      {done && (
+        <InstalledCards mods={done.mods} conflicts={done.conflicts} outcome={done.outcome} />
+      )}
 
       {early.length > 0 && (
         <ul className="mt-4 space-y-2">
@@ -461,9 +484,9 @@ export function InstallPage() {
                 onAnswer={(key, value) => {
                   answer.mutate({ modId: m.analysis.modId, key, value });
                 }}
-                onChoose={(kind, value, choice) => {
-                  choose.mutate({ modId: m.analysis.modId, kind, value, choice });
-                }}
+                onChoose={(kind, value, choice) =>
+                  choose.mutateAsync({ modId: m.analysis.modId, kind, value, choice })
+                }
               />
             ))}
           </ul>

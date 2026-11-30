@@ -759,7 +759,10 @@ pub struct InstalledMod {
 #[serde(rename_all = "camelCase")]
 pub struct InstalledPart {
     pub title: String,
+    /// Model names as installed (after any rename).
     pub models: Vec<String>,
+    /// The mod's own name of each model when GTAForge renamed it (same order).
+    pub renamed_from: Vec<Option<String>>,
     /// `vehicleClass` of each model (same order), e.g. `VC_SPORT`.
     pub classes: Vec<String>,
     /// Merged pack name, or `None` for a separate folder (A19).
@@ -830,6 +833,19 @@ pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
                                 c.kind == "rename" && c.from.eq_ignore_ascii_case(&m.model_name)
                             })
                             .map_or_else(|| m.model_name.clone(), |c| c.to.clone())
+                    })
+                    .collect(),
+                renamed_from: p
+                    .detail
+                    .models
+                    .iter()
+                    .map(|m| {
+                        p.changes
+                            .iter()
+                            .any(|c| {
+                                c.kind == "rename" && c.from.eq_ignore_ascii_case(&m.model_name)
+                            })
+                            .then(|| m.model_name.clone())
                     })
                     .collect(),
                 classes: p

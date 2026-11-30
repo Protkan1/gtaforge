@@ -390,7 +390,15 @@
       "useSuggestion": "Öneriye dön",
       "skipThis": "Bu aracı kurma",
       "newName": "Yeni model adı",
-      "useName": "Bu adı kullan"
+      "useName": "Bu adı kullan",
+      "otherRename": "Diğer araç yeniden adlandırılacak: {{from}} → {{to}}",
+      "otherReassign": "Diğer aracın ID’si değişecek: {{from}} → {{to}}",
+      "otherSkip": "Diğer araç kurulmayacak",
+      "nameError": {
+        "E_NAME_INVALID": "“{{name}}” kullanılamaz: harfle başlamalı, sadece harf, rakam ve _ içermeli, en fazla 11 karakter olmalı.",
+        "E_NAME_VANILLA": "“{{name}}” oyunun kendi aracı, başka bir ad seç.",
+        "E_NAME_TAKEN": "“{{name}}” başka bir araçta kullanılıyor, başka bir ad seç."
+      }
     },
     "conflict": {
       "modelName": "Aynı model adı: {{value}}",
@@ -451,7 +459,8 @@
       "conflicts_other": "{{count}} çakışma",
       "conflicts_zero": "Çakışma yok",
       "choose": "Seçim gerekiyor"
-    }
+    },
+    "renamed": "{{from}} → {{to}} olarak kuruldu"
   },
   "mods": {
     "changeImage": "Resmi değiştir"
@@ -477,7 +486,8 @@
     "warnings_one": "{{count}} uyarı",
     "warnings_other": "{{count}} uyarı",
     "mapped_one": "{{count}} dosya elle eşlendi",
-    "mapped_other": "{{count}} dosya elle eşlendi"
+    "mapped_other": "{{count}} dosya elle eşlendi",
+    "allResolved": "hepsi çözüldü"
   },
   "shutter": {
     "starting": "Kurulum başlıyor…",

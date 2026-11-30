@@ -26,10 +26,38 @@ export function modBlocked(m: ModReport): boolean {
   return m.analysis.claims.every((c) => c.blocker !== null);
 }
 
-export function vehicleModels(m: ModReport): { name: string; vehicleClass: string }[] {
-  return m.analysis.claims.flatMap((c) =>
-    c.detail.type === "vehicle"
-      ? c.detail.models.map((x) => ({ name: x.modelName, vehicleClass: x.vehicleClass }))
-      : [],
-  );
+export interface VehicleModel {
+  /** The name the car is installed (and spawned) under. */
+  name: string;
+  /** The mod's own name when GTAForge renames the car, else null. */
+  from: string | null;
+  vehicleClass: string;
+}
+
+/**
+ * The cars of a mod with the names they get: a model-name conflict that
+ * renames this part (suggestion or the user's choice) is applied.
+ */
+export function vehicleModels(m: ModReport, conflicts: Conflict[] = []): VehicleModel[] {
+  const id = m.analysis.modId;
+  return m.analysis.claims.flatMap((c, i) => {
+    if (c.detail.type !== "vehicle") return [];
+    const part = `${id}#${String(i)}`;
+    return c.detail.models.map((x) => {
+      const rename = conflicts
+        .filter(
+          (k) => k.kind === "modelName" && k.value.toLowerCase() === x.modelName.toLowerCase(),
+        )
+        .flatMap((k) => k.suggestions)
+        .find((s) => s.type === "rename" && s.part === part);
+      return rename?.type === "rename"
+        ? { name: rename.to, from: x.modelName, vehicleClass: x.vehicleClass }
+        : { name: x.modelName, from: null, vehicleClass: x.vehicleClass };
+    });
+  });
+}
+
+/** Every conflict has a planned fix (the suggestion or the user's choice). */
+export function allResolved(conflicts: Conflict[]): boolean {
+  return conflicts.every((c) => c.suggestions.length > 0);
 }

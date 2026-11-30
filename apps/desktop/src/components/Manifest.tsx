@@ -3,12 +3,14 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ModThumb } from "@/components/ModThumb";
+import { Renamed } from "@/components/Renamed";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { NoteBox } from "@/components/ui/note";
 import type { Claim, Conflict, ModReport } from "@/lib/api";
 import { confidenceOf, type ConfidenceLevel } from "@/lib/confidence";
 import { conflictsFor, modBlocked, modWarnings, vehicleModels } from "@/lib/report";
+import { useErrorText } from "@/lib/useErrorText";
 import { useNote } from "@/lib/useNote";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +39,7 @@ function ConfidenceLabel({ claim }: { claim: Claim }) {
   );
 }
 
-export type ChooseFn = (kind: string, value: string, choice: string) => void;
+export type ChooseFn = (kind: string, value: string, choice: string) => Promise<unknown>;
 export type MapFn = (rel: string, target: string) => void;
 
 const MAP_TARGETS = ["skip", "root", "scripts"] as const;
@@ -110,8 +112,20 @@ function ConflictNote({
   busy: boolean;
 }) {
   const { t } = useTranslation();
+  const errorText = useErrorText();
   const [name, setName] = useState("");
+  const [nameError, setNameError] = useState<string | null>(null);
   const mine = c.suggestions.find((s) => s.part.startsWith(`${modId}#`));
+  // What happens to the other car(s) of this conflict.
+  const others = c.suggestions
+    .filter((s) => !s.part.startsWith(`${modId}#`))
+    .map((s) =>
+      s.type === "rename"
+        ? t("report.fix.otherRename", { from: s.from, to: s.to })
+        : s.type === "reassignId"
+          ? t("report.fix.otherReassign", { from: s.from, to: s.to })
+          : t("report.fix.otherSkip"),
+    );
   const fix =
     mine === undefined
       ? ""
@@ -122,7 +136,28 @@ function ConflictNote({
           : t("report.fix.skip");
   const own = mine !== undefined && c.chosen.includes(mine.part);
   const choose = (choice: string) => {
-    onChoose?.(c.kind, c.value, choice);
+    setNameError(null);
+    void onChoose?.(c.kind, c.value, choice).catch(() => undefined);
+  };
+  const tryName = (raw: string) => {
+    const n = raw.trim();
+    setNameError(null);
+    if (!/^[A-Za-z][A-Za-z0-9_]{0,10}$/.test(n)) {
+      setNameError(t("report.fix.nameError.E_NAME_INVALID", { name: n }));
+      return;
+    }
+    onChoose?.(c.kind, c.value, `rename:${n}`)
+      .then(() => {
+        setName("");
+      })
+      .catch((e: unknown) => {
+        const code = (e as { code?: string } | null)?.code ?? "";
+        setNameError(
+          code.startsWith("E_NAME_")
+            ? t(`report.fix.nameError.${code}`, { name: n.toLowerCase() })
+            : errorText(e),
+        );
+      });
   };
   return (
     <NoteBox level="warning">
@@ -137,6 +172,11 @@ function ConflictNote({
             {own && ` ${t("report.fix.yours")}`}
           </span>
         )}
+        {others.map((o) => (
+          <span key={o} className="block text-muted-foreground" data-testid="conflict-other">
+            {o}
+          </span>
+        ))}
       </div>
       {mine && onChoose && (
         <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="conflict-choices">
@@ -169,22 +209,46 @@ function ConflictNote({
               className="flex items-center gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (name.trim()) choose(`rename:${name.trim()}`);
+                if (name.trim()) tryName(name);
               }}
             >
-              <input
-                value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                }}
-                placeholder={mine.to}
-                aria-label={t("report.fix.newName")}
-                className="h-8 w-36 rounded-md border border-input bg-background px-2 font-mono text-xs text-foreground"
-                maxLength={32}
-              />
-              <Button size="sm" variant="secondary" type="submit" disabled={busy || !name.trim()}>
-                {t("report.fix.useName")}
-              </Button>
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-2">
+                  <input
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      setNameError(null);
+                    }}
+                    placeholder={mine.to}
+                    aria-label={t("report.fix.newName")}
+                    aria-invalid={nameError !== null}
+                    aria-describedby={nameError ? `name-error-${c.kind}-${c.value}` : undefined}
+                    className={cn(
+                      "h-8 w-36 rounded-md border bg-background px-2 font-mono text-xs text-foreground",
+                      nameError ? "border-destructive" : "border-input",
+                    )}
+                    maxLength={32}
+                  />
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    type="submit"
+                    disabled={busy || !name.trim()}
+                  >
+                    {t("report.fix.useName")}
+                  </Button>
+                </div>
+                {nameError && (
+                  <p
+                    id={`name-error-${c.kind}-${c.value}`}
+                    role="alert"
+                    className="text-xs text-destructive"
+                  >
+                    {nameError}
+                  </p>
+                )}
+              </div>
             </form>
           )}
         </div>
@@ -370,7 +434,7 @@ export function ManifestRow({
     (rel) => (mod.mapped[rel] ?? "skip") !== "skip",
   ).length;
   const a = mod.analysis;
-  const models = vehicleModels(mod);
+  const models = vehicleModels(mod, conflicts);
   const mine = conflictsFor(a.modId, conflicts);
   const warnings = modWarnings(mod, conflicts);
   const blocked = modBlocked(mod);
@@ -412,6 +476,7 @@ export function ManifestRow({
             <p className="truncate text-xs text-muted-foreground">
               {mod.displayName ? mod.cleanName : a.modName}
             </p>
+            <Renamed pairs={models} />
             {first ? (
               <ConfidenceLabel claim={first} />
             ) : (

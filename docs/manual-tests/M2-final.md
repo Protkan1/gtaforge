@@ -189,3 +189,25 @@ it found one bug (E4, below), fixed before the real run.
 The test `.asi` was installed and removed again within the run; it is not
 in the game folder. D3 + E5 ("Her şeyi temiz duruma döndür") are left to the
 owner.
+
+### Fixes after B1 / B2 (2026-11-30)
+
+- A refused name is explained under the name box, which turns red: the
+  name is invalid (checked at once), a base-game car ("“adder” oyunun
+  kendi aracı, başka bir ad seç.") or taken by another car.
+- The other side of a conflict says what happens to the other car
+  ("Diğer araç yeniden adlandırılacak: gfdup01 → gfdup01_2"; same for an
+  id change or a skipped car).
+- Suggested names use a separated suffix: `gfdup01_2`, `gfdup01_3`, …
+- The summary says "N çakışma · hepsi çözüldü" when every conflict has a
+  planned fix (the suggestion or the user's choice).
+- Installed names everywhere: the report row, the result cards and the
+  Garage (card, details, plate, copied name) show the name the car is
+  installed under, with "gfdup01 → gfdupbmw olarak kuruldu" under the
+  title. The Garage reads the stored rename, so the existing B2 record
+  shows `gfdupbmw` without a database change.
+
+## Result (2026-11-30)
+
+All tests PASSED except D3 + E5, which the owner runs last or skips. M2
+closed.

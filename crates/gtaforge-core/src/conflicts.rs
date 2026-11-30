@@ -367,11 +367,11 @@ pub fn find(parts: &[PartRef<'_>], installed: &InstalledIndex) -> Vec<Conflict> 
     out
 }
 
-/// `base2`, `base3`, … (shortening `base` to stay within the length limit)
+/// `base_2`, `base_3`, … (shortening `base` to stay within the length limit)
 /// that is neither taken nor a base-game name.
 pub fn free_name(base: &str, taken: &BTreeSet<String>) -> Option<String> {
     for n in 2..1000u32 {
-        let suffix = n.to_string();
+        let suffix = format!("_{n}");
         let keep = MAX_MODEL_NAME.saturating_sub(suffix.len()).min(base.len());
         let cand = format!("{}{suffix}", &base[..keep]).to_ascii_lowercase();
         if validate_model_name(&cand).is_ok()
@@ -642,7 +642,7 @@ mod tests {
             [Resolution::Rename {
                 part: "b#0".into(),
                 from: "m3car".into(),
-                to: "m3car2".into()
+                to: "m3car_2".into()
             }]
         );
         let kit = c
@@ -719,11 +719,11 @@ mod tests {
         let taken: BTreeSet<String> = ["abcdefghijk".to_string(), "abcdefghij2".to_string()].into();
         assert_eq!(
             free_name("abcdefghijk", &taken).as_deref(),
-            Some("abcdefghij3")
+            Some("abcdefghi_2")
         );
         assert_eq!(
             free_name("adder", &BTreeSet::new()).as_deref(),
-            Some("adder2")
+            Some("adder_2")
         );
     }
 

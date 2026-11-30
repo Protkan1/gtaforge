@@ -435,7 +435,24 @@ fn renames_are_applied_and_survive_a_rebuild() {
     mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
     assert_eq!(
         pack_models(&e.game, "lml/gtaforge_gfveh001"),
-        ["dupcar", "dupcar2", "other"]
+        ["dupcar", "dupcar_2", "other"]
+    );
+    // The Garage shows the installed name and where it came from.
+    let parts: Vec<_> = mod_install::installed(&e.db)
+        .expect("l")
+        .into_iter()
+        .flat_map(|m| m.parts)
+        .collect();
+    let renamed = parts
+        .iter()
+        .find(|p| p.models == ["dupcar_2"])
+        .expect("renamed part");
+    assert_eq!(renamed.renamed_from, [Some("dupcar".to_string())]);
+    assert!(
+        parts
+            .iter()
+            .filter(|p| p.models != ["dupcar_2"])
+            .all(|p| p.renamed_from.iter().all(Option::is_none))
     );
 
     // Removing "Three" rebuilds the pack; the stored rename is applied again.
@@ -448,7 +465,7 @@ fn renames_are_applied_and_survive_a_rebuild() {
     mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
     assert_eq!(
         pack_models(&e.game, "lml/gtaforge_gfveh001"),
-        ["dupcar", "dupcar2"]
+        ["dupcar", "dupcar_2"]
     );
 }
 

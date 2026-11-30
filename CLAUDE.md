@@ -156,7 +156,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | `docs/handlers.md` | Detection engine, claims, answers, vehicle handler, how to add a handler |
 | `docs/compatibility.md` | Proposal: game build ↔ mod compatibility (M3.5) |
 
-## Current state (2026-11-29)
+## Current state (2026-11-30)
 
 - **M0** (skeleton, CI) and **M1** (game detection, Doctor, Dependencies screen)
   are done. **RPF-a** (OPEN read/write) is done and verified in the game (A2).
@@ -168,10 +168,11 @@ builds unsigned installers on `v*` tags and on manual runs.
 - Prototypes for M2: `gtaforge-core::vehicle_rename` (conflict renaming),
   `crates/gtaforge-core/examples/stress.rs` (merged packs, journaled
   install/revert).
-- **M2 approved** (`docs/milestones/M2.md`); implementation complete.
-  T9 passed; the gameconfig is now managed automatically (A32). Waiting
-  for the owner's `M2-final.md`. M3 (script mods) is planned with the
-  owner's answers (`docs/milestones/M3.md`).
+- **M2 done** (2026-11-30, `docs/milestones/M2.md`, `M2-final.md`): cars
+  install in merged LML packs, the gameconfig is managed automatically
+  (A32). Only D3 + E5 (reset everything) are left to the owner.
+- **M3 (script mods) in progress**: plan and the owner's answers in
+  `docs/milestones/M3.md`, test archives in `docs/manual-tests/M3-materials.md`.
 - Open items for the owner: A18 (compression default), A19 (resources of
   16 MiB or more, no sample yet), A20 (sources derived from CodeWalker),
   OpenIV terms.

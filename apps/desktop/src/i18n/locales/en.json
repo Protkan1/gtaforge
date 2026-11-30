@@ -390,7 +390,15 @@
       "useSuggestion": "Back to the suggestion",
       "skipThis": "Do not install this car",
       "newName": "New model name",
-      "useName": "Use this name"
+      "useName": "Use this name",
+      "otherRename": "The other car will be renamed: {{from}} → {{to}}",
+      "otherReassign": "The other car’s id changes: {{from}} → {{to}}",
+      "otherSkip": "The other car will not be installed",
+      "nameError": {
+        "E_NAME_INVALID": "“{{name}}” cannot be used: start with a letter, only letters, digits and _, at most 11 characters.",
+        "E_NAME_VANILLA": "“{{name}}” is a base-game car, choose another name.",
+        "E_NAME_TAKEN": "“{{name}}” is used by another car, choose another name."
+      }
     },
     "conflict": {
       "modelName": "Same model name: {{value}}",
@@ -451,7 +459,8 @@
       "conflicts_other": "{{count}} conflicts",
       "conflicts_zero": "No conflicts",
       "choose": "Choice needed"
-    }
+    },
+    "renamed": "installed as {{to}} (was {{from}})"
   },
   "mods": {
     "changeImage": "Change picture"
@@ -477,7 +486,8 @@
     "warnings_one": "{{count}} warning",
     "warnings_other": "{{count}} warnings",
     "mapped_one": "{{count}} file mapped",
-    "mapped_other": "{{count}} files mapped"
+    "mapped_other": "{{count}} files mapped",
+    "allResolved": "all resolved"
   },
   "shutter": {
     "starting": "Starting the install…",

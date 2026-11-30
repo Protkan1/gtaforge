@@ -297,6 +297,8 @@ export interface InstalledMod {
   parts: {
     title: string;
     models: string[];
+    /** The mod's own name of a model GTAForge renamed (same order). */
+    renamedFrom: (string | null)[];
     classes: string[];
     pack: string | null;
     folder: string;

@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { EmptyGarage } from "@/components/EmptyGarage";
 import { ModThumb } from "@/components/ModThumb";
 import { PageHeader } from "@/components/PageHeader";
+import { Renamed } from "@/components/Renamed";
 import { Plate } from "@/components/Plate";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -27,6 +28,13 @@ function loadView(): View {
   } catch {
     return "grid";
   }
+}
+
+/** Installed names with the mod's own name where GTAForge renamed a car. */
+function renamedOf(m: InstalledMod): { from: string | null; name: string }[] {
+  return m.parts.flatMap((p) =>
+    p.models.map((name, i) => ({ name, from: p.renamedFrom[i] ?? null })),
+  );
 }
 
 function useDate() {
@@ -285,6 +293,7 @@ export function InstalledModsPage() {
             {m.displayName && (
               <p className="truncate text-xs text-muted-foreground">{m.cleanName}</p>
             )}
+            <Renamed pairs={renamedOf(m)} />
             <p className="text-xs text-muted-foreground tabular-nums">{meta.join(" · ")}</p>
           </div>
           <ActionMenu

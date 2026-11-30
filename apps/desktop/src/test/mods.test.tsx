@@ -177,7 +177,9 @@ describe("install screen", () => {
     expect(within(card).getByTestId("confidence")).toHaveTextContent("Add-on araç olarak tanındı");
     expect(within(card).getByTestId("row-status")).toHaveTextContent("1 uyarı");
     expect(within(card).getByTestId("row-status")).toHaveTextContent("1 çakışma");
-    expect(screen.getByTestId("summary-bar")).toHaveTextContent("1 araç · 1 çakışma · 1 uyarı");
+    expect(screen.getByTestId("summary-bar")).toHaveTextContent(
+      "1 araç · 1 çakışma · hepsi çözüldü · 1 uyarı",
+    );
     const limits = screen.getByTestId("limit-notes");
     expect(limits).toHaveTextContent("önerilen değer 3000");
     expect(limits).toHaveTextContent("tahminen 5500 / 6024");
@@ -378,6 +380,78 @@ describe("install screen", () => {
     });
   });
 
+  it("says why a name is refused, next to the name box", async () => {
+    api.modsPickFiles.mockResolvedValue(["x.zip"]);
+    api.modsAnalyze.mockResolvedValue(report);
+    api.modsChooseConflict.mockRejectedValueOnce({ code: "E_NAME_VANILLA", message: "x" });
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const row = await screen.findByTestId("mod-report");
+    fireEvent.click(within(row).getByRole("button", { expanded: false, name: /BMW M3 test/ }));
+    const box = within(row).getByRole("textbox", { name: "Yeni model adı" });
+    // Checked at once, without asking the backend.
+    fireEvent.change(box, { target: { value: "9bad-name" } });
+    fireEvent.click(within(row).getByRole("button", { name: "Bu adı kullan" }));
+    expect(await within(row).findByRole("alert")).toHaveTextContent("“9bad-name” kullanılamaz");
+    expect(box).toHaveAttribute("aria-invalid", "true");
+    expect(api.modsChooseConflict).not.toHaveBeenCalled();
+    // Refused by the backend: a base-game name.
+    fireEvent.change(box, { target: { value: "Adder" } });
+    expect(within(row).queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(within(row).getByRole("button", { name: "Bu adı kullan" }));
+    expect(await within(row).findByRole("alert")).toHaveTextContent(
+      "“adder” oyunun kendi aracı, başka bir ad seç.",
+    );
+    expect(box).toHaveAttribute("aria-invalid", "true");
+    // Not repeated as a page error.
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+
+  it("shows the installed name, the other side of a conflict and that all are resolved", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const second = {
+      ...first,
+      analysis: { ...first.analysis, modId: "m2", modName: "other.zip" },
+      cleanName: "Other car",
+    };
+    const two: BatchReport = {
+      ...report,
+      mods: [first, second],
+      installable: 2,
+      conflicts: [
+        {
+          kind: "modelName",
+          value: "m3car",
+          parts: ["m1#0", "m2#0"],
+          vanilla: false,
+          installed: [],
+          suggestions: [{ type: "rename", part: "m2#0", from: "m3car", to: "m3car_2" }],
+          chosen: [],
+        },
+      ],
+    };
+    api.modsPickFiles.mockResolvedValue(["x.zip", "y.zip"]);
+    api.modsAnalyze.mockResolvedValue(two);
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const rows = await screen.findAllByTestId("mod-report");
+    const [kept, moved] = rows as [HTMLElement, HTMLElement];
+    expect(screen.getByTestId("summary-bar")).toHaveTextContent("1 çakışma · hepsi çözüldü");
+    // The renamed car shows the name it gets, and where it comes from.
+    expect(within(moved).getByTestId("plate")).toHaveTextContent("m3car_2");
+    expect(within(moved).getByTestId("renamed")).toHaveTextContent(
+      "m3car → m3car_2 olarak kuruldu",
+    );
+    expect(within(kept).getByTestId("plate")).toHaveTextContent("m3car");
+    expect(within(kept).queryByTestId("renamed")).not.toBeInTheDocument();
+    // The car that keeps its name says what happens to the other one.
+    fireEvent.click(within(kept).getByRole("button", { expanded: false, name: /BMW M3 test/ }));
+    expect(within(kept).getByTestId("conflict-other")).toHaveTextContent(
+      "Diğer araç yeniden adlandırılacak: m3car → m3car_2",
+    );
+  });
+
   it("maps unrecognised files by hand on the mapping screen", async () => {
     const first = report.mods[0];
     if (!first) throw new Error("fixture");
@@ -507,6 +581,7 @@ describe("installed screen", () => {
         {
           title: "m3car",
           models: ["m3car"],
+          renamedFrom: [null],
           classes: ["VC_SPORT"],
           pack: "gfveh001",
           folder: "lml/gtaforge_gfveh001",
@@ -527,6 +602,7 @@ describe("installed screen", () => {
       {
         title: `bcps${String(i)}`,
         models: [`bcps${String(i).padStart(2, "0")}`],
+        renamedFrom: [null],
         classes: ["VC_SUPER"],
         pack: "gfveh004",
         folder: "lml/gtaforge_gfveh004",
@@ -541,7 +617,9 @@ describe("installed screen", () => {
       name: "TrainerV.rar",
       cleanName: "TrainerV",
     };
-    script.parts = [{ title: "manual", models: [], classes: [], pack: null, folder: "." }];
+    script.parts = [
+      { title: "manual", models: [], renamedFrom: [], classes: [], pack: null, folder: "." },
+    ];
     api.modsInstalled.mockResolvedValue([car(10), car(2), car(1), script]);
     renderAt("/installed");
     await screen.findAllByTestId("installed-mod");
