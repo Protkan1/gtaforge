@@ -83,6 +83,8 @@ pub struct ModsInstallOutcome {
     pub tx_id: String,
     pub packs: Vec<String>,
     pub skipped: Vec<String>,
+    /// Parts not installed because the user keeps the files already there.
+    pub kept: Vec<String>,
 }
 
 fn installable(a: &Analysis) -> usize {
@@ -412,6 +414,10 @@ pub(crate) fn analyze_paths(
         }
         let _running = Running(&state.analysing);
         let paths = sort_natural(dedupe_paths(paths));
+        let _ = lock(&state.db).set_meta(
+            gtaforge_core::db::keys::PENDING_ANALYSIS,
+            &serde_json::to_string(&paths).unwrap_or_default(),
+        );
         let store = state.paths.mod_store();
         let thumbs = state.paths.thumbs();
         std::fs::create_dir_all(&store).map_err(|e| CommandError::new("E_IO", e))?;
@@ -690,6 +696,54 @@ pub(crate) fn answer(
     batch_report(state, &thumbs, &batch, Vec::new())
 }
 
+/// The analysed batch waiting on the Install screen (the report survives a
+/// page change); `None` when there is none.
+#[tauri::command]
+pub async fn mods_current(app: AppHandle) -> CmdResult<Option<BatchReport>> {
+    blocking(app, move |_, state| {
+        let thumbs = state.paths.thumbs();
+        let mut batch = lock(&state.batch);
+        if batch.is_empty() {
+            return Ok(None);
+        }
+        check_scripts(state, &mut batch)?;
+        batch_report(state, &thumbs, &batch, Vec::new()).map(Some)
+    })
+    .await
+}
+
+/// Paths of an analysis left from an earlier run of the app (offered again
+/// after a restart); only the ones that still exist.
+#[tauri::command]
+pub async fn mods_pending(app: AppHandle) -> CmdResult<Vec<String>> {
+    blocking(app, move |_, state| {
+        if !lock(&state.batch).is_empty() {
+            return Ok(Vec::new());
+        }
+        let saved = lock(&state.db)
+            .get_meta(gtaforge_core::db::keys::PENDING_ANALYSIS)?
+            .unwrap_or_default();
+        let paths: Vec<String> = serde_json::from_str(&saved).unwrap_or_default();
+        Ok(paths
+            .into_iter()
+            .filter(|p| Path::new(p).exists())
+            .collect())
+    })
+    .await
+}
+
+/// Drops the analysed batch ("Vazgeç"); nothing is installed.
+#[tauri::command]
+pub async fn mods_discard(app: AppHandle) -> CmdResult<()> {
+    blocking(app, move |_, state| {
+        lock(&state.batch).clear();
+        lock(&state.db).delete_meta(gtaforge_core::db::keys::PENDING_ANALYSIS)?;
+        clean_store(state, &[]);
+        Ok(())
+    })
+    .await
+}
+
 /// Asks a running [`mods_analyze`] to stop.
 #[tauri::command]
 pub async fn mods_cancel(app: AppHandle) -> CmdResult<()> {
@@ -775,6 +829,7 @@ pub(crate) fn install_batch(
     let gameconfig_value = prepared.gameconfig_value();
     let packs = prepared.packs.clone();
     let skipped = prepared.skipped.clone();
+    let kept = prepared.kept.clone();
     let journal = Journal::new(&db, state.paths.backups());
     let t0 = std::time::Instant::now();
     let tx = mod_install::commit_install_with(
@@ -790,10 +845,12 @@ pub(crate) fn install_batch(
         tracing::error!(error = %e, "install failed");
     })?;
     tracing::info!(%tx, packs = ?packs, skipped = skipped.len(), gameconfig = ?gameconfig_value, secs = t0.elapsed().as_secs_f64(), "mods installed");
+    let _ = db.delete_meta(gtaforge_core::db::keys::PENDING_ANALYSIS);
     Ok(ModsInstallOutcome {
         tx_id: tx,
         packs,
         skipped,
+        kept,
     })
 }
 
@@ -803,12 +860,25 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
         let thumbs = state.paths.thumbs();
         backfill(state, &thumbs);
         let list = mod_install::installed(&lock(&state.db))?;
+        let root = lock(&state.game).as_ref().map(|g| g.root.clone());
         Ok(list
             .into_iter()
-            .map(|m| InstalledView {
-                clean_name: presentation::clean_name(&m.name),
-                thumbnail: presentation::thumbnail_url(&thumbs, &m.id),
-                installed: m,
+            .map(|m| {
+                let menu_key = root.as_ref().and_then(|r| {
+                    let files: Vec<String> = m
+                        .parts
+                        .iter()
+                        .filter(|p| p.kind.starts_with("script"))
+                        .flat_map(|p| p.files.clone())
+                        .collect();
+                    gtaforge_core::handlers::script::menu_key(r, &files)
+                });
+                InstalledView {
+                    clean_name: presentation::clean_name(&m.name),
+                    thumbnail: presentation::thumbnail_url(&thumbs, &m.id),
+                    menu_key,
+                    installed: m,
+                }
             })
             .collect())
     })
@@ -848,6 +918,8 @@ pub struct InstalledView {
     pub installed: InstalledMod,
     pub clean_name: String,
     pub thumbnail: Option<String>,
+    /// The key that opens a script's menu, when its `.ini` says so.
+    pub menu_key: Option<String>,
 }
 
 /// Lets the user pick their own picture for a mod (analysed or installed);
@@ -896,9 +968,12 @@ pub async fn mods_uninstall(app: AppHandle, id: String) -> CmdResult<String> {
 #[serde(rename_all = "camelCase")]
 pub struct RemoveProgress {
     pub stage: &'static str,
-    pub done: usize,
-    pub total: usize,
+    /// `building`: packs; `writing`: bytes copied or backed up so far.
+    pub done: u64,
+    pub total: u64,
     pub mods: usize,
+    /// Packs rebuilt in this removal (the first half of the work when > 0).
+    pub rebuilds: usize,
 }
 
 /// Removes mods in **one** journal transaction: every pack is rebuilt at
@@ -925,13 +1000,30 @@ pub(crate) fn uninstall_many(
         &|done, total| {
             send(RemoveProgress {
                 stage: "building",
-                done,
-                total,
+                done: done as u64,
+                total: total as u64,
                 mods,
-            })
+                rebuilds: total,
+            });
         },
     )?;
     let rebuilt = p.rebuilt_packs.len();
+    // Writing is measured in bytes (copies and backups), not in steps, so
+    // the time left is not too hopeful when a few big packs are written.
+    let size = |path: &Path| std::fs::metadata(path).map_or(0, |m| m.len());
+    let mut cumulative = vec![0u64];
+    for op in &p.plan.ops {
+        let w = match op {
+            gtaforge_core::journal::Op::Put { rel, source, .. } => {
+                size(source) + size(&game_root.join(rel))
+            }
+            gtaforge_core::journal::Op::Remove { rel } => size(&game_root.join(rel)),
+            _ => 0,
+        } + 4096;
+        let last = *cumulative.last().unwrap_or(&0);
+        cumulative.push(last + w);
+    }
+    let bytes_total = *cumulative.last().unwrap_or(&0);
     // Never lowered on removal; only keeps it up (e.g. a gameconfig mod
     // that appeared since is disabled), A32.
     let build = lock(&state.game).as_ref().and_then(|g| g.build);
@@ -953,12 +1045,13 @@ pub(crate) fn uninstall_many(
     let tx = mod_install::commit_uninstall_with(
         &db,
         |plan| {
-            journal.apply_with_progress(game_root, plan, &|done, total| {
+            journal.apply_with_progress(game_root, plan, &|done, _total| {
                 send(RemoveProgress {
                     stage: "writing",
-                    done,
-                    total,
+                    done: cumulative.get(done).copied().unwrap_or(bytes_total),
+                    total: bytes_total,
                     mods,
+                    rebuilds: rebuilt,
                 });
             })
         },

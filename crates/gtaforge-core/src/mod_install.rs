@@ -259,6 +259,8 @@ pub struct PreparedInstall {
     pub plan: Plan,
     /// Parts left out (blocked, unanswered question, skipped by the user).
     pub skipped: Vec<String>,
+    /// Parts left out because the user keeps files already in the game.
+    pub kept: Vec<String>,
     /// Merged packs this batch creates.
     pub packs: Vec<String>,
     mods: Vec<ModRow>,
@@ -488,6 +490,7 @@ pub fn prepare_install_with(
 
     let mut ops: Vec<Op> = Vec::new();
     let mut skipped = Vec::new();
+    let mut kept = Vec::new();
     let mut mods: Vec<ModRow> = Vec::new();
     // (mod index, part row index, car)
     let mut merged: Vec<(usize, usize, CarFiles)> = Vec::new();
@@ -510,6 +513,14 @@ pub fn prepare_install_with(
         for (i, claim) in m.analysis.claims.iter().enumerate() {
             let key = part_key(&m.analysis.mod_id, i);
             if let PartDetail::Script(sd) = &claim.detail {
+                if claim
+                    .blocker
+                    .as_ref()
+                    .is_some_and(|b| b.code == "foreign_kept")
+                {
+                    kept.push(claim.title.clone());
+                    continue;
+                }
                 if claim.blocker.is_some() || claim.question.is_some() || claim.score < CONFIDENT {
                     skipped.push(format!("{}: {}", m.analysis.mod_name, claim.title));
                     continue;
@@ -705,6 +716,7 @@ pub fn prepare_install_with(
             data_folders,
         },
         skipped,
+        kept,
         packs: new_packs,
         mods,
         gameconfig: None,
@@ -821,6 +833,8 @@ pub struct InstalledPart {
     pub kind: String,
     /// Game files of the part (separate folders, scripts, libraries).
     pub files: Vec<String>,
+    /// For a library part: how many other installed mods use its files.
+    pub shared_users: u32,
 }
 
 fn load_parts(db: &Db, mod_id: &str) -> Result<Vec<PartRow>, InstallError> {
@@ -860,6 +874,20 @@ fn load_parts(db: &Db, mod_id: &str) -> Result<Vec<PartRow>, InstallError> {
         });
     }
     Ok(out)
+}
+
+/// Installed mods other than `mod_id` that use one of `rels`.
+fn other_users(db: &Db, mod_id: &str, rels: &[String]) -> Result<u32, InstallError> {
+    let mut users = BTreeSet::new();
+    let mut stmt = db
+        .conn
+        .prepare("SELECT mod_id FROM shared_file WHERE rel = ?1 AND mod_id <> ?2")?;
+    for rel in rels {
+        for u in stmt.query_map(params![rel, mod_id], |r| r.get::<_, String>(0))? {
+            users.insert(u?);
+        }
+    }
+    Ok(users.len() as u32)
 }
 
 /// Shared library files `mod_id` uses.
@@ -1143,6 +1171,11 @@ pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
                     .or_else(|| p.pack.as_deref().map(pack_folder))
                     .unwrap_or_default(),
                 pack: p.pack,
+                shared_users: if p.kind == "scriptLibrary" {
+                    other_users(db, &id, &shared).unwrap_or(0)
+                } else {
+                    0
+                },
                 files: if p.kind == "scriptLibrary" {
                     shared.clone()
                 } else {
@@ -1526,6 +1559,9 @@ pub fn prepare_uninstall_many(
         }
     }
     let total = rebuild.len();
+    if total > 0 {
+        on_pack(0, total);
+    }
     let mut rebuilt_packs = Vec::new();
     for (done, (pack, others)) in rebuild.into_iter().enumerate() {
         let folder = pack_folder(&pack);

@@ -197,17 +197,33 @@ function InstalledCards({
   const { t } = useTranslation();
   const off = useMotionOff();
   const shown = mods.filter((m) => !modBlocked(m));
+  const isScript = (m: ModReport) =>
+    m.analysis.claims.some((c) => c.detail.type === "script" && c.blocker === null);
+  const scripts = shown.filter(isScript).length;
+  const cars = shown.length - scripts;
+  const title =
+    scripts === 0
+      ? t("install.doneTitle", { count: cars, packs: outcome.packs.length })
+      : cars === 0
+        ? t("install.doneScripts", { count: scripts })
+        : t("install.doneMixed", { cars, packs: outcome.packs.length, scripts });
   return (
     <section className="mt-4 space-y-4" data-testid="install-done">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-display text-lg text-success">
-          {t("install.doneTitle", { count: shown.length, packs: outcome.packs.length })}
-        </p>
+        <p className="font-display text-lg text-success">{title}</p>
         <Button asChild variant="secondary" size="sm">
           <Link to="/installed">{t("install.toInstalled")}</Link>
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">{t("install.testHint")}</p>
+      {cars > 0 && <p className="text-sm text-muted-foreground">{t("install.testHint")}</p>}
+      {scripts > 0 && (
+        <p className="text-sm text-muted-foreground">{t("install.testHintScripts")}</p>
+      )}
+      {outcome.kept.map((k) => (
+        <p key={k} className="text-sm text-muted-foreground" data-testid="kept">
+          {t("install.kept", { name: k.replace(/\.(asi|dll)$/i, "") })}
+        </p>
+      ))}
       {outcome.skipped.map((s) => (
         <p key={s} className="text-sm text-warning">
           {t("install.skippedPart", { part: s })}
@@ -271,6 +287,30 @@ export function InstallPage() {
   const [runs, setRuns] = useState(0);
   const startedAt = useRef(0);
   const [elapsed, setElapsed] = useState<number | null>(null);
+  const [pending, setPending] = useState<string[]>([]);
+
+  // The analysed batch lives in the backend: come back to it after a page
+  // change; after a restart, offer the last analysis again.
+  useEffect(() => {
+    const run = { gone: false };
+    Promise.resolve()
+      .then(() => api.modsCurrent())
+      .then((current) => {
+        if (run.gone) return [];
+        if (current) {
+          setReport((r) => r ?? current);
+          return [];
+        }
+        return api.modsPending();
+      })
+      .then((left) => {
+        if (!run.gone && left.length > 0) setPending(left);
+      })
+      .catch(() => undefined);
+    return () => {
+      run.gone = true;
+    };
+  }, []);
 
   // Live progress of the running install (shown on the shutter).
   useEffect(() => {
@@ -424,6 +464,41 @@ export function InstallPage() {
         }}
       />
 
+      {pending.length > 0 && !report && !analyze.isPending && (
+        <NoteBox
+          level="info"
+          action={
+            <span className="flex gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  const paths = pending;
+                  setPending([]);
+                  analyze.mutate(paths);
+                }}
+              >
+                {t("install.pendingResume")}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setPending([]);
+                  void api.modsDiscard().catch(() => undefined);
+                }}
+              >
+                {t("common.cancel")}
+              </Button>
+            </span>
+          }
+        >
+          <span data-testid="pending-analysis">
+            {t("install.pending", { count: pending.length })}
+          </span>
+        </NoteBox>
+      )}
+
       {items.length > 0 && (
         <AnalysisStrip
           key={runs}
@@ -471,6 +546,7 @@ export function InstallPage() {
             onCancel={() => {
               setReport(null);
               setItems([]);
+              void api.modsDiscard().catch(() => undefined);
             }}
             onInstall={() => {
               install.mutate();

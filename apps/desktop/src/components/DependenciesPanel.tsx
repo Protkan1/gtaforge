@@ -45,6 +45,9 @@ function DependencyRow({
   onOpenFolder: () => void;
 }) {
   const { t } = useTranslation();
+  // Installed and current (or provided by GTAForge): no download / file
+  // buttons, only "Kaldır" when GTAForge installed it.
+  const present = dep.state === "installed" || dep.state === "unverified";
   const pct =
     progress?.total != null && progress.total > 0
       ? `${String(Math.round((progress.received / progress.total) * 100))}%`
@@ -107,10 +110,10 @@ function DependencyRow({
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        {dep.canDownload && (
+        {dep.canDownload && !present && (
           <Button size="sm" onClick={onDownload} disabled={busy}>
             <Download aria-hidden />
-            {t("deps.actions.download")}
+            {dep.state === "outdated" ? t("deps.actions.update") : t("deps.actions.download")}
           </Button>
         )}
         <Button size="sm" variant="outline" onClick={onPage} disabled={busy}>
@@ -123,7 +126,7 @@ function DependencyRow({
             {t("deps.guide.openFolder")}
           </Button>
         )}
-        {dep.canInstallFromFile && (
+        {dep.canInstallFromFile && !present && (
           <Button size="sm" variant="secondary" onClick={onPick} disabled={busy}>
             <FileUp aria-hidden />
             {t("deps.actions.pickFile")}

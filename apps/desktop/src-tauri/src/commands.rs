@@ -203,13 +203,25 @@ pub struct DoctorReport {
 pub(crate) fn dep_statuses(state: &AppState, game: &GameInstall) -> CmdResult<Vec<DepStatus>> {
     let installed = install::installed_deps(&lock(&state.db))?;
     let fs = RealGameFs::new(&game.root);
-    Ok(deps::statuses(
+    let mut list = deps::statuses(
         &state.manifest,
         &fs,
         &PeVersionReader,
         game.build,
         &installed,
-    ))
+    );
+    // A32: while GTAForge provides its own gameconfig, the community one
+    // is not "missing".
+    if let Ok(Some(gc)) = gtaforge_core::gameconfig::installed(&lock(&state.db))
+        && let Some(d) = list.iter_mut().find(|d| d.id == "gameconfig-lml")
+    {
+        d.state = deps::DepState::Installed;
+        d.reasons = vec![deps::Reason::ManagedByGtaforge];
+        d.installed_version = Some(format!("GTAForge, chandlingobject {}", gc.chandlingobject));
+        d.can_download = false;
+        d.can_install_from_file = false;
+    }
+    Ok(list)
 }
 
 #[tauri::command]

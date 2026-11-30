@@ -301,6 +301,8 @@ mod tests {
         assert_eq!(version_parts("3.7.0-nightly.206"), [3, 7, 0, 206]);
         assert_eq!(version_parts("3.6.0"), [3, 6, 0, 0]);
         assert_eq!(version_parts("3.7.0.166"), [3, 7, 0, 166]);
+        assert_eq!(display_version("3.7.0-nightly.206"), "3.7.0.206");
+        assert_eq!(display_version("10.0.5"), "10.0.5");
     }
 
     #[test]

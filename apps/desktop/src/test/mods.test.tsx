@@ -26,6 +26,9 @@ const api = vi.hoisted(() => ({
     Promise.resolve(() => undefined),
   ),
   modsCancel: vi.fn(),
+  modsCurrent: vi.fn(),
+  modsPending: vi.fn(),
+  modsDiscard: vi.fn(),
   modsSetImage: vi.fn(),
   modsAnswer: vi.fn(),
   modsChooseConflict: vi.fn(),
@@ -140,6 +143,9 @@ const report: BatchReport = {
 beforeEach(() => {
   vi.clearAllMocks();
   useToasts.setState({ toasts: [] });
+  api.modsCurrent.mockResolvedValue(null);
+  api.modsPending.mockResolvedValue([]);
+  api.modsDiscard.mockResolvedValue(null);
   api.limitsSetting.mockResolvedValue({ managed: true, installed: null });
   api.systemInfo.mockResolvedValue({
     appVersion: "0.1.0",
@@ -171,7 +177,7 @@ describe("install screen", () => {
   it("pick → report → confirm installs and shows the result", async () => {
     api.modsPickFiles.mockResolvedValue(["C:\\Downloads\\car.rar"]);
     api.modsAnalyze.mockResolvedValue(report);
-    api.modsInstall.mockResolvedValue({ txId: "tx1", packs: ["gfveh001"], skipped: [] });
+    api.modsInstall.mockResolvedValue({ txId: "tx1", packs: ["gfveh001"], skipped: [], kept: [] });
     renderAt("/");
     fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
     await waitFor(() => {
@@ -282,7 +288,7 @@ describe("install screen", () => {
     });
     expect(shutter).toHaveTextContent("Adım 2/2 · Oyun klasörüne yazılıyor 3/4");
     act(() => {
-      finish({ txId: "tx1", packs: ["gfveh001"], skipped: [] });
+      finish({ txId: "tx1", packs: ["gfveh001"], skipped: [], kept: [] });
     });
     expect(await screen.findByTestId("install-done")).toHaveTextContent("1 araç 1 pakete kuruldu");
     await waitFor(() => {
@@ -761,6 +767,100 @@ describe("install progress", () => {
   });
 });
 
+describe("M3 fixes", () => {
+  it("brings the report back after a page change", async () => {
+    api.modsCurrent.mockResolvedValue(report);
+    renderAt("/");
+    expect(await screen.findByTestId("mod-report")).toHaveTextContent("BMW M3 test");
+    expect(api.modsAnalyze).not.toHaveBeenCalled();
+  });
+
+  it("offers an unfinished analysis again after a restart", async () => {
+    api.modsPending.mockResolvedValue(["a.zip", "b.zip"]);
+    api.modsAnalyze.mockResolvedValue(report);
+    renderAt("/");
+    expect(await screen.findByTestId("pending-analysis")).toHaveTextContent(
+      "Yarım kalan bir analiz var (2 arşiv)",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Devam et" }));
+    await waitFor(() => {
+      expect(api.modsAnalyze).toHaveBeenCalledWith(["a.zip", "b.zip"]);
+    });
+  });
+
+  it("Vazgeç drops the batch in the backend too", async () => {
+    api.modsCurrent.mockResolvedValue(report);
+    renderAt("/");
+    await screen.findByTestId("mod-report");
+    fireEvent.click(
+      within(screen.getByTestId("summary-bar")).getByRole("button", { name: "Vazgeç" }),
+    );
+    await waitFor(() => {
+      expect(api.modsDiscard).toHaveBeenCalled();
+    });
+    expect(screen.queryByTestId("mod-report")).not.toBeInTheDocument();
+  });
+
+  it("groups many author notes into one section", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      mods: [
+        {
+          ...first,
+          readmes: Array.from({ length: 15 }, (_, i) => ({
+            rel: `menyooStuff/readme${String(i)}.txt`,
+            text: "x",
+          })),
+        },
+      ],
+    });
+    renderAt("/");
+    const row = await screen.findByTestId("mod-report");
+    fireEvent.click(within(row).getByRole("button", { expanded: false, name: /BMW M3 test/ }));
+    expect(within(row).getByTestId("readmes")).toHaveTextContent("Yazarın notları (15)");
+  });
+
+  it("says scripts were installed and which existing files were kept", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const scriptClaim = {
+      ...(first.analysis.claims[0] ?? ({} as never)),
+      kind: "scriptDotNet" as const,
+      detail: {
+        type: "script" as const,
+        runtime: "shvdn3" as const,
+        shvdnVersion: "3.6.0.0",
+        assembly: null,
+        libraries: [],
+        imports: [],
+        files: [{ rel: "scripts/Police.dll", target: "scripts/Police.dll" }],
+      },
+    };
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      installable: 0,
+      installableScripts: 1,
+      mods: [{ ...first, analysis: { ...first.analysis, claims: [scriptClaim] } }],
+    });
+    api.modsInstall.mockResolvedValue({
+      txId: "tx1",
+      packs: [],
+      skipped: [],
+      kept: ["Menyoo.asi"],
+    });
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: "1 parçayı kur" }));
+    const done = await screen.findByTestId("install-done");
+    expect(done).toHaveTextContent("1 script kuruldu");
+    expect(done).toHaveTextContent("menülerinin tuşları için Garaj");
+    expect(done).not.toHaveTextContent("plakalarındaki");
+    expect(within(done).getByTestId("kept")).toHaveTextContent("Mevcut Menyoo korundu.");
+  });
+});
+
 describe("installed screen", () => {
   const mods: InstalledMod[] = [
     {
@@ -781,6 +881,7 @@ describe("installed screen", () => {
           folder: "lml/gtaforge_gfveh001",
           kind: "vehicle",
           files: [],
+          sharedUsers: 0,
         },
       ],
     },
@@ -804,6 +905,7 @@ describe("installed screen", () => {
         folder: "lml/gtaforge_gfveh004",
         kind: "vehicle",
         files: [],
+        sharedUsers: 0,
       },
     ],
   });
@@ -825,6 +927,7 @@ describe("installed screen", () => {
         folder: ".",
         kind: "scriptAsi",
         files: ["TrainerV.asi", "trainerv.ini"],
+        sharedUsers: 0,
       },
     ];
     api.modsInstalled.mockResolvedValue([car(10), car(2), car(1), script]);
@@ -878,6 +981,68 @@ describe("installed screen", () => {
     // The last car is one search away.
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "bcps150" } });
     expect(screen.getAllByTestId("installed-mod")).toHaveLength(1);
+  });
+
+  it("a library says its file stays for other mods, a script shows its menu key", async () => {
+    const lib: InstalledMod = {
+      ...car(300),
+      id: "lemon",
+      name: "937e7f-LemonUI.zip",
+      cleanName: "LemonUI",
+      parts: [
+        {
+          title: "LemonUI.SHVDN3.dll",
+          models: [],
+          renamedFrom: [],
+          classes: [],
+          pack: null,
+          folder: "scripts",
+          kind: "scriptLibrary",
+          files: ["scripts/LemonUI.SHVDN3.dll"],
+          sharedUsers: 2,
+        },
+      ],
+    };
+    const police: InstalledMod = {
+      ...car(301),
+      id: "police",
+      name: "SimplePoliceMenu.rar",
+      cleanName: "Police Menu",
+      menuKey: "F7",
+      parts: [
+        {
+          title: "SimplePoliceMenu.dll",
+          models: [],
+          renamedFrom: [],
+          classes: [],
+          pack: null,
+          folder: "scripts",
+          kind: "scriptDotNet",
+          files: ["scripts/SimplePoliceMenu.dll", "scripts/SimplePoliceMenu.ini"],
+          sharedUsers: 0,
+        },
+      ],
+    };
+    api.modsInstalled.mockResolvedValue([lib, police]);
+    renderAt("/installed");
+    const cards = await screen.findAllByTestId("installed-mod");
+    const libCard = cards.find((c) => c.textContent.includes("LemonUI"));
+    if (!libCard) throw new Error("card");
+    fireEvent.click(within(libCard).getByRole("button", { name: /için işlemler/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Kaldır" }));
+    expect(await screen.findByRole("dialog", { name: /kaldırılsın/ })).toHaveTextContent(
+      "Bu kütüphaneyi kullanan 2 mod var; dosya onlar için kalacak",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Vazgeç" }));
+    const policeCard = cards.find((c) => c.textContent.includes("Police"));
+    if (!policeCard) throw new Error("card");
+    fireEvent.click(within(policeCard).getByRole("button", { name: /için işlemler/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Ayrıntılar" }));
+    const panel = await screen.findByTestId("details-panel");
+    expect(within(panel).getByTestId("menu-key")).toHaveTextContent("F7");
+    expect(within(panel).getByTestId("part-files")).toHaveTextContent(
+      "scripts\\SimplePoliceMenu.ini",
+    );
   });
 
   it("lists mods and removes one after confirmation", async () => {

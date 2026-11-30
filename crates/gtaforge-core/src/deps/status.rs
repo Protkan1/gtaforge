@@ -38,6 +38,8 @@ pub enum Reason {
     ShvdnTooOld,
     ShvBuildMismatch,
     NewerRelease,
+    /// GTAForge provides it itself (its own gameconfig, A32).
+    ManagedByGtaforge,
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -85,6 +85,8 @@ const api = vi.hoisted(() => ({
     Promise.resolve(() => undefined),
   ),
   modsCancel: vi.fn(),
+  modsCurrent: vi.fn(() => Promise.resolve(null)),
+  modsPending: vi.fn(() => Promise.resolve([])),
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -152,7 +154,26 @@ describe("dependencies tab", () => {
     await screen.findByText("Ultimate ASI Loader");
     expect(screen.getAllByRole("button", { name: "İndir" })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: "Resmî sayfayı aç" })).toHaveLength(3);
-    expect(screen.getAllByRole("button", { name: "İndirdiğim dosyayı seç…" })).toHaveLength(1);
+    // The only dependency that could take a file is already installed.
+    expect(
+      screen.queryByRole("button", { name: "İndirdiğim dosyayı seç…" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("an installed, current dependency offers no download or file button", async () => {
+    api.depsStatus.mockResolvedValue(
+      statuses.map((d) =>
+        d.id === "asi-loader" ? { ...d, state: "installed" as const, canUninstall: true } : d,
+      ),
+    );
+    renderAt("/doctor?tab=deps");
+    const row = (await screen.findByText("Ultimate ASI Loader")).closest("li");
+    if (!row) throw new Error("row");
+    expect(within(row).queryByRole("button", { name: "İndir" })).not.toBeInTheDocument();
+    expect(
+      within(row).queryByRole("button", { name: "İndirdiğim dosyayı seç…" }),
+    ).not.toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "Kaldır" })).toBeInTheDocument();
   });
 
   it("download → verified preview → confirm installs", async () => {
@@ -184,6 +205,11 @@ describe("dependencies tab", () => {
 
   it("a hash mismatch is shown and nothing is installed", async () => {
     api.depsPickFile.mockRejectedValue({ code: "E_HASH_MISMATCH", message: "x" });
+    api.depsStatus.mockResolvedValue(
+      statuses.map((d) =>
+        d.id === "packfile-limit-adjuster" ? { ...d, state: "missing" as const } : d,
+      ),
+    );
     renderAt("/doctor?tab=deps");
     fireEvent.click(await screen.findByRole("button", { name: "İndirdiğim dosyayı seç…" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("hash farklı");

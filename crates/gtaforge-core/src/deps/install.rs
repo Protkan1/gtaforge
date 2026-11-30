@@ -124,7 +124,7 @@ pub fn prepare(
     }
     let mut preview = Preview {
         dep_id: dep.id.clone(),
-        version: release.version.clone(),
+        version: super::manifest::display_version(&release.version),
         sha256: actual.clone(),
         items: Vec::new(),
         runs_installer: false,

@@ -55,7 +55,15 @@
     "installFiles_one": "{{count}} dosyayı kur",
     "installFiles_other": "{{count}} dosyayı kur",
     "installParts_one": "{{count}} parçayı kur",
-    "installParts_other": "{{count}} parçayı kur"
+    "installParts_other": "{{count}} parçayı kur",
+    "doneScripts_one": "{{count}} script kuruldu",
+    "doneScripts_other": "{{count}} script kuruldu",
+    "doneMixed": "{{cars}} araç {{packs}} pakete, {{scripts}} script kuruldu",
+    "testHintScripts": "Oyunu aç; script menülerinin tuşları için Garaj’daki ayrıntılara bak.",
+    "kept": "Mevcut {{name}} korundu.",
+    "pending_one": "Yarım kalan bir analiz var ({{count}} arşiv). Devam edilsin mi?",
+    "pending_other": "Yarım kalan bir analiz var ({{count}} arşiv). Devam edilsin mi?",
+    "pendingResume": "Devam et"
   },
   "installed": {
     "title": "Garaj",
@@ -103,7 +111,12 @@
       "scriptAsi": "{{title}} · oyun klasörüne",
       "scriptDotNet": "{{title}} · scripts klasörüne",
       "scriptLibrary": "{{title}} · paylaşılan kütüphane (son kullanan mod kaldırılınca silinir)"
-    }
+    },
+    "confirmScript": "Modun dosyaları oyundan kaldırılır. İşlem journal ile yapılır ve geri alınabilir.",
+    "confirmLibrary": "Kütüphane dosyası oyundan kaldırılır (onu kullanan başka mod yok).",
+    "confirmLibraryUsed_one": "Bu kütüphaneyi kullanan {{count}} mod var; dosya onun için kalacak, sadece kayıt kaldırılır.",
+    "confirmLibraryUsed_other": "Bu kütüphaneyi kullanan {{count}} mod var; dosya onlar için kalacak, sadece kayıt kaldırılır.",
+    "menuKey": "Menü tuşu"
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -231,7 +244,8 @@
       "buildNotListed": "Yazarı bu oyun build'ini desteklenen sürümler arasında listelemiyor.",
       "shvdnTooOld": "ScriptHookVDotNet 3.6.0 ve öncesi bu oyun sürümüyle çalışmaz; oyun sürümüne uygun olanını kur.",
       "shvBuildMismatch": "Kurulu Script Hook V başka bir oyun build'i için.",
-      "newerRelease": "Daha yeni bir sürüm var."
+      "newerRelease": "Daha yeni bir sürüm var.",
+      "managedByGtaforge": "GTAForge kendi gameconfig’ini kullanıyor ve yönetiyor (Ayarlar → Gelişmiş)."
     },
     "purpose": {
       "lml": "Modları RPF dosyalarını ve dlclist.xml'i düzenlemeden oyuna yükler.",
@@ -248,7 +262,8 @@
       "download": "İndir",
       "openPage": "Resmî sayfayı aç",
       "pickFile": "İndirdiğim dosyayı seç…",
-      "uninstall": "Kaldır"
+      "uninstall": "Kaldır",
+      "update": "Güncelle"
     },
     "downloading": "İndiriliyor… {{percent}}",
     "confirm": {
@@ -508,7 +523,8 @@
     "choice": {
       "foreign_keep": "Mevcut olanı koru, bunu kurma",
       "foreign_replace": "Üzerine yaz (eskisi yedeklenir, mod kaldırılınca geri gelir)"
-    }
+    },
+    "readmes": "Yazarın notları ({{count}})"
   },
   "mods": {
     "changeImage": "Resmi değiştir"

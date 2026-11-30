@@ -364,7 +364,11 @@ function ClaimDetails({
         <span className="font-medium">{claim.title}</span>
         <ConfidenceLabel claim={claim} />
       </div>
-      {claim.blocker && <NoteBox level="blocker">{note("blocker", claim.blocker)}</NoteBox>}
+      {claim.blocker && (
+        <NoteBox level={claim.blocker.code === "foreign_kept" ? "info" : "blocker"}>
+          {note("blocker", claim.blocker)}
+        </NoteBox>
+      )}
       {claim.detail.type === "script" && <ScriptFiles claim={claim} />}
       <QuestionBox claim={claim} onAnswer={onAnswer} busy={busy} />
       {claim.warnings.map((n, i) => (
@@ -480,7 +484,7 @@ export function ManifestRow({
       className={cn(
         "overflow-hidden rounded-md bg-card",
         open && "bg-raised/60",
-        blocked && "border-l-2 border-destructive",
+        blocked && !keptOnly && "border-l-2 border-destructive",
       )}
       data-testid="mod-report"
     >
@@ -619,9 +623,21 @@ export function ManifestRow({
                 }}
               />
             )}
-            {mod.readmes.map((r) => (
-              <Readme key={r.rel} rel={r.rel} text={r.text} />
-            ))}
+            {mod.readmes.length === 1 && mod.readmes[0] && (
+              <Readme rel={mod.readmes[0].rel} text={mod.readmes[0].text} />
+            )}
+            {mod.readmes.length > 1 && (
+              <details className="text-sm" data-testid="readmes">
+                <summary className="cursor-pointer text-muted-foreground select-none hover:text-foreground">
+                  {t("report.readmes", { count: mod.readmes.length })}
+                </summary>
+                <div className="mt-2 space-y-1 pl-4">
+                  {mod.readmes.map((r) => (
+                    <Readme key={r.rel} rel={r.rel} text={r.text} />
+                  ))}
+                </div>
+              </details>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

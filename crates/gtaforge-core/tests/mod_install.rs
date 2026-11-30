@@ -989,11 +989,20 @@ fn removing_many_mods_rebuilds_each_pack_at_most_once() {
         .collect();
     assert_eq!(ids.len(), 12);
     let rebuilds = std::sync::atomic::AtomicUsize::new(0);
-    let p =
-        mod_install::prepare_uninstall_many(&e.db, &e.game, &e.work, &e.backups, &ids, &|_, _| {
-            rebuilds.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        })
-        .expect("plan");
+    let p = mod_install::prepare_uninstall_many(
+        &e.db,
+        &e.game,
+        &e.work,
+        &e.backups,
+        &ids,
+        &|done, _| {
+            // (done, total) after each rebuilt pack; (0, total) at the start.
+            if done > 0 {
+                rebuilds.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+        },
+    )
+    .expect("plan");
     assert_eq!(
         rebuilds.into_inner(),
         1,

@@ -13,7 +13,7 @@ export function Shutter({ progress }: { progress: InstallProgress | null }) {
   return (
     <motion.div
       data-testid="shutter"
-      className="absolute inset-0 z-20 flex items-end justify-center overflow-hidden rounded-md pb-10"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden"
       style={{
         background:
           "repeating-linear-gradient(to bottom, #2b3039 0px, #2b3039 15px, #1f232a 15px, #1f232a 18px)",

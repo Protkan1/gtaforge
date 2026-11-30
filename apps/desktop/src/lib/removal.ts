@@ -16,10 +16,13 @@ export interface RemovalStatus {
 export function removalStatus(p: RemoveProgress | null, elapsedMs: number): RemovalStatus {
   if (!p || p.total === 0) return { ratio: 0, mods: 0, secondsLeft: null };
   const part = p.done / p.total;
-  const ratio = p.stage === "building" ? part * 0.5 : part;
+  // Rebuilding packs is half of the work when there is any; writing is
+  // measured in bytes. No estimate while packs are rebuilt (their time is
+  // not known before), so it is never too hopeful.
+  const ratio = p.stage === "building" ? part * 0.5 : p.rebuilds > 0 ? 0.5 + part * 0.5 : part;
   const mods = Math.min(p.mods, Math.floor(p.mods * ratio));
   const secondsLeft =
-    ratio >= 0.05 && ratio < 1 && elapsedMs > 1000
+    p.stage === "writing" && ratio >= 0.05 && ratio < 1 && elapsedMs > 1000
       ? Math.max(1, Math.round(((elapsedMs / ratio) * (1 - ratio)) / 1000))
       : null;
   return { ratio, mods, secondsLeft };

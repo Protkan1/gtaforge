@@ -129,6 +129,14 @@ function DetailsPanel({
             )}
           </div>
         ))}
+        {mod.menuKey && (
+          <div className="flex justify-between gap-4" data-testid="menu-key">
+            <dt className="text-muted-foreground">{t("installed.menuKey")}</dt>
+            <dd>
+              <kbd className="rounded bg-card px-1.5 py-0.5 font-mono text-xs">{mod.menuKey}</kbd>
+            </dd>
+          </div>
+        )}
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground">{t("installed.size")}</dt>
           <dd className="tabular-nums">{mod.sizeBytes > 0 ? formatBytes(mod.sizeBytes) : "—"}</dd>
@@ -269,6 +277,16 @@ export function InstalledModsPage() {
     },
   });
   const removing = useRemoveProgress(remove.isPending);
+  /** What removing this mod does, in words that fit its kind. */
+  const confirmText = (m: InstalledMod) => {
+    const lib = m.parts.find((p) => p.kind === "scriptLibrary");
+    if (lib)
+      return lib.sharedUsers > 0
+        ? t("installed.confirmLibraryUsed", { count: lib.sharedUsers })
+        : t("installed.confirmLibrary");
+    if (m.parts.some((p) => p.kind.startsWith("script"))) return t("installed.confirmScript");
+    return t("installed.confirmText");
+  };
   const changeImage = (id: string) => {
     api
       .modsSetImage(id)
@@ -524,7 +542,7 @@ export function InstalledModsPage() {
           </>
         }
       >
-        <p className="text-sm">{t("installed.confirmText")}</p>
+        <p className="text-sm">{confirm ? confirmText(confirm) : ""}</p>
       </Dialog>
     </>
   );

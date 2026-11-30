@@ -524,6 +524,59 @@ fn enhanced_only(tree: &ModTree, ignored: Vec<Ignored>) -> Vec<Claim> {
     }]
 }
 
+/// The key that opens a script's menu, from its installed `.ini` files
+/// (M3, Garage details): a setting named like "OpenMenu" / "MenuKey" /
+/// "Open_Menu" / "ToggleMenu" whose value is a key name (`F7`, `Keys.F5`,
+/// a letter, `NumPad5`, …). `None` when nothing clear is found.
+pub fn menu_key(game_root: &std::path::Path, files: &[String]) -> Option<String> {
+    const NAMES: &[&str] = &[
+        "openmenu",
+        "open_menu",
+        "menukey",
+        "menu_key",
+        "openkey",
+        "togglemenu",
+        "menuopenkey",
+    ];
+    for f in files
+        .iter()
+        .filter(|f| f.to_ascii_lowercase().ends_with(".ini"))
+    {
+        let Ok(text) = std::fs::read_to_string(game_root.join(f)) else {
+            continue;
+        };
+        for line in text.lines() {
+            let line = line.split([';', '#']).next().unwrap_or_default();
+            let Some((k, v)) = line.split_once('=') else {
+                continue;
+            };
+            if !NAMES.contains(&k.trim().to_ascii_lowercase().as_str()) {
+                continue;
+            }
+            let v = v.trim().trim_start_matches("Keys.").trim();
+            if is_key_name(v) {
+                return Some(v.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn is_key_name(v: &str) -> bool {
+    let u = v.to_ascii_uppercase();
+    let fkey = u
+        .strip_prefix('F')
+        .and_then(|n| n.parse::<u8>().ok())
+        .is_some_and(|n| (1..=24).contains(&n));
+    let letter = u.len() == 1 && u.chars().all(|c| c.is_ascii_alphanumeric());
+    let named = [
+        "INSERT", "DELETE", "HOME", "END", "PAGEUP", "PAGEDOWN", "TAB",
+    ]
+    .contains(&u.as_str())
+        || (u.starts_with("NUMPAD") && u[6..].parse::<u8>().is_ok_and(|n| n <= 9));
+    fkey || letter || named
+}
+
 /// Files that go with what was left out: everything in a folder for GTA V
 /// Enhanced or for another platform (next to an ignored assembly), and
 /// developer packages (`.nupkg`, a "for developers" folder).
@@ -926,6 +979,34 @@ mod tests {
             "still mappable"
         );
         assert_eq!(a.infos[0].code, "lua_unsupported");
+    }
+
+    #[test]
+    fn the_menu_key_is_read_from_the_ini() {
+        let t = tempfile::tempdir().expect("tmp");
+        std::fs::create_dir_all(t.path().join("scripts")).expect("dir");
+        std::fs::write(
+            t.path().join("scripts/Police.ini"),
+            "[Options]\r\n\r\nOpenMenu = F7\r\n",
+        )
+        .expect("w");
+        std::fs::write(
+            t.path().join("scripts/MPMenu.ini"),
+            "[Hotkeys]\nOpenMenu=F5\n; ToggleMPMaps=None\n[Options]\nOpen_Menu=F5\n",
+        )
+        .expect("w");
+        std::fs::write(
+            t.path().join("x.ini"),
+            "[a]\nOpenMenu=None\nMenuKey=Keys.F9\n",
+        )
+        .expect("w");
+        std::fs::write(t.path().join("y.ini"), "[a]\nVolume=7\n").expect("w");
+        let key = |f: &str| menu_key(t.path(), &[f.to_string(), "Script.dll".into()]);
+        assert_eq!(key("scripts/Police.ini").as_deref(), Some("F7"));
+        assert_eq!(key("scripts/MPMenu.ini").as_deref(), Some("F5"));
+        assert_eq!(key("x.ini").as_deref(), Some("F9"));
+        assert_eq!(key("y.ini"), None);
+        assert_eq!(key("missing.ini"), None);
     }
 
     #[test]

@@ -55,7 +55,15 @@
     "installFiles_one": "Install {{count}} file",
     "installFiles_other": "Install {{count}} files",
     "installParts_one": "Install {{count}} part",
-    "installParts_other": "Install {{count}} parts"
+    "installParts_other": "Install {{count}} parts",
+    "doneScripts_one": "{{count}} script installed",
+    "doneScripts_other": "{{count}} scripts installed",
+    "doneMixed": "{{cars}} cars in {{packs}} packs and {{scripts}} scripts installed",
+    "testHintScripts": "Start the game; for the menu keys of the scripts see their details in the Garage.",
+    "kept": "The existing {{name}} was kept.",
+    "pending_one": "An analysis was left unfinished ({{count}} archive). Continue?",
+    "pending_other": "An analysis was left unfinished ({{count}} archives). Continue?",
+    "pendingResume": "Continue"
   },
   "installed": {
     "title": "Garage",
@@ -103,7 +111,12 @@
       "scriptAsi": "{{title}} · game folder",
       "scriptDotNet": "{{title}} · scripts folder",
       "scriptLibrary": "{{title}} · shared library (removed with its last user)"
-    }
+    },
+    "confirmScript": "The mod’s files are removed from the game. Done through the journal, can be undone.",
+    "confirmLibrary": "The library file is removed from the game (no other mod uses it).",
+    "confirmLibraryUsed_one": "{{count}} mod uses this library; the file stays for it, only the record is removed.",
+    "confirmLibraryUsed_other": "{{count}} mods use this library; the file stays for them, only the record is removed.",
+    "menuKey": "Menu key"
   },
   "packs": {
     "title": "Mod Packs",
@@ -231,7 +244,8 @@
       "buildNotListed": "The author does not list this game build as supported.",
       "shvdnTooOld": "ScriptHookVDotNet 3.6.0 and older do not work with this game version; install the one for your game version.",
       "shvBuildMismatch": "The installed Script Hook V is for a different game build.",
-      "newerRelease": "A newer release is available."
+      "newerRelease": "A newer release is available.",
+      "managedByGtaforge": "GTAForge uses and manages its own gameconfig (Settings → Advanced)."
     },
     "purpose": {
       "lml": "Loads mods into the game without editing RPF files or dlclist.xml.",
@@ -248,7 +262,8 @@
       "download": "Download",
       "openPage": "Open official page",
       "pickFile": "Select downloaded file…",
-      "uninstall": "Uninstall"
+      "uninstall": "Uninstall",
+      "update": "Update"
     },
     "downloading": "Downloading… {{percent}}",
     "confirm": {
@@ -508,7 +523,8 @@
     "choice": {
       "foreign_keep": "Keep the existing one, do not install this",
       "foreign_replace": "Replace (the old one is backed up and comes back when the mod is removed)"
-    }
+    },
+    "readmes": "Author’s notes ({{count}})"
   },
   "mods": {
     "changeImage": "Change picture"

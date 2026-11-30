@@ -171,9 +171,9 @@ builds unsigned installers on `v*` tags and on manual runs.
 - **M2 done** (2026-11-30, `docs/milestones/M2.md`, `M2-final.md`): cars
   install in merged LML packs, the gameconfig is managed automatically
   (A32). Only D3 + E5 (reset everything) are left to the owner.
-- **M3 (script mods) in progress**: plan and the owner's answers in
+- **M3 (script mods) done** (2026-11-30): plan and the owner's answers in
   `docs/milestones/M3.md` (3.1–3.5 done: PE facts, script handler, needs,
-  checks, install / removal; SHVDN per build: A33; open: A34), test archives
+  checks, install / removal; SHVDN per build: A33; `.asi` data folders: A34), test archives
   in `docs/manual-tests/M3-materials.md`, owner test list
   `docs/manual-tests/M3-scripts.md`. Before every push run
   `sh tools/check-before-push.sh`.

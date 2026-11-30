@@ -221,6 +221,9 @@ pub mod keys {
     pub const LAST_SEEN_BUILD: &str = "last_seen_build";
     pub const BUILD_CHANGED_FROM: &str = "build_changed_from";
     pub const DEPS_PROMPT_DISMISSED: &str = "deps_prompt_dismissed";
+    /// Paths of the last analysis that was neither installed nor dropped
+    /// (offered again after a restart).
+    pub const PENDING_ANALYSIS: &str = "pending_analysis";
 }
 
 #[cfg(test)]

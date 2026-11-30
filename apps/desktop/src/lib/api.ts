@@ -93,7 +93,12 @@ export interface DoctorReport {
 
 export type DepState = "installed" | "missing" | "outdated" | "incompatible" | "unverified";
 export type DepReason =
-  "detectUnverified" | "buildNotListed" | "shvdnTooOld" | "shvBuildMismatch" | "newerRelease";
+  | "detectUnverified"
+  | "buildNotListed"
+  | "shvdnTooOld"
+  | "shvBuildMismatch"
+  | "newerRelease"
+  | "managedByGtaforge";
 
 export interface DepStatus {
   id: string;
@@ -306,10 +311,13 @@ export interface LimitAdvice {
 /** Progress of a removal (`mods://remove-progress`). */
 export interface RemoveProgress {
   stage: "building" | "writing";
+  /** building: packs; writing: bytes copied or backed up. */
   done: number;
   total: number;
   /** Mods being removed in this run. */
   mods: number;
+  /** Packs rebuilt in this removal (the first half of the work when > 0). */
+  rebuilds: number;
 }
 
 export interface InstallProgress {
@@ -322,6 +330,8 @@ export interface ModsInstallOutcome {
   txId: string;
   packs: string[];
   skipped: string[];
+  /** Parts not installed because the user keeps files already there. */
+  kept: string[];
 }
 
 export interface InstalledMod {
@@ -343,7 +353,11 @@ export interface InstalledMod {
     /** vehicle, manual, scriptAsi, scriptDotNet, scriptLibrary. */
     kind: string;
     files: string[];
+    /** Library parts: other installed mods that use its files. */
+    sharedUsers: number;
   }[];
+  /** The key that opens a script's menu, when its .ini says so. */
+  menuKey?: string | null;
 }
 
 export function isCommandError(e: unknown): e is CommandError {
@@ -384,6 +398,9 @@ export const api = {
   firstRunCheck: () => call<FirstRun>("first_run_check"),
   modsAnalyze: (paths: string[]) => call<BatchReport>("mods_analyze", { paths }),
   modsCancel: () => call<null>("mods_cancel"),
+  modsCurrent: () => call<BatchReport | null>("mods_current"),
+  modsPending: () => call<string[]>("mods_pending"),
+  modsDiscard: () => call<null>("mods_discard"),
   modsInstall: () => call<ModsInstallOutcome>("mods_install"),
   modsInstalled: () => call<InstalledMod[]>("mods_installed"),
   modsUninstall: (id: string) => call<string>("mods_uninstall", { id }),
