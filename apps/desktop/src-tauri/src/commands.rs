@@ -261,6 +261,10 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
                 gameconfig: gameconfig.as_ref(),
                 limits_managed,
                 gameconfig_source,
+                risky_mods: crate::mods::installed_risks(state).len(),
+                disabled_mods: gtaforge_core::mod_install::disabled(&lock(&state.db))
+                    .map(|d| (d.len(), d.iter().map(|x| x.stored_bytes).sum()))
+                    .unwrap_or((0, 0)),
             },
             &SystemProbes,
             &SystemProbes,

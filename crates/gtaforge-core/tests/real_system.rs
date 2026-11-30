@@ -52,6 +52,8 @@ fn print_real_discovery_and_doctor() {
                 gameconfig: None,
                 limits_managed: false,
                 gameconfig_source: false,
+                risky_mods: 0,
+                disabled_mods: (0, 0),
             },
             &SystemProbes,
             &SystemProbes,

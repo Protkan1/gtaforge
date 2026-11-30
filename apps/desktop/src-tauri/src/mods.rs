@@ -768,6 +768,167 @@ pub async fn mods_discard(app: AppHandle) -> CmdResult<()> {
     .await
 }
 
+/// Disables an installed mod for a while (M3.5): its files leave the game
+/// through the journal (its pack is rebuilt without it), its stored copy and
+/// answers stay; the Garage keeps a snapshot.
+#[tauri::command]
+pub async fn mods_disable(app: AppHandle, id: String) -> CmdResult<()> {
+    blocking(app, move |app, state| {
+        disable_mod(state, &id, &|p| {
+            let _ = app.emit("mods://remove-progress", p);
+        })
+    })
+    .await
+}
+
+/// The work of [`mods_disable`].
+pub(crate) fn disable_mod(
+    state: &AppState,
+    id: &str,
+    send: &(dyn Fn(RemoveProgress) + Sync),
+) -> CmdResult<()> {
+    let id = id.to_string();
+    {
+        ensure_game_closed()?;
+        let game = current_game(state)?;
+        let snapshot = mod_install::installed(&lock(&state.db))?
+            .into_iter()
+            .find(|m| m.id == id)
+            .ok_or_else(|| CommandError::new("E_MOD_NOT_INSTALLED", &id))?;
+        let (_, store) = mod_install::store_of(&lock(&state.db), &id)?
+            .ok_or_else(|| CommandError::new("E_MOD_NOT_INSTALLED", &id))?;
+        remove_mods(state, &game.root, std::slice::from_ref(&id), send, true)?;
+        mod_install::record_disabled(&lock(&state.db), &snapshot, &store)?;
+        tracing::info!(mod_id = %id, "mod disabled");
+        Ok(())
+    }
+}
+
+/// Puts a disabled mod back: its stored copy goes through the normal
+/// install (checks and conflicts again).
+#[tauri::command]
+pub async fn mods_enable(app: AppHandle, id: String) -> CmdResult<ModsInstallOutcome> {
+    blocking(app, move |app, state| {
+        enable_mod(state, &id, &|p| {
+            let _ = app.emit("mods://install-progress", p);
+        })
+    })
+    .await
+}
+
+/// The work of [`mods_enable`].
+pub(crate) fn enable_mod(
+    state: &AppState,
+    id: &str,
+    send: &(dyn Fn(InstallProgress) + Sync),
+) -> CmdResult<ModsInstallOutcome> {
+    let id = id.to_string();
+    {
+        ensure_game_closed()?;
+        let game = current_game(state)?;
+        let d = mod_install::disabled(&lock(&state.db))?
+            .into_iter()
+            .find(|d| d.snapshot.id == id)
+            .ok_or_else(|| CommandError::new("E_MOD_NOT_INSTALLED", &id))?;
+        let tree = ModTree::from_dir(&id, &d.snapshot.name, Path::new(&d.store_dir))
+            .map_err(|e| CommandError::new("E_IO", e))?;
+        let analysis = analyse(state, &tree);
+        let mapped = stored_mappings(state, &tree.id);
+        let mut batch = vec![BatchMod {
+            tree,
+            analysis,
+            mapped,
+        }];
+        check_scripts(state, &mut batch)?;
+        let out = install_mods(state, &game, &batch, send)?;
+        mod_install::forget_disabled(&lock(&state.db), &id, false)?;
+        tracing::info!(mod_id = %id, "mod enabled");
+        Ok(out)
+    }
+}
+
+/// Removes a disabled mod for good: its stored copy and its record.
+#[tauri::command]
+pub async fn mods_forget_disabled(app: AppHandle, id: String) -> CmdResult<()> {
+    blocking(app, move |_, state| {
+        mod_install::forget_disabled(&lock(&state.db), &id, true)?;
+        let (auto, custom) = presentation::thumb_paths(&state.paths.thumbs(), &id);
+        let _ = std::fs::remove_file(auto);
+        let _ = std::fs::remove_file(custom);
+        Ok(())
+    })
+    .await
+}
+
+/// Installed mods that look risky on the current build (M3.5): a known
+/// issue, a script that needs more than any known runtime, or a script
+/// whose runtime is now missing or does not fit (after a game update).
+pub(crate) fn installed_risks(
+    state: &AppState,
+) -> std::collections::BTreeMap<String, gtaforge_core::compat::Compat> {
+    use gtaforge_core::compat::{self, CompatLabel};
+    use gtaforge_core::script_needs::NeedState;
+    let mut out = std::collections::BTreeMap::new();
+    let Some(game) = lock(&state.game).clone() else {
+        return out;
+    };
+    let issues = compat::known_issues();
+    let Ok(list) = mod_install::installed(&lock(&state.db)) else {
+        return out;
+    };
+    let mut deps = None;
+    for m in list {
+        let scripts = m.parts.iter().any(|p| p.kind.starts_with("script"));
+        if !scripts && issues.is_empty() {
+            continue;
+        }
+        let Ok(Some((name, store))) = mod_install::store_of(&lock(&state.db), &m.id) else {
+            continue;
+        };
+        let Ok(tree) = ModTree::from_dir(&m.id, &name, &store) else {
+            continue;
+        };
+        let analysis = analyse(state, &tree);
+        if deps.is_none() {
+            deps = Some(crate::commands::dep_statuses(state, &game).unwrap_or_default());
+        }
+        let needs = gtaforge_core::script_needs::script_needs(
+            &[(analysis.mod_name.as_str(), &analysis)],
+            deps.as_deref().unwrap_or_default(),
+            &state.manifest,
+            game.build,
+            &game.root,
+        );
+        let mut c = compat::evaluate(
+            &analysis,
+            &needs,
+            game.build,
+            &issues,
+            &|| compat::tree_hashes(&tree),
+            &[],
+        );
+        let broken: Vec<&gtaforge_core::script_needs::ScriptNeed> = needs
+            .iter()
+            .filter(|n| {
+                matches!(
+                    n.state,
+                    NeedState::Incompatible | NeedState::Missing | NeedState::TooOld
+                )
+            })
+            .collect();
+        if scripts && !broken.is_empty() && c.label != CompatLabel::KnownIssue {
+            c.reasons = broken
+                .iter()
+                .map(|n| engine::Note::new("runtime_open", &[&n.name]))
+                .collect();
+        } else if !matches!(c.label, CompatLabel::NeedsNewer | CompatLabel::KnownIssue) {
+            continue;
+        }
+        out.insert(m.id, c);
+    }
+    out
+}
+
 /// Asks a running [`mods_analyze`] to stop.
 #[tauri::command]
 pub async fn mods_cancel(app: AppHandle) -> CmdResult<()> {
@@ -819,7 +980,28 @@ pub(crate) fn install_batch(
             "no analysed mods",
         ));
     }
-    let resolutions: Vec<Resolution> = conflicts_of(state, &batch)?
+    match install_mods(state, &game, &batch, send) {
+        Ok(out) => {
+            let _ = lock(&state.db).delete_meta(gtaforge_core::db::keys::PENDING_ANALYSIS);
+            Ok(out)
+        }
+        Err(e) => {
+            batch.extend(left);
+            *lock(&state.batch) = batch;
+            Err(e)
+        }
+    }
+}
+
+/// Installs `batch` as one journal transaction (with GTAForge's gameconfig,
+/// A32). Used by the Install screen and by "Etkinleştir" (M3.5).
+fn install_mods(
+    state: &AppState,
+    game: &gtaforge_core::game::GameInstall,
+    batch: &[BatchMod],
+    send: &(dyn Fn(InstallProgress) + Sync),
+) -> CmdResult<ModsInstallOutcome> {
+    let resolutions: Vec<Resolution> = conflicts_of(state, batch)?
         .into_iter()
         .filter_map(|c| c.suggestions.into_iter().next())
         .collect();
@@ -827,23 +1009,15 @@ pub(crate) fn install_batch(
         send(InstallProgress { stage, done, total });
     };
     let db = lock(&state.db);
-    let prepared = match mod_install::prepare_install_with(
+    let prepared = mod_install::prepare_install_with(
         &db,
         &game.root,
         &state.paths.build_dir(),
-        &batch,
+        batch,
         &resolutions,
         DEFAULT_CARS_PER_PACK,
         &|done, total| progress("building", done, total),
-    ) {
-        Ok(p) => p,
-        Err(e) => {
-            drop(db);
-            batch.extend(left);
-            *lock(&state.batch) = batch;
-            return Err(e.into());
-        }
-    };
+    )?;
     // GTAForge's gameconfig rides along in the same transaction (A32).
     let gameconfig = gtaforge_core::gameconfig::auto(
         &db,
@@ -853,7 +1027,7 @@ pub(crate) fn install_batch(
         game.build
             .and_then(gtaforge_core::limits::for_build)
             .as_ref(),
-        mod_install::batch_usage(&batch),
+        mod_install::batch_usage(batch),
         true,
     )
     .unwrap_or_else(|e| {
@@ -880,7 +1054,6 @@ pub(crate) fn install_batch(
         tracing::error!(error = %e, "install failed");
     })?;
     tracing::info!(%tx, packs = ?packs, skipped = skipped.len(), gameconfig = ?gameconfig_value, secs = t0.elapsed().as_secs_f64(), "mods installed");
-    let _ = db.delete_meta(gtaforge_core::db::keys::PENDING_ANALYSIS);
     Ok(ModsInstallOutcome {
         tx_id: tx,
         packs,
@@ -895,6 +1068,8 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
         let thumbs = state.paths.thumbs();
         backfill(state, &thumbs);
         let list = mod_install::installed(&lock(&state.db))?;
+        let disabled = mod_install::disabled(&lock(&state.db))?;
+        let risks = installed_risks(state);
         let root = lock(&state.game).as_ref().map(|g| g.root.clone());
         Ok(list
             .into_iter()
@@ -912,9 +1087,22 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
                     clean_name: presentation::clean_name(&m.name),
                     thumbnail: presentation::thumbnail_url(&thumbs, &m.id),
                     menu_key,
+                    disabled: false,
+                    risk: risks.get(&m.id).cloned(),
                     installed: m,
                 }
             })
+            .chain(disabled.into_iter().map(|d| InstalledView {
+                clean_name: presentation::clean_name(&d.snapshot.name),
+                thumbnail: presentation::thumbnail_url(&thumbs, &d.snapshot.id),
+                menu_key: None,
+                disabled: true,
+                risk: None,
+                installed: InstalledMod {
+                    size_bytes: d.stored_bytes,
+                    ..d.snapshot
+                },
+            }))
             .collect())
     })
     .await
@@ -955,6 +1143,10 @@ pub struct InstalledView {
     pub thumbnail: Option<String>,
     /// The key that opens a script's menu, when its `.ini` says so.
     pub menu_key: Option<String>,
+    /// Disabled for a while (M3.5): out of the game, stored copy kept.
+    pub disabled: bool,
+    /// Why the mod looks risky on this game build (M3.5), if it does.
+    pub risk: Option<gtaforge_core::compat::Compat>,
 }
 
 /// Lets the user pick their own picture for a mod (analysed or installed);
@@ -1020,6 +1212,17 @@ pub(crate) fn uninstall_many(
     ids: &[String],
     send: &(dyn Fn(RemoveProgress) + Sync),
 ) -> CmdResult<Option<String>> {
+    remove_mods(state, game_root, ids, send, false)
+}
+
+/// [`uninstall_many`]; `keep_store` keeps the stored copies (disable).
+fn remove_mods(
+    state: &AppState,
+    game_root: &Path,
+    ids: &[String],
+    send: &(dyn Fn(RemoveProgress) + Sync),
+    keep_store: bool,
+) -> CmdResult<Option<String>> {
     if ids.is_empty() {
         return Ok(None);
     }
@@ -1076,6 +1279,7 @@ pub(crate) fn uninstall_many(
         None
     });
     let p = p.with_gameconfig(gameconfig);
+    let p = if keep_store { p.keeping_store() } else { p };
     let journal = Journal::new(&db, state.paths.backups());
     let tx = mod_install::commit_uninstall_with(
         &db,
@@ -1208,6 +1412,8 @@ pub(crate) fn rollback_last_in(
 #[serde(rename_all = "camelCase")]
 pub struct RollbackOutcome {
     pub mods: usize,
+    /// Disabled mods whose stored copies were removed (M3.5).
+    pub disabled: usize,
     pub gameconfig: bool,
     pub deps: usize,
     pub folders: usize,
@@ -1252,6 +1458,14 @@ pub(crate) fn rollback_all_in(
             deps += 1;
         }
     }
+    let disabled_ids: Vec<String> = mod_install::disabled(&db)?
+        .into_iter()
+        .map(|d| d.snapshot.id)
+        .collect();
+    for id in &disabled_ids {
+        mod_install::forget_disabled(&db, id, true)?;
+    }
+    let disabled_n = disabled_ids.len();
     let orphans: Vec<String> = mod_install::orphan_folders(&db, &game.root)?
         .into_iter()
         .map(|o| o.folder)
@@ -1268,6 +1482,7 @@ pub(crate) fn rollback_all_in(
         "reset to a clean state"
     );
     Ok(RollbackOutcome {
+        disabled: disabled_n,
         mods: ids.len(),
         gameconfig,
         deps,
@@ -1400,6 +1615,71 @@ mod tests {
         b.add_nested("x64/levels/gta5/vehicles/vehicles.rpf", veh)
             .expect("nest");
         b.to_bytes().expect("build")
+    }
+
+    /// M3.5: disabling takes a car out of its pack and keeps its stored
+    /// copy; enabling puts it back; a reset removes disabled mods too.
+    #[test]
+    fn disable_enable_and_reset() {
+        use super::{disable_mod, enable_mod, lock};
+        use gtaforge_core::game::{GameEdition, GameInstall};
+        let t = tempfile::tempdir().expect("tmp");
+        let game_root = t.path().join("game");
+        std::fs::create_dir_all(game_root.join("lml")).expect("game");
+        std::fs::write(game_root.join("GTA5.exe"), b"MZ").expect("exe");
+        let mut paths = Vec::new();
+        for i in 1..=3 {
+            let model = format!("dis{i}");
+            let dir = t
+                .path()
+                .join("drop")
+                .join(format!("Car {model}"))
+                .join(&model);
+            std::fs::create_dir_all(&dir).expect("dir");
+            std::fs::write(dir.join("dlc.rpf"), car_pack(&model)).expect("pack");
+            paths.push(dir.parent().expect("parent").to_string_lossy().into_owned());
+        }
+        let game = GameInstall {
+            root: game_root.clone(),
+            edition: GameEdition::Legacy,
+            sources: Vec::new(),
+            exe_version: None,
+            build: Some(3889),
+        };
+        let state = AppState::for_test(&t.path().join("app"), Some(game));
+        analyze_paths(&state, paths, &|_| {}).expect("analysis");
+        install_batch(&state, &[], &|_| {}).expect("install");
+        let installed = || gtaforge_core::mod_install::installed(&lock(&state.db)).expect("list");
+        let id = installed()
+            .into_iter()
+            .find(|m| m.name.contains("dis2"))
+            .expect("dis2")
+            .id;
+        let pack = || std::fs::read(game_root.join("lml/gtaforge_gfveh001/dlc.rpf")).expect("pack");
+        let with_three = pack();
+        disable_mod(&state, &id, &|_| {}).expect("disable");
+        assert_eq!(installed().len(), 2);
+        let disabled = gtaforge_core::mod_install::disabled(&lock(&state.db)).expect("disabled");
+        assert_eq!(disabled.len(), 1);
+        assert!(disabled[0].stored_bytes > 0, "stored copy kept");
+        assert_ne!(pack(), with_three, "pack rebuilt without it");
+        enable_mod(&state, &id, &|_| {}).expect("enable");
+        assert_eq!(installed().len(), 3);
+        assert!(
+            gtaforge_core::mod_install::disabled(&lock(&state.db))
+                .expect("d")
+                .is_empty()
+        );
+        disable_mod(&state, &id, &|_| {}).expect("disable again");
+        let store = gtaforge_core::mod_install::disabled(&lock(&state.db)).expect("d")[0]
+            .store_dir
+            .clone();
+        let r = rollback_all_in(&state, false, &|_| {}).expect("reset");
+        assert_eq!((r.mods, r.disabled), (2, 1));
+        assert!(
+            !std::path::Path::new(&store).exists(),
+            "stored copy removed by the reset"
+        );
     }
 
     /// M2-final D3 finding: resetting 100 installed cars took minutes

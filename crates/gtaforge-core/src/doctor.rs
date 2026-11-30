@@ -164,6 +164,10 @@ pub struct DoctorInput<'a> {
     pub limits_managed: bool,
     /// The pinned community gameconfig is available to build GTAForge's from.
     pub gameconfig_source: bool,
+    /// Installed mods that look risky on this game build (M3.5).
+    pub risky_mods: usize,
+    /// Disabled mods and the size of their stored copies (M3.5).
+    pub disabled_mods: (usize, u64),
 }
 
 impl std::fmt::Debug for dyn GameFs + '_ {
@@ -325,11 +329,42 @@ pub fn run(input: &DoctorInput<'_>, procs: &dyn ProcessProbe, disks: &dyn DiskPr
         }
     }
 
+    if input.risky_mods > 0 {
+        let c = check("modRisks", "risky", Severity::Warning).param("count", input.risky_mods);
+        out.push(match input.build_change {
+            Some((from, to)) => c.param("from", from).param("to", to),
+            None => c,
+        });
+    }
+    if input.disabled_mods.0 > 0 {
+        out.push(
+            check("disabledMods", "stored", Severity::Info)
+                .param("count", input.disabled_mods.0)
+                .param("size", human_bytes(input.disabled_mods.1)),
+        );
+    }
+
     if SHOW_OPENIV_BACKEND {
         out.push(openiv_backend_check(input, g));
     }
 
     out
+}
+
+/// "1.2 GB", "340 MB", "12 KB".
+pub fn human_bytes(n: u64) -> String {
+    const UNITS: [&str; 4] = ["B", "KB", "MB", "GB"];
+    let mut v = n as f64;
+    let mut u = 0;
+    while v >= 1024.0 && u < UNITS.len() - 1 {
+        v /= 1024.0;
+        u += 1;
+    }
+    if u == 0 {
+        format!("{n} B")
+    } else {
+        format!("{v:.1} {}", UNITS[u])
+    }
 }
 
 /// LML is the default backend (owner, 2026-11-29); the OpenIV mods-folder
@@ -411,6 +446,8 @@ mod tests {
                 gameconfig: None,
                 limits_managed: false,
                 gameconfig_source: false,
+                risky_mods: 0,
+                disabled_mods: (0, 0),
             },
             &Procs(procs),
             &Disk(free),
@@ -441,6 +478,8 @@ mod tests {
                     gameconfig: None,
                     limits_managed: false,
                     gameconfig_source: false,
+                    risky_mods: 0,
+                    disabled_mods: (0, 0),
                 },
                 &Procs(vec![]),
                 &Disk(Some(100 * GB)),
@@ -486,6 +525,37 @@ mod tests {
     }
 
     #[test]
+    fn risky_and_disabled_mods_are_shown() {
+        let fs = MemGameFs::new().with_file("GTA5.exe", b"x");
+        let g = game(GameEdition::Legacy, Some(3889));
+        let c = run(
+            &DoctorInput {
+                game: &g,
+                fs: &fs,
+                deps: &[],
+                build_change: Some((3586, 3889)),
+                orphans: &[],
+                limits: None,
+                gameconfig: None,
+                limits_managed: false,
+                gameconfig_source: false,
+                risky_mods: 2,
+                disabled_mods: (3, 3 * 1024 * 1024 * 1024 / 2),
+            },
+            &Procs(vec![]),
+            &Disk(Some(100 * GB)),
+        );
+        let r = by_id(&c, "modRisks");
+        assert_eq!((r.code, r.severity), ("risky", Severity::Warning));
+        assert_eq!(r.params["count"], "2");
+        assert_eq!(r.params["to"], "3889");
+        let d = by_id(&c, "disabledMods");
+        assert_eq!(d.params["size"], "1.5 GB");
+        assert_eq!(human_bytes(0), "0 B");
+        assert_eq!(human_bytes(1536), "1.5 KB");
+    }
+
+    #[test]
     fn limit_advice_becomes_checks() {
         use crate::limits::{Advice, ArchiveStatus, HandlingStatus};
         let fs = MemGameFs::new().with_file("GTA5.exe", b"x");
@@ -522,6 +592,8 @@ mod tests {
                     gameconfig: None,
                     limits_managed: false,
                     gameconfig_source: false,
+                    risky_mods: 0,
+                    disabled_mods: (0, 0),
                 },
                 &Procs(vec![]),
                 &Disk(Some(100 * GB)),
@@ -566,6 +638,8 @@ mod tests {
                     gameconfig: gc,
                     limits_managed: true,
                     gameconfig_source: source,
+                    risky_mods: 0,
+                    disabled_mods: (0, 0),
                 },
                 &Procs(vec![]),
                 &Disk(Some(100 * GB)),
@@ -647,6 +721,8 @@ mod tests {
                     gameconfig: None,
                     limits_managed: false,
                     gameconfig_source: false,
+                    risky_mods: 0,
+                    disabled_mods: (0, 0),
                 },
                 &g,
             )

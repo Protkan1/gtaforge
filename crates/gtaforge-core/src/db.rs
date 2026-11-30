@@ -122,6 +122,16 @@ const MIGRATIONS: &[&str] = &[
         mod_id TEXT NOT NULL,
         PRIMARY KEY (rel, mod_id)
     );",
+    // v8 (M3.5): mods disabled for a while. Their files are out of the game,
+    // their stored copy stays for "Etkinleştir"; the snapshot is what the
+    // Garage shows.
+    "CREATE TABLE disabled_mod (
+        id            TEXT PRIMARY KEY,
+        name          TEXT NOT NULL,
+        store_dir     TEXT NOT NULL,
+        snapshot_json TEXT NOT NULL,
+        disabled_at   INTEGER NOT NULL
+    );",
 ];
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;

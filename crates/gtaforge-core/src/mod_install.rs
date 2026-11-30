@@ -802,7 +802,7 @@ pub fn commit_install_with(
 }
 
 /// An installed mod, for the Installed screen.
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InstalledMod {
     pub id: String,
@@ -815,7 +815,7 @@ pub struct InstalledMod {
     pub parts: Vec<InstalledPart>,
 }
 
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InstalledPart {
     pub title: String,
@@ -1438,7 +1438,10 @@ pub fn last_install(db: &Db) -> Result<Option<(String, i64, Vec<String>)>, Insta
 
 /// Store folders (`<store>/<id>`) of installed mods.
 pub fn installed_store_dirs(db: &Db) -> Result<Vec<PathBuf>, InstallError> {
-    let mut stmt = db.conn.prepare("SELECT store_dir FROM installed_mod")?;
+    // Disabled mods keep their stored copy too (M3.5).
+    let mut stmt = db
+        .conn
+        .prepare("SELECT store_dir FROM installed_mod UNION SELECT store_dir FROM disabled_mod")?;
     let dirs: Vec<String> = stmt
         .query_map([], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
@@ -1456,9 +1459,16 @@ pub struct PreparedUninstall {
     store_dirs: Vec<PathBuf>,
     work: PathBuf,
     gameconfig: Option<crate::gameconfig::Upkeep>,
+    keep_store: bool,
 }
 
 impl PreparedUninstall {
+    /// Keep the mods' stored copies (temporary disable, M3.5).
+    pub fn keeping_store(mut self) -> Self {
+        self.keep_store = true;
+        self
+    }
+
     /// Adds GTAForge's gameconfig steps (A32) to this removal's transaction.
     pub fn with_gameconfig(mut self, u: Option<crate::gameconfig::Upkeep>) -> Self {
         if let Some(u) = &u {
@@ -1708,6 +1718,7 @@ pub fn prepare_uninstall_many(
         store_dirs,
         work,
         gameconfig: None,
+        keep_store: false,
     })
 }
 
@@ -1744,7 +1755,7 @@ pub fn commit_uninstall_with(
     t.commit()?;
     let _ = fs::remove_dir_all(&p.work);
     // The stored copy is `<store>/<id>/files`; remove the whole `<id>` folder.
-    for dir in &p.store_dirs {
+    for dir in p.store_dirs.iter().filter(|_| !p.keep_store) {
         if let Some(parent) = dir.parent() {
             let _ = fs::remove_dir_all(parent);
         }
@@ -1754,4 +1765,94 @@ pub fn commit_uninstall_with(
             .map_err(|e| InstallError::Gameconfig(e.to_string()))?;
     }
     Ok(tx)
+}
+
+/// A mod disabled for a while (M3.5): out of the game, stored copy kept.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DisabledMod {
+    /// What the Garage showed when it was disabled.
+    pub snapshot: InstalledMod,
+    pub store_dir: String,
+    pub disabled_at: i64,
+    /// Size of the stored copy on disk.
+    pub stored_bytes: u64,
+}
+
+fn dir_bytes(dir: &Path) -> u64 {
+    let Ok(rd) = fs::read_dir(dir) else {
+        return 0;
+    };
+    rd.flatten()
+        .map(|e| {
+            let p = e.path();
+            if p.is_dir() {
+                dir_bytes(&p)
+            } else {
+                e.metadata().map_or(0, |m| m.len())
+            }
+        })
+        .sum()
+}
+
+/// Records `snapshot` as disabled; its stored copy is in `store_dir`.
+pub fn record_disabled(
+    db: &Db,
+    snapshot: &InstalledMod,
+    store_dir: &Path,
+) -> Result<(), InstallError> {
+    db.conn.execute(
+        "INSERT OR REPLACE INTO disabled_mod (id, name, store_dir, snapshot_json, disabled_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![
+            snapshot.id,
+            snapshot.name,
+            store_dir.to_string_lossy(),
+            serde_json::to_string(snapshot).map_err(|e| InstallError::Corrupt(e.to_string()))?,
+            now_unix()
+        ],
+    )?;
+    Ok(())
+}
+
+/// Every disabled mod, newest first.
+pub fn disabled(db: &Db) -> Result<Vec<DisabledMod>, InstallError> {
+    let mut stmt = db.conn.prepare(
+        "SELECT snapshot_json, store_dir, disabled_at FROM disabled_mod ORDER BY disabled_at DESC, name",
+    )?;
+    let rows: Vec<(String, String, i64)> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    rows.into_iter()
+        .map(|(snap, store, at)| {
+            let stored_bytes = Path::new(&store).parent().map_or(0, dir_bytes);
+            Ok(DisabledMod {
+                snapshot: serde_json::from_str(&snap)
+                    .map_err(|e| InstallError::Corrupt(e.to_string()))?,
+                store_dir: store,
+                disabled_at: at,
+                stored_bytes,
+            })
+        })
+        .collect()
+}
+
+/// Forgets a disabled mod; with `delete_store` its stored copy goes too.
+pub fn forget_disabled(db: &Db, id: &str, delete_store: bool) -> Result<bool, InstallError> {
+    let store: Option<String> = db
+        .conn
+        .query_row(
+            "SELECT store_dir FROM disabled_mod WHERE id = ?1",
+            params![id],
+            |r| r.get(0),
+        )
+        .ok();
+    let Some(store) = store else {
+        return Ok(false);
+    };
+    db.conn
+        .execute("DELETE FROM disabled_mod WHERE id = ?1", params![id])?;
+    if delete_store && let Some(parent) = Path::new(&store).parent() {
+        let _ = fs::remove_dir_all(parent);
+    }
+    Ok(true)
 }
