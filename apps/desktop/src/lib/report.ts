@@ -6,6 +6,14 @@ export function conflictsFor(modId: string, conflicts: Conflict[]): Conflict[] {
   return conflicts.filter((c) => c.parts.some((p) => p.startsWith(`${modId}#`)));
 }
 
+/** i18n key (`report.kind.*`) of what a claim is: an add-on car, a Script
+ * Hook V script, an ASI plugin, an SHVDN script or a script library. */
+export function claimKindKey(claim: Claim): string {
+  if (claim.detail.type === "script" && claim.kind === "scriptAsi")
+    return claim.detail.runtime === "scriptHookV" ? "shvScript" : "asiPlugin";
+  return claim.kind;
+}
+
 /** Real problems on one claim (A29): warnings, an open question, doubt. */
 export function claimWarnings(c: Claim): number {
   return c.warnings.length + (c.question ? 1 : 0) + (confidenceOf(c.score) === "high" ? 0 : 1);

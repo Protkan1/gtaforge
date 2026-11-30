@@ -375,7 +375,11 @@
       "variant_alternative": "another variant ({{a1}} chosen)",
       "variant_fivem": "FiveM build",
       "variant_replace": "Replace build (later)",
-      "variant_enhanced": "Enhanced build"
+      "variant_enhanced": "Enhanced build",
+      "other_platform": "for another platform ({{a0}})",
+      "debug_symbols": "debug symbols",
+      "developer_docs": "developer documentation",
+      "developer_package": "developer package"
     },
     "unclaimed": "{{count}} unrecognised files will not be installed:",
     "nothingRecognised": "Nothing installable was recognised in this mod.",
@@ -419,7 +423,11 @@
       "dlc_rpf_found": "dlc.rpf found: {{a0}}",
       "models_found": "Vehicle models: {{a0}}",
       "variant_chosen": "Chosen variant: {{a0}}",
-      "vehicles_meta_found": "vehicles.meta found: {{a0}}"
+      "vehicles_meta_found": "vehicles.meta found: {{a0}}",
+      "imports_shv": "{{a0}} uses Script Hook V",
+      "asi_plugin": "{{a0}} is an ASI plugin",
+      "references_shvdn": "{{a0}} was built against ScriptHookVDotNet {{a1}}",
+      "source_uses_gta": "{{a0}} is source code using the GTA library"
     },
     "warning": {
       "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
@@ -439,11 +447,15 @@
     "ignoredSummary": "{{count}} unused files (other variants)",
     "info": {
       "audio_reused": "{{a0}} uses a base-game engine sound ({{a1}})",
-      "large_resource_separate": "File of 16 MiB or more: {{a0}}"
+      "large_resource_separate": "File of 16 MiB or more: {{a0}}",
+      "library_needed": "{{a0}} {{a1}} is needed (not included in this mod)",
+      "shvdn2_api": "{{a0}} uses ScriptHookVDotNet’s old v2 API; it runs but may show a warning in game",
+      "source_api_unknown": "{{a0}} is source code; it is compiled when the game starts, compatibility is not known before",
+      "lua_unsupported": "LUA scripts are not supported: {{a0}}. You can still map them by hand."
     },
     "confidence": {
-      "high": "Recognised as an add-on car",
-      "medium": "Probably an add-on car, please check",
+      "high": "Recognised as {{kind}}",
+      "medium": "Probably {{kind}}, please check",
       "low": "Not recognised, map it by hand"
     },
     "scoreHint": "Recognition score: {{score}} / 100",
@@ -460,7 +472,23 @@
       "conflicts_zero": "No conflicts",
       "choose": "Choice needed"
     },
-    "renamed": "installed as {{to}} (was {{from}})"
+    "renamed": "installed as {{to}} (was {{from}})",
+    "kind": {
+      "vehicleAddon": "an add-on car",
+      "shvScript": "a Script Hook V script",
+      "asiPlugin": "an ASI plugin",
+      "scriptDotNet": "a ScriptHookVDotNet script",
+      "scriptLibrary": "a script library"
+    },
+    "runtime": {
+      "scriptHookV": "Runs on Script Hook V; goes into the game folder.",
+      "asiLoader": "Loaded by an ASI loader; goes into the game folder.",
+      "shvdn3": "Runs on ScriptHookVDotNet; goes into the scripts folder.",
+      "shvdn2": "Runs on ScriptHookVDotNet (old v2 API); goes into the scripts folder.",
+      "shvdnSource": "Source code compiled by ScriptHookVDotNet; goes into the scripts folder."
+    },
+    "libraries": "Libraries needed: {{names}}",
+    "scriptInstallLater": "Installing scripts comes with the next step; this part is not installed yet."
   },
   "mods": {
     "changeImage": "Change picture"

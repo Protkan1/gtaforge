@@ -100,7 +100,7 @@ fn analyze(dir: &Path, h: &VehicleHandler) -> engine::Analysis {
 fn vehicle(a: &engine::Analysis, i: usize) -> &VehicleDetail {
     match &a.claims[i].detail {
         PartDetail::Vehicle(v) => v,
-        PartDetail::None => panic!("no vehicle detail"),
+        _ => panic!("no vehicle detail"),
     }
 }
 

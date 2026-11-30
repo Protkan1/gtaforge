@@ -524,6 +524,17 @@ fn copy_folder(src: &Path, dest: &Path, budget: &mut Budget) -> Result<(), Intak
     Ok(())
 }
 
+/// Zip-based documents and packages (Word, NuGet, …) are files, not
+/// archives the mod is made of: they are never unpacked.
+fn is_zip_document(path: &Path) -> bool {
+    const EXTS: &[&str] = &[
+        "docx", "xlsx", "pptx", "odt", "ods", "epub", "nupkg", "jar", "apk", "vsix",
+    ];
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| EXTS.iter().any(|x| e.eq_ignore_ascii_case(x)))
+}
+
 /// Replaces every archive below `dir` with a folder of the same name that
 /// holds its contents, recursively up to `max_depth` levels.
 fn unpack_nested(
@@ -539,6 +550,9 @@ fn unpack_nested(
         let path = item.path();
         if item.file_type()?.is_dir() {
             unpack_nested(root, &path, budget, max_depth, depth)?;
+            continue;
+        }
+        if is_zip_document(&path) {
             continue;
         }
         let Some(kind) = sniff_archive(&path)? else {

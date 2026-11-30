@@ -481,16 +481,18 @@ fn dotnet(img: &Image<'_>) -> Result<Option<DotNetFacts>, PeError> {
     }))
 }
 
+/// Synthetic PE files for tests (never real mods): a native file with
+/// chosen imports, a .NET assembly with chosen references.
 #[cfg(test)]
-mod tests {
-    use super::*;
+pub(crate) mod test_files {
+    use super::{ASSEMBLY, ASSEMBLY_REF, MODULE};
 
     /// A minimal PE32+ with one section at RVA 0x1000 / file 0x200.
-    fn pe_with(section: &[u8], import_rva: u32, cor_rva: u32) -> Vec<u8> {
+    pub(crate) fn pe_with(section: &[u8], import_rva: u32, cor_rva: u32) -> Vec<u8> {
         let mut f = vec![0u8; 0x200];
         f[..2].copy_from_slice(b"MZ");
         f[0x3C..0x40].copy_from_slice(&0x40u32.to_le_bytes());
-        f[0x40..0x44].copy_from_slice(b"PE\0\0");
+        f[0x40..0x44].copy_from_slice(b"PE  ");
         let coff = 0x44;
         f[coff..coff + 2].copy_from_slice(&0x8664u16.to_le_bytes());
         f[coff + 2..coff + 4].copy_from_slice(&1u16.to_le_bytes());
@@ -512,29 +514,21 @@ mod tests {
         f
     }
 
-    #[test]
-    fn native_imports_are_listed() {
-        // Two descriptors + terminator at 0, names after them.
-        let mut s = vec![0u8; 60];
-        let n1 = s.len() as u32;
-        s.extend_from_slice(b"KERNEL32.dll\0");
-        let n2 = s.len() as u32;
-        s.extend_from_slice(b"ScriptHookV.dll\0");
-        s[12..16].copy_from_slice(&(0x1000 + n1).to_le_bytes());
-        s[16..20].copy_from_slice(&1u32.to_le_bytes());
-        s[32..36].copy_from_slice(&(0x1000 + n2).to_le_bytes());
-        s[36..40].copy_from_slice(&1u32.to_le_bytes());
-        let f = parse(&pe_with(&s, 0x1000, 0)).expect("parse");
-        assert!(f.pe64);
-        assert_eq!(f.imports, ["kernel32.dll", "scripthookv.dll"]);
-        assert!(f.imports_dll("ScriptHookV.dll"));
-        assert!(f.dotnet.is_none());
+    /// A native PE importing `dlls` (import descriptors, then the names).
+    pub(crate) fn native(dlls: &[&str]) -> Vec<u8> {
+        let mut s = vec![0u8; 20 * (dlls.len() + 1)];
+        for (i, d) in dlls.iter().enumerate() {
+            let at = s.len() as u32;
+            s.extend_from_slice(d.as_bytes());
+            s.push(0);
+            s[i * 20 + 12..i * 20 + 16].copy_from_slice(&(0x1000 + at).to_le_bytes());
+            s[i * 20 + 16..i * 20 + 20].copy_from_slice(&1u32.to_le_bytes());
+        }
+        pe_with(&s, 0x1000, 0)
     }
 
-    /// CLR header, metadata root, `#~` with Module, Assembly and two
-    /// AssemblyRef rows, and `#Strings`.
-    #[test]
-    fn dotnet_references_are_read() {
+    /// A .NET assembly called `own` that references `refs`.
+    pub(crate) fn dotnet(own: (&str, [u16; 4]), refs: &[(&str, [u16; 4])]) -> Vec<u8> {
         let mut strings = vec![0u8];
         let mut add = |s: &str| {
             let i = strings.len() as u16;
@@ -542,38 +536,32 @@ mod tests {
             strings.push(0);
             i
         };
-        let (m, own, shvdn, lemon) = (
-            add("Test.dll"),
-            add("TestScript"),
-            add("ScriptHookVDotNet3"),
-            add("LemonUI.SHVDN3"),
-        );
+        let m = add("module.dll");
+        let own_name = add(own.0);
+        let ref_names: Vec<u16> = refs.iter().map(|r| add(r.0)).collect();
         while !strings.len().is_multiple_of(4) {
             strings.push(0);
         }
         let mut t = vec![0u8; 24];
-        t[4] = 2; // major
+        t[4] = 2;
         let valid: u64 = (1 << MODULE) | (1 << ASSEMBLY) | (1 << ASSEMBLY_REF);
         t[8..16].copy_from_slice(&valid.to_le_bytes());
-        for n in [1u32, 1, 2] {
+        for n in [1u32, 1, refs.len() as u32] {
             t.extend_from_slice(&n.to_le_bytes());
         }
-        // Module: Generation, Name, Mvid, EncId, EncBaseId (2-byte indexes).
         t.extend_from_slice(&[0, 0]);
         t.extend_from_slice(&m.to_le_bytes());
         t.extend_from_slice(&[1, 0, 0, 0, 0, 0]);
-        // Assembly: HashAlgId, 1.2.3.4, Flags, PublicKey, Name, Culture.
         t.extend_from_slice(&0x8004u32.to_le_bytes());
-        for v in [1u16, 2, 3, 4] {
+        for v in own.1 {
             t.extend_from_slice(&v.to_le_bytes());
         }
         t.extend_from_slice(&0u32.to_le_bytes());
         t.extend_from_slice(&[0, 0]);
-        t.extend_from_slice(&own.to_le_bytes());
+        t.extend_from_slice(&own_name.to_le_bytes());
         t.extend_from_slice(&[0, 0]);
-        // AssemblyRef: version, Flags, PublicKeyOrToken, Name, Culture, HashValue.
-        for (name, v) in [(shvdn, [3u16, 7, 0, 166]), (lemon, [2, 2, 0, 0])] {
-            for x in v {
+        for (name, r) in ref_names.iter().zip(refs) {
+            for x in r.1 {
                 t.extend_from_slice(&x.to_le_bytes());
             }
             t.extend_from_slice(&0u32.to_le_bytes());
@@ -584,31 +572,56 @@ mod tests {
         while !t.len().is_multiple_of(4) {
             t.push(0);
         }
-        // Metadata root with version "v4.0.30319" (padded to 12) and 2 streams.
         let mut root = Vec::new();
         root.extend_from_slice(&0x424A_5342u32.to_le_bytes());
         root.extend_from_slice(&[1, 0, 1, 0, 0, 0, 0, 0]);
         root.extend_from_slice(&12u32.to_le_bytes());
-        root.extend_from_slice(b"v4.0.30319\0\0");
+        root.extend_from_slice(b"v4.0.30319  ");
         root.extend_from_slice(&[0, 0, 2, 0]);
         let headers = 8 + 4 + 8 + 12;
         let t_off = (root.len() + headers) as u32;
         let s_off = t_off + t.len() as u32;
         root.extend_from_slice(&t_off.to_le_bytes());
         root.extend_from_slice(&(t.len() as u32).to_le_bytes());
-        root.extend_from_slice(b"#~\0\0");
+        root.extend_from_slice(b"#~  ");
         root.extend_from_slice(&s_off.to_le_bytes());
         root.extend_from_slice(&(strings.len() as u32).to_le_bytes());
-        root.extend_from_slice(b"#Strings\0\0\0\0");
+        root.extend_from_slice(b"#Strings    ");
         root.extend_from_slice(&t);
         root.extend_from_slice(&strings);
-        // Section: COR20 header (72 bytes) then the metadata.
         let mut s = vec![0u8; 72];
         s[0..4].copy_from_slice(&72u32.to_le_bytes());
         s[8..12].copy_from_slice(&(0x1000u32 + 72).to_le_bytes());
         s[12..16].copy_from_slice(&(root.len() as u32).to_le_bytes());
         s.extend_from_slice(&root);
-        let f = parse(&pe_with(&s, 0, 0x1000)).expect("parse");
+        pe_with(&s, 0, 0x1000)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::test_files::{dotnet, native, pe_with};
+    use super::*;
+
+    #[test]
+    fn native_imports_are_listed() {
+        let f = parse(&native(&["KERNEL32.dll", "ScriptHookV.dll"])).expect("parse");
+        assert!(f.pe64);
+        assert_eq!(f.imports, ["kernel32.dll", "scripthookv.dll"]);
+        assert!(f.imports_dll("ScriptHookV.dll"));
+        assert!(f.dotnet.is_none());
+    }
+
+    #[test]
+    fn dotnet_references_are_read() {
+        let f = parse(&dotnet(
+            ("TestScript", [1, 2, 3, 4]),
+            &[
+                ("ScriptHookVDotNet3", [3, 7, 0, 166]),
+                ("LemonUI.SHVDN3", [2, 2, 0, 0]),
+            ],
+        ))
+        .expect("parse");
         let d = f.dotnet.clone().expect("dotnet");
         assert_eq!(
             d.assembly,

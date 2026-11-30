@@ -9,7 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { NoteBox } from "@/components/ui/note";
 import type { Claim, Conflict, ModReport } from "@/lib/api";
 import { confidenceOf, type ConfidenceLevel } from "@/lib/confidence";
-import { conflictsFor, modBlocked, modWarnings, vehicleModels } from "@/lib/report";
+import { claimKindKey, conflictsFor, modBlocked, modWarnings, vehicleModels } from "@/lib/report";
 import { useErrorText } from "@/lib/useErrorText";
 import { useNote } from "@/lib/useNote";
 import { cn } from "@/lib/utils";
@@ -25,6 +25,7 @@ const LEVEL_ICON = { high: CircleCheck, medium: CircleHelp, low: OctagonX } as c
 function ConfidenceLabel({ claim }: { claim: Claim }) {
   const { t } = useTranslation();
   const level = confidenceOf(claim.score);
+  const kind = t(`report.kind.${claimKindKey(claim)}`);
   const Icon = LEVEL_ICON[level];
   return (
     <span
@@ -34,7 +35,7 @@ function ConfidenceLabel({ claim }: { claim: Claim }) {
       data-level={level}
     >
       <Icon className="size-4" aria-hidden />
-      {t(`report.confidence.${level}`)}
+      {t(`report.confidence.${level}`, { kind })}
     </span>
   );
 }
@@ -360,6 +361,7 @@ function ClaimDetails({
         <ConfidenceLabel claim={claim} />
       </div>
       {claim.blocker && <NoteBox level="blocker">{note("blocker", claim.blocker)}</NoteBox>}
+      {claim.detail.type === "script" && <ScriptFiles claim={claim} />}
       <QuestionBox claim={claim} onAnswer={onAnswer} busy={busy} />
       {claim.warnings.map((n, i) => (
         <NoteBox key={`w${String(i)}`} level="warning">
@@ -389,6 +391,30 @@ function ClaimDetails({
           ))}
         </ul>
       </details>
+    </div>
+  );
+}
+
+/** Where each file of a script goes, what it runs on and needs. */
+function ScriptFiles({ claim }: { claim: Claim }) {
+  const { t } = useTranslation();
+  if (claim.detail.type !== "script") return null;
+  const d = claim.detail;
+  return (
+    <div className="space-y-2 text-sm" data-testid="script-files">
+      <p className="text-muted-foreground">
+        {t(`report.runtime.${d.runtime}`)}
+        {d.libraries.length > 0 &&
+          ` · ${t("report.libraries", { names: d.libraries.map((l) => l.name).join(", ") })}`}
+      </p>
+      <ul className="space-y-0.5">
+        {d.files.map((f) => (
+          <li key={f.rel} className="font-mono text-xs break-all">
+            {f.rel} <span className="text-muted-foreground">→</span> {f.target.replace(/\//g, "\\")}
+          </li>
+        ))}
+      </ul>
+      <NoteBox level="info">{t("report.scriptInstallLater")}</NoteBox>
     </div>
   );
 }
@@ -428,6 +454,7 @@ export function ManifestRow({
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const note = useNote();
   const asks = mod.analysis.claims.some((c) => c.question !== null);
   const [mapping, setMapping] = useState(false);
   const mappedHere = mod.analysis.unclaimed.filter(
@@ -532,6 +559,11 @@ export function ManifestRow({
             {a.claims.length === 0 && (
               <NoteBox level="blocker">{t("report.nothingRecognised")}</NoteBox>
             )}
+            {a.infos.map((n, i) => (
+              <NoteBox key={`mi${String(i)}`} level="info">
+                {note("info", n)}
+              </NoteBox>
+            ))}
             {a.claims.map((c, i) => (
               <ClaimDetails
                 key={`${c.title}-${String(i)}`}

@@ -419,7 +419,7 @@ fn renames_are_applied_and_survive_a_rebuild() {
             engine::PartDetail::Vehicle(v) => {
                 (mod_install::part_key(&m.analysis.mod_id, 0), (**v).clone())
             }
-            engine::PartDetail::None => panic!("detail"),
+            _ => panic!("detail"),
         })
         .collect();
     let refs: Vec<_> = parts

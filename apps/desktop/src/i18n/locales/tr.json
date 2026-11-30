@@ -375,7 +375,11 @@
       "variant_alternative": "başka bir varyant ({{a1}} seçildi)",
       "variant_fivem": "FiveM sürümü",
       "variant_replace": "Replace sürümü (ileride)",
-      "variant_enhanced": "Enhanced sürümü"
+      "variant_enhanced": "Enhanced sürümü",
+      "other_platform": "başka bir platform için ({{a0}})",
+      "debug_symbols": "hata ayıklama dosyası",
+      "developer_docs": "geliştirici belgesi",
+      "developer_package": "geliştirici paketi"
     },
     "unclaimed": "Tanınmayan {{count}} dosya kurulmayacak:",
     "nothingRecognised": "Bu modda kurulabilecek bir şey tanınmadı.",
@@ -419,7 +423,11 @@
       "dlc_rpf_found": "dlc.rpf bulundu: {{a0}}",
       "models_found": "Araç modelleri: {{a0}}",
       "variant_chosen": "Seçilen varyant: {{a0}}",
-      "vehicles_meta_found": "vehicles.meta bulundu: {{a0}}"
+      "vehicles_meta_found": "vehicles.meta bulundu: {{a0}}",
+      "imports_shv": "{{a0}} Script Hook V’i kullanıyor",
+      "asi_plugin": "{{a0}} bir ASI eklentisi",
+      "references_shvdn": "{{a0}}, ScriptHookVDotNet {{a1}} ile derlenmiş",
+      "source_uses_gta": "{{a0}} GTA kütüphanesini kullanan bir kaynak kod"
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -439,11 +447,15 @@
     "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)",
     "info": {
       "audio_reused": "{{a0}} oyunun kendi motor sesini kullanıyor ({{a1}})",
-      "large_resource_separate": "16 MiB üstü dosya: {{a0}}"
+      "large_resource_separate": "16 MiB üstü dosya: {{a0}}",
+      "library_needed": "{{a0}} {{a1}} gerekiyor (bu modla gelmiyor)",
+      "shvdn2_api": "{{a0}} ScriptHookVDotNet’in eski v2 arayüzünü kullanıyor; çalışır ama oyun içinde uyarı gösterebilir",
+      "source_api_unknown": "{{a0}} kaynak kod; oyun açılınca derlenir, uyumu önceden bilinemez",
+      "lua_unsupported": "LUA script’leri desteklenmiyor: {{a0}}. İstersen elle eşleyebilirsin."
     },
     "confidence": {
-      "high": "Add-on araç olarak tanındı",
-      "medium": "Muhtemelen add-on araç, kontrol et",
+      "high": "{{kind}} olarak tanındı",
+      "medium": "Muhtemelen {{kind}}, kontrol et",
       "low": "Tanınamadı, elle eşleştir"
     },
     "scoreHint": "Tanıma puanı: {{score}} / 100",
@@ -460,7 +472,23 @@
       "conflicts_zero": "Çakışma yok",
       "choose": "Seçim gerekiyor"
     },
-    "renamed": "{{from}} → {{to}} olarak kuruldu"
+    "renamed": "{{from}} → {{to}} olarak kuruldu",
+    "kind": {
+      "vehicleAddon": "Add-on araç",
+      "shvScript": "Script Hook V script’i",
+      "asiPlugin": "ASI eklentisi",
+      "scriptDotNet": "ScriptHookVDotNet script’i",
+      "scriptLibrary": "Script kütüphanesi"
+    },
+    "runtime": {
+      "scriptHookV": "Script Hook V ile çalışır; oyun klasörüne kurulur.",
+      "asiLoader": "ASI yükleyiciyle çalışır; oyun klasörüne kurulur.",
+      "shvdn3": "ScriptHookVDotNet ile çalışır; scripts klasörüne kurulur.",
+      "shvdn2": "ScriptHookVDotNet (eski v2 arayüzü) ile çalışır; scripts klasörüne kurulur.",
+      "shvdnSource": "Kaynak koddan ScriptHookVDotNet derler; scripts klasörüne kurulur."
+    },
+    "libraries": "Gereken kütüphaneler: {{names}}",
+    "scriptInstallLater": "Script kurulumu bir sonraki adımda geliyor; şimdilik bu parça kurulmaz."
   },
   "mods": {
     "changeImage": "Resmi değiştir"

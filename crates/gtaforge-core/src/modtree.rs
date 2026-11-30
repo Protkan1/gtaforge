@@ -208,6 +208,14 @@ pub fn is_readme(name: &str) -> bool {
     }) && (n.ends_with(".txt") || n.ends_with(".md") || !n.contains('.'))
 }
 
+/// Documents for people (`readme.docx`, a PDF manual): shown, never installed.
+pub fn is_document(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    [".docx", ".doc", ".pdf", ".rtf", ".odt", ".html", ".htm"]
+        .iter()
+        .any(|e| n.ends_with(e))
+}
+
 /// Extensions that are always notes, never mod content.
 const NOTE_EXTS: &[&str] = &["txt", "md", "nfo"];
 const TEXT_EXTS: &[&str] = &[

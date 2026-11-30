@@ -166,7 +166,7 @@ export interface Note {
 
 export interface Claim {
   handler: string;
-  kind: "vehicleAddon";
+  kind: "vehicleAddon" | "scriptAsi" | "scriptDotNet" | "scriptLibrary";
   title: string;
   files: string[];
   ignored: { rel: string; reason: Note }[];
@@ -196,8 +196,20 @@ export interface Claim {
         dlcName: string | null;
         largeResources: string[];
         handlingItems: number;
+      }
+    | {
+        type: "script";
+        runtime: ScriptRuntime;
+        /** The SHVDN version the assembly was built against. */
+        shvdnVersion: string | null;
+        assembly: { name: string; version: number[] } | null;
+        libraries: { name: string; version: number[] }[];
+        imports: string[];
+        files: { rel: string; target: string }[];
       };
 }
+
+export type ScriptRuntime = "scriptHookV" | "asiLoader" | "shvdn3" | "shvdn2" | "shvdnSource";
 
 export interface Analysis {
   modId: string;
@@ -207,6 +219,8 @@ export interface Analysis {
   unclaimed: string[];
   readmes: string[];
   extras: string[];
+  /** Notes about the mod as a whole (e.g. LUA scripts not supported). */
+  infos: Note[];
 }
 
 export type Resolution =

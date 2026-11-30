@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 import type { BatchReport, Note } from "@/lib/api";
 import { confidenceOf } from "@/lib/confidence";
-import { conflictsFor } from "@/lib/report";
+import { claimKindKey, conflictsFor } from "@/lib/report";
 
 type NoteText = (kind: string, n: Note) => string;
 
@@ -55,7 +55,7 @@ export function reportHtml(
         items.push(
           li(
             "part",
-            `${c.title}${models ? ` (${models})` : ""} — ${t(`report.confidence.${confidenceOf(c.score)}`)} · ${t("report.score", { score: c.score })}`,
+            `${c.title}${models ? ` (${models})` : ""} — ${t(`report.confidence.${confidenceOf(c.score)}`, { kind: t(`report.kind.${claimKindKey(c)}`) })} · ${t("report.score", { score: c.score })}`,
           ),
         );
         if (c.blocker) items.push(li("blocker", note("blocker", c.blocker)));

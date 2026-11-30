@@ -96,6 +96,7 @@ const report: BatchReport = {
         unclaimed: [],
         readmes: ["Add-On/install_instructions.txt"],
         extras: [],
+        infos: [],
       },
       readmes: [{ rel: "Add-On/install_instructions.txt", text: "Put it in dlcpacks" }],
       cleanName: "BMW M3 test",
@@ -453,6 +454,72 @@ describe("install screen", () => {
     expect(within(kept).getByTestId("conflict-other")).toHaveTextContent(
       "Diğer araç yeniden adlandırılacak: m3car → m3car_2",
     );
+  });
+
+  it("shows a script: what it is, where its files go and what it needs", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const script: BatchReport = {
+      ...report,
+      conflicts: [],
+      installable: 0,
+      mods: [
+        {
+          ...first,
+          cleanName: "Police Menu",
+          analysis: {
+            ...first.analysis,
+            unclaimed: ["lua/fly.lua"],
+            infos: [{ code: "lua_unsupported", args: ["lua/fly.lua"] }],
+            claims: [
+              {
+                handler: "script",
+                kind: "scriptDotNet",
+                title: "Police.dll",
+                files: ["Mod/scripts/Police.dll", "Mod/scripts/Police.ini"],
+                ignored: [
+                  { rel: "Mod/scripts/Police.pdb", reason: { code: "debug_symbols", args: [] } },
+                ],
+                score: 95,
+                evidence: [{ code: "references_shvdn", args: ["Police.dll", "3.6.0.0"] }],
+                warnings: [],
+                infos: [{ code: "library_needed", args: ["LemonUI.SHVDN3", "2.2.0.0"] }],
+                needs: ["scripthookv", "shvdn"],
+                question: null,
+                blocker: null,
+                detail: {
+                  type: "script",
+                  runtime: "shvdn3",
+                  shvdnVersion: "3.6.0.0",
+                  assembly: { name: "Police", version: [2, 0, 0, 0] },
+                  libraries: [{ name: "LemonUI.SHVDN3", version: [2, 2, 0, 0] }],
+                  imports: [],
+                  files: [
+                    { rel: "Mod/scripts/Police.dll", target: "scripts/Police.dll" },
+                    { rel: "Mod/scripts/Police.ini", target: "scripts/Police.ini" },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    };
+    api.modsPickFiles.mockResolvedValue(["x.zip"]);
+    api.modsAnalyze.mockResolvedValue(script);
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const row = await screen.findByTestId("mod-report");
+    expect(within(row).getByTestId("confidence")).toHaveTextContent(
+      "ScriptHookVDotNet script’i olarak tanındı",
+    );
+    fireEvent.click(within(row).getByRole("button", { expanded: false, name: /Police Menu/ }));
+    const files = within(row).getByTestId("script-files");
+    expect(files).toHaveTextContent("Mod/scripts/Police.dll → scripts\\Police.dll");
+    expect(files).toHaveTextContent("Gereken kütüphaneler: LemonUI.SHVDN3");
+    expect(files).toHaveTextContent("şimdilik bu parça kurulmaz");
+    expect(row).toHaveTextContent("LemonUI.SHVDN3 2.2.0.0 gerekiyor (bu modla gelmiyor)");
+    expect(row).toHaveTextContent("LUA script’leri desteklenmiyor: lua/fly.lua");
   });
 
   it("maps unrecognised files by hand on the mapping screen", async () => {

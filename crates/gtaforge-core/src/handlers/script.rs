@@ -1,0 +1,828 @@
+//! Script mods (M3 3.2): `.asi` plugins, Script Hook V scripts,
+//! ScriptHookVDotNet (SHVDN) scripts and their shared libraries.
+//!
+//! Proof comes from the files themselves (`crate::pe_facts`), never from
+//! names alone:
+//! - a native `.asi` that imports `ScriptHookV.dll` is a Script Hook V
+//!   script; any other `.asi` is an ASI plugin (loaded by an ASI loader);
+//! - a .NET assembly that references `ScriptHookVDotNet3` (or `…2`,
+//!   `ScriptHookVDotNet`) is an SHVDN script; one that other scripts of the
+//!   mod reference, or a known UI library (LemonUI, NativeUI), is a shared
+//!   library with a claim of its own (counted per user at install, 3.4);
+//! - a `.cs` / `.vb` file that uses the `GTA` namespace is an SHVDN source
+//!   script (compiled by SHVDN at run time; lower score, API unknown).
+//!
+//! Targets: `.asi` and its own config (same name, `.ini`/`.xml`/`.json`/
+//! `.cfg`) → game folder; SHVDN files → `scripts\`, keeping the path below a
+//! `scripts` folder of the mod. Copies for GTA V Enhanced and assemblies
+//! for other platforms (no SHVDN reference: RAGE Plugin Hook, FiveM, alt:V,
+//! …) are ignored with the reason. Debug symbols (`.pdb`) and a library's
+//! API documentation (`.xml` of the same name) are not installed. LUA
+//! scripts are not supported (owner, M3): a note says so, the files stay
+//! unrecognised so the user can still map them by hand.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::engine::{Choice, Claim, Handler, Ignored, Note, PartDetail, PartKind, Question};
+use crate::modtree::{FileKind, ModFile, ModTree};
+use crate::pe_facts::{self, AssemblyName, PeFacts};
+
+/// The runtime a script needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ScriptRuntime {
+    /// Script Hook V (native `.asi` importing `ScriptHookV.dll`).
+    ScriptHookV,
+    /// Any ASI loader (an `.asi` that does not use Script Hook V).
+    AsiLoader,
+    /// ScriptHookVDotNet v3 API.
+    Shvdn3,
+    /// ScriptHookVDotNet v2 API (deprecated by SHVDN, still loaded).
+    Shvdn2,
+    /// SHVDN source script: the API version is not known before it runs.
+    ShvdnSource,
+}
+
+/// One file of a script part and where it goes (game-relative).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScriptFile {
+    pub rel: String,
+    pub target: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScriptDetail {
+    pub runtime: ScriptRuntime,
+    /// The SHVDN version the assembly was built against (its minimum).
+    pub shvdn_version: Option<String>,
+    /// The assembly's own name and version (.NET only).
+    pub assembly: Option<AssemblyName>,
+    /// Shared libraries this script needs (referenced UI libraries and
+    /// the libraries of the same mod), by assembly name.
+    pub libraries: Vec<AssemblyName>,
+    /// Native DLLs the `.asi` imports (for the report: what it uses).
+    pub imports: Vec<String>,
+    pub files: Vec<ScriptFile>,
+}
+
+/// Script Hook V and SHVDN assembly names.
+const SHVDN3: &str = "ScriptHookVDotNet3";
+const SHVDN2: &[&str] = &["ScriptHookVDotNet2", "ScriptHookVDotNet"];
+/// UI libraries scripts share; always a library part.
+const KNOWN_LIBRARIES: &[&str] = &["LemonUI.SHVDN3", "LemonUI.SHVDN2", "NativeUI"];
+/// Config next to a script, same file name.
+const CONFIG_EXTS: &[&str] = &["ini", "xml", "json", "cfg"];
+
+#[derive(Debug, Default)]
+pub struct ScriptHandler {
+    /// The user's variant answers (`variant:script:<target>` → folder).
+    pub choices: BTreeMap<String, String>,
+}
+
+/// One recognised main file before grouping.
+struct Found {
+    rel: String,
+    kind: PartKind,
+    runtime: ScriptRuntime,
+    facts: Option<PeFacts>,
+    score: u8,
+    evidence: Vec<Note>,
+    infos: Vec<Note>,
+}
+
+fn dir_of(rel: &str) -> &str {
+    rel.rsplit_once('/').map_or("", |(d, _)| d)
+}
+
+fn stem_of(rel: &str) -> String {
+    let name = rel.rsplit('/').next().unwrap_or(rel);
+    name.rsplit_once('.')
+        .map_or(name, |(s, _)| s)
+        .to_ascii_lowercase()
+}
+
+fn ext_of(rel: &str) -> String {
+    rel.rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase())
+        .unwrap_or_default()
+}
+
+/// A folder of the path says the files are for GTA V Enhanced.
+fn enhanced_folder(rel: &str) -> Option<String> {
+    let segs: Vec<&str> = rel.split('/').collect();
+    segs[..segs.len().saturating_sub(1)]
+        .iter()
+        .find(|s| s.to_ascii_lowercase().contains("enhanced"))
+        .map(|s| (*s).to_string())
+}
+
+/// Where an SHVDN file goes: below `scripts/`, keeping the path under the
+/// mod's own `scripts` folder, else just the file name.
+fn scripts_target(rel: &str) -> String {
+    let segs: Vec<&str> = rel.split('/').collect();
+    match segs[..segs.len() - 1]
+        .iter()
+        .rposition(|s| s.eq_ignore_ascii_case("scripts"))
+    {
+        Some(i) => format!("scripts/{}", segs[i + 1..].join("/")),
+        None => format!("scripts/{}", segs[segs.len() - 1]),
+    }
+}
+
+fn root_target(rel: &str) -> String {
+    rel.rsplit('/').next().unwrap_or(rel).to_string()
+}
+
+fn references_shvdn(f: &PeFacts) -> Option<(ScriptRuntime, String)> {
+    if let Some(r) = f.reference(SHVDN3) {
+        return Some((ScriptRuntime::Shvdn3, r.version_string()));
+    }
+    SHVDN2.iter().find_map(|n| {
+        f.reference(n)
+            .map(|r| (ScriptRuntime::Shvdn2, r.version_string()))
+    })
+}
+
+impl ScriptHandler {
+    fn found(&self, tree: &ModTree, ignored: &mut Vec<Ignored>) -> Vec<Found> {
+        let mut out = Vec::new();
+        for f in &tree.files {
+            let ext = ext_of(&f.rel);
+            let is_main = matches!(ext.as_str(), "asi" | "dll" | "cs" | "vb");
+            if !is_main {
+                continue;
+            }
+            if let Some(dir) = enhanced_folder(&f.rel) {
+                ignored.push(Ignored {
+                    rel: f.rel.clone(),
+                    reason: Note::new("variant_enhanced", &[&dir]),
+                });
+                continue;
+            }
+            match ext.as_str() {
+                "asi" => {
+                    let Ok(facts) = pe_facts::read(&tree.path(&f.rel)) else {
+                        continue;
+                    };
+                    if facts.dotnet.is_some() {
+                        continue;
+                    }
+                    let shv = facts.imports_dll("ScriptHookV.dll");
+                    out.push(Found {
+                        rel: f.rel.clone(),
+                        kind: PartKind::ScriptAsi,
+                        runtime: if shv {
+                            ScriptRuntime::ScriptHookV
+                        } else {
+                            ScriptRuntime::AsiLoader
+                        },
+                        score: if shv { 95 } else { 85 },
+                        evidence: vec![if shv {
+                            Note::new("imports_shv", &[f.name()])
+                        } else {
+                            Note::new("asi_plugin", &[f.name()])
+                        }],
+                        infos: Vec::new(),
+                        facts: Some(facts),
+                    });
+                }
+                "dll" => {
+                    let Ok(facts) = pe_facts::read(&tree.path(&f.rel)) else {
+                        continue;
+                    };
+                    let Some(net) = &facts.dotnet else {
+                        continue;
+                    };
+                    let own = net.assembly.as_ref().map(|a| a.name.clone());
+                    let Some((runtime, version)) = references_shvdn(&facts) else {
+                        // Built for another platform (RAGE Plugin Hook, FiveM, …).
+                        if own
+                            .as_deref()
+                            .is_some_and(|o| o.to_ascii_lowercase().starts_with("lemonui."))
+                        {
+                            ignored.push(Ignored {
+                                rel: f.rel.clone(),
+                                reason: Note::new("other_platform", &[f.name()]),
+                            });
+                        }
+                        continue;
+                    };
+                    let library = own
+                        .as_deref()
+                        .is_some_and(|o| KNOWN_LIBRARIES.iter().any(|k| k.eq_ignore_ascii_case(o)));
+                    out.push(Found {
+                        rel: f.rel.clone(),
+                        kind: if library {
+                            PartKind::ScriptLibrary
+                        } else {
+                            PartKind::ScriptDotNet
+                        },
+                        runtime,
+                        score: 95,
+                        evidence: vec![Note::new("references_shvdn", &[f.name(), &version])],
+                        infos: Vec::new(),
+                        facts: Some(facts),
+                    });
+                }
+                _ => {
+                    // SHVDN source script.
+                    if f.kind != FileKind::Text {
+                        continue;
+                    }
+                    let text = tree.read_text(&f.rel, 256 * 1024).unwrap_or_default();
+                    let uses_gta = text.lines().any(|l| {
+                        let l = l.trim();
+                        l.starts_with("using GTA") || l.starts_with("Imports GTA")
+                    });
+                    if !uses_gta {
+                        continue;
+                    }
+                    out.push(Found {
+                        rel: f.rel.clone(),
+                        kind: PartKind::ScriptDotNet,
+                        runtime: ScriptRuntime::ShvdnSource,
+                        score: 60,
+                        evidence: vec![Note::new("source_uses_gta", &[f.name()])],
+                        infos: vec![Note::new("source_api_unknown", &[f.name()])],
+                        facts: None,
+                    });
+                }
+            }
+        }
+        // A DLL that another script of the mod references is a library.
+        let referenced: BTreeSet<String> = out
+            .iter()
+            .filter_map(|x| x.facts.as_ref()?.dotnet.as_ref())
+            .flat_map(|d| d.references.iter().map(|r| r.name.to_ascii_lowercase()))
+            .collect();
+        for x in &mut out {
+            if x.kind == PartKind::ScriptDotNet
+                && x.facts
+                    .as_ref()
+                    .and_then(|f| f.dotnet.as_ref()?.assembly.as_ref())
+                    .is_some_and(|a| referenced.contains(&a.name.to_ascii_lowercase()))
+            {
+                x.kind = PartKind::ScriptLibrary;
+            }
+        }
+        out
+    }
+}
+
+impl Handler for ScriptHandler {
+    fn id(&self) -> &'static str {
+        "script"
+    }
+
+    fn notes(&self, tree: &ModTree) -> Vec<Note> {
+        let lua: Vec<&str> = tree
+            .files
+            .iter()
+            .filter(|f| ext_of(&f.rel) == "lua")
+            .map(|f| f.rel.as_str())
+            .collect();
+        if lua.is_empty() {
+            return Vec::new();
+        }
+        vec![Note::new("lua_unsupported", &[&lua.join(", ")])]
+    }
+
+    fn detect(&self, tree: &ModTree) -> Vec<Claim> {
+        let mut ignored = Vec::new();
+        let found = self.found(tree, &mut ignored);
+        if found.is_empty() {
+            return Vec::new();
+        }
+        let mains: BTreeSet<&str> = found.iter().map(|x| x.rel.as_str()).collect();
+        // Libraries of this mod, by assembly name.
+        let mod_libs: Vec<AssemblyName> = found
+            .iter()
+            .filter(|x| x.kind == PartKind::ScriptLibrary)
+            .filter_map(|x| x.facts.as_ref()?.dotnet.as_ref()?.assembly.clone())
+            .collect();
+
+        let mut claims = Vec::new();
+        let mut taken: BTreeSet<String> = BTreeSet::new();
+        for x in &found {
+            let dir = dir_of(&x.rel);
+            let stem = stem_of(&x.rel);
+            let native = x.kind == PartKind::ScriptAsi;
+            let target_of = |rel: &str| {
+                if native {
+                    root_target(rel)
+                } else {
+                    scripts_target(rel)
+                }
+            };
+            let mut files = vec![ScriptFile {
+                rel: x.rel.clone(),
+                target: target_of(&x.rel),
+            }];
+            let mut part_ignored = Vec::new();
+            // The only script of its folder also takes the folder's config
+            // files with other names (`MPMenu.ini` next to `MPMenu_Legacy.dll`).
+            let alone = found.iter().filter(|y| dir_of(&y.rel) == dir).count() == 1;
+            for f in tree.files.iter().filter(|f| dir_of(&f.rel) == dir) {
+                if mains.contains(f.rel.as_str()) {
+                    continue;
+                }
+                let same = stem_of(&f.rel) == stem;
+                let ext = ext_of(&f.rel);
+                if !same
+                    && !(alone
+                        && CONFIG_EXTS.contains(&ext.as_str())
+                        && x.kind != PartKind::ScriptLibrary)
+                {
+                    continue;
+                }
+                if ext == "pdb" {
+                    part_ignored.push(Ignored {
+                        rel: f.rel.clone(),
+                        reason: Note::new("debug_symbols", &[f.name()]),
+                    });
+                } else if ext == "xml" && x.kind == PartKind::ScriptLibrary {
+                    part_ignored.push(Ignored {
+                        rel: f.rel.clone(),
+                        reason: Note::new("developer_docs", &[f.name()]),
+                    });
+                } else if CONFIG_EXTS.contains(&ext.as_str()) {
+                    files.push(ScriptFile {
+                        rel: f.rel.clone(),
+                        target: target_of(&f.rel),
+                    });
+                }
+            }
+            // Data folder next to an SHVDN script inside a `scripts` folder
+            // (`scripts/MyMod/…`), when the folder has the script's name.
+            if !native {
+                let sub = if dir.is_empty() {
+                    stem.clone()
+                } else {
+                    format!("{dir}/{stem}")
+                };
+                for f in tree.files.iter().filter(|f| {
+                    f.rel
+                        .to_ascii_lowercase()
+                        .starts_with(&format!("{}/", sub.to_ascii_lowercase()))
+                }) {
+                    if !mains.contains(f.rel.as_str()) && !is_note(f) {
+                        files.push(ScriptFile {
+                            rel: f.rel.clone(),
+                            target: target_of(&f.rel),
+                        });
+                    }
+                }
+            }
+            let facts = x.facts.clone().unwrap_or_default();
+            let assembly = facts.dotnet.as_ref().and_then(|d| d.assembly.clone());
+            let libraries: Vec<AssemblyName> = facts
+                .dotnet
+                .as_ref()
+                .map(|d| {
+                    d.references
+                        .iter()
+                        .filter(|r| {
+                            KNOWN_LIBRARIES
+                                .iter()
+                                .any(|k| k.eq_ignore_ascii_case(&r.name))
+                                || mod_libs
+                                    .iter()
+                                    .any(|l| l.name.eq_ignore_ascii_case(&r.name))
+                        })
+                        .cloned()
+                        .collect()
+                })
+                .unwrap_or_default();
+            let shvdn_version = references_shvdn(&facts).map(|(_, v)| v);
+            let needs: Vec<String> = match x.runtime {
+                ScriptRuntime::ScriptHookV => vec!["scripthookv".into()],
+                ScriptRuntime::AsiLoader => vec!["asi-loader".into()],
+                _ => vec!["scripthookv".into(), "shvdn".into()],
+            };
+            let mut infos = x.infos.clone();
+            if x.runtime == ScriptRuntime::Shvdn2 {
+                infos.push(Note::new("shvdn2_api", &[&root_target(&x.rel)]));
+            }
+            for l in &libraries {
+                if !mod_libs
+                    .iter()
+                    .any(|m| m.name.eq_ignore_ascii_case(&l.name))
+                {
+                    infos.push(Note::new("library_needed", &[&l.name, &l.version_string()]));
+                }
+            }
+            for f in &files {
+                taken.insert(f.rel.clone());
+            }
+            claims.push(Claim {
+                handler: self.id().into(),
+                kind: x.kind,
+                title: root_target(&x.rel),
+                files: files.iter().map(|f| f.rel.clone()).collect(),
+                ignored: part_ignored,
+                score: x.score,
+                evidence: x.evidence.clone(),
+                warnings: Vec::new(),
+                infos,
+                needs,
+                question: None,
+                blocker: None,
+                detail: PartDetail::Script(Box::new(ScriptDetail {
+                    runtime: x.runtime,
+                    shvdn_version,
+                    assembly,
+                    libraries,
+                    imports: facts.imports.clone(),
+                    files,
+                })),
+            });
+        }
+        let mut claims = self.variants(claims);
+        ignored.extend(folder_ignores(tree, &ignored, &taken));
+        if let Some(first) = claims.first_mut() {
+            first.ignored.extend(ignored);
+        }
+        claims
+    }
+}
+
+/// Files that go with what was left out: everything in a folder for GTA V
+/// Enhanced or for another platform (next to an ignored assembly), and
+/// developer packages (`.nupkg`, a "for developers" folder).
+fn folder_ignores(tree: &ModTree, ignored: &[Ignored], taken: &BTreeSet<String>) -> Vec<Ignored> {
+    let platform_dirs: BTreeSet<String> = ignored
+        .iter()
+        .filter(|i| i.reason.code == "other_platform")
+        .map(|i| format!("{}/", dir_of(&i.rel)))
+        .filter(|d| d != "/")
+        .collect();
+    let already: BTreeSet<&str> = ignored.iter().map(|i| i.rel.as_str()).collect();
+    let mut out = Vec::new();
+    for f in &tree.files {
+        if taken.contains(&f.rel) || already.contains(f.rel.as_str()) || is_note(f) {
+            continue;
+        }
+        let lower = f.rel.to_ascii_lowercase();
+        let reason = if let Some(dir) = enhanced_folder(&f.rel) {
+            Note::new("variant_enhanced", &[&dir])
+        } else if platform_dirs
+            .iter()
+            .any(|d| lower.starts_with(&d.to_ascii_lowercase()))
+        {
+            Note::new("other_platform", &[f.name()])
+        } else if ext_of(&f.rel) == "nupkg"
+            || f.rel
+                .split('/')
+                .any(|s| s.to_ascii_lowercase().contains("developer"))
+        {
+            Note::new("developer_package", &[f.name()])
+        } else {
+            continue;
+        };
+        out.push(Ignored {
+            rel: f.rel.clone(),
+            reason,
+        });
+    }
+    out
+}
+
+fn is_note(f: &ModFile) -> bool {
+    f.kind == FileKind::Image
+        || crate::modtree::is_document(f.name())
+        || (f.kind == FileKind::Text && crate::modtree::is_readme(f.name()))
+}
+
+impl ScriptHandler {
+    /// Two parts that would install the same main file (e.g. "v2" and "v3"
+    /// folders of one script) are variants: the user picks one, the answer
+    /// is kept per target; the other copy's files are listed as unused.
+    fn variants(&self, claims: Vec<Claim>) -> Vec<Claim> {
+        let target = |c: &Claim| match &c.detail {
+            PartDetail::Script(d) => d.files.first().map(|f| f.target.to_ascii_lowercase()),
+            _ => None,
+        };
+        let mut groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+        for (i, c) in claims.iter().enumerate() {
+            if let Some(t) = target(c) {
+                groups.entry(t).or_default().push(i);
+            }
+        }
+        let dirs: Vec<String> = claims
+            .iter()
+            .map(|c| {
+                c.files
+                    .first()
+                    .map(|f| dir_of(f).to_string())
+                    .unwrap_or_default()
+            })
+            .collect();
+        let dir = |i: usize| dirs[i].clone();
+        let mut claims: Vec<Option<Claim>> = claims.into_iter().map(Some).collect();
+        for (t, idx) in groups.into_iter().filter(|(_, v)| v.len() > 1) {
+            let key = format!("{}script:{t}", crate::answers::VARIANT);
+            let options: Vec<Choice> = idx
+                .iter()
+                .map(|&i| Choice {
+                    id: dir(i),
+                    label: Note::new("variant_folder", &[&dir(i)]),
+                })
+                .collect();
+            let chosen = self
+                .choices
+                .get(&key)
+                .and_then(|c| idx.iter().copied().find(|&i| dir(i) == *c));
+            match chosen {
+                Some(keep) => {
+                    let kept_dir = dir(keep);
+                    let mut extra = Vec::new();
+                    for &i in idx.iter().filter(|&&i| i != keep) {
+                        let d = dir(i);
+                        if let Some(c) = claims[i].take() {
+                            extra.extend(c.files.into_iter().map(|rel| Ignored {
+                                rel,
+                                reason: Note::new("variant_alternative", &[&d]),
+                            }));
+                            extra.extend(c.ignored);
+                        }
+                    }
+                    if let Some(c) = claims[keep].as_mut() {
+                        c.evidence.push(Note::new("variant_chosen", &[&kept_dir]));
+                        c.ignored.extend(extra);
+                    }
+                }
+                None => {
+                    for &i in &idx {
+                        if let Some(c) = claims[i].as_mut() {
+                            c.question = Some(Question {
+                                key: key.clone(),
+                                code: "choose_variant".into(),
+                                options: options.clone(),
+                                suggested: None,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        claims.into_iter().flatten().collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::analyze;
+    use crate::pe_facts::test_files::{dotnet, native};
+
+    const V3: (&str, [u16; 4]) = ("ScriptHookVDotNet3", [3, 6, 0, 0]);
+    const LEMON: (&str, [u16; 4]) = ("LemonUI.SHVDN3", [2, 2, 0, 0]);
+
+    fn tree(files: &[(&str, Vec<u8>)]) -> (tempfile::TempDir, ModTree) {
+        let t = tempfile::tempdir().expect("tmp");
+        for (rel, data) in files {
+            let p = t.path().join(rel);
+            std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+            std::fs::write(p, data).expect("write");
+        }
+        let tree = ModTree::from_dir("id", "mod", t.path()).expect("tree");
+        (t, tree)
+    }
+
+    fn run(tree: &ModTree, answers: &[(&str, &str)]) -> crate::engine::Analysis {
+        let h = ScriptHandler {
+            choices: answers
+                .iter()
+                .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+                .collect(),
+        };
+        analyze(&[&h as &dyn Handler], tree)
+    }
+
+    fn detail(c: &Claim) -> &ScriptDetail {
+        match &c.detail {
+            PartDetail::Script(d) => d,
+            _ => panic!("script detail"),
+        }
+    }
+
+    fn targets(c: &Claim) -> Vec<String> {
+        detail(c).files.iter().map(|f| f.target.clone()).collect()
+    }
+
+    #[test]
+    fn asi_scripts_and_plugins_go_to_the_game_folder() {
+        let (_t, t) = tree(&[
+            (
+                "Trainer/Trainer.asi",
+                native(&["KERNEL32.dll", "ScriptHookV.dll"]),
+            ),
+            ("Trainer/trainer.ini", b"[keys]".to_vec()),
+            ("Plugin/Fix.asi", native(&["KERNEL32.dll"])),
+            ("readme.txt", b"hi".to_vec()),
+        ]);
+        let a = run(&t, &[]);
+        assert!(a.unclaimed.is_empty(), "{:?}", a.unclaimed);
+        let shv = a
+            .claims
+            .iter()
+            .find(|c| c.title == "Trainer.asi")
+            .expect("shv");
+        assert_eq!((shv.kind, shv.score), (PartKind::ScriptAsi, 95));
+        assert_eq!(detail(shv).runtime, ScriptRuntime::ScriptHookV);
+        assert_eq!(targets(shv), ["Trainer.asi", "trainer.ini"]);
+        assert_eq!(shv.needs, ["scripthookv"]);
+        let plugin = a
+            .claims
+            .iter()
+            .find(|c| c.title == "Fix.asi")
+            .expect("plugin");
+        assert_eq!(detail(plugin).runtime, ScriptRuntime::AsiLoader);
+        assert_eq!(plugin.needs, ["asi-loader"]);
+    }
+
+    #[test]
+    fn shvdn_scripts_keep_their_scripts_folder_and_find_their_library() {
+        let (_t, t) = tree(&[
+            (
+                "Mod/scripts/Police.dll",
+                dotnet(("Police", [2, 0, 0, 0]), &[V3, LEMON]),
+            ),
+            ("Mod/scripts/Police.ini", b"[Options]".to_vec()),
+            ("Mod/scripts/Police.pdb", b"pdb".to_vec()),
+            ("Mod/scripts/Police/vehicles.xml", b"<v/>".to_vec()),
+            ("Lib/LemonUI.SHVDN3.dll", dotnet(LEMON, &[V3])),
+            ("Lib/LemonUI.SHVDN3.xml", b"<doc/>".to_vec()),
+        ]);
+        let a = run(&t, &[]);
+        assert!(a.unclaimed.is_empty(), "{:?}", a.unclaimed);
+        let script = a
+            .claims
+            .iter()
+            .find(|c| c.title == "Police.dll")
+            .expect("script");
+        assert_eq!(script.kind, PartKind::ScriptDotNet);
+        assert_eq!(
+            targets(script),
+            [
+                "scripts/Police.dll",
+                "scripts/Police.ini",
+                "scripts/Police/vehicles.xml"
+            ]
+        );
+        let d = detail(script);
+        assert_eq!(
+            (d.runtime, d.shvdn_version.as_deref()),
+            (ScriptRuntime::Shvdn3, Some("3.6.0.0"))
+        );
+        assert_eq!(d.libraries[0].name, "LemonUI.SHVDN3");
+        assert!(
+            !script.infos.iter().any(|n| n.code == "library_needed"),
+            "the library comes with the mod"
+        );
+        assert!(
+            script
+                .ignored
+                .iter()
+                .any(|i| i.reason.code == "debug_symbols")
+        );
+        let lib = a
+            .claims
+            .iter()
+            .find(|c| c.kind == PartKind::ScriptLibrary)
+            .expect("lib");
+        assert_eq!(targets(lib), ["scripts/LemonUI.SHVDN3.dll"]);
+        assert!(
+            lib.ignored
+                .iter()
+                .any(|i| i.reason.code == "developer_docs")
+        );
+    }
+
+    #[test]
+    fn a_missing_library_is_named() {
+        let (_t, t) = tree(&[("Menu.dll", dotnet(("Menu", [1, 0, 0, 0]), &[V3, LEMON]))]);
+        let a = run(&t, &[]);
+        let c = &a.claims[0];
+        assert_eq!(targets(c), ["scripts/Menu.dll"]);
+        assert!(
+            c.infos
+                .iter()
+                .any(|n| n.code == "library_needed" && n.args == ["LemonUI.SHVDN3", "2.2.0.0"])
+        );
+    }
+
+    #[test]
+    fn enhanced_copies_other_platforms_and_developer_files_are_left_out() {
+        let map = |v: [u16; 4]| dotnet(("Map", [1, 0, 0, 0]), &[("ScriptHookVDotNet3", v)]);
+        let (_t, t) = tree(&[
+            ("Legacy/Map.dll", map([3, 7, 0, 166])),
+            ("Legacy/Map.ini", b"[Hotkeys]".to_vec()),
+            ("Enhanced/Map.dll", map([3, 9, 0, 0])),
+            ("Enhanced/Map.ini", b"[Hotkeys]".to_vec()),
+            (
+                "RPH/LemonUI.RagePluginHook.dll",
+                dotnet(
+                    ("LemonUI.RagePluginHook", [2, 2, 0, 0]),
+                    &[("RagePluginHook", [1, 0, 0, 0])],
+                ),
+            ),
+            ("RPH/LemonUI.RagePluginHook.xml", b"<doc/>".to_vec()),
+            ("FOR DEVELOPERS/LemonUI.2.2.0.nupkg", b"PK".to_vec()),
+        ]);
+        let a = run(&t, &[]);
+        assert!(a.unclaimed.is_empty(), "{:?}", a.unclaimed);
+        assert_eq!(a.claims.len(), 1);
+        let c = &a.claims[0];
+        assert_eq!(targets(c), ["scripts/Map.dll", "scripts/Map.ini"]);
+        assert_eq!(detail(c).shvdn_version.as_deref(), Some("3.7.0.166"));
+        let reasons: BTreeMap<&str, &str> = c
+            .ignored
+            .iter()
+            .map(|i| (i.rel.as_str(), i.reason.code.as_str()))
+            .collect();
+        assert_eq!(reasons["Enhanced/Map.dll"], "variant_enhanced");
+        assert_eq!(reasons["Enhanced/Map.ini"], "variant_enhanced");
+        assert_eq!(reasons["RPH/LemonUI.RagePluginHook.dll"], "other_platform");
+        assert_eq!(reasons["RPH/LemonUI.RagePluginHook.xml"], "other_platform");
+        assert_eq!(
+            reasons["FOR DEVELOPERS/LemonUI.2.2.0.nupkg"],
+            "developer_package"
+        );
+    }
+
+    #[test]
+    fn two_copies_of_one_script_are_a_question_until_answered() {
+        let v2 = dotnet(
+            ("Tool", [1, 0, 0, 0]),
+            &[("ScriptHookVDotNet2", [2, 10, 0, 0])],
+        );
+        let v3 = dotnet(("Tool", [1, 0, 0, 0]), &[V3]);
+        let (_t, t) = tree(&[("SHVDN v2/Tool.dll", v2), ("SHVDN v3/Tool.dll", v3)]);
+        let a = run(&t, &[]);
+        assert_eq!(a.claims.len(), 2);
+        let q = a.claims[0].question.clone().expect("question");
+        assert_eq!(q.code, "choose_variant");
+        assert_eq!(q.key, "variant:script:scripts/tool.dll");
+        let a = run(&t, &[("variant:script:scripts/tool.dll", "SHVDN v3")]);
+        assert_eq!(a.claims.len(), 1);
+        let c = &a.claims[0];
+        assert!(c.question.is_none());
+        assert_eq!(detail(c).runtime, ScriptRuntime::Shvdn3);
+        assert!(
+            c.ignored
+                .iter()
+                .any(|i| i.rel == "SHVDN v2/Tool.dll" && i.reason.code == "variant_alternative")
+        );
+        assert!(a.unclaimed.is_empty());
+    }
+
+    #[test]
+    fn source_scripts_and_lua() {
+        let (_t, t) = tree(&[
+            (
+                "scripts/Hello.cs",
+                b"using System;\nusing GTA;\nclass Hello : Script {}".to_vec(),
+            ),
+            ("Other/thing.cs", b"class NotForGta {}".to_vec()),
+            ("lua/addins/fly.lua", b"function tick() end".to_vec()),
+        ]);
+        let a = run(&t, &[]);
+        let c = &a.claims[0];
+        assert_eq!(
+            (c.score, detail(c).runtime),
+            (60, ScriptRuntime::ShvdnSource)
+        );
+        assert_eq!(targets(c), ["scripts/Hello.cs"]);
+        assert!(a.unclaimed.contains(&"Other/thing.cs".to_string()));
+        assert!(
+            a.unclaimed.contains(&"lua/addins/fly.lua".to_string()),
+            "still mappable"
+        );
+        assert_eq!(a.infos[0].code, "lua_unsupported");
+    }
+
+    #[test]
+    fn targets_keep_the_path_below_scripts() {
+        assert_eq!(
+            scripts_target("SimplePoliceMenu [v2.0]/scripts/SimplePoliceMenu.dll"),
+            "scripts/SimplePoliceMenu.dll"
+        );
+        assert_eq!(
+            scripts_target("Mod/scripts/MyMod/data/a.xml"),
+            "scripts/MyMod/data/a.xml"
+        );
+        assert_eq!(
+            scripts_target("Legacy/MPMenu_Legacy.dll"),
+            "scripts/MPMenu_Legacy.dll"
+        );
+        assert_eq!(root_target("Trainer/TrainerV.asi"), "TrainerV.asi");
+        assert_eq!(
+            enhanced_folder("Enhanced/MPMenu.ini").as_deref(),
+            Some("Enhanced")
+        );
+        assert_eq!(enhanced_folder("Legacy/MPMenu.ini"), None);
+    }
+}

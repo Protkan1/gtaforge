@@ -72,6 +72,12 @@ pub struct Choice {
 #[serde(rename_all = "camelCase")]
 pub enum PartKind {
     VehicleAddon,
+    /// `.asi` plugin or Script Hook V script (game folder).
+    ScriptAsi,
+    /// ScriptHookVDotNet script (`scripts\`).
+    ScriptDotNet,
+    /// Library shared by SHVDN scripts (`scripts\`), e.g. LemonUI.
+    ScriptLibrary,
 }
 
 /// One handler's claim on part of a mod.
@@ -108,6 +114,7 @@ pub struct Claim {
 pub enum PartDetail {
     None,
     Vehicle(Box<crate::handlers::vehicle::VehicleDetail>),
+    Script(Box<crate::handlers::script::ScriptDetail>),
 }
 
 /// A mod type GTAForge can recognise.
@@ -115,6 +122,11 @@ pub trait Handler: Send + Sync {
     fn id(&self) -> &'static str;
     /// Claims for `tree`; empty if this handler finds nothing it can prove.
     fn detect(&self, tree: &ModTree) -> Vec<Claim>;
+    /// Notes about the whole mod that belong to no claim (e.g. "LUA scripts
+    /// are not supported"); the files stay unrecognised.
+    fn notes(&self, _tree: &ModTree) -> Vec<Note> {
+        Vec::new()
+    }
 }
 
 /// A file claimed by more than one claim.
@@ -139,8 +151,10 @@ pub struct Analysis {
     pub unclaimed: Vec<String>,
     /// The author's notes, shown in the report, never acted on.
     pub readmes: Vec<String>,
-    /// Pictures and other files that are only informative.
+    /// Pictures, documents and other files that are only informative.
     pub extras: Vec<String>,
+    /// Notes about the mod as a whole (`Handler::notes`).
+    pub infos: Vec<Note>,
 }
 
 impl Analysis {
@@ -159,6 +173,7 @@ impl Analysis {
 /// Runs every handler on `tree` and resolves the claims.
 pub fn analyze(handlers: &[&dyn Handler], tree: &ModTree) -> Analysis {
     let mut claims: Vec<Claim> = handlers.iter().flat_map(|h| h.detect(tree)).collect();
+    let infos: Vec<Note> = handlers.iter().flat_map(|h| h.notes(tree)).collect();
     claims.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| a.title.cmp(&b.title)));
 
     let mut owners: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
@@ -192,7 +207,7 @@ pub fn analyze(handlers: &[&dyn Handler], tree: &ModTree) -> Analysis {
         if used(&f.rel) || readmes.contains(&f.rel) {
             continue;
         }
-        if f.kind == FileKind::Image {
+        if f.kind == FileKind::Image || crate::modtree::is_document(f.name()) {
             extras.push(f.rel.clone());
         } else {
             unclaimed.push(f.rel.clone());
@@ -206,6 +221,7 @@ pub fn analyze(handlers: &[&dyn Handler], tree: &ModTree) -> Analysis {
         unclaimed,
         readmes,
         extras,
+        infos,
     }
 }
 

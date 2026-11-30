@@ -273,3 +273,25 @@ fn locked_files_count_as_transient_other_errors_do_not() {
     assert!(!IntakeError::Cancelled.is_transient());
     assert!(!IntakeError::Encrypted("x".into()).is_transient());
 }
+
+/// M3 finding: a readme.docx or a NuGet package is a zip file, but it is a
+/// document / developer package, not part of the mod: kept as one file.
+#[test]
+fn zip_based_documents_are_not_unpacked() {
+    let t = tempfile::tempdir().expect("tmp");
+    let docx = zip_bytes(&[("word/document.xml", b"<w/>")]);
+    let nupkg = zip_bytes(&[("lib/x.dll", b"MZ")]);
+    let src = t.path().join("Trainer.zip");
+    write(
+        &src,
+        &zip_bytes(&[
+            ("TrainerV.asi", b"MZ"),
+            ("readme.docx", &docx),
+            ("dev/Lib.2.2.0.nupkg", &nupkg),
+        ]),
+    );
+    let imp = import(&src, &t.path().join("st"), IntakeLimits::default()).expect("import");
+    let mut r = rels(&imp);
+    r.sort_unstable();
+    assert_eq!(r, ["TrainerV.asi", "dev/Lib.2.2.0.nupkg", "readme.docx"]);
+}

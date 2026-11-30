@@ -35,6 +35,7 @@ const report: BatchReport = {
         unclaimed: ["x.bin"],
         readmes: [],
         extras: [],
+        infos: [],
       },
       readmes: [{ rel: "readme.txt", text: "<script>alert(1)</script>" }],
       cleanName: "<b>Car</b>",

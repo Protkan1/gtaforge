@@ -52,6 +52,35 @@ again:
   neither in the mod nor a base-game car. Information: a base-game engine
   sound, a large resource installed separately.
 
+## Script handler (`handlers/script.rs`, M3 3.2)
+
+Proof from the files (`pe_facts`), never from names alone:
+
+| Found | Kind | Runtime | Target |
+|---|---|---|---|
+| `.asi` importing `ScriptHookV.dll` | `scriptAsi` | Script Hook V (needs `scripthookv`) | game folder |
+| other `.asi` | `scriptAsi` | ASI loader (needs `asi-loader`) | game folder |
+| .NET DLL referencing `ScriptHookVDotNet3` / `…2` | `scriptDotNet` | SHVDN 3 / 2 (needs `scripthookv`, `shvdn`) | `scripts\`, path below the mod's `scripts` folder kept |
+| such a DLL that is LemonUI / NativeUI, or referenced by another script of the mod | `scriptLibrary` | as above | `scripts\` |
+| `.cs` / `.vb` with `using GTA` | `scriptDotNet` (score 60) | SHVDN source | `scripts\` |
+
+- Config of a script: same file name with `.ini`/`.xml`/`.json`/`.cfg`,
+  or any config file in a folder that holds only that script
+  (`MPMenu.ini` next to `MPMenu_Legacy.dll`); a data folder named like the
+  script (`scripts/MyMod/…`) goes with it.
+- Left out with a reason: folders for GTA V Enhanced; assemblies without
+  an SHVDN reference (RAGE Plugin Hook, FiveM, alt:V, RageMP, …) and the
+  files of their folders; `.pdb`; a library's `.xml` API docs; NuGet
+  packages and "for developers" folders.
+- Two copies that install the same main file (e.g. "SHVDN v2" / "v3"
+  folders) are a `choose_variant` question, answer key
+  `variant:script:<target>`.
+- Notes: `library_needed` (a referenced UI library that the mod does not
+  bring), `shvdn2_api`, `source_api_unknown`; LUA files give the mod-level
+  note `lua_unsupported` (`Handler::notes`) and stay unrecognised, so they
+  can still be mapped by hand (owner answer 5).
+- Install (3.5) is not done yet: the report says so on every script part.
+
 ## Adding a handler (M3+)
 
 1. Implement `Handler` (`id`, `detect`); return claims only for files you

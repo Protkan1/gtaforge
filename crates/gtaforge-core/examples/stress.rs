@@ -232,6 +232,21 @@ fn analyse(store: &Path, paths: &[&str]) -> Res<()> {
                     );
                 }
             }
+            if let PartDetail::Script(d) = &c.detail {
+                println!(
+                    "    script {:?} shvdn {:?} libs {:?} needs {:?}",
+                    d.runtime,
+                    d.shvdn_version,
+                    d.libraries
+                        .iter()
+                        .map(|l| format!("{} {}", l.name, l.version_string()))
+                        .collect::<Vec<_>>(),
+                    c.needs
+                );
+                for f in &d.files {
+                    println!("    {} -> {}", f.rel, f.target);
+                }
+            }
             for i in &c.ignored {
                 println!("    ignored {} ({})", i.rel, i.reason.code);
             }

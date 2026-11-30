@@ -142,7 +142,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | File | What |
 |---|---|
 | `docs/architecture.md` | Module map, current state, history |
-| `docs/assumptions.md` | Every assumption and decision (A1–A32); status D/V/O/X |
+| `docs/assumptions.md` | Every assumption and decision (A1–A33); status D/V/O/X |
 | `docs/rpf-format.md` | Clean-room rules, disclosure, sources, RPF roadmap (a)/(b)/(c) |
 | `docs/rpf-options.md` | RPF-b research: LML can load dlcpacks and replace gameconfig without touching update.rpf; owner test plan T1–T8 |
 | `docs/dependencies.md` | Dependencies screen rules and states |
@@ -172,7 +172,8 @@ builds unsigned installers on `v*` tags and on manual runs.
   install in merged LML packs, the gameconfig is managed automatically
   (A32). Only D3 + E5 (reset everything) are left to the owner.
 - **M3 (script mods) in progress**: plan and the owner's answers in
-  `docs/milestones/M3.md`, test archives in `docs/manual-tests/M3-materials.md`.
+  `docs/milestones/M3.md` (3.1 PE facts and 3.2 script handler done; SHVDN
+  per build: A33), test archives in `docs/manual-tests/M3-materials.md`.
 - Open items for the owner: A18 (compression default), A19 (resources of
   16 MiB or more, no sample yet), A20 (sources derived from CodeWalker),
   OpenIV terms.

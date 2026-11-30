@@ -74,8 +74,7 @@ loading or running any code (reflection-only). Nothing was installed.
 
 ## Findings for M3
 
-- Intake currently unpacks `.docx` and `.nupkg` as nested zip archives
-  (they are zip files). M3: treat them as plain files (readme / developer
-  package), not as mod content.
-- None of the four is recognised today (no script handler yet): every
-  file is "unclaimed", as expected before M3.
+- Intake unpacked `.docx` and `.nupkg` as nested zip archives: fixed in
+  M3 3.2 (kept as files; documents shown as extras, packages left out).
+- With the script handler (3.2) all four are recognised with no
+  unrecognised file left (details in `M3.md`, progress).
