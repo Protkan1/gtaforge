@@ -1,0 +1,365 @@
+//! What the script mods of a batch need, against what the game has (M3
+//! 3.3): Script Hook V, ScriptHookVDotNet (at least the version a script
+//! was built against, A33), an ASI loader, and shared libraries such as
+//! LemonUI. Shown once at the top of the report; a missing or mismatched
+//! need is a warning, never a blocker (the user may install it later).
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use crate::deps::{DepState, DepStatus, Manifest, version_parts};
+use crate::engine::{Analysis, PartDetail, PartKind};
+use crate::handlers::script::ScriptRuntime;
+use crate::pe_facts;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum NeedState {
+    /// Present and fitting.
+    Ok,
+    /// Comes with this batch (a library dropped together with the script).
+    InBatch,
+    Missing,
+    /// Present but too old for a script of the batch (SHVDN, a library).
+    TooOld,
+    /// Present but does not fit the game build (Script Hook V, old SHVDN).
+    Incompatible,
+    /// Present, fitness not confirmed for this build.
+    Unverified,
+    /// A script needs a newer SHVDN than any release GTAForge knows.
+    NoKnownRelease,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum NeedAction {
+    /// Open the Dependencies screen for this id.
+    Dependencies,
+    /// Drop the library's archive together with the script.
+    AddArchive,
+    None,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScriptNeed {
+    /// Dependency id (`scripthookv`, `shvdn`, `asi-loader`) or
+    /// `library:<assembly>`.
+    pub id: String,
+    pub name: String,
+    pub state: NeedState,
+    /// Lowest version a script of the batch needs (SHVDN, libraries).
+    pub needed: Option<String>,
+    /// Version found in the game folder or in the batch.
+    pub present: Option<String>,
+    /// Mods of the batch that need it.
+    pub mods: Vec<String>,
+    pub action: NeedAction,
+}
+
+fn v4(v: [u16; 4]) -> String {
+    let [a, b, c, d] = v;
+    format!("{a}.{b}.{c}.{d}")
+}
+
+/// Assembly version of a .NET file in the game folder.
+fn assembly_version(game_root: &Path, rel: &str) -> Option<[u16; 4]> {
+    let f = pe_facts::read(&game_root.join(rel)).ok()?;
+    f.dotnet?.assembly.map(|a| a.version)
+}
+
+/// The needs of `mods` (name, analysis) with the game's dependency states.
+pub fn script_needs(
+    mods: &[(&str, &Analysis)],
+    deps: &[DepStatus],
+    manifest: &Manifest,
+    build: Option<u32>,
+    game_root: &Path,
+) -> Vec<ScriptNeed> {
+    // Dependency id -> mods; SHVDN minimum; library name -> (min, mods).
+    let mut dep_users: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    let mut shvdn_min: Option<[u16; 4]> = None;
+    let mut libs: BTreeMap<String, ([u16; 4], Vec<String>)> = BTreeMap::new();
+    let mut batch_libs: BTreeMap<String, [u16; 4]> = BTreeMap::new();
+    for (name, a) in mods {
+        for c in &a.claims {
+            let PartDetail::Script(d) = &c.detail else {
+                continue;
+            };
+            if c.blocker.is_some() {
+                continue;
+            }
+            for need in &c.needs {
+                let e = dep_users.entry(need.as_str()).or_default();
+                if !e.contains(&(*name).to_string()) {
+                    e.push((*name).to_string());
+                }
+            }
+            if matches!(d.runtime, ScriptRuntime::Shvdn3 | ScriptRuntime::Shvdn2)
+                && let Some(v) = &d.shvdn_version
+            {
+                let v = version_parts(v);
+                shvdn_min = Some(shvdn_min.map_or(v, |m| m.max(v)));
+            }
+            if c.kind == PartKind::ScriptLibrary
+                && let Some(a) = &d.assembly
+            {
+                let e = batch_libs.entry(a.name.to_ascii_lowercase()).or_default();
+                *e = (*e).max(a.version);
+            }
+            for l in &d.libraries {
+                let e = libs.entry(l.name.clone()).or_insert(([0; 4], Vec::new()));
+                e.0 = e.0.max(l.version);
+                if !e.1.contains(&(*name).to_string()) {
+                    e.1.push((*name).to_string());
+                }
+            }
+        }
+    }
+
+    let mut out = Vec::new();
+    for id in ["scripthookv", "asi-loader", "shvdn"] {
+        let Some(users) = dep_users.get(id) else {
+            continue;
+        };
+        let Some(status) = deps.iter().find(|d| d.id == id) else {
+            continue;
+        };
+        let mut state = match status.state {
+            DepState::Installed | DepState::Outdated => NeedState::Ok,
+            DepState::Missing => NeedState::Missing,
+            DepState::Incompatible => NeedState::Incompatible,
+            DepState::Unverified => NeedState::Unverified,
+        };
+        let mut needed = None;
+        let mut present = status.installed_version.clone();
+        if id == "shvdn"
+            && let Some(min) = shvdn_min
+        {
+            needed = Some(v4(min));
+            let installed = assembly_version(game_root, "ScriptHookVDotNet3.dll");
+            if let Some(v) = installed {
+                present = Some(v4(v));
+                if v < min && state != NeedState::Incompatible {
+                    state = NeedState::TooOld;
+                }
+            }
+            let known = manifest
+                .get("shvdn")
+                .and_then(|d| d.for_build(build))
+                .map(crate::deps::Release::version_parts);
+            if known.is_none_or(|k| k < min)
+                && matches!(state, NeedState::Missing | NeedState::TooOld)
+            {
+                state = NeedState::NoKnownRelease;
+            }
+        }
+        out.push(ScriptNeed {
+            id: id.into(),
+            name: status.name.clone(),
+            state,
+            needed,
+            present,
+            mods: users.clone(),
+            action: if state == NeedState::Ok {
+                NeedAction::None
+            } else {
+                NeedAction::Dependencies
+            },
+        });
+    }
+    for (lib, (min, users)) in libs {
+        let in_batch = batch_libs.get(&lib.to_ascii_lowercase()).copied();
+        let in_game = assembly_version(game_root, &format!("scripts/{lib}.dll"));
+        let (state, present) = match (in_batch, in_game) {
+            (Some(v), _) if v >= min => (NeedState::InBatch, Some(v)),
+            (_, Some(v)) if v >= min => (NeedState::Ok, Some(v)),
+            (Some(v), _) | (None, Some(v)) => (NeedState::TooOld, Some(v)),
+            (None, None) => (NeedState::Missing, None),
+        };
+        out.push(ScriptNeed {
+            id: format!("library:{lib}"),
+            name: lib,
+            state,
+            needed: Some(v4(min)),
+            present: present.map(v4),
+            mods: users,
+            action: if matches!(state, NeedState::Ok | NeedState::InBatch) {
+                NeedAction::None
+            } else {
+                NeedAction::AddArchive
+            },
+        });
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::{Handler, analyze};
+    use crate::game::{FakeVersionReader, MemGameFs};
+    use crate::handlers::script::ScriptHandler;
+    use crate::modtree::ModTree;
+    use crate::pe_facts::test_files::{dotnet, native};
+
+    const LEMON: (&str, [u16; 4]) = ("LemonUI.SHVDN3", [2, 2, 0, 0]);
+
+    fn put(root: &Path, rel: &str, data: &[u8]) {
+        let p = root.join(rel);
+        std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+        std::fs::write(p, data).expect("write");
+    }
+
+    fn analysis(files: &[(&str, Vec<u8>)]) -> (tempfile::TempDir, Analysis) {
+        let t = tempfile::tempdir().expect("tmp");
+        for (rel, data) in files {
+            put(t.path(), rel, data);
+        }
+        let tree = ModTree::from_dir("id", "mod", t.path()).expect("tree");
+        let h = ScriptHandler::default();
+        let a = analyze(&[&h as &dyn Handler], &tree);
+        (t, a)
+    }
+
+    fn deps_for(game: &Path, files: &[&str]) -> Vec<DepStatus> {
+        let mut fs = MemGameFs::new().with_file("GTA5.exe", b"x");
+        for f in files {
+            fs = fs.with_file(f, b"x");
+        }
+        let _ = game;
+        crate::deps::statuses(
+            &Manifest::embedded().expect("manifest"),
+            &fs,
+            &FakeVersionReader::default(),
+            Some(3889),
+            &Default::default(),
+        )
+    }
+
+    fn need<'a>(n: &'a [ScriptNeed], id: &str) -> &'a ScriptNeed {
+        n.iter()
+            .find(|x| x.id == id)
+            .unwrap_or_else(|| panic!("{id}"))
+    }
+
+    #[test]
+    fn needs_are_checked_against_the_game_and_the_batch() {
+        let menu = dotnet(
+            ("Menu", [1, 0, 0, 0]),
+            &[("ScriptHookVDotNet3", [3, 7, 0, 166]), LEMON],
+        );
+        let (_m, script) = analysis(&[("scripts/Menu.dll", menu)]);
+        let (_l, lib) = analysis(&[(
+            "SHVDN3/LemonUI.SHVDN3.dll",
+            dotnet(LEMON, &[("ScriptHookVDotNet3", [3, 6, 0, 0])]),
+        )]);
+        let (_a, asi) = analysis(&[("Trainer.asi", native(&["ScriptHookV.dll"]))]);
+        let game = tempfile::tempdir().expect("game");
+        let manifest = Manifest::embedded().expect("manifest");
+
+        // Nothing in the game: SHV and SHVDN missing, LemonUI missing.
+        let deps = deps_for(game.path(), &[]);
+        let n = script_needs(
+            &[("Menu", &script), ("Trainer", &asi)],
+            &deps,
+            &manifest,
+            Some(3889),
+            game.path(),
+        );
+        assert_eq!(need(&n, "scripthookv").state, NeedState::Missing);
+        assert_eq!(need(&n, "scripthookv").mods, ["Menu", "Trainer"]);
+        let shvdn = need(&n, "shvdn");
+        assert_eq!(
+            (shvdn.state, shvdn.needed.as_deref()),
+            (NeedState::Missing, Some("3.7.0.166"))
+        );
+        assert_eq!(shvdn.action, NeedAction::Dependencies);
+        assert_eq!(shvdn.name, "ScriptHookVDotNet (oyun sürümüne uygun)");
+        let lemon = need(&n, "library:LemonUI.SHVDN3");
+        assert_eq!(
+            (lemon.state, lemon.action),
+            (NeedState::Missing, NeedAction::AddArchive)
+        );
+
+        // LemonUI dropped together with the script.
+        let n = script_needs(
+            &[("Menu", &script), ("LemonUI", &lib)],
+            &deps,
+            &manifest,
+            Some(3889),
+            game.path(),
+        );
+        assert_eq!(need(&n, "library:LemonUI.SHVDN3").state, NeedState::InBatch);
+
+        // SHVDN in the game, but older than the script needs; an old LemonUI too.
+        put(
+            game.path(),
+            "ScriptHookVDotNet3.dll",
+            &dotnet(("ScriptHookVDotNet3", [3, 7, 0, 89]), &[]),
+        );
+        put(
+            game.path(),
+            "scripts/LemonUI.SHVDN3.dll",
+            &dotnet(("LemonUI.SHVDN3", [2, 1, 0, 0]), &[]),
+        );
+        let deps = deps_for(
+            game.path(),
+            &["ScriptHookV.dll", "ScriptHookVDotNet-Loader.asi"],
+        );
+        let n = script_needs(
+            &[("Menu", &script)],
+            &deps,
+            &manifest,
+            Some(3889),
+            game.path(),
+        );
+        let shvdn = need(&n, "shvdn");
+        assert_eq!(
+            (shvdn.state, shvdn.present.as_deref()),
+            (NeedState::TooOld, Some("3.7.0.89"))
+        );
+        assert_eq!(need(&n, "library:LemonUI.SHVDN3").state, NeedState::TooOld);
+
+        // Up to date.
+        put(
+            game.path(),
+            "ScriptHookVDotNet3.dll",
+            &dotnet(("ScriptHookVDotNet3", [3, 7, 0, 206]), &[]),
+        );
+        put(
+            game.path(),
+            "scripts/LemonUI.SHVDN3.dll",
+            &dotnet(LEMON, &[]),
+        );
+        let n = script_needs(
+            &[("Menu", &script)],
+            &deps,
+            &manifest,
+            Some(3889),
+            game.path(),
+        );
+        assert_eq!(need(&n, "shvdn").state, NeedState::Ok);
+        assert_eq!(need(&n, "library:LemonUI.SHVDN3").state, NeedState::Ok);
+    }
+
+    #[test]
+    fn a_script_newer_than_every_known_shvdn_is_said() {
+        let menu = dotnet(
+            ("Menu", [1, 0, 0, 0]),
+            &[("ScriptHookVDotNet3", [3, 9, 0, 0])],
+        );
+        let (_m, script) = analysis(&[("scripts/Menu.dll", menu)]);
+        let game = tempfile::tempdir().expect("game");
+        let manifest = Manifest::embedded().expect("manifest");
+        let deps = deps_for(game.path(), &[]);
+        let n = script_needs(
+            &[("Menu", &script)],
+            &deps,
+            &manifest,
+            Some(3889),
+            game.path(),
+        );
+        assert_eq!(need(&n, "shvdn").state, NeedState::NoKnownRelease);
+    }
+}

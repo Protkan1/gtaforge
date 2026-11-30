@@ -11,5 +11,5 @@ pub mod install;
 pub mod manifest;
 pub mod status;
 
-pub use manifest::{Dependency, InstallKind, Manifest, Release, Requirement};
+pub use manifest::{Dependency, InstallKind, Manifest, Release, Requirement, version_parts};
 pub use status::{DepState, DepStatus, InstalledMap, Reason, missing_required, statuses};

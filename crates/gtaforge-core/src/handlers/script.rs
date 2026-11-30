@@ -293,7 +293,7 @@ impl Handler for ScriptHandler {
         let mut ignored = Vec::new();
         let found = self.found(tree, &mut ignored);
         if found.is_empty() {
-            return Vec::new();
+            return enhanced_only(tree, ignored);
         }
         let mains: BTreeSet<&str> = found.iter().map(|x| x.rel.as_str()).collect();
         // Libraries of this mod, by assembly name.
@@ -446,6 +446,42 @@ impl Handler for ScriptHandler {
         }
         claims
     }
+}
+
+/// A mod whose scripts exist only for GTA V Enhanced: one part that
+/// cannot be installed on Legacy, saying so (M3 3.3).
+fn enhanced_only(tree: &ModTree, ignored: Vec<Ignored>) -> Vec<Claim> {
+    let mains: Vec<&Ignored> = ignored
+        .iter()
+        .filter(|i| {
+            i.reason.code == "variant_enhanced" && matches!(ext_of(&i.rel).as_str(), "asi" | "dll")
+        })
+        .collect();
+    let Some(first) = mains.first() else {
+        return Vec::new();
+    };
+    let title = root_target(&first.rel);
+    let mut all = ignored.clone();
+    all.extend(folder_ignores(tree, &ignored, &BTreeSet::new()));
+    vec![Claim {
+        handler: "script".into(),
+        kind: if ext_of(&first.rel) == "asi" {
+            PartKind::ScriptAsi
+        } else {
+            PartKind::ScriptDotNet
+        },
+        title: title.clone(),
+        files: Vec::new(),
+        ignored: all,
+        score: 90,
+        evidence: Vec::new(),
+        warnings: Vec::new(),
+        infos: Vec::new(),
+        needs: Vec::new(),
+        question: None,
+        blocker: Some(Note::new("enhanced_only", &[&title])),
+        detail: PartDetail::None,
+    }]
 }
 
 /// Files that go with what was left out: everything in a folder for GTA V
@@ -751,6 +787,25 @@ mod tests {
             reasons["FOR DEVELOPERS/LemonUI.2.2.0.nupkg"],
             "developer_package"
         );
+    }
+
+    #[test]
+    fn a_script_only_for_enhanced_is_a_blocker() {
+        let map = dotnet(
+            ("Map", [1, 0, 0, 0]),
+            &[("ScriptHookVDotNet3", [3, 9, 0, 0])],
+        );
+        let (_t, t) = tree(&[
+            ("Enhanced/Map.dll", map),
+            ("Enhanced/Map.ini", b"x".to_vec()),
+        ]);
+        let a = run(&t, &[]);
+        assert_eq!(a.claims.len(), 1);
+        assert_eq!(
+            a.claims[0].blocker.as_ref().map(|b| b.code.as_str()),
+            Some("enhanced_only")
+        );
+        assert!(a.unclaimed.is_empty());
     }
 
     #[test]

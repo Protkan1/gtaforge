@@ -133,6 +133,7 @@ const report: BatchReport = {
     archiveStatus: "near",
   },
   limitsManaged: false,
+  scriptNeeds: [],
 };
 
 beforeEach(() => {
@@ -506,9 +507,53 @@ describe("install screen", () => {
       ],
     };
     api.modsPickFiles.mockResolvedValue(["x.zip"]);
-    api.modsAnalyze.mockResolvedValue(script);
+    api.modsAnalyze.mockResolvedValue({
+      ...script,
+      scriptNeeds: [
+        {
+          id: "scripthookv",
+          name: "Script Hook V",
+          state: "ok",
+          needed: null,
+          present: "3889.0.1158.13",
+          mods: ["Police Menu"],
+          action: "none",
+        },
+        {
+          id: "shvdn",
+          name: "ScriptHookVDotNet (oyun sürümüne uygun)",
+          state: "missing",
+          needed: "3.6.0.0",
+          present: null,
+          mods: ["Police Menu"],
+          action: "dependencies",
+        },
+        {
+          id: "library:LemonUI.SHVDN3",
+          name: "LemonUI.SHVDN3",
+          state: "missing",
+          needed: "2.2.0.0",
+          present: null,
+          mods: ["Police Menu"],
+          action: "addArchive",
+        },
+      ],
+    });
     renderAt("/");
     fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const needs = await screen.findByTestId("script-needs");
+    expect(needs).toHaveTextContent(
+      "ScriptHookVDotNet (oyun sürümüne uygun) kurulu değil (Police Menu için gerekli).",
+    );
+    expect(needs).toHaveTextContent(
+      "LemonUI.SHVDN3 2.2.0.0 gerekli (Police Menu): kütüphanenin arşivini de bırak.",
+    );
+    expect(needs).toHaveTextContent("Hazır: Script Hook V.");
+    expect(needs).not.toHaveTextContent(/nightly/i);
+    expect(within(needs).getByRole("link", { name: "Bağımlılıklara git" })).toHaveAttribute(
+      "href",
+      "/doctor?tab=deps",
+    );
     const row = await screen.findByTestId("mod-report");
     expect(within(row).getByTestId("confidence")).toHaveTextContent(
       "ScriptHookVDotNet script’i olarak tanındı",

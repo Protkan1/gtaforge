@@ -139,9 +139,9 @@
       "requirement": "optional",
       "requirementNote": "Needed only by script mods (.asi scripts, ScriptHookVDotNet).",
       "officialPage": "http://www.dev-c.com/gtav/scripthookv/",
-      "install": "copyFiles",
+      "install": "pageOnly",
       "directDownload": false,
-      "directDownloadReason": "A direct file URL exists, but no checksum is published, so GTAForge cannot verify it. The site states no download terms.",
+      "directDownloadReason": "Owner decision 2026-11-30 (M3 answer 2): detect only and send the user to the official page. No checksum is published, nothing is pinned.",
       "detect": { "anyOf": ["ScriptHookV.dll"], "verified": true },
       "releases": [
         {
@@ -158,6 +158,7 @@
     {
       "id": "shvdn",
       "name": "ScriptHookVDotNet",
+      "displayName": "ScriptHookVDotNet (oyun sürümüne uygun)",
       "requirement": "optional",
       "requirementNote": "Needed only by .NET script mods. Requires Script Hook V, .NET Framework 4.8 and VC++ v14 redistributable.",
       "officialPage": "https://github.com/scripthookvdotnet/scripthookvdotnet",
@@ -169,7 +170,7 @@
         {
           "version": "3.7.0-nightly.206",
           "date": "2026-11-15",
-          "builds": { "minBuild": 3258 },
+          "builds": { "minBuild": 3258, "note": "A33: the verified nightly for builds 3258 and later; in-game check on 3889 in the M3 test." },
           "downloadUrl": "https://github.com/scripthookvdotnet/scripthookvdotnet-nightly/releases/download/v3.7.0-nightly.206/ScriptHookVDotNet-v3.7.0-nightly.206.zip",
           "archive": "zip",
           "sha256": "a5fb7dcb7e981eeec2a9885cfdb02ef6fb7a09b64e9dd59ec23fe746499b922a",
@@ -177,6 +178,20 @@
           "files": [
             { "match": "ScriptHookVDotNet-Loader.asi", "to": "ScriptHookVDotNet-Loader.asi" },
             { "match": "ScriptHookVDotNet.dll", "to": "ScriptHookVDotNet.dll", "optional": true },
+            { "match": "ScriptHookVDotNet2.dll", "to": "ScriptHookVDotNet2.dll" },
+            { "match": "ScriptHookVDotNet3.dll", "to": "ScriptHookVDotNet3.dll" }
+          ]
+        },
+        {
+          "version": "3.6.0",
+          "date": "2022-12-29",
+          "builds": { "maxBuild": 3257, "note": "A33: the stable release, for game builds below 3258 (SHVDN README)." },
+          "downloadUrl": "https://github.com/scripthookvdotnet/scripthookvdotnet/releases/download/v3.6.0/ScriptHookVDotNet.zip",
+          "archive": "zip",
+          "sha256": null,
+          "sha256Source": "GitHub publishes no digest for this 2022 asset (release API digest null, checked 2026-11-30). Not downloaded by GTAForge; the official page is offered.",
+          "files": [
+            { "match": "ScriptHookVDotNet.asi", "to": "ScriptHookVDotNet.asi" },
             { "match": "ScriptHookVDotNet2.dll", "to": "ScriptHookVDotNet2.dll" },
             { "match": "ScriptHookVDotNet3.dll", "to": "ScriptHookVDotNet3.dll" }
           ]

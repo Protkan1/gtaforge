@@ -10,6 +10,7 @@ import { ManifestRow } from "@/components/Manifest";
 import { ModThumb } from "@/components/ModThumb";
 import { PageHeader } from "@/components/PageHeader";
 import { Renamed } from "@/components/Renamed";
+import { ScriptNeeds } from "@/components/ScriptNeeds";
 import { Shutter } from "@/components/Shutter";
 import { Button } from "@/components/ui/button";
 import { ActionMenu } from "@/components/ui/menu";
@@ -470,6 +471,7 @@ export function InstallPage() {
             }}
           />
           {report.limits && <LimitNotes advice={report.limits} managed={report.limitsManaged} />}
+          <ScriptNeeds needs={report.scriptNeeds} />
           <ul className="space-y-2">
             {report.mods.map((m, i) => (
               <ManifestRow

@@ -200,7 +200,7 @@ pub struct DoctorReport {
     checks: Vec<Check>,
 }
 
-fn dep_statuses(state: &AppState, game: &GameInstall) -> CmdResult<Vec<DepStatus>> {
+pub(crate) fn dep_statuses(state: &AppState, game: &GameInstall) -> CmdResult<Vec<DepStatus>> {
     let installed = install::installed_deps(&lock(&state.db))?;
     let fs = RealGameFs::new(&game.root);
     Ok(deps::statuses(
@@ -334,7 +334,7 @@ fn prepare_and_hold(state: &AppState, id: &str, file: &Path) -> CmdResult<Previe
     let game = current_game(state)?;
     let dep = dependency(state, id)?;
     let release = dep
-        .latest()
+        .for_build(game.build)
         .ok_or_else(|| CommandError::new("E_NOT_INSTALLABLE", id))?;
     let staging = state.paths.root().join("cache").join("staging");
     let prepared = install::prepare(dep, release, file, &game.root, &staging)?;
@@ -349,8 +349,9 @@ fn prepare_and_hold(state: &AppState, id: &str, file: &Path) -> CmdResult<Previe
 pub async fn deps_download(app: AppHandle, id: String) -> CmdResult<Preview> {
     blocking(app, move |app, state| {
         let dep = dependency(state, &id)?;
+        let build = lock(&state.game).as_ref().and_then(|g| g.build);
         let release = dep
-            .downloadable()
+            .downloadable_for(build)
             .ok_or_else(|| CommandError::new("E_NO_DIRECT_DOWNLOAD", &dep.name))?;
         let url = release.download_url.clone().unwrap_or_default();
         let sha = release.sha256.clone().unwrap_or_default();

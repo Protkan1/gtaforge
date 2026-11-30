@@ -118,7 +118,7 @@ fn status_of(
     let installed_version = ours
         .map(|(v, _)| v.clone())
         .or_else(|| file_version.map(|v| v.to_string()));
-    let latest = d.latest();
+    let latest = d.for_build(build);
 
     let mut reasons = Vec::new();
     let state = if detected.is_empty() {
@@ -160,9 +160,7 @@ fn status_of(
             }
             let release = ours.and_then(|(v, _)| d.release(v)).or(latest);
             if let (Some(r), Some(b)) = (release, build)
-                && !r.builds.any
-                && r.builds.min_build.is_none_or(|m| b < m)
-                && !r.builds.listed.contains(&b)
+                && !r.builds.fits(b)
             {
                 reasons.push(Reason::BuildNotListed);
                 unverified = true;
@@ -179,7 +177,7 @@ fn status_of(
     let has_files = latest.is_some_and(|r| !r.files.is_empty());
     DepStatus {
         id: d.id.clone(),
-        name: d.name.clone(),
+        name: d.display_name.clone().unwrap_or_else(|| d.name.clone()),
         requirement: d.requirement,
         requirement_note: d.requirement_note.clone(),
         official_page: d.official_page.clone(),
@@ -187,10 +185,10 @@ fn status_of(
         state,
         reasons,
         detected_files: detected,
-        installed_version,
+        installed_version: installed_version.map(|v| super::manifest::display_version(&v)),
         installed_by_gtaforge: ours.is_some(),
-        latest_version: latest.map(|r| r.version.clone()),
-        can_download: d.downloadable().is_some(),
+        latest_version: latest.map(|r| super::manifest::display_version(&r.version)),
+        can_download: d.downloadable_for(build).is_some(),
         can_install_from_file: has_hash
             && match d.install {
                 InstallKind::PageOnly => false,

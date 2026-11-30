@@ -221,7 +221,7 @@
     "reason": {
       "detectUnverified": "Which files this dependency installs has not been verified yet.",
       "buildNotListed": "The author does not list this game build as supported.",
-      "shvdnTooOld": "ScriptHookVDotNet 3.6.0 and older do not work with this build; install the nightly.",
+      "shvdnTooOld": "ScriptHookVDotNet 3.6.0 and older do not work with this game version; install the one for your game version.",
       "shvBuildMismatch": "The installed Script Hook V is for a different game build.",
       "newerRelease": "A newer release is available."
     },
@@ -442,7 +442,8 @@
     },
     "blocker": {
       "pack_encrypted": "Pack is encrypted and cannot be installed: {{a0}}",
-      "pack_unreadable": "Pack could not be read: {{a0}}"
+      "pack_unreadable": "Pack could not be read: {{a0}}",
+      "enhanced_only": "{{a0}} is only for GTA V Enhanced; it cannot be installed on Legacy."
     },
     "ignoredSummary": "{{count}} unused files (other variants)",
     "info": {
@@ -592,5 +593,20 @@
     "removeOne": "Removing the mod",
     "last": "Undoing the last install",
     "all": "Resetting to a clean state"
+  },
+  "needs": {
+    "title": "What the scripts need (does not stop the install, but the scripts do not run without it):",
+    "toDependencies": "Go to Dependencies",
+    "fine": "Ready: {{names}}.",
+    "inBatch": "{{name}} (in this batch)",
+    "state": {
+      "missing": "{{name}} is not installed (needed by {{mods}}).",
+      "tooOld": "{{name}} is too old: found {{present}}, at least {{needed}} is needed.",
+      "incompatible": "{{name}} does not fit the game version; install the one for your game version.",
+      "unverified": "{{name}} is not confirmed for this game version.",
+      "noKnownRelease": "{{name}}: {{mods}} needs a newer version (at least {{needed}}); GTAForge knows none.",
+      "library_missing": "{{name}} {{needed}} is needed ({{mods}}): drop the library’s archive too.",
+      "library_tooOld": "{{name}} is old ({{present}}), at least {{needed}} is needed: drop its newer archive."
+    }
   }
 }

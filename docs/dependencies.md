@@ -69,3 +69,18 @@ ASI loader shipped with Script Hook V reports `1.0.0.1`, for example.
 - `cargo test -p gtaforge-core deps::manifest` validates the file. It checks for
   duplicate ids, malformed hashes and unsafe destination paths, and that a
   direct download has both https and a hash.
+
+## Releases per game build (M3 3.3, A33)
+
+- A release's `builds` may name `listed` builds, a `minBuild`, a
+  `maxBuild` (new) or `any`. `Dependency::for_build` picks the first
+  release meant for the game's build, else the newest; the status, the
+  download and the install use that release.
+- ScriptHookVDotNet: `3.7.0-nightly.206` for builds 3258 and later (digest
+  pinned), `3.6.0` for older builds (no published digest: official page
+  only).
+- `displayName` (new, optional) is the name shown to the user; versions
+  are shown without the word "nightly" (`3.7.0-nightly.206` → `3.7.0.206`,
+  the nightly number is the assembly revision).
+- Script Hook V is `pageOnly` (owner answer 2): detected, the build check
+  stays, the user is sent to the official page.

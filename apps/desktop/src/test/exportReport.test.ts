@@ -52,6 +52,7 @@ const report: BatchReport = {
   mapped: 0,
   limits: null,
   limitsManaged: false,
+  scriptNeeds: [],
 };
 
 const note = (kind: string, n: { code: string; args: string[] }) =>

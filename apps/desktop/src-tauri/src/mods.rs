@@ -71,6 +71,8 @@ pub struct BatchReport {
     /// GTAForge keeps the gameconfig up by itself (A32), so the report does
     /// not show the handling-limit notes.
     pub limits_managed: bool,
+    /// What the script mods of the batch need, against the game (M3 3.3).
+    pub script_needs: Vec<gtaforge_core::script_needs::ScriptNeed>,
 }
 
 #[derive(Debug, Serialize)]
@@ -533,6 +535,23 @@ fn batch_report(
     let limits = game.as_ref().map(|g| {
         gtaforge_core::limits::advise(g.build, &g.root, installed, mod_install::batch_usage(batch))
     });
+    let script_needs = match &game {
+        Some(g) => {
+            let deps = crate::commands::dep_statuses(state, g)?;
+            let mods: Vec<(&str, &engine::Analysis)> = batch
+                .iter()
+                .map(|m| (m.analysis.mod_name.as_str(), &m.analysis))
+                .collect();
+            gtaforge_core::script_needs::script_needs(
+                &mods,
+                &deps,
+                &state.manifest,
+                g.build,
+                &g.root,
+            )
+        }
+        None => Vec::new(),
+    };
     Ok(BatchReport {
         mods: batch.iter().map(|m| report_of(thumbs, m)).collect(),
         conflicts,
@@ -541,6 +560,7 @@ fn batch_report(
         mapped: batch.iter().map(mapped_count).sum(),
         limits_managed,
         limits,
+        script_needs,
     })
 }
 

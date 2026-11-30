@@ -221,7 +221,7 @@
     "reason": {
       "detectUnverified": "Bu bağımlılığın hangi dosyaları kurduğu henüz doğrulanmadı.",
       "buildNotListed": "Yazarı bu oyun build'ini desteklenen sürümler arasında listelemiyor.",
-      "shvdnTooOld": "ScriptHookVDotNet 3.6.0 ve öncesi bu build ile uyumsuz; nightly sürümünü kur.",
+      "shvdnTooOld": "ScriptHookVDotNet 3.6.0 ve öncesi bu oyun sürümüyle çalışmaz; oyun sürümüne uygun olanını kur.",
       "shvBuildMismatch": "Kurulu Script Hook V başka bir oyun build'i için.",
       "newerRelease": "Daha yeni bir sürüm var."
     },
@@ -442,7 +442,8 @@
     },
     "blocker": {
       "pack_encrypted": "Paket şifreli, kurulamaz: {{a0}}",
-      "pack_unreadable": "Paket okunamadı: {{a0}}"
+      "pack_unreadable": "Paket okunamadı: {{a0}}",
+      "enhanced_only": "{{a0}} sadece GTA V Enhanced için; Legacy’de kurulamaz."
     },
     "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)",
     "info": {
@@ -592,5 +593,20 @@
     "removeOne": "Mod kaldırılıyor",
     "last": "Son kurulum geri alınıyor",
     "all": "Temiz duruma döndürülüyor"
+  },
+  "needs": {
+    "title": "Script’lerin ihtiyaçları (kurulumu engellemez, ama script’ler bunlar olmadan çalışmaz):",
+    "toDependencies": "Bağımlılıklara git",
+    "fine": "Hazır: {{names}}.",
+    "inBatch": "{{name}} (bu partide)",
+    "state": {
+      "missing": "{{name}} kurulu değil ({{mods}} için gerekli).",
+      "tooOld": "{{name}} çok eski: bulunan {{present}}, en az {{needed}} gerekli.",
+      "incompatible": "{{name}} oyun sürümüne uymuyor; oyun sürümüne uygun olanını kur.",
+      "unverified": "{{name}} bu oyun sürümü için doğrulanmadı.",
+      "noKnownRelease": "{{name}}: {{mods}} daha yeni bir sürüm istiyor (en az {{needed}}); GTAForge’un bildiği bir sürüm yok.",
+      "library_missing": "{{name}} {{needed}} gerekli ({{mods}}): kütüphanenin arşivini de bırak.",
+      "library_tooOld": "{{name}} eski ({{present}}), en az {{needed}} gerekli: yeni sürümünün arşivini bırak."
+    }
   }
 }

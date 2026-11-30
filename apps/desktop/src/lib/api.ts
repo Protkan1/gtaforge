@@ -271,6 +271,19 @@ export interface BatchReport {
   limits: LimitAdvice | null;
   /** GTAForge manages the gameconfig: no handling-limit notes in the report. */
   limitsManaged: boolean;
+  /** What the script mods need, against the game (M3 3.3). */
+  scriptNeeds: ScriptNeed[];
+}
+
+export interface ScriptNeed {
+  /** Dependency id or `library:<assembly>`. */
+  id: string;
+  name: string;
+  state: "ok" | "inBatch" | "missing" | "tooOld" | "incompatible" | "unverified" | "noKnownRelease";
+  needed: string | null;
+  present: string | null;
+  mods: string[];
+  action: "dependencies" | "addArchive" | "none";
 }
 
 export interface LimitAdvice {

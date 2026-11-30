@@ -48,8 +48,22 @@ pub struct Builds {
     pub listed: Vec<u32>,
     #[serde(default)]
     pub min_build: Option<u32>,
+    /// Last game build the release is for (A33: stable SHVDN below 3258).
+    #[serde(default)]
+    pub max_build: Option<u32>,
     #[serde(default)]
     pub note: Option<String>,
+}
+
+impl Builds {
+    /// The release is meant for this game build.
+    pub fn fits(&self, build: u32) -> bool {
+        self.any
+            || self.listed.contains(&build)
+            || ((self.min_build.is_some() || self.max_build.is_some())
+                && self.min_build.is_none_or(|m| build >= m)
+                && self.max_build.is_none_or(|m| build <= m))
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -67,6 +81,7 @@ pub struct FileMap {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Release {
+    /// Version as published (an SHVDN nightly is `3.7.0-nightly.206`).
     pub version: String,
     pub date: String,
     #[serde(default)]
@@ -93,6 +108,10 @@ pub struct IncompatibleBelow {
 pub struct Dependency {
     pub id: String,
     pub name: String,
+    /// Name shown to the user when it differs (A33: "ScriptHookVDotNet (oyun
+    /// sürümüne uygun)", the word "nightly" is never shown).
+    #[serde(default)]
+    pub display_name: Option<String>,
     pub requirement: Requirement,
     pub requirement_note: String,
     pub official_page: String,
@@ -113,6 +132,45 @@ pub struct Dependency {
     pub releases: Vec<Release>,
 }
 
+impl Release {
+    /// An https download with a pinned sha256.
+    pub fn pinned(&self) -> bool {
+        self.download_url
+            .as_deref()
+            .is_some_and(|u| u.starts_with("https://"))
+            && self.sha256.as_deref().is_some_and(crate::hash::is_sha256)
+    }
+
+    /// The version as four numbers for comparisons: `3.7.0-nightly.206` →
+    /// 3.7.0.206 (a nightly's number is its assembly revision, A33).
+    pub fn version_parts(&self) -> [u16; 4] {
+        version_parts(&self.version)
+    }
+}
+
+/// A version as shown to the user: `3.7.0-nightly.206` → `3.7.0.206`.
+pub fn display_version(v: &str) -> String {
+    if v.contains("-nightly.") {
+        let [a, b, c, d] = version_parts(v);
+        format!("{a}.{b}.{c}.{d}")
+    } else {
+        v.to_string()
+    }
+}
+
+/// `3.7.0-nightly.206` / `3.7.0.206` / `3.6.0` → four numbers.
+pub fn version_parts(v: &str) -> [u16; 4] {
+    let mut out = [0u16; 4];
+    let nums = v
+        .split(['.', '-'])
+        .filter_map(|p| p.parse::<u16>().ok())
+        .take(4);
+    for (o, n) in out.iter_mut().zip(nums) {
+        *o = n;
+    }
+    out
+}
+
 impl Dependency {
     /// The newest known release (the first one listed).
     pub fn latest(&self) -> Option<&Release> {
@@ -123,18 +181,26 @@ impl Dependency {
         self.releases.iter().find(|r| r.version == version)
     }
 
+    /// The release for this game build (A33): the first one meant for it,
+    /// else the newest. Unknown build: the newest.
+    pub fn for_build(&self, build: Option<u32>) -> Option<&Release> {
+        build
+            .and_then(|b| self.releases.iter().find(|r| r.builds.fits(b)))
+            .or_else(|| self.latest())
+    }
+
     /// A release GTAForge may download by itself: direct download allowed,
     /// an https URL, and a pinned sha256.
     pub fn downloadable(&self) -> Option<&Release> {
+        self.downloadable_for(None)
+    }
+
+    /// [`Self::downloadable`] for the release meant for `build`.
+    pub fn downloadable_for(&self, build: Option<u32>) -> Option<&Release> {
         if !self.direct_download {
             return None;
         }
-        self.latest().filter(|r| {
-            r.download_url
-                .as_deref()
-                .is_some_and(|u| u.starts_with("https://"))
-                && r.sha256.as_deref().is_some_and(crate::hash::is_sha256)
-        })
+        self.for_build(build).filter(|r| r.pinned())
     }
 }
 
@@ -175,7 +241,7 @@ impl Manifest {
                     crate::policy::rel_path(&f.to).map_err(|e| format!("{}: {e}", d.id))?;
                 }
             }
-            if d.direct_download && d.downloadable().is_none() {
+            if d.direct_download && !d.releases.iter().any(Release::pinned) {
                 return Err(format!(
                     "{}: directDownload needs an https URL and a sha256",
                     d.id
@@ -217,6 +283,24 @@ mod tests {
                 assert!(url.starts_with("https://github.com/"), "{}: {url}", d.id);
             }
         }
+    }
+
+    #[test]
+    fn releases_are_chosen_per_build() {
+        let m = Manifest::embedded().expect("valid");
+        let shvdn = m.get("shvdn").expect("shvdn");
+        let new = shvdn.for_build(Some(3889)).expect("3889");
+        assert!(new.version.contains("nightly"), "{}", new.version);
+        assert!(shvdn.downloadable_for(Some(3889)).is_some());
+        let old = shvdn.for_build(Some(3095)).expect("3095");
+        assert_eq!(old.version, "3.6.0");
+        assert!(
+            shvdn.downloadable_for(Some(3095)).is_none(),
+            "no published digest for 3.6.0: official page only"
+        );
+        assert_eq!(version_parts("3.7.0-nightly.206"), [3, 7, 0, 206]);
+        assert_eq!(version_parts("3.6.0"), [3, 6, 0, 0]);
+        assert_eq!(version_parts("3.7.0.166"), [3, 7, 0, 166]);
     }
 
     #[test]
