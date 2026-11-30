@@ -153,8 +153,9 @@ builds unsigned installers on `v*` tags and on manual runs.
 | `THIRD_PARTY_NOTICES.md` | What ships in the installer |
 | `docs/spec-original.md` | The owner's original spec (Turkish). Later decisions in `docs/` replace parts of it (no C# sidecar / CodeWalker, no `dlclist.xml` / `update.rpf` editing, LML backend). Milestone mapping: `docs/milestones/M2.md` |
 | `docs/milestones/M2.md` | Approved M2 plan, later milestones, spec check |
+| `docs/milestones/M4.md` | M4 plan: map, house, garage, interior mods (waiting for the owner) |
 | `docs/handlers.md` | Detection engine, claims, answers, vehicle handler, how to add a handler |
-| `docs/compatibility.md` | Proposal: game build ↔ mod compatibility (M3.5) |
+| `docs/compatibility.md` | Game build ↔ mod compatibility (M3.5, done) |
 
 ## Current state (2026-11-30)
 
@@ -176,9 +177,11 @@ builds unsigned installers on `v*` tags and on manual runs.
   checks, install / removal; SHVDN per build: A33; `.asi` data folders: A34), test archives
   in `docs/manual-tests/M3-materials.md`, owner test list
   `docs/manual-tests/M3-scripts.md`.
-- **M3.5 (compatibility) implemented** (2026-11-30, `docs/milestones/M3.5.md`):
-  labels, tick boxes, re-check of installed mods, disable / enable; waiting
-  for the owner's `docs/manual-tests/M3.5-compat.md` and A35. Before every push run
+- **M3.5 (compatibility) done** (2026-11-30, `docs/milestones/M3.5.md`):
+  labels, tick boxes, re-check of installed mods, disable / enable, pack
+  references as a warning (A35); owner tests K1–K7 passed. **M4** (map,
+  house, garage, interior mods) plan in `docs/milestones/M4.md`, waiting for
+  the owner. Before every push run
   `sh tools/check-before-push.sh`.
 - Open items for the owner: A18 (compression default), A19 (resources of
   16 MiB or more, no sample yet), A20 (sources derived from CodeWalker),

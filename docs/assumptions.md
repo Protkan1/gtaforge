@@ -467,7 +467,7 @@ tools' folders), the script handler's `data_folders`, revert derives the
 folders from the original transaction.
 
 
-## A35 — Which fields name the packs a mod depends on · O (question to the owner, 2026-11-30)
+## A35 — Which fields name the packs a mod depends on · D (owner decision, 2026-11-30)
 
 Checked before use (rule 5, owner request):
 - **Public documentation**: community guides and pack templates show an
@@ -488,3 +488,13 @@ as "present" when a folder of that name is in the game's `dlcpacks`. The
 code is ready but **off** (`data/compat.json`, `packReferences: false`)
 until the owner confirms; it never changes a label while off. Map mods
 (M4) are where it matters most.
+
+**Owner decision (2026-11-30):** on. A `dlc_<other>:/` path in a pack's
+`content.xml` means the mod depends on pack `<other>`. A pack not found
+among the folder names of `update/x64/dlcpacks` (and `mods/…`) gives the
+label "⚠ Gereken bir DLC paketi oyununda bulunamadı" with the pack's name:
+a **warning, not a blocker**; the mod stays ticked, because the link
+between folder names and device names of the game's own packs is still
+not confirmed. `setup2.xml` fields are not used. Packs GTAForge merged are
+not counted as present (their device is renamed), so a mod that reads from
+another add-on car's pack is flagged; this matters for M4.
