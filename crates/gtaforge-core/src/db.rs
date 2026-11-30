@@ -112,6 +112,16 @@ const MIGRATIONS: &[&str] = &[
         chandlingobject INTEGER NOT NULL,
         disabled_json   TEXT NOT NULL
     );",
+    // v7 (M3 3.5): script parts. The kind of a part, the files it replaced
+    // that GTAForge did not write (rel + sha256 of the original, restored on
+    // removal), and the users of shared library files.
+    "ALTER TABLE installed_part ADD COLUMN kind TEXT NOT NULL DEFAULT 'vehicle';
+    ALTER TABLE installed_part ADD COLUMN replaced_json TEXT NOT NULL DEFAULT '[]';
+    CREATE TABLE shared_file (
+        rel    TEXT NOT NULL,
+        mod_id TEXT NOT NULL,
+        PRIMARY KEY (rel, mod_id)
+    );",
 ];
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;

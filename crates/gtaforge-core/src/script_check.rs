@@ -1,0 +1,413 @@
+//! M3 3.4: the script parts of a batch against the game and each other.
+//! Run after every analysis or answer (the result depends on the game
+//! folder and on the installed mods, not only on the archive):
+//!
+//! - a target GTAForge wrote for an installed mod → blocker
+//!   `taken_by_installed` (removing that mod first is the way out);
+//! - the same target twice in the batch → blocker `same_target` on the later
+//!   part;
+//! - a target that exists and that GTAForge did not write (e.g. a Menyoo the
+//!   user installed by hand) → question `foreign:<target>`: keep the
+//!   existing files (default; the part is not installed) or replace them
+//!   (the originals are backed up and come back when the mod is removed);
+//! - a library file that exists and is not ours → info `library_present`:
+//!   it is used as it is, never written or removed by GTAForge.
+//!
+//! Earlier results are cleared first, so running it again is safe.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use crate::db::Db;
+use crate::engine::{Choice, Claim, Note, PartDetail, PartKind, Question};
+use crate::mod_install::{BatchMod, InstallError, written_files};
+
+/// Answer key prefix of the "files exist" question.
+pub const FOREIGN: &str = "foreign:";
+const OURS: &[&str] = &[
+    "taken_by_installed",
+    "same_target",
+    "foreign_kept",
+    "foreign_replace",
+    "foreign_files",
+    "library_present",
+];
+
+fn clear(c: &mut Claim) {
+    c.evidence.retain(|n| !OURS.contains(&n.code.as_str()));
+    c.infos.retain(|n| !OURS.contains(&n.code.as_str()));
+    if c.blocker
+        .as_ref()
+        .is_some_and(|b| OURS.contains(&b.code.as_str()))
+    {
+        c.blocker = None;
+    }
+    if c.question
+        .as_ref()
+        .is_some_and(|q| q.key.starts_with(FOREIGN))
+    {
+        c.question = None;
+    }
+}
+
+pub fn annotate(db: &Db, game_root: &Path, batch: &mut [BatchMod]) -> Result<(), InstallError> {
+    let written = written_files(db)?;
+    let mut seen: BTreeMap<String, String> = BTreeMap::new();
+    for m in batch.iter_mut() {
+        let answers = crate::answers::load(db, &m.analysis.mod_id).unwrap_or_default();
+        let mod_name = m.analysis.mod_name.clone();
+        for c in &mut m.analysis.claims {
+            clear(c);
+            let PartDetail::Script(sd) = &c.detail else {
+                continue;
+            };
+            if c.blocker.is_some() {
+                continue;
+            }
+            let library = c.kind == PartKind::ScriptLibrary;
+            let mut foreign = Vec::new();
+            let mut blocked = None;
+            let mut present = Vec::new();
+            let mut mine = Vec::new();
+            for f in &sd.files {
+                let lower = f.target.to_ascii_lowercase();
+                let exists = game_root.join(&f.target).is_file();
+                if library && lower.ends_with(".dll") {
+                    if exists && !written.get(&lower).is_some_and(|w| w.1) {
+                        present.push(f.target.clone());
+                    }
+                    continue;
+                }
+                if let Some((owner, _)) = written.get(&lower) {
+                    blocked = Some(Note::new("taken_by_installed", &[&f.target, owner]));
+                    break;
+                }
+                if let Some(owner) = seen.get(&lower) {
+                    blocked = Some(Note::new("same_target", &[&f.target, owner]));
+                    break;
+                }
+                if exists {
+                    foreign.push(f.target.clone());
+                }
+                mine.push(lower);
+            }
+            for t in &present {
+                c.infos.push(Note::new("library_present", &[t]));
+            }
+            if let Some(b) = blocked {
+                c.blocker = Some(b);
+                continue;
+            }
+            for t in mine {
+                seen.insert(t, mod_name.clone());
+            }
+            if foreign.is_empty() {
+                continue;
+            }
+            let list = foreign.join(", ");
+            let key = format!("{FOREIGN}{}", foreign[0].to_ascii_lowercase());
+            match answers.get(&key).map(String::as_str) {
+                Some("replace") => c.evidence.push(Note::new("foreign_replace", &[&list])),
+                Some("keep") => c.blocker = Some(Note::new("foreign_kept", &[&list])),
+                _ => {
+                    c.infos.push(Note::new("foreign_files", &[&list]));
+                    if c.question.is_none() {
+                        c.question = Some(Question {
+                            key,
+                            code: "foreign_files".into(),
+                            options: ["keep", "replace"]
+                                .iter()
+                                .map(|o| Choice {
+                                    id: (*o).into(),
+                                    label: Note::new(&format!("foreign_{o}"), &[]),
+                                })
+                                .collect(),
+                            suggested: Some("keep".into()),
+                        });
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::{Handler, analyze};
+    use crate::handlers::script::ScriptHandler;
+    use crate::journal::Journal;
+    use crate::mod_install;
+    use crate::modtree::ModTree;
+    use crate::pe_facts::test_files::{dotnet, native};
+
+    const V3: (&str, [u16; 4]) = ("ScriptHookVDotNet3", [3, 6, 0, 0]);
+    const LEMON: (&str, [u16; 4]) = ("LemonUI.SHVDN3", [2, 2, 0, 0]);
+
+    struct Env {
+        t: tempfile::TempDir,
+        game: std::path::PathBuf,
+        db: Db,
+    }
+
+    fn env() -> Env {
+        let t = tempfile::tempdir().expect("tmp");
+        let game = t.path().join("game");
+        std::fs::create_dir_all(game.join("lml")).expect("game");
+        std::fs::write(game.join("GTA5.exe"), b"MZ").expect("exe");
+        Env {
+            game,
+            db: Db::open_in_memory().expect("db"),
+            t,
+        }
+    }
+
+    fn put(root: &Path, rel: &str, data: &[u8]) {
+        let p = root.join(rel);
+        std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+        std::fs::write(p, data).expect("write");
+    }
+
+    fn batch_mod(e: &Env, name: &str, files: &[(&str, Vec<u8>)]) -> BatchMod {
+        let root = e.t.path().join("store").join(name);
+        for (rel, data) in files {
+            put(&root, rel, data);
+        }
+        let tree = ModTree::from_dir(name, name, &root).expect("tree");
+        let answers = crate::answers::load(&e.db, name).unwrap_or_default();
+        let hs = crate::handlers::with_answers(&answers);
+        let refs: Vec<&dyn Handler> = hs.iter().map(AsRef::as_ref).collect();
+        let _ = ScriptHandler::default();
+        let analysis = analyze(&refs, &tree);
+        BatchMod {
+            tree,
+            analysis,
+            mapped: Default::default(),
+        }
+    }
+
+    fn install(e: &Env, mut batch: Vec<BatchMod>) -> Result<String, InstallError> {
+        annotate(&e.db, &e.game, &mut batch)?;
+        let work = e.t.path().join("work");
+        let p = mod_install::prepare_install(&e.db, &e.game, &work, &batch, &[], 10)?;
+        let j = Journal::new(&e.db, e.t.path().join("backups"));
+        mod_install::commit_install(&e.db, &j, &e.game, p)
+    }
+
+    fn remove(e: &Env, ids: &[&str]) {
+        let ids: Vec<String> = ids.iter().map(|s| (*s).to_string()).collect();
+        let backups = e.t.path().join("backups");
+        let p = mod_install::prepare_uninstall_many(
+            &e.db,
+            &e.game,
+            &e.t.path().join("work"),
+            &backups,
+            &ids,
+            &|_, _| {},
+        )
+        .expect("plan");
+        let j = Journal::new(&e.db, &backups);
+        mod_install::commit_uninstall(&e.db, &j, &e.game, p).expect("remove");
+    }
+
+    fn script_mod(e: &Env, name: &str, dll: &str) -> BatchMod {
+        batch_mod(
+            e,
+            name,
+            &[
+                (
+                    &format!("scripts/{dll}.dll"),
+                    dotnet((dll, [1, 0, 0, 0]), &[V3, LEMON]),
+                ),
+                (&format!("scripts/{dll}.ini"), b"[keys]".to_vec()),
+            ],
+        )
+    }
+
+    fn lemon(e: &Env, name: &str, v: [u16; 4]) -> BatchMod {
+        batch_mod(
+            e,
+            name,
+            &[(
+                "SHVDN3/LemonUI.SHVDN3.dll",
+                dotnet(("LemonUI.SHVDN3", v), &[V3]),
+            )],
+        )
+    }
+
+    #[test]
+    fn scripts_install_and_shared_libraries_follow_their_users() {
+        let e = env();
+        install(
+            &e,
+            vec![
+                script_mod(&e, "police", "Police"),
+                lemon(&e, "lemon", [2, 2, 0, 0]),
+                batch_mod(
+                    &e,
+                    "trainer",
+                    &[
+                        ("Trainer.asi", native(&["ScriptHookV.dll"])),
+                        ("Trainer.ini", b"x".to_vec()),
+                    ],
+                ),
+            ],
+        )
+        .expect("install");
+        for f in [
+            "scripts/Police.dll",
+            "scripts/Police.ini",
+            "scripts/LemonUI.SHVDN3.dll",
+            "Trainer.asi",
+            "Trainer.ini",
+        ] {
+            assert!(e.game.join(f).is_file(), "{f}");
+        }
+        let list = mod_install::installed(&e.db).expect("list");
+        let kinds: BTreeMap<String, String> = list
+            .iter()
+            .map(|m| (m.id.clone(), m.parts[0].kind.clone()))
+            .collect();
+        assert_eq!(kinds["police"], "scriptDotNet");
+        assert_eq!(kinds["lemon"], "scriptLibrary");
+        assert_eq!(kinds["trainer"], "scriptAsi");
+
+        // A second script using LemonUI: the library is not written again.
+        install(&e, vec![script_mod(&e, "map", "Map")]).expect("second");
+        // Removing the library's own mod keeps the file while scripts use it.
+        remove(&e, &["lemon"]);
+        assert!(e.game.join("scripts/LemonUI.SHVDN3.dll").is_file());
+        remove(&e, &["police"]);
+        assert!(!e.game.join("scripts/Police.dll").exists());
+        assert!(
+            e.game.join("scripts/LemonUI.SHVDN3.dll").is_file(),
+            "Map still uses it"
+        );
+        remove(&e, &["map"]);
+        assert!(
+            !e.game.join("scripts/LemonUI.SHVDN3.dll").exists(),
+            "last user gone"
+        );
+        remove(&e, &["trainer"]);
+        assert!(!e.game.join("Trainer.asi").exists());
+    }
+
+    #[test]
+    fn files_the_user_installed_are_kept_or_replaced_and_given_back() {
+        let e = env();
+        put(&e.game, "Menyoo.asi", b"the user's own Menyoo");
+        let menyoo = || {
+            batch_mod(
+                &e,
+                "menyoo",
+                &[("Menyoo.asi", native(&["ScriptHookV.dll"]))],
+            )
+        };
+        let mut b = vec![menyoo()];
+        annotate(&e.db, &e.game, &mut b).expect("check");
+        let q = b[0].analysis.claims[0].question.clone().expect("question");
+        assert_eq!(
+            (q.code.as_str(), q.suggested.as_deref()),
+            ("foreign_files", Some("keep"))
+        );
+        assert_eq!(q.key, "foreign:menyoo.asi");
+
+        // Keep: nothing to install, the file is untouched.
+        crate::answers::save(&e.db, "menyoo", &q.key, Some("keep")).expect("answer");
+        let mut b = vec![menyoo()];
+        annotate(&e.db, &e.game, &mut b).expect("check");
+        assert_eq!(
+            b[0].analysis.claims[0]
+                .blocker
+                .as_ref()
+                .map(|n| n.code.as_str()),
+            Some("foreign_kept")
+        );
+        assert!(matches!(
+            install(&e, vec![menyoo()]),
+            Err(InstallError::Nothing)
+        ));
+        assert_eq!(
+            std::fs::read(e.game.join("Menyoo.asi")).expect("f"),
+            b"the user's own Menyoo"
+        );
+
+        // Replace: installed; removing the mod brings the user's file back.
+        crate::answers::save(&e.db, "menyoo", &q.key, Some("replace")).expect("answer");
+        install(&e, vec![menyoo()]).expect("replace");
+        assert_ne!(
+            std::fs::read(e.game.join("Menyoo.asi")).expect("f"),
+            b"the user's own Menyoo"
+        );
+        remove(&e, &["menyoo"]);
+        assert_eq!(
+            std::fs::read(e.game.join("Menyoo.asi")).expect("f"),
+            b"the user's own Menyoo"
+        );
+    }
+
+    #[test]
+    fn same_targets_installed_files_and_foreign_libraries() {
+        let e = env();
+        let mut b = vec![script_mod(&e, "a", "Menu"), script_mod(&e, "b", "Menu")];
+        annotate(&e.db, &e.game, &mut b).expect("check");
+        assert!(b[0].analysis.claims[0].blocker.is_none());
+        assert_eq!(
+            b[1].analysis.claims[0]
+                .blocker
+                .as_ref()
+                .map(|n| n.code.as_str()),
+            Some("same_target")
+        );
+        install(&e, vec![script_mod(&e, "a", "Menu")]).expect("install a");
+        let mut b = vec![script_mod(&e, "b", "Menu")];
+        annotate(&e.db, &e.game, &mut b).expect("check");
+        assert_eq!(
+            b[0].analysis.claims[0]
+                .blocker
+                .as_ref()
+                .map(|n| (n.code.as_str(), n.args[1].as_str())),
+            Some(("taken_by_installed", "a"))
+        );
+
+        // A LemonUI the user put there: used, never written or removed.
+        put(&e.game, "scripts/LemonUI.SHVDN3.dll", &dotnet(LEMON, &[V3]));
+        let before = std::fs::read(e.game.join("scripts/LemonUI.SHVDN3.dll")).expect("f");
+        let mut b = vec![lemon(&e, "lemon", [2, 3, 0, 0])];
+        annotate(&e.db, &e.game, &mut b).expect("check");
+        assert!(
+            b[0].analysis.claims[0]
+                .infos
+                .iter()
+                .any(|n| n.code == "library_present")
+        );
+        assert!(matches!(
+            install(&e, vec![lemon(&e, "lemon", [2, 3, 0, 0])]),
+            Err(InstallError::Nothing)
+        ));
+        remove(&e, &["a"]);
+        assert_eq!(
+            std::fs::read(e.game.join("scripts/LemonUI.SHVDN3.dll")).expect("f"),
+            before
+        );
+    }
+
+    #[test]
+    fn a_newer_library_replaces_our_older_copy() {
+        let e = env();
+        install(&e, vec![lemon(&e, "old", [2, 1, 0, 0])]).expect("old");
+        install(&e, vec![lemon(&e, "new", [2, 2, 0, 0])]).expect("new");
+        let v = crate::pe_facts::read(&e.game.join("scripts/LemonUI.SHVDN3.dll"))
+            .expect("pe")
+            .dotnet
+            .and_then(|d| d.assembly)
+            .map(|a| a.version);
+        assert_eq!(v, Some([2, 2, 0, 0]));
+        remove(&e, &["old"]);
+        assert!(
+            e.game.join("scripts/LemonUI.SHVDN3.dll").is_file(),
+            "the newer mod still uses it"
+        );
+    }
+}

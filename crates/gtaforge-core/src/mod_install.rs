@@ -217,6 +217,28 @@ struct PartRow {
     pack: Option<String>,
     folder: Option<String>,
     files: Vec<String>,
+    /// `vehicle`, `manual`, `scriptAsi`, `scriptDotNet`, `scriptLibrary`.
+    kind: String,
+    /// Files this part replaced that GTAForge did not write: (rel, sha256
+    /// of the original, kept in the journal backups).
+    replaced: Vec<(String, String)>,
+}
+
+impl PartRow {
+    fn new(index: usize, title: &str, kind: &str) -> Self {
+        Self {
+            index,
+            title: title.to_string(),
+            detail: manual_detail(),
+            changes: Vec::new(),
+            car_key: None,
+            pack: None,
+            folder: None,
+            files: Vec::new(),
+            kind: kind.to_string(),
+            replaced: Vec::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -227,6 +249,8 @@ struct ModRow {
     size_bytes: u64,
     store_dir: PathBuf,
     parts: Vec<PartRow>,
+    /// Shared library files this mod uses (`shared_file`).
+    shared: Vec<String>,
 }
 
 /// A batch ready to be written. Nothing has touched the game yet.
@@ -468,6 +492,9 @@ pub fn prepare_install_with(
     // (mod index, part row index, car)
     let mut merged: Vec<(usize, usize, CarFiles)> = Vec::new();
     let mut mapped_targets: BTreeSet<String> = BTreeSet::new();
+    // Shared library files already planned in this batch (lower case).
+    let mut batch_shared: BTreeSet<String> = BTreeSet::new();
+    let libs = library_files(db, game_root, batch)?;
 
     for m in batch {
         let mut row = ModRow {
@@ -477,9 +504,33 @@ pub fn prepare_install_with(
             size_bytes: m.tree.files.iter().map(|f| f.size).sum(),
             store_dir: m.tree.root.clone(),
             parts: Vec::new(),
+            shared: Vec::new(),
         };
         for (i, claim) in m.analysis.claims.iter().enumerate() {
             let key = part_key(&m.analysis.mod_id, i);
+            if let PartDetail::Script(sd) = &claim.detail {
+                if claim.blocker.is_some() || claim.question.is_some() || claim.score < CONFIDENT {
+                    skipped.push(format!("{}: {}", m.analysis.mod_name, claim.title));
+                    continue;
+                }
+                let part = plan_script_part(
+                    db,
+                    game_root,
+                    &m.tree,
+                    i,
+                    claim,
+                    sd,
+                    &mut ops,
+                    &mut mapped_targets,
+                    &mut batch_shared,
+                    &mut row.shared,
+                    &libs,
+                )?;
+                if let Some(part) = part {
+                    row.parts.push(part);
+                }
+                continue;
+            }
             let PartDetail::Vehicle(detail) = &claim.detail else {
                 continue;
             };
@@ -493,14 +544,9 @@ pub fn prepare_install_with(
                 continue;
             }
             let mut part = PartRow {
-                index: i,
-                title: claim.title.clone(),
                 detail: (**detail).clone(),
                 changes: changes.clone(),
-                car_key: None,
-                pack: None,
-                folder: None,
-                files: Vec::new(),
+                ..PartRow::new(i, &claim.title, "vehicle")
             };
             if detail.large_resources.is_empty() {
                 let car = load_car(&m.tree, detail, &changes)?;
@@ -573,16 +619,7 @@ pub fn prepare_install_with(
             }
         }
         // Manually mapped files (unrecognised files the user assigned).
-        let mut manual = PartRow {
-            index: m.analysis.claims.len(),
-            title: MANUAL_PART.into(),
-            detail: manual_detail(),
-            changes: Vec::new(),
-            car_key: None,
-            pack: None,
-            folder: None,
-            files: Vec::new(),
-        };
+        let mut manual = PartRow::new(m.analysis.claims.len(), MANUAL_PART, "manual");
         for (rel, target) in &m.mapped {
             if !m.analysis.unclaimed.contains(rel) {
                 continue;
@@ -652,7 +689,7 @@ pub fn prepare_install_with(
         }
         new_packs.push(pack);
     }
-    mods.retain(|m| !m.parts.is_empty());
+    mods.retain(|m| !m.parts.is_empty() || !m.shared.is_empty());
     if ops.is_empty() {
         let _ = fs::remove_dir_all(&work);
         return Err(InstallError::Nothing);
@@ -716,8 +753,8 @@ pub fn commit_install_with(
         )?;
         for part in &m.parts {
             t.execute(
-                "INSERT INTO installed_part (mod_id, part_index, title, detail_json, renames_json, car_key, pack, folder, files_json)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                "INSERT INTO installed_part (mod_id, part_index, title, detail_json, renames_json, car_key, pack, folder, files_json, kind, replaced_json)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
                 params![
                     m.id,
                     part.index as i64,
@@ -728,7 +765,15 @@ pub fn commit_install_with(
                     part.pack,
                     part.folder,
                     serde_json::to_string(&part.files).map_err(|e| InstallError::Corrupt(e.to_string()))?,
+                    part.kind,
+                    serde_json::to_string(&part.replaced).map_err(|e| InstallError::Corrupt(e.to_string()))?,
                 ],
+            )?;
+        }
+        for rel in &m.shared {
+            t.execute(
+                "INSERT OR IGNORE INTO shared_file (rel, mod_id) VALUES (?1, ?2)",
+                params![rel, m.id],
             )?;
         }
     }
@@ -769,11 +814,15 @@ pub struct InstalledPart {
     pub pack: Option<String>,
     /// Game-relative folder the part lives in.
     pub folder: String,
+    /// `vehicle`, `manual`, `scriptAsi`, `scriptDotNet`, `scriptLibrary`.
+    pub kind: String,
+    /// Game files of the part (separate folders, scripts, libraries).
+    pub files: Vec<String>,
 }
 
 fn load_parts(db: &Db, mod_id: &str) -> Result<Vec<PartRow>, InstallError> {
     let mut stmt = db.conn.prepare(
-        "SELECT part_index, title, detail_json, renames_json, car_key, pack, folder, files_json
+        "SELECT part_index, title, detail_json, renames_json, car_key, pack, folder, files_json, kind, replaced_json
          FROM installed_part WHERE mod_id = ?1 ORDER BY part_index",
     )?;
     let rows = stmt.query_map(params![mod_id], |r| {
@@ -786,11 +835,13 @@ fn load_parts(db: &Db, mod_id: &str) -> Result<Vec<PartRow>, InstallError> {
             r.get::<_, Option<String>>(5)?,
             r.get::<_, Option<String>>(6)?,
             r.get::<_, String>(7)?,
+            r.get::<_, String>(8)?,
+            r.get::<_, String>(9)?,
         ))
     })?;
     let mut out = Vec::new();
     for row in rows {
-        let (index, title, detail, changes, car_key, pack, folder, files) = row?;
+        let (index, title, detail, changes, car_key, pack, folder, files, kind, replaced) = row?;
         let bad = |e: serde_json::Error| InstallError::Corrupt(e.to_string());
         out.push(PartRow {
             index: index as usize,
@@ -801,9 +852,220 @@ fn load_parts(db: &Db, mod_id: &str) -> Result<Vec<PartRow>, InstallError> {
             pack,
             folder,
             files: serde_json::from_str(&files).map_err(bad)?,
+            kind,
+            replaced: serde_json::from_str(&replaced).map_err(bad)?,
         });
     }
     Ok(out)
+}
+
+/// Shared library files `mod_id` uses.
+fn shared_of(db: &Db, mod_id: &str) -> Result<Vec<String>, InstallError> {
+    let mut stmt = db
+        .conn
+        .prepare("SELECT rel FROM shared_file WHERE mod_id = ?1 ORDER BY rel")?;
+    let rows = stmt
+        .query_map(params![mod_id], |r| r.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    Ok(rows)
+}
+
+/// Every game file GTAForge wrote for an installed mod (lower case) and
+/// the name of that mod; shared library files are marked as such.
+pub fn written_files(db: &Db) -> Result<BTreeMap<String, (String, bool)>, InstallError> {
+    let mut out = BTreeMap::new();
+    let mut stmt = db.conn.prepare(
+        "SELECT m.name, p.files_json, p.pack FROM installed_part p JOIN installed_mod m ON m.id = p.mod_id",
+    )?;
+    let rows: Vec<(String, String, Option<String>)> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    for (name, files, pack) in rows {
+        let files: Vec<String> =
+            serde_json::from_str(&files).map_err(|e| InstallError::Corrupt(e.to_string()))?;
+        for f in files {
+            out.insert(f.to_ascii_lowercase(), (name.clone(), false));
+        }
+        if let Some(pack) = pack {
+            let folder = pack_folder(&pack);
+            for f in ["dlc.rpf", "install.xml"] {
+                out.insert(
+                    format!("{folder}/{f}").to_ascii_lowercase(),
+                    (name.clone(), false),
+                );
+            }
+        }
+    }
+    let mut stmt = db.conn.prepare(
+        "SELECT s.rel, m.name FROM shared_file s JOIN installed_mod m ON m.id = s.mod_id",
+    )?;
+    let rows: Vec<(String, String)> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    for (rel, name) in rows {
+        out.entry(rel.to_ascii_lowercase()).or_insert((name, true));
+    }
+    Ok(out)
+}
+
+/// Library files GTAForge provides, by assembly name (lower case): the ones
+/// it wrote for installed mods and the ones this batch will write.
+fn library_files(
+    db: &Db,
+    game_root: &Path,
+    batch: &[BatchMod],
+) -> Result<BTreeMap<String, String>, InstallError> {
+    let stem = |rel: &str| {
+        let name = rel.rsplit('/').next().unwrap_or(rel);
+        name.rsplit_once('.')
+            .map_or(name, |(s, _)| s)
+            .to_ascii_lowercase()
+    };
+    let mut out = BTreeMap::new();
+    for (rel, (_, shared)) in written_files(db)? {
+        if shared {
+            // `written_files` keys are lower case; find the stored spelling.
+            let real: Option<String> = db
+                .conn
+                .query_row(
+                    "SELECT rel FROM shared_file WHERE lower(rel) = ?1 LIMIT 1",
+                    params![rel],
+                    |r| r.get(0),
+                )
+                .ok();
+            out.insert(stem(&rel), real.unwrap_or(rel));
+        }
+    }
+    for m in batch {
+        for c in &m.analysis.claims {
+            let PartDetail::Script(sd) = &c.detail else {
+                continue;
+            };
+            if c.kind != crate::engine::PartKind::ScriptLibrary
+                || c.blocker.is_some()
+                || c.question.is_some()
+            {
+                continue;
+            }
+            for f in &sd.files {
+                let foreign = game_root.join(&f.target).is_file()
+                    && !out
+                        .values()
+                        .any(|r: &String| r.eq_ignore_ascii_case(&f.target));
+                if f.target.to_ascii_lowercase().ends_with(".dll") && !foreign {
+                    out.insert(stem(&f.target), f.target.clone());
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Plans one script part (M3 3.5): its files go to their targets; a file
+/// that exists and that GTAForge did not write is replaced only when the
+/// user said so (`foreign_replace`), and its original is remembered for the
+/// removal. Library files are shared: written once, every user recorded,
+/// our older copy replaced by a newer one, a foreign copy left alone.
+#[allow(clippy::too_many_arguments)]
+fn plan_script_part(
+    db: &Db,
+    game_root: &Path,
+    tree: &ModTree,
+    index: usize,
+    claim: &crate::engine::Claim,
+    sd: &crate::handlers::script::ScriptDetail,
+    ops: &mut Vec<Op>,
+    targets: &mut BTreeSet<String>,
+    batch_shared: &mut BTreeSet<String>,
+    mod_shared: &mut Vec<String>,
+    libs: &BTreeMap<String, String>,
+) -> Result<Option<PartRow>, InstallError> {
+    use crate::engine::PartKind;
+    let kind = match claim.kind {
+        PartKind::ScriptAsi => "scriptAsi",
+        PartKind::ScriptDotNet => "scriptDotNet",
+        PartKind::ScriptLibrary => "scriptLibrary",
+        PartKind::VehicleAddon => "vehicle",
+    };
+    let library = claim.kind == PartKind::ScriptLibrary;
+    let replace = claim.evidence.iter().any(|n| n.code == "foreign_replace");
+    let written = written_files(db)?;
+    let mut part = PartRow::new(index, &claim.title, kind);
+    let shared_before = mod_shared.len();
+    // A script that needs a library GTAForge provides is one of its users.
+    for l in &sd.libraries {
+        if let Some(rel) = libs.get(&l.name.to_ascii_lowercase())
+            && !mod_shared.contains(rel)
+        {
+            mod_shared.push(rel.clone());
+        }
+    }
+    let shared_needed = mod_shared.len();
+    for f in &sd.files {
+        let dest = crate::policy::rel_path(&f.target)
+            .map_err(|e| InstallError::Corrupt(e.to_string()))?
+            .as_str()
+            .to_string();
+        let lower = dest.to_ascii_lowercase();
+        let path = game_root.join(&dest);
+        let exists = path.is_file();
+        if library && f.rel.to_ascii_lowercase().ends_with(".dll") {
+            let ours = written.get(&lower).is_some_and(|(_, shared)| *shared);
+            if exists && !ours {
+                // Someone else's copy: never touched, never removed.
+                continue;
+            }
+            mod_shared.push(dest.clone());
+            if !batch_shared.insert(lower) {
+                continue;
+            }
+            let newer = || {
+                let v = |p: &Path| {
+                    crate::pe_facts::read(p)
+                        .ok()
+                        .and_then(|x| x.dotnet?.assembly.map(|a| a.version))
+                };
+                v(&tree.path(&f.rel)) > v(&path)
+            };
+            if !exists || newer() {
+                ops.push(Op::Put {
+                    rel: dest,
+                    source: tree.path(&f.rel),
+                    expected_replace: exists,
+                });
+            }
+            continue;
+        }
+        if !targets.insert(lower) {
+            return Err(InstallError::MapClash(dest));
+        }
+        if exists {
+            if !replace {
+                return Err(InstallError::Corrupt(format!(
+                    "{dest} exists and was not to be replaced"
+                )));
+            }
+            let sha = crate::hash::sha256_file(&path)?;
+            part.replaced.push((dest.clone(), sha));
+        }
+        ops.push(Op::Put {
+            rel: dest.clone(),
+            source: tree.path(&f.rel),
+            expected_replace: exists,
+        });
+        part.files.push(dest);
+    }
+    if part.files.is_empty() && mod_shared.len() == shared_needed {
+        mod_shared.truncate(shared_before);
+        return Ok(None);
+    }
+    let all_scripts = part
+        .files
+        .iter()
+        .chain(mod_shared.iter())
+        .all(|f| f.starts_with("scripts/"));
+    part.folder = Some(if all_scripts { "scripts" } else { "." }.into());
+    Ok(Some(part))
 }
 
 /// All installed mods, newest first.
@@ -818,6 +1080,7 @@ pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
         .collect::<Result<_, _>>()?;
     let mut out = Vec::new();
     for (id, name, installed_at, display_name, size_bytes) in mods {
+        let shared = shared_of(db, &id)?;
         let parts = load_parts(db, &id)?
             .into_iter()
             .map(|p| InstalledPart {
@@ -860,6 +1123,12 @@ pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
                     .or_else(|| p.pack.as_deref().map(pack_folder))
                     .unwrap_or_default(),
                 pack: p.pack,
+                files: if p.kind == "scriptLibrary" {
+                    shared.clone()
+                } else {
+                    p.files
+                },
+                kind: p.kind,
             })
             .collect();
         out.push(InstalledMod {
@@ -1154,7 +1423,14 @@ pub fn prepare_uninstall(
     work_root: &Path,
     mod_id: &str,
 ) -> Result<PreparedUninstall, InstallError> {
-    prepare_uninstall_many(db, game_root, work_root, &[mod_id.to_string()], &|_, _| {})
+    prepare_uninstall_many(
+        db,
+        game_root,
+        work_root,
+        Path::new(""),
+        &[mod_id.to_string()],
+        &|_, _| {},
+    )
 }
 
 /// A car in a pack: mod id, part index, mod name, store folder.
@@ -1169,6 +1445,7 @@ pub fn prepare_uninstall_many(
     db: &Db,
     game_root: &Path,
     work_root: &Path,
+    backups: &Path,
     mod_ids: &[String],
     on_pack: &dyn Fn(usize, usize),
 ) -> Result<PreparedUninstall, InstallError> {
@@ -1256,9 +1533,42 @@ pub fn prepare_uninstall_many(
     for p in &parts {
         if let Some(folder) = &p.folder {
             for f in &p.files {
-                ops.push(Op::Remove { rel: f.clone() });
+                match p.replaced.iter().find(|(r, _)| r == f) {
+                    // Put the user's own file back (M3 3.4).
+                    Some((_, sha)) => ops.push(Op::Put {
+                        rel: f.clone(),
+                        source: backups.join(sha),
+                        expected_replace: true,
+                    }),
+                    None => ops.push(Op::Remove { rel: f.clone() }),
+                }
             }
             removed_folders.push(folder.clone());
+        }
+    }
+    // Shared library files go with their last user.
+    let mut shared: BTreeSet<String> = BTreeSet::new();
+    for id in &gone {
+        shared.extend(shared_of(db, id)?);
+    }
+    for rel in shared {
+        let others: i64 = {
+            let mut n = 0;
+            let mut stmt = db
+                .conn
+                .prepare("SELECT mod_id FROM shared_file WHERE rel = ?1")?;
+            let users = stmt
+                .query_map(params![rel], |r| r.get::<_, String>(0))?
+                .collect::<Result<Vec<_>, _>>()?;
+            for u in users {
+                if !gone.contains(u.as_str()) {
+                    n += 1;
+                }
+            }
+            n
+        };
+        if others == 0 && game_root.join(&rel).is_file() {
+            ops.push(Op::Remove { rel });
         }
     }
     // LML keeps entries of deleted folders (T3); remove them too.
@@ -1325,6 +1635,7 @@ pub fn commit_uninstall_with(
     let t = db.conn.unchecked_transaction()?;
     for id in &p.mod_ids {
         t.execute("DELETE FROM installed_part WHERE mod_id = ?1", params![id])?;
+        t.execute("DELETE FROM shared_file WHERE mod_id = ?1", params![id])?;
         t.execute("DELETE FROM installed_mod WHERE id = ?1", params![id])?;
     }
     for pack in &p.removed_packs {
