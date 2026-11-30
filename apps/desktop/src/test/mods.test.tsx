@@ -767,6 +767,66 @@ describe("install progress", () => {
   });
 });
 
+describe("compatibility (M3.5)", () => {
+  it("an incompatible mod starts unticked; the summary and install follow the ticks", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const ok = {
+      ...first,
+      installable: 1,
+      installableScripts: 0,
+      compat: {
+        label: "unknown" as const,
+        reasons: [{ code: "nothing_checkable", args: [] }],
+        hints: [{ code: "readme_build", args: ["3095"] }],
+        defaultInstall: true,
+      },
+    };
+    const bad = {
+      ...first,
+      cleanName: "Old Map",
+      analysis: { ...first.analysis, modId: "m2", modName: "old.zip" },
+      installable: 1,
+      installableScripts: 0,
+      compat: {
+        label: "knownIssue" as const,
+        reasons: [{ code: "known_issue", args: ["crash on load", "owner test"] }],
+        hints: [],
+        defaultInstall: false,
+      },
+    };
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      installable: 2,
+      mods: [ok, bad],
+    });
+    api.modsInstall.mockResolvedValue({ txId: "t", packs: ["gfveh001"], skipped: [], kept: [] });
+    renderAt("/");
+    const rows = await screen.findAllByTestId("mod-report");
+    const [first_, second] = rows as [HTMLElement, HTMLElement];
+    expect(within(first_).getByTestId("compat")).toHaveTextContent("Uyumluluk bilinmiyor");
+    expect(within(first_).getByTestId("compat")).toHaveAttribute(
+      "title",
+      expect.stringContaining("Yazar build 3095 diyor (sadece bilgi)."),
+    );
+    expect(within(second).getByTestId("compat")).toHaveTextContent(
+      "⚠ Bu sürümle sorun çıkardığı biliniyor",
+    );
+    const box = within(second).getByRole("checkbox", { name: "Old Map kurulsun" });
+    expect(box).not.toBeChecked();
+    expect(screen.getByTestId("summary-bar")).toHaveTextContent("1 araç");
+    // "Yine de kur": tick it.
+    fireEvent.click(box);
+    expect(screen.getByTestId("summary-bar")).toHaveTextContent("2 araç");
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole("button", { name: "1 aracı kur" }));
+    await waitFor(() => {
+      expect(api.modsInstall).toHaveBeenCalledWith(["m2"]);
+    });
+  });
+});
+
 describe("M3 fixes", () => {
   it("brings the report back after a page change", async () => {
     api.modsCurrent.mockResolvedValue(report);

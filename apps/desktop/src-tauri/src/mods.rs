@@ -46,6 +46,11 @@ pub struct ModReport {
     pub thumbnail: Option<String>,
     /// The user's mappings of unrecognised files (rel → target).
     pub mapped: std::collections::BTreeMap<String, String>,
+    /// Compatibility with the game build (M3.5); set in the full report.
+    pub compat: Option<gtaforge_core::compat::Compat>,
+    /// Vehicle / script parts of this mod that would be installed.
+    pub installable: usize,
+    pub installable_scripts: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -306,6 +311,9 @@ fn report_of(thumbs: &Path, m: &BatchMod) -> ModReport {
         display_name: presentation::display_name(&m.tree, &m.analysis),
         thumbnail: presentation::thumbnail_url(thumbs, &m.analysis.mod_id),
         mapped: m.mapped.clone(),
+        compat: None,
+        installable: installable(&m.analysis),
+        installable_scripts: installable_scripts(&m.analysis),
         readmes: m
             .analysis
             .readmes
@@ -579,8 +587,24 @@ fn batch_report(
         }
         None => Vec::new(),
     };
+    let issues = gtaforge_core::compat::known_issues();
     Ok(BatchReport {
-        mods: batch.iter().map(|m| report_of(thumbs, m)).collect(),
+        mods: batch
+            .iter()
+            .map(|m| {
+                let mut r = report_of(thumbs, m);
+                let texts: Vec<String> = r.readmes.iter().map(|x| x.text.clone()).collect();
+                r.compat = Some(gtaforge_core::compat::evaluate(
+                    &m.analysis,
+                    &script_needs,
+                    game.as_ref().and_then(|g| g.build),
+                    &issues,
+                    &|| gtaforge_core::compat::tree_hashes(&m.tree),
+                    &texts,
+                ));
+                r
+            })
+            .collect(),
         conflicts,
         failures,
         installable: batch.iter().map(|m| installable(&m.analysis)).sum(),
@@ -760,9 +784,9 @@ pub async fn mods_cancel(app: AppHandle) -> CmdResult<()> {
 /// Installs the analysed batch, applying the first suggestion of every
 /// conflict, as one journal transaction.
 #[tauri::command]
-pub async fn mods_install(app: AppHandle) -> CmdResult<ModsInstallOutcome> {
+pub async fn mods_install(app: AppHandle, exclude: Vec<String>) -> CmdResult<ModsInstallOutcome> {
     blocking(app, move |app, state| {
-        install_batch(state, &|p| {
+        install_batch(state, &exclude, &|p| {
             let _ = app.emit("mods://install-progress", p);
         })
     })
@@ -772,14 +796,24 @@ pub async fn mods_install(app: AppHandle) -> CmdResult<ModsInstallOutcome> {
 /// The work of [`mods_install`] (also used by tests and the M2-final run).
 pub(crate) fn install_batch(
     state: &AppState,
+    exclude: &[String],
     send: &(dyn Fn(InstallProgress) + Sync),
 ) -> CmdResult<ModsInstallOutcome> {
     ensure_game_closed()?;
     let game = current_game(state)?;
-    let mut batch = std::mem::take(&mut *lock(&state.batch));
+    // Only the mods the user ticked (M3.5); the rest stays for a retry.
+    let (mut batch, left): (Vec<BatchMod>, Vec<BatchMod>) =
+        std::mem::take(&mut *lock(&state.batch))
+            .into_iter()
+            .partition(|m| !exclude.contains(&m.analysis.mod_id));
     // The game may have changed since the report: check again.
-    check_scripts(state, &mut batch)?;
+    if let Err(e) = check_scripts(state, &mut batch) {
+        batch.extend(left);
+        *lock(&state.batch) = batch;
+        return Err(e);
+    }
     if batch.is_empty() {
+        *lock(&state.batch) = left;
         return Err(CommandError::new(
             "E_NOTHING_TO_INSTALL",
             "no analysed mods",
@@ -805,6 +839,7 @@ pub(crate) fn install_batch(
         Ok(p) => p,
         Err(e) => {
             drop(db);
+            batch.extend(left);
             *lock(&state.batch) = batch;
             return Err(e.into());
         }
@@ -1399,7 +1434,7 @@ mod tests {
         };
         let state = AppState::for_test(&t.path().join("app"), Some(game));
         analyze_paths(&state, paths, &|_| {}).expect("analysis");
-        let out = install_batch(&state, &|_| {}).expect("install");
+        let out = install_batch(&state, &[], &|_| {}).expect("install");
         assert_eq!(out.packs.len(), 10);
         let events = std::sync::Mutex::new(Vec::new());
         let t0 = std::time::Instant::now();

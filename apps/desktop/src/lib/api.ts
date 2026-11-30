@@ -252,6 +252,18 @@ export interface ModReport {
   thumbnail: string | null;
   /** The user's mappings of unrecognised files: rel → "root" | "scripts". */
   mapped: Record<string, string>;
+  /** Compatibility with the game build (M3.5); null while analysing. */
+  compat?: Compat | null;
+  /** Vehicle / script parts of this mod that would be installed. */
+  installable?: number;
+  installableScripts?: number;
+}
+
+export interface Compat {
+  label: "compatible" | "unknown" | "needsNewer" | "knownIssue";
+  reasons: Note[];
+  hints: Note[];
+  defaultInstall: boolean;
 }
 
 export interface ItemProgress {
@@ -401,7 +413,7 @@ export const api = {
   modsCurrent: () => call<BatchReport | null>("mods_current"),
   modsPending: () => call<string[]>("mods_pending"),
   modsDiscard: () => call<null>("mods_discard"),
-  modsInstall: () => call<ModsInstallOutcome>("mods_install"),
+  modsInstall: (exclude: string[] = []) => call<ModsInstallOutcome>("mods_install", { exclude }),
   modsInstalled: () => call<InstalledMod[]>("mods_installed"),
   modsUninstall: (id: string) => call<string>("mods_uninstall", { id }),
   modsSetImage: (id: string) => call<string | null>("mods_set_image", { id }),

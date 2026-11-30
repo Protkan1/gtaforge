@@ -229,7 +229,7 @@ fn m2_final_auto() {
         let json = serde_json::to_string(&r).expect("json");
         std::fs::write(state_dir.join("report-b3-b4-c1.json"), &json).expect("report");
 
-        let out = install_batch(&state, &|_| {}).expect("install");
+        let out = install_batch(&state, &[], &|_| {}).expect("install");
         let asi = game_root.join("sample_plugin.asi");
         check!(
             log,
@@ -419,7 +419,7 @@ fn m3_scripts_auto() {
         "{} script parts",
         r.installable_scripts
     );
-    install_batch(&state, &|_| {}).expect("install");
+    install_batch(&state, &[], &|_| {}).expect("install");
     let want = [
         "TrainerV.asi",
         "trainerv.ini",

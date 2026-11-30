@@ -7,7 +7,7 @@ import { Renamed } from "@/components/Renamed";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { NoteBox } from "@/components/ui/note";
-import type { Claim, Conflict, ModReport } from "@/lib/api";
+import type { Claim, Compat, Conflict, ModReport } from "@/lib/api";
 import { confidenceOf, type ConfidenceLevel } from "@/lib/confidence";
 import { claimKindKey, conflictsFor, modBlocked, modWarnings, vehicleModels } from "@/lib/report";
 import { useErrorText } from "@/lib/useErrorText";
@@ -441,6 +441,27 @@ function Readme({ rel, text }: { rel: string; text: string }) {
 }
 
 /** One mod as a manifest row; details open in place. */
+/** "✓ Sürümünle uyumlu" etc.; the reasons and readme hints on hover. */
+function CompatChip({ compat }: { compat: Compat }) {
+  const { t } = useTranslation();
+  const note = useNote();
+  const style =
+    compat.label === "compatible"
+      ? "text-success"
+      : compat.label === "unknown"
+        ? "text-muted-foreground"
+        : "text-warning";
+  const detail = [
+    ...compat.reasons.map((n) => note("compatReason", n)),
+    ...compat.hints.map((n) => note("compatHint", n)),
+  ].join(" · ");
+  return (
+    <span className={cn("text-xs", style)} title={detail} data-testid="compat">
+      {t(`report.compat.${compat.label}`)}
+    </span>
+  );
+}
+
 export function ManifestRow({
   mod,
   conflicts,
@@ -449,10 +470,15 @@ export function ManifestRow({
   onChoose,
   onMap,
   busy = false,
+  selected,
+  onSelect,
 }: {
   mod: ModReport;
   conflicts: Conflict[];
   index?: number;
+  /** "Kurulacak" tick box (M3.5); absent while analysing. */
+  selected?: boolean | undefined;
+  onSelect?: ((on: boolean) => void) | undefined;
   /** Set once the whole batch is analysed. */
   onAnswer?: AnswerFn | undefined;
   onChoose?: ChooseFn | undefined;
@@ -489,6 +515,18 @@ export function ManifestRow({
       data-testid="mod-report"
     >
       <div className="flex items-center gap-4 p-3">
+        {onSelect && (
+          <input
+            type="checkbox"
+            className="size-4 shrink-0 accent-primary"
+            checked={selected ?? false}
+            disabled={blocked}
+            aria-label={t("report.select", { name: title })}
+            onChange={(e) => {
+              onSelect(e.target.checked);
+            }}
+          />
+        )}
         {/* Outside the toggle button: the plate on the picture is a button itself. */}
         <ModThumb
           src={mod.thumbnail}
@@ -513,6 +551,7 @@ export function ManifestRow({
               {mod.displayName ? mod.cleanName : a.modName}
             </p>
             <Renamed pairs={models} />
+            {mod.compat && <CompatChip compat={mod.compat} />}
             {first ? (
               <ConfidenceLabel claim={first} />
             ) : (

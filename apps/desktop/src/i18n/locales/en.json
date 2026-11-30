@@ -524,7 +524,27 @@
       "foreign_keep": "Keep the existing one, do not install this",
       "foreign_replace": "Replace (the old one is backed up and comes back when the mod is removed)"
     },
-    "readmes": "Author’s notes ({{count}})"
+    "readmes": "Author’s notes ({{count}})",
+    "select": "Install {{name}}",
+    "compat": {
+      "compatible": "✓ Fits your game version",
+      "unknown": "Compatibility unknown",
+      "needsNewer": "⚠ Needs a newer version",
+      "knownIssue": "⚠ Known to cause problems on this version"
+    },
+    "compatReason": {
+      "unknown_build": "The game version is not known.",
+      "nothing_checkable": "Nothing about this mod can be checked for compatibility.",
+      "runtimes_fit": "Everything it needs is installed and fits build {{a0}}.",
+      "runtime_open": "{{a0}} is missing or does not fit (see the box above).",
+      "needs_newer_runtime": "Needs a newer {{a0}} than GTAForge knows (at least {{a1}}).",
+      "known_issue": "Known issue: {{a0}} (source: {{a1}})."
+    },
+    "compatHint": {
+      "readme_build": "The author mentions build {{a0}} (information only).",
+      "readme_enhanced": "The author mentions Enhanced (information only).",
+      "readme_legacy": "The author mentions Legacy (information only)."
+    }
   },
   "mods": {
     "changeImage": "Change picture"

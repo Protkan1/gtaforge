@@ -49,6 +49,15 @@ export function reportHtml(
       const a = m.analysis;
       const title = m.displayName ?? m.cleanName;
       const items: string[] = [];
+      if (m.compat) {
+        const why = m.compat.reasons.map((n) => note("compatReason", n)).join(" ");
+        items.push(
+          li(
+            m.compat.label === "compatible" || m.compat.label === "unknown" ? "info" : "warning",
+            `${t(`report.compat.${m.compat.label}`)}${why ? ` — ${why}` : ""}`,
+          ),
+        );
+      }
       for (const c of a.claims) {
         const models =
           c.detail.type === "vehicle" ? c.detail.models.map((x) => x.modelName).join(", ") : "";

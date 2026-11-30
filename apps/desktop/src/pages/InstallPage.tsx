@@ -100,16 +100,24 @@ function SummaryBar({
   busy,
   onCancel,
   onInstall,
+  chosen,
 }: {
   report: BatchReport;
   busy: boolean;
   onCancel: () => void;
   onInstall: () => void;
+  /** Mod ids the user ticked (M3.5). */
+  chosen: Set<string>;
 }) {
   const { t } = useTranslation();
-  const warnings = report.mods.reduce((n, m) => n + modWarnings(m, report.conflicts), 0);
-  const cars = report.installable;
-  const scripts = report.installableScripts;
+  const picked = report.mods.filter((m) => chosen.has(m.analysis.modId));
+  const warnings = picked.reduce((n, m) => n + modWarnings(m, report.conflicts), 0);
+  // Per-mod counts when the backend gives them, else the batch totals.
+  const perMod = report.mods.every((m) => m.installable !== undefined);
+  const cars = perMod ? picked.reduce((n, m) => n + (m.installable ?? 0), 0) : report.installable;
+  const scripts = perMod
+    ? picked.reduce((n, m) => n + (m.installableScripts ?? 0), 0)
+    : report.installableScripts;
   const files = report.mapped;
   return (
     <div
@@ -288,6 +296,14 @@ export function InstallPage() {
   const startedAt = useRef(0);
   const [elapsed, setElapsed] = useState<number | null>(null);
   const [pending, setPending] = useState<string[]>([]);
+  // The user's ticks; a mod not ticked or unticked yet follows its
+  // compatibility (incompatible ones start unticked, M3.5).
+  const [picks, setPicks] = useState<Record<string, boolean>>({});
+  const chosen = new Set(
+    (report?.mods ?? [])
+      .filter((m) => picks[m.analysis.modId] ?? m.compat?.defaultInstall ?? true)
+      .map((m) => m.analysis.modId),
+  );
 
   // The analysed batch lives in the backend: come back to it after a page
   // change; after a restart, offer the last analysis again.
@@ -356,7 +372,7 @@ export function InstallPage() {
     },
   });
   const install = useMutation({
-    mutationFn: () => api.modsInstall(),
+    mutationFn: (exclude: string[]) => api.modsInstall(exclude),
     onMutate: () => {
       setInstallProgress(null);
     },
@@ -542,6 +558,7 @@ export function InstallPage() {
         <div className="relative mt-4">
           <SummaryBar
             report={report}
+            chosen={chosen}
             busy={busy}
             onCancel={() => {
               setReport(null);
@@ -549,7 +566,9 @@ export function InstallPage() {
               void api.modsDiscard().catch(() => undefined);
             }}
             onInstall={() => {
-              install.mutate();
+              install.mutate(
+                report.mods.map((m) => m.analysis.modId).filter((id) => !chosen.has(id)),
+              );
             }}
           />
           {report.limits && <LimitNotes advice={report.limits} managed={report.limitsManaged} />}
@@ -571,6 +590,10 @@ export function InstallPage() {
                 onChoose={(kind, value, choice) =>
                   choose.mutateAsync({ modId: m.analysis.modId, kind, value, choice })
                 }
+                selected={chosen.has(m.analysis.modId)}
+                onSelect={(on) => {
+                  setPicks((p) => ({ ...p, [m.analysis.modId]: on }));
+                }}
               />
             ))}
           </ul>
