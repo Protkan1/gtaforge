@@ -65,6 +65,10 @@ pub struct ScriptDetail {
     /// Native DLLs the `.asi` imports (for the report: what it uses).
     pub imports: Vec<String>,
     pub files: Vec<ScriptFile>,
+    /// A34: the `.asi`'s own data folder in the game folder (e.g.
+    /// `menyooStuff`), written and removed with it.
+    #[serde(default)]
+    pub data_folders: Vec<String>,
 }
 
 /// Script Hook V and SHVDN assembly names.
@@ -354,6 +358,41 @@ impl Handler for ScriptHandler {
                     });
                 }
             }
+            // A34: a data folder next to an `.asi` of this archive whose name
+            // starts with the `.asi`'s name (`Menyoo.asi` → `menyooStuff/`)
+            // goes to the game folder with it, whole.
+            let mut data_folders = Vec::new();
+            if native {
+                let prefix = if dir.is_empty() {
+                    String::new()
+                } else {
+                    format!("{dir}/")
+                };
+                let mut names: BTreeSet<String> = BTreeSet::new();
+                for f in &tree.files {
+                    let Some(rest) = f.rel.strip_prefix(&prefix) else {
+                        continue;
+                    };
+                    let Some((name, _)) = rest.split_once('/') else {
+                        continue;
+                    };
+                    if name.to_ascii_lowercase().starts_with(&stem)
+                        && crate::policy::data_folder_ok(name)
+                    {
+                        names.insert(name.to_string());
+                    }
+                }
+                for name in names {
+                    let start = format!("{prefix}{name}/");
+                    for f in tree.files.iter().filter(|f| f.rel.starts_with(&start)) {
+                        files.push(ScriptFile {
+                            rel: f.rel.clone(),
+                            target: format!("{name}/{}", &f.rel[start.len()..]),
+                        });
+                    }
+                    data_folders.push(name);
+                }
+            }
             // Data folder next to an SHVDN script inside a `scripts` folder
             // (`scripts/MyMod/…`), when the folder has the script's name.
             if !native {
@@ -436,6 +475,7 @@ impl Handler for ScriptHandler {
                     libraries,
                     imports: facts.imports.clone(),
                     files,
+                    data_folders,
                 })),
             });
         }
@@ -677,6 +717,35 @@ mod tests {
             .expect("plugin");
         assert_eq!(detail(plugin).runtime, ScriptRuntime::AsiLoader);
         assert_eq!(plugin.needs, ["asi-loader"]);
+    }
+
+    #[test]
+    fn an_asi_brings_its_data_folder() {
+        let (_t, t) = tree(&[
+            ("Menyoo.asi", native(&["ScriptHookV.dll"])),
+            ("menyooStuff/PedList.xml", b"<x/>".to_vec()),
+            ("menyooStuff/Language/French.json", b"{}".to_vec()),
+            ("menyooStuff/Readme.txt", b"notes".to_vec()),
+            ("OtherFolder/x.xml", b"<x/>".to_vec()),
+        ]);
+        let a = run(&t, &[]);
+        let c = &a.claims[0];
+        let d = detail(c);
+        assert_eq!(d.data_folders, ["menyooStuff"]);
+        assert_eq!(
+            targets(c),
+            [
+                "Menyoo.asi",
+                "menyooStuff/Language/French.json",
+                "menyooStuff/PedList.xml",
+                "menyooStuff/Readme.txt"
+            ]
+        );
+        assert_eq!(
+            a.unclaimed,
+            ["OtherFolder/x.xml"],
+            "only a folder named like the .asi"
+        );
     }
 
     #[test]

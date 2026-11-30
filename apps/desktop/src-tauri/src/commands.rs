@@ -624,6 +624,7 @@ pub(crate) fn set_limits_managed(state: &AppState, managed: bool) -> CmdResult<L
                                 kind: "gameconfig".into(),
                                 label: format!("GTAForge gameconfig, chandlingobject {}", u.value),
                                 ops: u.ops.clone(),
+                                ..Default::default()
                             },
                         )
                         .inspect_err(|_| u.discard())?;

@@ -495,6 +495,7 @@ pub fn prepare_install_with(
     // Shared library files already planned in this batch (lower case).
     let mut batch_shared: BTreeSet<String> = BTreeSet::new();
     let libs = library_files(db, game_root, batch)?;
+    let mut data_folders: Vec<String> = Vec::new();
 
     for m in batch {
         let mut row = ModRow {
@@ -525,6 +526,7 @@ pub fn prepare_install_with(
                     &mut batch_shared,
                     &mut row.shared,
                     &libs,
+                    &mut data_folders,
                 )?;
                 if let Some(part) = part {
                     row.parts.push(part);
@@ -700,6 +702,7 @@ pub fn prepare_install_with(
             kind: "install-mods".into(),
             label: names.join(", "),
             ops,
+            data_folders,
         },
         skipped,
         packs: new_packs,
@@ -979,7 +982,13 @@ fn plan_script_part(
     batch_shared: &mut BTreeSet<String>,
     mod_shared: &mut Vec<String>,
     libs: &BTreeMap<String, String>,
+    data_folders: &mut Vec<String>,
 ) -> Result<Option<PartRow>, InstallError> {
+    for f in &sd.data_folders {
+        if !data_folders.iter().any(|d| d.eq_ignore_ascii_case(f)) {
+            data_folders.push(f.clone());
+        }
+    }
     use crate::engine::PartKind;
     let kind = match claim.kind {
         PartKind::ScriptAsi => "scriptAsi",
@@ -1006,6 +1015,17 @@ fn plan_script_part(
             .map_err(|e| InstallError::Corrupt(e.to_string()))?
             .as_str()
             .to_string();
+        if let Some((first, _)) = dest.split_once('/')
+            && !first.eq_ignore_ascii_case("scripts")
+            && !sd
+                .data_folders
+                .iter()
+                .any(|d| d.eq_ignore_ascii_case(first))
+        {
+            return Err(InstallError::Corrupt(format!(
+                "{dest}: outside the script's places"
+            )));
+        }
         let lower = dest.to_ascii_lowercase();
         let path = game_root.join(&dest);
         let exists = path.is_file();
@@ -1270,6 +1290,7 @@ pub fn orphan_clean_plan(
         kind: "clean-orphans".into(),
         label: format!("Clean GTAForge folders: {}", folders.join(", ")),
         ops,
+        ..Default::default()
     })
 }
 
@@ -1546,6 +1567,47 @@ pub fn prepare_uninstall_many(
             removed_folders.push(folder.clone());
         }
     }
+    // A34: a script's data folder goes too, when nothing else is in it.
+    let mut data_folders: Vec<String> = Vec::new();
+    let removed: BTreeSet<String> = ops
+        .iter()
+        .filter_map(|o| match o {
+            Op::Remove { rel } => Some(rel.to_ascii_lowercase()),
+            _ => None,
+        })
+        .collect();
+    for p in &parts {
+        for f in &p.files {
+            let Some((first, _)) = f.split_once('/') else {
+                continue;
+            };
+            if crate::policy::rel_path(f)
+                .is_ok_and(|r| crate::policy::check_write(&r, false, true).is_err())
+                && crate::policy::data_folder_ok(first)
+                && !data_folders.iter().any(|d| d.eq_ignore_ascii_case(first))
+            {
+                data_folders.push(first.to_string());
+            }
+        }
+    }
+    let mut folder_ops = Vec::new();
+    for folder in &data_folders {
+        if !game_root.join(folder).is_dir() {
+            continue;
+        }
+        let (files, dirs) = walk_folder(game_root, folder)?;
+        if files
+            .iter()
+            .all(|(rel, _)| removed.contains(&rel.to_ascii_lowercase()))
+        {
+            for rel in dirs {
+                folder_ops.push(Op::RemoveDir { rel });
+            }
+            folder_ops.push(Op::RemoveDir {
+                rel: folder.clone(),
+            });
+        }
+    }
     // Shared library files go with their last user.
     let mut shared: BTreeSet<String> = BTreeSet::new();
     for id in &gone {
@@ -1592,6 +1654,7 @@ pub fn prepare_uninstall_many(
             });
         }
     }
+    ops.extend(folder_ops);
     let label = match names.as_slice() {
         [one] => one.clone(),
         many => format!("{} mods", many.len()),
@@ -1601,6 +1664,7 @@ pub fn prepare_uninstall_many(
             kind: "uninstall-mod".into(),
             label,
             ops,
+            data_folders,
         },
         mod_ids: gone.iter().map(|s| (*s).to_string()).collect(),
         rebuilt_packs,

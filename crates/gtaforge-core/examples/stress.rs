@@ -398,6 +398,7 @@ fn install(game: &Path, staged: &Path, state: &Path, label: &str) -> Res<()> {
         kind: "stress-test".into(),
         label: label.into(),
         ops,
+        ..Default::default()
     };
     let t0 = std::time::Instant::now();
     let tx = journal.apply(game, &plan).map_err(|e| e.to_string())?;

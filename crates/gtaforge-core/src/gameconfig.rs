@@ -508,6 +508,7 @@ pub fn removal_plan(
         kind: "gameconfig-remove".into(),
         label: "Remove GTAForge gameconfig, restore disabled mods".into(),
         ops,
+        ..Default::default()
     }))
 }
 

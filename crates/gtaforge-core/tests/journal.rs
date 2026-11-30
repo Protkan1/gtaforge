@@ -79,6 +79,7 @@ fn mixed_plan(e: &Env) -> Plan {
                 rel: "mods/x64/old.rpf".into(),
             },
         ],
+        ..Default::default()
     }
 }
 

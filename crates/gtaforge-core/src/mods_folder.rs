@@ -61,6 +61,7 @@ pub fn prepare_mods_update_rpf(
                 source: original.clone(),
                 expected_replace: false,
             }],
+            ..Default::default()
         },
     )?;
     if sha256_file(&original)? != before {

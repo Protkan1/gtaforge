@@ -186,6 +186,7 @@ pub fn prepare(
                 kind: "install-dependency".into(),
                 label: format!("{} {}", dep.name, release.version),
                 ops,
+                ..Default::default()
             };
             Ok(Prepared::Copy { plan, preview })
         }

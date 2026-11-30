@@ -103,6 +103,37 @@ pub fn rel_path(raw: &str) -> Result<RelPath, PolicyError> {
 
 /// Top-level folders GTAForge may write anything into.
 const ALLOWED_DIRS: &[&str] = &["mods", "lml", "scripts"];
+/// Folders of the game (and of known tools) that are never a script's data
+/// folder (A34).
+const NOT_DATA_FOLDERS: &[&str] = &[
+    "update",
+    "x64",
+    "common",
+    "mods",
+    "lml",
+    "scripts",
+    "readme",
+    "installers",
+    "redistributables",
+    "plugins",
+    "lspdfr",
+    "_commonredist",
+    "bink",
+    "launcher",
+];
+
+/// A34: may `name` be a script's data folder in the game folder (e.g.
+/// `menyooStuff`)? Only a plain folder name that is not one of the game's
+/// own or a known tool's folders. The caller also checks that it comes with
+/// an `.asi` of the same archive whose name it starts with.
+pub fn data_folder_ok(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 64
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == ' ')
+        && !NOT_DATA_FOLDERS.contains(&name.to_ascii_lowercase().as_str())
+}
 /// Extensions GTAForge may place directly in the game root.
 const ALLOWED_ROOT_EXT: &[&str] = &["asi", "dll", "ini"];
 /// Original root files that are never written, even if a caller asks.

@@ -112,11 +112,15 @@ impl Op {
 }
 
 /// A list of changes that are applied all together or not at all.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Plan {
     pub kind: String,
     pub label: String,
     pub ops: Vec<Op>,
+    /// Script data folders in the game folder this plan may write and
+    /// remove (A34, e.g. `menyooStuff`); each must pass
+    /// `policy::data_folder_ok`. Empty for everything else.
+    pub data_folders: Vec<String>,
 }
 
 /// Points where tests can inject a failure.
@@ -235,11 +239,45 @@ impl<'a> Journal<'a> {
         rollback_on_error: bool,
     ) -> Result<String, JournalError> {
         // 1. Validate every step before touching anything.
+        for f in &plan.data_folders {
+            if !crate::policy::data_folder_ok(f) {
+                return Err(JournalError::Other(format!("not a data folder: {f}")));
+            }
+        }
+        let in_data = |rel: &RelPath| {
+            plan.data_folders.iter().any(|f| {
+                f.eq_ignore_ascii_case(rel.first_component()) && rel.as_str().len() >= f.len()
+            })
+        };
         let mut validated: Vec<(RelPath, &Op)> = Vec::with_capacity(plan.ops.len());
         for op in &plan.ops {
             let rel = rel_path(op.rel())?;
             let target = game_root.join(rel.as_str());
             let exists = target.is_file();
+            if in_data(&rel) {
+                // A34: a script's data folder; the overwrite rule still holds.
+                let expected = match op {
+                    Op::Put {
+                        expected_replace, ..
+                    } => *expected_replace,
+                    _ => true,
+                };
+                if exists && !expected {
+                    return Err(
+                        crate::policy::PolicyError::UnexpectedOverwrite(rel.to_string()).into(),
+                    );
+                }
+                if let Op::Put { source, .. } = op
+                    && !source.is_file()
+                {
+                    return Err(JournalError::Io {
+                        path: source.display().to_string(),
+                        source: io::Error::from(io::ErrorKind::NotFound),
+                    });
+                }
+                validated.push((rel, op));
+                continue;
+            }
             let expected = match op {
                 Op::Put {
                     expected_replace, ..
@@ -553,12 +591,27 @@ impl<'a> Journal<'a> {
                 None => {}
             }
         }
+        // Data folders the original transaction was allowed to write (A34).
+        let mut data_folders: Vec<String> = Vec::new();
+        for s in &steps {
+            if let Ok(rel) = rel_path(&s.rel) {
+                let first = rel.first_component().to_string();
+                if !rel.is_root_file()
+                    && check_write(&rel, false, true).is_err()
+                    && crate::policy::data_folder_ok(&first)
+                    && !data_folders.contains(&first)
+                {
+                    data_folders.push(first);
+                }
+            }
+        }
         let new_tx = self.apply(
             &root,
             &Plan {
                 kind: "revert".into(),
                 label: format!("Revert: {label}"),
                 ops,
+                data_folders,
             },
         )?;
         // Folders the original transaction created are removed if now empty.

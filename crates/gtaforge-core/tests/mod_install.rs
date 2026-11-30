@@ -700,6 +700,7 @@ fn gameconfig_is_managed_with_car_installs_and_gives_mods_back() {
         kind: "gameconfig".into(),
         label: "raise".into(),
         ops: u.ops.clone(),
+        ..Default::default()
     };
     let tx_r = journal.apply(&e.game, &plan).expect("apply");
     gameconfig::commit_upkeep(&e.db, &tx_r, &u).expect("record");

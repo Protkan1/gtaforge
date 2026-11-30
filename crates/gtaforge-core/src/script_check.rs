@@ -393,6 +393,79 @@ mod tests {
         );
     }
 
+    fn menyoo_with_data(e: &Env) -> BatchMod {
+        batch_mod(
+            e,
+            "menyoo",
+            &[
+                ("Menyoo.asi", native(&["ScriptHookV.dll"])),
+                ("menyooStuff/PedList.xml", b"<archive/>".to_vec()),
+                ("menyooStuff/Language/French.json", b"{}".to_vec()),
+            ],
+        )
+    }
+
+    /// A34: the data folder is installed with its `.asi` and goes with it.
+    #[test]
+    fn an_asi_data_folder_is_installed_and_removed_whole() {
+        let e = env();
+        install(&e, vec![menyoo_with_data(&e)]).expect("install");
+        assert!(e.game.join("menyooStuff/Language/French.json").is_file());
+        remove(&e, &["menyoo"]);
+        assert!(
+            !e.game.join("menyooStuff").exists(),
+            "the whole folder is gone"
+        );
+        assert!(!e.game.join("Menyoo.asi").exists());
+    }
+
+    /// A34: an existing data folder is a "files exist" question; replacing
+    /// gives the user's files back on removal, extra files stay.
+    #[test]
+    fn an_existing_data_folder_is_asked_about_and_given_back() {
+        let e = env();
+        put(&e.game, "menyooStuff/PedList.xml", b"<mine/>");
+        put(&e.game, "menyooStuff/MySaves.xml", b"<saves/>");
+        let mut b = vec![menyoo_with_data(&e)];
+        annotate(&e.db, &e.game, &mut b).expect("check");
+        let q = b[0].analysis.claims[0].question.clone().expect("question");
+        assert_eq!(q.key, "foreign:menyoostuff/pedlist.xml");
+        crate::answers::save(&e.db, "menyoo", &q.key, Some("replace")).expect("answer");
+        install(&e, vec![menyoo_with_data(&e)]).expect("replace");
+        assert_eq!(
+            std::fs::read(e.game.join("menyooStuff/PedList.xml")).expect("f"),
+            b"<archive/>"
+        );
+        remove(&e, &["menyoo"]);
+        assert_eq!(
+            std::fs::read(e.game.join("menyooStuff/PedList.xml")).expect("f"),
+            b"<mine/>"
+        );
+        assert!(e.game.join("menyooStuff/MySaves.xml").is_file());
+        assert!(
+            !e.game.join("menyooStuff/Language").exists(),
+            "our sub-folder went"
+        );
+    }
+
+    #[test]
+    fn reverting_an_install_with_a_data_folder_works() {
+        let e = env();
+        let tx = install(&e, vec![menyoo_with_data(&e)]).expect("install");
+        let j = Journal::new(&e.db, e.t.path().join("backups"));
+        j.revert(&tx, false).expect("revert");
+        assert!(!e.game.join("Menyoo.asi").exists());
+        assert!(!e.game.join("menyooStuff").exists());
+    }
+
+    #[test]
+    fn game_folders_are_never_data_folders() {
+        for bad in ["update", "x64", "Mods", "lml", "scripts", "../x", "a/b", ""] {
+            assert!(!crate::policy::data_folder_ok(bad), "{bad}");
+        }
+        assert!(crate::policy::data_folder_ok("menyooStuff"));
+    }
+
     #[test]
     fn a_newer_library_replaces_our_older_copy() {
         let e = env();

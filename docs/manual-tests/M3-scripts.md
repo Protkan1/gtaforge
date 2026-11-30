@@ -52,3 +52,29 @@ hand on the test machine.
   unrecognised). Allow a data folder named like its `.asi`
   (`<name>Stuff\`, confirmed for Menyoo on the test machine) in the game
   folder?
+
+## Result (2026-11-30, Legacy 3889): PASSED
+
+- R1, R2 (owner): 100 cars installed again; removing one car took about
+  12–15 s with the full-window progress screen working.
+- S1–S5 (owner): "0 araç · 4 script"; the SHVDN warning; no "nightly"
+  in the report; Menyoo kept; SHVDN installed from Dependencies with the
+  hash check, the warning gone after dropping again; four parts installed,
+  `Menyoo.asi` untouched.
+- S6 (owner): Simple Trainer, MP Map Menu (Legacy build), Simple Police
+  Menu and Menyoo all opened in game, no crash.
+- S7 (owner): Garage "Script'ler" shows the four, details list the files.
+- S8 (Claude, from the journal): removing the LemonUI mod wrote no file
+  step; `scripts\LemonUI.SHVDN3.dll` stayed until the final reset removed
+  it with the last scripts using it.
+- Z1 (owner): "Her şeyi temiz duruma döndür" about **1 minute** (was 8
+  minutes) with the progress screen throughout; result "102 mod, 1
+  bağımlılık, 0 klasör kaldırıldı. GTAForge gameconfig'i kaldırıldı, önceki
+  gameconfig geri geldi."
+- Z2 (Claude): `lml\` holds only the community `gameconfig\` (pinned
+  sha256); `scripts\` is empty; no GTAForge script or SHVDN file left
+  (SHVDN's own log stays); `Menyoo.asi` has the same date and size as
+  before the test; database empty, schema v7.
+- S9 skipped (owner).
+- A34 decided by the owner (see `docs/assumptions.md`); eleven findings
+  fixed afterwards (M3.md, progress).
