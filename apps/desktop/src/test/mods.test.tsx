@@ -834,6 +834,40 @@ describe("compatibility (M3.5)", () => {
   });
 });
 
+describe("pack references (A35)", () => {
+  it("a missing pack is a warning and the mod stays ticked", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      installable: 1,
+      mods: [
+        {
+          ...first,
+          installable: 1,
+          installableScripts: 0,
+          compat: {
+            label: "missingPack" as const,
+            reasons: [{ code: "pack_missing", args: ["mpbiker"] }],
+            hints: [],
+            defaultInstall: true,
+          },
+        },
+      ],
+    });
+    renderAt("/");
+    const row = await screen.findByTestId("mod-report");
+    const chip = within(row).getByTestId("compat");
+    expect(chip).toHaveTextContent("⚠ Gereken bir DLC paketi oyununda bulunamadı");
+    expect(chip).toHaveAttribute(
+      "title",
+      expect.stringContaining("Bu mod mpbiker paketini istiyor, oyununda bulunamadı"),
+    );
+    expect(within(row).getByRole("checkbox")).toBeChecked();
+  });
+});
+
 describe("M3 fixes", () => {
   it("brings the report back after a page change", async () => {
     api.modsCurrent.mockResolvedValue(report);

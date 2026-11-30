@@ -548,7 +548,8 @@
       "compatible": "✓ Sürümünle uyumlu",
       "unknown": "Uyumluluk bilinmiyor",
       "needsNewer": "⚠ Daha yeni bir sürüm gerektiriyor",
-      "knownIssue": "⚠ Bu sürümle sorun çıkardığı biliniyor"
+      "knownIssue": "⚠ Bu sürümle sorun çıkardığı biliniyor",
+      "missingPack": "⚠ Gereken bir DLC paketi oyununda bulunamadı"
     },
     "compatReason": {
       "unknown_build": "Oyun sürümü bilinmiyor.",
@@ -556,7 +557,9 @@
       "runtimes_fit": "Gerektirdiği her şey build {{a0}} ile uyumlu ve kurulu.",
       "runtime_open": "{{a0}} eksik veya uymuyor (yukarıdaki kutuya bak).",
       "needs_newer_runtime": "{{a0}} için GTAForge’un bildiğinden yeni bir sürüm gerekiyor (en az {{a1}}).",
-      "known_issue": "Bilinen sorun: {{a0}} (kaynak: {{a1}})."
+      "known_issue": "Bilinen sorun: {{a0}} (kaynak: {{a1}}).",
+      "pack_missing": "Bu mod {{a0}} paketini istiyor, oyununda bulunamadı (yine de kurabilirsin).",
+      "pack_refs_present": "İstediği paketler oyununda var: {{a0}}."
     },
     "compatHint": {
       "readme_build": "Yazar build {{a0}} diyor (sadece bilgi).",

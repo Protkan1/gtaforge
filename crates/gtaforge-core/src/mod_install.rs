@@ -191,6 +191,7 @@ fn manual_detail() -> VehicleDetail {
         archives: 0,
         large_resources: Vec::new(),
         has_name_text: false,
+        pack_refs: Vec::new(),
     }
 }
 

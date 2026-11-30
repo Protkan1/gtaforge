@@ -260,7 +260,7 @@ export interface ModReport {
 }
 
 export interface Compat {
-  label: "compatible" | "unknown" | "needsNewer" | "knownIssue";
+  label: "compatible" | "unknown" | "needsNewer" | "knownIssue" | "missingPack";
   reasons: Note[];
   hints: Note[];
   defaultInstall: boolean;

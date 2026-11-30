@@ -548,7 +548,8 @@
       "compatible": "✓ Fits your game version",
       "unknown": "Compatibility unknown",
       "needsNewer": "⚠ Needs a newer version",
-      "knownIssue": "⚠ Known to cause problems on this version"
+      "knownIssue": "⚠ Known to cause problems on this version",
+      "missingPack": "⚠ A DLC pack it needs was not found in your game"
     },
     "compatReason": {
       "unknown_build": "The game version is not known.",
@@ -556,7 +557,9 @@
       "runtimes_fit": "Everything it needs is installed and fits build {{a0}}.",
       "runtime_open": "{{a0}} is missing or does not fit (see the box above).",
       "needs_newer_runtime": "Needs a newer {{a0}} than GTAForge knows (at least {{a1}}).",
-      "known_issue": "Known issue: {{a0}} (source: {{a1}})."
+      "known_issue": "Known issue: {{a0}} (source: {{a1}}).",
+      "pack_missing": "This mod wants the {{a0}} pack; it was not found in your game (you can still install it).",
+      "pack_refs_present": "The packs it wants are in your game: {{a0}}."
     },
     "compatHint": {
       "readme_build": "The author mentions build {{a0}} (information only).",

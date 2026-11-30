@@ -76,6 +76,10 @@ pub struct VehicleDetail {
     pub large_resources: Vec<String>,
     /// Language packs with text are present.
     pub has_name_text: bool,
+    /// Other DLC packs this pack's `content.xml` reads from (`dlc_<name>:/`
+    /// paths on another device; names without `dlc_`, lower case; A35).
+    #[serde(default)]
+    pub pack_refs: Vec<String>,
 }
 
 /// The add-on vehicle handler. `choices` holds the user's answers to
@@ -285,6 +289,7 @@ fn pack_candidate(tree: &ModTree, f: &ModFile) -> Candidate {
             archives: 1,
             large_resources: Vec::new(),
             has_name_text: false,
+            pack_refs: Vec::new(),
         },
     };
     if let FileKind::Rpf { encryption } = f.kind
@@ -348,6 +353,27 @@ fn content_path(filename: &str) -> String {
         .to_string()
 }
 
+/// The pack's own device (`setup2.xml` `deviceName`, lower case).
+fn setup_device<R: Read + Seek>(a: &mut Archive<R>) -> Option<String> {
+    let mut ignored = Vec::new();
+    parse_in(a, "setup2.xml", &mut ignored).and_then(|s| {
+        s.text_at("deviceName")
+            .map(|d| d.trim().to_ascii_lowercase())
+    })
+}
+
+/// `dlc_other:/x` on a pack whose own device is `dlc_mine` → `other` (A35).
+/// Base game devices (`platform:`, `common:`, `update:` …) are not packs.
+pub fn other_pack(filename: &str, own_device: Option<&str>) -> Option<String> {
+    let (device, _) = filename.trim().split_once(":/")?;
+    let device = device.to_ascii_lowercase();
+    let name = device.strip_prefix("dlc_")?;
+    if name.is_empty() || own_device.is_some_and(|o| o == device) {
+        return None;
+    }
+    Some(name.to_string())
+}
+
 fn read_pack<R: Read + Seek>(a: &mut Archive<R>, rel: &str, c: &mut Candidate) {
     let mut warnings = Vec::new();
     if let Some(setup) = parse_in(a, "setup2.xml", &mut warnings) {
@@ -359,10 +385,20 @@ fn read_pack<R: Read + Seek>(a: &mut Archive<R>, rel: &str, c: &mut Candidate) {
     } else {
         warnings.push(Note::new("setup2_missing", &[rel]));
     }
+    let own_device = setup_device(a);
     let mut data_files: Vec<(String, String)> = Vec::new();
     if let Some(content) = parse_in(a, "content.xml", &mut warnings) {
         if let Some(df) = content.child("dataFiles") {
             for item in df.children_named("Item") {
+                if let Some(f) = item.text_at("filename")
+                    && let Some(other) = other_pack(f, own_device.as_deref())
+                {
+                    if !c.detail.pack_refs.contains(&other) {
+                        c.detail.pack_refs.push(other);
+                    }
+                    // A file of another pack: not in this archive.
+                    continue;
+                }
                 if let (Some(f), Some(t)) = (item.text_at("filename"), item.text_at("fileType")) {
                     data_files.push((content_path(f), t.to_string()));
                 }
@@ -613,6 +649,7 @@ fn loose_candidates(tree: &ModTree, skip: &dyn Fn(&str) -> bool) -> Vec<Candidat
             archives: 0,
             large_resources: Vec::new(),
             has_name_text: false,
+            pack_refs: Vec::new(),
         };
         let parse_file = |f: &ModFile, warnings: &mut Vec<Note>| -> Option<Element> {
             let text = tree.read_text(&f.rel, MAX_META).ok()?;

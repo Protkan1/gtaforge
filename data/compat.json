@@ -1,5 +1,5 @@
 {
   "schemaVersion": 1,
-  "notes": "Switches for the compatibility signals (M3.5). packReferences waits for the owner (A35).",
-  "packReferences": false
+  "notes": "Switches for the compatibility signals (M3.5). packReferences: approved by the owner 2026-11-30 as a warning only (A35).",
+  "packReferences": true
 }

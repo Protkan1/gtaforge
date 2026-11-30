@@ -545,6 +545,7 @@ mod tests {
             archives: 1,
             large_resources: vec![],
             has_name_text: false,
+            pack_refs: Vec::new(),
         }
     }
 

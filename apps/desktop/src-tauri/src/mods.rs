@@ -588,19 +588,29 @@ fn batch_report(
         None => Vec::new(),
     };
     let issues = gtaforge_core::compat::known_issues();
+    let packs = game
+        .as_ref()
+        .map(|g| gtaforge_core::compat::game_packs(&g.root))
+        .unwrap_or_default();
     Ok(BatchReport {
         mods: batch
             .iter()
             .map(|m| {
                 let mut r = report_of(thumbs, m);
                 let texts: Vec<String> = r.readmes.iter().map(|x| x.text.clone()).collect();
-                r.compat = Some(gtaforge_core::compat::evaluate(
+                let c = gtaforge_core::compat::evaluate(
                     &m.analysis,
                     &script_needs,
                     game.as_ref().and_then(|g| g.build),
                     &issues,
                     &|| gtaforge_core::compat::tree_hashes(&m.tree),
                     &texts,
+                );
+                // A35: a pack the game lacks is a warning only.
+                r.compat = Some(gtaforge_core::compat::with_pack_refs(
+                    c,
+                    &m.analysis,
+                    &|name| game.is_none() || packs.contains(name),
                 ));
                 r
             })

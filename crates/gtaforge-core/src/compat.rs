@@ -9,8 +9,10 @@
 //!   matched by a file's sha256, never by name) → "known issue";
 //! - readme hints (build numbers, Legacy / Enhanced) → information only,
 //!   never change the label (owner answer 4);
-//! - packs a mod reads from other DLC packs → off until the owner confirms
-//!   the format facts (A35, `data/compat.json`).
+//! - packs a mod reads from other DLC packs (`dlc_<other>:/` paths in its
+//!   `content.xml`, A35, owner decision 2026-11-30): a pack the game lacks →
+//!   "missing pack", a warning only (stays ticked), because the game's own
+//!   pack names cannot be confirmed yet ([`with_pack_refs`]).
 //!
 //! A "needs newer" or "known issue" mod starts unticked in the report.
 
@@ -29,6 +31,9 @@ pub enum CompatLabel {
     Unknown,
     NeedsNewer,
     KnownIssue,
+    /// Reads from a DLC pack the game does not seem to have (A35): a
+    /// warning, never a blocker.
+    MissingPack,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -273,6 +278,70 @@ pub fn evaluate(
     }
 }
 
+/// Adds the pack-reference signal (A35) to `c`: every vehicle part's
+/// `pack_refs` is looked up with `present`; a missing one turns an
+/// "unknown" or "compatible" label into [`CompatLabel::MissingPack`] (still
+/// ticked by default). Off while `data/compat.json` says so.
+pub fn with_pack_refs(
+    mut c: Compat,
+    analysis: &Analysis,
+    present: &dyn Fn(&str) -> bool,
+) -> Compat {
+    if !pack_references_enabled()
+        || matches!(c.label, CompatLabel::NeedsNewer | CompatLabel::KnownIssue)
+    {
+        return c;
+    }
+    let mut refs: Vec<&str> = Vec::new();
+    for claim in analysis.claims.iter().filter(|c| c.blocker.is_none()) {
+        if let PartDetail::Vehicle(v) = &claim.detail {
+            for r in &v.pack_refs {
+                if !refs.contains(&r.as_str()) {
+                    refs.push(r);
+                }
+            }
+        }
+    }
+    let missing: Vec<&str> = refs.iter().copied().filter(|r| !present(r)).collect();
+    if missing.is_empty() {
+        if !refs.is_empty() {
+            c.reasons
+                .push(Note::new("pack_refs_present", &[&refs.join(", ")]));
+        }
+        return c;
+    }
+    c.label = CompatLabel::MissingPack;
+    c.default_install = true;
+    c.reasons.retain(|n| n.code != "nothing_checkable");
+    for m in missing {
+        c.reasons.push(Note::new("pack_missing", &[m]));
+    }
+    c
+}
+
+/// DLC pack names (lower case folder names) the game has: the game's own
+/// `update/x64/dlcpacks`, and the same folders under `mods/` (A35). Packs
+/// GTAForge merged are not listed: their device names were changed.
+pub fn game_packs(root: &Path) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    for dir in [
+        "update/x64/dlcpacks",
+        "x64/dlcpacks",
+        "mods/update/x64/dlcpacks",
+        "mods/x64/dlcpacks",
+    ] {
+        let Ok(entries) = std::fs::read_dir(root.join(dir)) else {
+            continue;
+        };
+        for e in entries.flatten() {
+            if e.path().is_dir() {
+                out.insert(e.file_name().to_string_lossy().to_ascii_lowercase());
+            }
+        }
+    }
+    out
+}
+
 /// sha256 of the files of `tree` a known issue can name.
 pub fn tree_hashes(tree: &crate::modtree::ModTree) -> Vec<String> {
     tree.files
@@ -475,9 +544,67 @@ mod tests {
     }
 
     #[test]
-    fn embedded_data_is_valid_and_pack_references_are_off() {
+    fn pack_refs_missing_is_a_ticked_warning() {
+        let mut a = analysis(false);
+        a.claims[0].detail =
+            PartDetail::Vehicle(Box::new(crate::handlers::vehicle::VehicleDetail {
+                source: crate::handlers::vehicle::VehicleSource::Loose { dir: String::new() },
+                dlc_name: Some("mycar".into()),
+                models: Vec::new(),
+                handling_items: 0,
+                modkit_ids: Vec::new(),
+                siren_ids: Vec::new(),
+                light_ids: Vec::new(),
+                archives: 1,
+                large_resources: Vec::new(),
+                has_name_text: false,
+                pack_refs: vec!["mpheist".into(), "mpbiker".into()],
+            }));
+        let base = evaluate(&a, &[], Some(3889), &[], &Vec::new, &[]);
+        let c = with_pack_refs(base.clone(), &a, &|n| n == "mpheist");
+        assert_eq!(
+            (c.label, c.default_install),
+            (CompatLabel::MissingPack, true)
+        );
+        assert_eq!(c.reasons.len(), 1);
+        assert_eq!(c.reasons[0].code, "pack_missing");
+        assert_eq!(c.reasons[0].args, vec!["mpbiker".to_string()]);
+        let all = with_pack_refs(base, &a, &|_| true);
+        assert_eq!(all.label, CompatLabel::Unknown);
+        assert!(all.reasons.iter().any(|n| n.code == "pack_refs_present"));
+    }
+
+    #[test]
+    fn other_pack_paths_name_the_pack_they_read_from() {
+        use crate::handlers::vehicle::other_pack;
+        let own = Some("dlc_mycar");
+        assert_eq!(
+            other_pack("dlc_mpHeist:/x64/a.rpf", own).as_deref(),
+            Some("mpheist")
+        );
+        assert_eq!(other_pack("DLC_MYCAR:/data/vehicles.meta", own), None);
+        assert_eq!(other_pack("platform:/data/x.meta", own), None);
+        assert_eq!(other_pack("update:/x64/y.rpf", own), None);
+        assert_eq!(other_pack("no device", own), None);
+    }
+
+    #[test]
+    fn game_packs_are_folder_names() {
+        let t = tempfile::tempdir().expect("tmp");
+        std::fs::create_dir_all(t.path().join("update/x64/dlcpacks/MPHeist")).expect("d");
+        std::fs::create_dir_all(t.path().join("mods/update/x64/dlcpacks/mpbiker")).expect("d");
+        std::fs::write(t.path().join("update/x64/dlcpacks/file.txt"), b"x").expect("f");
+        let p = game_packs(t.path());
+        assert_eq!(
+            p.into_iter().collect::<Vec<_>>(),
+            vec!["mpbiker", "mpheist"]
+        );
+    }
+
+    #[test]
+    fn embedded_data_is_valid_and_pack_references_are_on() {
         assert!(parse_known_issues(KNOWN_ISSUES_JSON).is_ok());
-        assert!(!pack_references_enabled(), "A35 waits for the owner");
+        assert!(pack_references_enabled(), "A35 approved by the owner");
         let bad = r#"{"entries":[{"sha256":"x","name":"n","builds":{},"issue":"i","source":"s"}]}"#;
         assert!(parse_known_issues(bad).is_err());
     }
