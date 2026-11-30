@@ -80,3 +80,24 @@ Notes:
   `gtaforge_gameconfig\`, five installed cars in three merged packs, no
   GTAForge gameconfig recorded.
 
+
+### E1 + A1, attempt 1 (2026-11-30): FAILED, fixed
+
+- The 100 archives were analysed in about a minute (all segments done),
+  then the app stayed at "100 / 100 arşiv analiz ediliyor" for more than
+  8 minutes; no report, no install button. The list started at `bcps09`.
+- Claude checked the running app: no CPU use (waiting, not slow), and
+  found the cause in the report step: a lock on the selected game was
+  taken twice in one expression (its guard lived until the end of the
+  statement), so the analysis thread waited for itself. It came with the
+  automatic gameconfig change (A32) and hit every analysis with a game
+  selected, not only big batches.
+- Fixes: every lock in the report step is taken in its own statement;
+  dropped items are sorted naturally (`bcps01`, `bcps02`, … `bcps100`,
+  instead of the order Windows hands over); the strip says "Rapor
+  hazırlanıyor…" once every archive is done until the report arrives.
+- New test `hundred_cars_give_a_report_within_the_limit` (runs in CI):
+  100 synthetic cars with a game selected, the full analysis path; it
+  fails if there is no report within 60 s (hang) or it takes 30 s or
+  more. It reports in about 0.2 s; with the old code back it failed on the
+  timeout, so it catches this bug.

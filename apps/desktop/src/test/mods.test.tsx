@@ -478,6 +478,8 @@ describe("install progress", () => {
       });
     });
     expect(await screen.findByTestId("failed-archive")).toHaveTextContent("Arşiv şifreli.");
+    // Every archive is done, the report is still being put together.
+    expect(screen.getByTestId("analysis-strip")).toHaveTextContent("Rapor hazırlanıyor…");
 
     act(() => {
       finish({ ...report, failures: [{ path: "b.7z", code: "E_INTAKE_ENCRYPTED", message: "x" }] });

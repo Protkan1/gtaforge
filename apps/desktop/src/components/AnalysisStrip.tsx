@@ -130,7 +130,9 @@ export function AnalysisStrip({
             transition={{ duration: 0.15 }}
           >
             <p className="shrink-0 text-sm tabular-nums" aria-live="polite">
-              {t("strip.running", { done: finished, total })}
+              {running && total > 0 && finished === total
+                ? t("strip.report")
+                : t("strip.running", { done: finished, total })}
             </p>
             <div className="flex flex-1 items-center gap-1.5">
               {items.map((it) => (

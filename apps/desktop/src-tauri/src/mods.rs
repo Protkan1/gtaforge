@@ -295,6 +295,49 @@ fn report_of(thumbs: &Path, m: &BatchMod) -> ModReport {
     }
 }
 
+/// Compares names the way people count: `car2` before `car10`; digits
+/// by value, other text without case.
+fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    fn chunks(s: &str) -> Vec<(bool, String)> {
+        let mut out: Vec<(bool, String)> = Vec::new();
+        for c in s.chars() {
+            let d = c.is_ascii_digit();
+            match out.last_mut() {
+                Some((kind, text)) if *kind == d => text.push(c),
+                _ => out.push((d, c.to_string())),
+            }
+        }
+        out
+    }
+    let (x, y) = (chunks(a), chunks(b));
+    for (p, q) in x.iter().zip(&y) {
+        let o = match (p, q) {
+            ((true, m), (true, n)) => {
+                let (m, n) = (m.trim_start_matches('0'), n.trim_start_matches('0'));
+                m.len().cmp(&n.len()).then_with(|| m.cmp(n))
+            }
+            _ => p.1.to_lowercase().cmp(&q.1.to_lowercase()),
+        };
+        if o != std::cmp::Ordering::Equal {
+            return o;
+        }
+    }
+    x.len().cmp(&y.len()).then_with(|| a.cmp(b))
+}
+
+/// Dropped items in natural order of their file names (the order the OS
+/// hands over starts at the file the user grabbed).
+fn sort_natural(mut paths: Vec<String>) -> Vec<String> {
+    let name = |p: &String| {
+        Path::new(p)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    };
+    paths.sort_by(|a, b| natural_cmp(&name(a), &name(b)));
+    paths
+}
+
 /// Drops repeated paths (same file dropped twice, or given twice with a
 /// different spelling), keeping the first.
 fn dedupe_paths(paths: Vec<String>) -> Vec<String> {
@@ -316,11 +359,28 @@ fn dedupe_paths(paths: Vec<String>) -> Vec<String> {
 #[tauri::command]
 pub async fn mods_analyze(app: AppHandle, paths: Vec<String>) -> CmdResult<BatchReport> {
     blocking(app, move |app, state| {
+        analyze_paths(state, paths, &|ev| {
+            let _ = app.emit("mods://progress", ev);
+        })
+    })
+    .await
+}
+
+/// The work of [`mods_analyze`]; `send` gets every progress event.
+pub(crate) fn analyze_paths(
+    state: &AppState,
+    paths: Vec<String>,
+    send: &(dyn Fn(ItemProgress) + Sync),
+) -> CmdResult<BatchReport> {
+    {
         use std::sync::atomic::{AtomicUsize, Ordering};
         // One analysis at a time.
         if state.analysing.swap(true, Ordering::AcqRel) {
             tracing::info!("analysis already running; request ignored");
-            return Err(CommandError::new("E_ANALYSIS_BUSY", "an analysis is already running"));
+            return Err(CommandError::new(
+                "E_ANALYSIS_BUSY",
+                "an analysis is already running",
+            ));
         }
         struct Running<'a>(&'a std::sync::atomic::AtomicBool);
         impl Drop for Running<'_> {
@@ -329,16 +389,34 @@ pub async fn mods_analyze(app: AppHandle, paths: Vec<String>) -> CmdResult<Batch
             }
         }
         let _running = Running(&state.analysing);
-        let paths = dedupe_paths(paths);
+        let paths = sort_natural(dedupe_paths(paths));
         let store = state.paths.mod_store();
         let thumbs = state.paths.thumbs();
         std::fs::create_dir_all(&store).map_err(|e| CommandError::new("E_IO", e))?;
         state.cancel.store(false, Ordering::Relaxed);
         let total = paths.len();
-        let name_of = |p: &str| Path::new(p).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let emit = |index: usize, stage: &'static str, code: Option<String>, message: Option<String>, report: Option<std::sync::Arc<ModReport>>| {
-            let ev = ItemProgress { index, total, path: paths[index].clone(), name: name_of(&paths[index]), stage, code, message, report };
-            let _ = app.emit("mods://progress", ev);
+        let name_of = |p: &str| {
+            Path::new(p)
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        };
+        let emit = |index: usize,
+                    stage: &'static str,
+                    code: Option<String>,
+                    message: Option<String>,
+                    report: Option<std::sync::Arc<ModReport>>| {
+            let ev = ItemProgress {
+                index,
+                total,
+                path: paths[index].clone(),
+                name: name_of(&paths[index]),
+                stage,
+                code,
+                message,
+                report,
+            };
+            send(ev);
         };
         for i in 0..total {
             emit(i, "queued", None, None, None);
@@ -346,7 +424,10 @@ pub async fn mods_analyze(app: AppHandle, paths: Vec<String>) -> CmdResult<Batch
         let results: std::sync::Mutex<Vec<Option<Result<BatchMod, ImportFailure>>>> =
             std::sync::Mutex::new((0..total).map(|_| None).collect());
         let next = AtomicUsize::new(0);
-        let workers = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 4).min(total.max(1));
+        let workers = std::thread::available_parallelism()
+            .map_or(2, |n| n.get())
+            .clamp(1, 4)
+            .min(total.max(1));
         std::thread::scope(|scope| {
             for _ in 0..workers {
                 scope.spawn(|| {
@@ -396,20 +477,34 @@ pub async fn mods_analyze(app: AppHandle, paths: Vec<String>) -> CmdResult<Batch
         });
         let mut batch = Vec::new();
         let mut failures = Vec::new();
-        for (i, r) in results.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner).into_iter().enumerate() {
+        for (i, r) in results
+            .into_inner()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .into_iter()
+            .enumerate()
+        {
             match r {
                 Some(Ok(m)) => batch.push(m),
                 Some(Err(f)) => failures.push(f),
-                None => failures.push(ImportFailure { path: paths[i].clone(), code: "E_CANCELLED".into(), message: "cancelled".into() }),
+                None => failures.push(ImportFailure {
+                    path: paths[i].clone(),
+                    code: "E_CANCELLED".into(),
+                    message: "cancelled".into(),
+                }),
             }
         }
         let keep: Vec<PathBuf> = batch.iter().map(|m| m.tree.root.clone()).collect();
         clean_store(state, &keep);
+        let t0 = std::time::Instant::now();
         let report = batch_report(state, &thumbs, &batch, failures)?;
+        tracing::info!(
+            mods = batch.len(),
+            secs = t0.elapsed().as_secs_f64(),
+            "report ready"
+        );
         *lock(&state.batch) = batch;
         Ok(report)
-    })
-    .await
+    }
 }
 
 /// Analyses `tree` with the handlers configured by the mod's stored answers.
@@ -426,24 +521,26 @@ fn batch_report(
     batch: &[BatchMod],
     failures: Vec<ImportFailure>,
 ) -> CmdResult<BatchReport> {
+    // Every lock below is taken and released in its own statement: a guard
+    // kept by a temporary until the end of a long expression and taken again
+    // inside it deadlocks (M2-final A1).
+    let game = lock(&state.game).clone();
+    let conflicts = conflicts_of(state, batch)?;
+    let limits_managed = game
+        .as_ref()
+        .is_some_and(|g| crate::commands::limits_can_manage(state, g));
+    let installed = mod_install::installed_usage(&lock(&state.db)).unwrap_or_default();
+    let limits = game.as_ref().map(|g| {
+        gtaforge_core::limits::advise(g.build, &g.root, installed, mod_install::batch_usage(batch))
+    });
     Ok(BatchReport {
         mods: batch.iter().map(|m| report_of(thumbs, m)).collect(),
-        conflicts: conflicts_of(state, batch)?,
+        conflicts,
         failures,
         installable: batch.iter().map(|m| installable(&m.analysis)).sum(),
         mapped: batch.iter().map(mapped_count).sum(),
-        limits_managed: lock(&state.game)
-            .clone()
-            .is_some_and(|g| crate::commands::limits_can_manage(state, &g)),
-        limits: lock(&state.game).clone().map(|g| {
-            let installed = mod_install::installed_usage(&lock(&state.db)).unwrap_or_default();
-            gtaforge_core::limits::advise(
-                g.build,
-                &g.root,
-                installed,
-                mod_install::batch_usage(batch),
-            )
-        }),
+        limits_managed,
+        limits,
     })
 }
 
@@ -937,7 +1034,143 @@ pub async fn mods_pick_folder(app: AppHandle) -> CmdResult<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
-    use super::dedupe_paths;
+    use super::{analyze_paths, dedupe_paths, natural_cmp, sort_natural};
+    use crate::AppState;
+
+    #[test]
+    fn names_sort_the_way_people_count() {
+        let mut v = vec![
+            "bcps10.zip",
+            "bcps9.zip",
+            "bcps100.zip",
+            "BCPS01.zip",
+            "bcps02.zip",
+        ];
+        v.sort_by(|a, b| natural_cmp(a, b));
+        assert_eq!(
+            v,
+            [
+                "BCPS01.zip",
+                "bcps02.zip",
+                "bcps9.zip",
+                "bcps10.zip",
+                "bcps100.zip"
+            ]
+        );
+        let paths: Vec<String> = ["d/x/bcps09.zip", "d/y/bcps01.zip", "d/bcps100.zip"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(
+            sort_natural(paths),
+            ["d/y/bcps01.zip", "d/x/bcps09.zip", "d/bcps100.zip"]
+        );
+    }
+
+    /// A small add-on car pack (same shape as the core fixtures).
+    fn car_pack(model: &str) -> Vec<u8> {
+        use gtaforge_core::rpf::Builder;
+        let rsc = |version: u32, payload: &[u8]| {
+            let mut v = b"RSC7".to_vec();
+            v.extend_from_slice(&version.to_le_bytes());
+            v.extend_from_slice(&0u32.to_le_bytes());
+            v.extend_from_slice(&0u32.to_le_bytes());
+            v.extend_from_slice(payload);
+            v
+        };
+        let mut veh = Builder::new();
+        veh.add_file(&format!("{model}.yft"), rsc(162, model.as_bytes()))
+            .expect("add");
+        veh.add_file(&format!("{model}_hi.yft"), rsc(162, b"hi"))
+            .expect("add");
+        veh.add_file(&format!("{model}.ytd"), rsc(13, b"tex"))
+            .expect("add");
+        let mut b = Builder::new();
+        b.add_file(
+            "setup2.xml",
+            format!("<SSetupData><deviceName>dlc_{model}</deviceName><nameHash>{model}</nameHash></SSetupData>").into_bytes(),
+        )
+        .expect("add");
+        b.add_file(
+            "content.xml",
+            format!(
+                "<CDataFileMgr__ContentsOfDataFileXml><dataFiles>\
+                 <Item><filename>dlc_{model}:/common/data/vehicles.meta</filename><fileType>VEHICLE_METADATA_FILE</fileType></Item>\
+                 <Item><filename>dlc_{model}:/%PLATFORM%/levels/gta5/vehicles/vehicles.rpf</filename><fileType>RPF_FILE</fileType></Item>\
+                 </dataFiles></CDataFileMgr__ContentsOfDataFileXml>"
+            )
+            .into_bytes(),
+        )
+        .expect("add");
+        b.add_file(
+            "common/data/vehicles.meta",
+            format!("<CVehicleModelInfo__InitDataList><InitDatas><Item><modelName>{model}</modelName><txdName>{model}</txdName><handlingId>{model}</handlingId><gameName>{model}</gameName><vehicleClass>VC_SPORT</vehicleClass></Item></InitDatas></CVehicleModelInfo__InitDataList>").into_bytes(),
+        )
+        .expect("add");
+        b.add_nested("x64/levels/gta5/vehicles/vehicles.rpf", veh)
+            .expect("nest");
+        b.to_bytes().expect("build")
+    }
+
+    /// M2-final A1: 100 cars dropped at once, with a game selected, give a
+    /// report in time. The first version deadlocked right after the last
+    /// item (a lock taken twice while building the report).
+    #[test]
+    fn hundred_cars_give_a_report_within_the_limit() {
+        use gtaforge_core::game::{GameEdition, GameInstall};
+        const LIMIT_SECS: u64 = 30;
+        let t = tempfile::tempdir().expect("tmp");
+        let game_root = t.path().join("game");
+        std::fs::create_dir_all(game_root.join("lml")).expect("game");
+        std::fs::write(game_root.join("GTA5.exe"), b"MZ").expect("exe");
+        let mut paths = Vec::new();
+        for i in (1..=100).rev() {
+            let model = format!("perf{i:03}");
+            let dir = t
+                .path()
+                .join("drop")
+                .join(format!("Car {model}"))
+                .join(&model);
+            std::fs::create_dir_all(&dir).expect("dir");
+            std::fs::write(dir.join("dlc.rpf"), car_pack(&model)).expect("pack");
+            paths.push(dir.parent().expect("parent").to_string_lossy().into_owned());
+        }
+        let game = GameInstall {
+            root: game_root,
+            edition: GameEdition::Legacy,
+            sources: Vec::new(),
+            exe_version: None,
+            build: Some(3889),
+        };
+        let state = std::sync::Arc::new(AppState::for_test(&t.path().join("app"), Some(game)));
+        let (tx, rx) = std::sync::mpsc::channel();
+        let worker = std::sync::Arc::clone(&state);
+        let t0 = std::time::Instant::now();
+        std::thread::spawn(move || {
+            let events = std::sync::Mutex::new(0usize);
+            let r = analyze_paths(&worker, paths, &|_| {
+                *events.lock().expect("events") += 1;
+            });
+            let _ = tx.send((r, *events.lock().expect("events")));
+        });
+        let (report, events) = rx
+            .recv_timeout(std::time::Duration::from_secs(LIMIT_SECS * 2))
+            .expect("no report: the analysis hangs (deadlock?)");
+        let secs = t0.elapsed().as_secs_f64();
+        let report = report.expect("report");
+        println!("100 cars: report after {secs:.2} s, {events} progress events");
+        assert!(
+            secs < LIMIT_SECS as f64,
+            "took {secs:.1} s, limit {LIMIT_SECS} s"
+        );
+        assert_eq!(report.mods.len(), 100);
+        assert_eq!(report.installable, 100);
+        assert!(report.failures.is_empty());
+        assert!(events >= 300, "queued, unpacking, analysing, done per item");
+        // Natural order, whatever order the paths came in.
+        assert_eq!(report.mods[0].analysis.mod_name, "Car perf001");
+        assert_eq!(report.mods[99].analysis.mod_name, "Car perf100");
+    }
 
     #[test]
     fn repeated_paths_are_dropped() {

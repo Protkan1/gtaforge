@@ -448,7 +448,8 @@
     "running": "{{done}} / {{total}} arşiv analiz ediliyor",
     "summary": "{{count}} arşiv analiz edildi",
     "seconds": "{{s}} sn",
-    "failed": "{{count}} hatalı"
+    "failed": "{{count}} hatalı",
+    "report": "Rapor hazırlanıyor…"
   },
   "summary": {
     "cars_one": "{{count}} araç",

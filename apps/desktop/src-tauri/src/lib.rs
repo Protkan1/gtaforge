@@ -43,6 +43,24 @@ impl std::fmt::Debug for AppState {
     }
 }
 
+#[cfg(test)]
+impl AppState {
+    /// A state over a temporary app folder and an in-memory database.
+    pub(crate) fn for_test(app_dir: &std::path::Path, game: Option<GameInstall>) -> Self {
+        Self {
+            paths: AppPaths::new(app_dir),
+            db: Mutex::new(Db::open_in_memory().expect("db")),
+            manifest: Manifest::embedded().expect("manifest"),
+            game: Mutex::new(game),
+            pending: Mutex::new(HashMap::new()),
+            batch: Mutex::new(Vec::new()),
+            cancel: std::sync::atomic::AtomicBool::new(false),
+            analysing: std::sync::atomic::AtomicBool::new(false),
+            _log_guard: None,
+        }
+    }
+}
+
 fn setup_state(app: &tauri::App) -> Result<AppState, Box<dyn std::error::Error>> {
     let paths = AppPaths::new(app.path().app_data_dir()?);
     let log_guard = match gtaforge_core::logging::init(&paths.logs()) {
