@@ -466,3 +466,25 @@ any, stay and replaced ones come back). Implementation: `Plan.data_folders`
 tools' folders), the script handler's `data_folders`, revert derives the
 folders from the original transaction.
 
+
+## A35 — Which fields name the packs a mod depends on · O (question to the owner, 2026-11-30)
+
+Checked before use (rule 5, owner request):
+- **Public documentation**: community guides and pack templates show an
+  `SSetupData` with `deviceName`, `datFile`, `timeStamp`, `nameHash`,
+  `contentChangeSetGroups`, `type`, `order`; level-pack templates also have
+  an empty `dependencyPackHash` and `requiredVersion`. No source says what
+  a filled `dependencyPackHash` does or how it relates to pack folder names.
+- **Real mods on the test machine** (three add-on car packs): none has a
+  `dependencyPackHash` or `requiredVersion`; every `content.xml` path is on
+  the pack's own device (`dlc_<own name>:/…`).
+- **The game's own packs** cannot be read (encrypted), so the link between
+  a folder name (`update/x64/dlcpacks/mp2023_01`) and the device it mounts
+  (`dlc_mp2023_01:/`?) is not confirmed either.
+
+Proposal: a `content.xml` path on another pack's device
+(`dlc_<other>:/…`) means the mod reads files of that pack; the pack counts
+as "present" when a folder of that name is in the game's `dlcpacks`. The
+code is ready but **off** (`data/compat.json`, `packReferences: false`)
+until the owner confirms; it never changes a label while off. Map mods
+(M4) are where it matters most.

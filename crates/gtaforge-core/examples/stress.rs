@@ -68,6 +68,7 @@ fn main() -> ExitCode {
         }
         ["revert", game, state, tx] => revert(Path::new(game), Path::new(state), tx),
         ["analyse", store, paths @ ..] => analyse(Path::new(store), paths),
+        ["cat", rpf, names @ ..] => cat(Path::new(rpf), names),
         ["build-zips", src, model, out, first, last, classes] => build_zips(
             Path::new(src),
             model,
@@ -196,6 +197,27 @@ fn build(src: &Path, model: &str, out: &Path, first: u32, last: u32) -> Res<()> 
         fs::write(dir.join("install.xml"), install_xml(&name)).map_err(|e| e.to_string())?;
     }
     println!("wrote {} mods to {}", last - first + 1, out.display());
+    Ok(())
+}
+
+/// Prints text files of an RPF (read only; names may be suffixes).
+fn cat(rpf: &Path, names: &[&str]) -> Res<()> {
+    let mut a = Archive::open(fs::File::open(rpf).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
+    let mut files = BTreeMap::new();
+    read_tree(&mut a, "", &mut files)?;
+    for (path, data) in &files {
+        if names
+            .iter()
+            .any(|n| path.to_ascii_lowercase().ends_with(&n.to_ascii_lowercase()))
+        {
+            println!(
+                "=== {path}
+{}",
+                String::from_utf8_lossy(data)
+            );
+        }
+    }
     Ok(())
 }
 

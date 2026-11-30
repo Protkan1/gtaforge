@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1,
+  "notes": "Mods known to cause problems on some game builds. Only entries the owner added or approved (M3.5). Matched by sha256 of a mod's file, never by name.",
+  "entries": []
+}

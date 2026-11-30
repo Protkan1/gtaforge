@@ -12,6 +12,7 @@
 //! as [`rpf`]).
 
 pub mod answers;
+pub mod compat;
 pub mod conflicts;
 pub mod db;
 pub mod deps;
