@@ -31,6 +31,7 @@ pub mod mod_install;
 pub mod mods_folder;
 pub mod modtree;
 pub mod paths;
+pub mod pe_facts;
 pub mod policy;
 pub mod presentation;
 pub mod vanilla;
