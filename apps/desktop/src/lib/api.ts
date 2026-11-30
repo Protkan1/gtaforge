@@ -274,6 +274,15 @@ export interface LimitAdvice {
 }
 
 /** `mods://install-progress`: merged packs, then journal steps. */
+/** Progress of a removal (`mods://remove-progress`). */
+export interface RemoveProgress {
+  stage: "building" | "writing";
+  done: number;
+  total: number;
+  /** Mods being removed in this run. */
+  mods: number;
+}
+
 export interface InstallProgress {
   stage: "building" | "writing";
   done: number;
@@ -377,6 +386,12 @@ export const api = {
   onInstallProgress: (handler: (p: InstallProgress) => void): Promise<UnlistenFn> =>
     inTauri()
       ? listen<InstallProgress>("mods://install-progress", (ev) => {
+          handler(ev.payload);
+        })
+      : Promise.resolve(() => undefined),
+  onRemoveProgress: (handler: (p: RemoveProgress) => void): Promise<UnlistenFn> =>
+    inTauri()
+      ? listen<RemoveProgress>("mods://remove-progress", (ev) => {
           handler(ev.payload);
         })
       : Promise.resolve(() => undefined),

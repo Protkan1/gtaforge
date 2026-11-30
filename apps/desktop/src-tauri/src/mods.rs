@@ -833,19 +833,59 @@ pub async fn mods_set_image(app: AppHandle, id: String) -> CmdResult<Option<Stri
 
 #[tauri::command]
 pub async fn mods_uninstall(app: AppHandle, id: String) -> CmdResult<String> {
-    blocking(app, move |_, state| {
+    blocking(app, move |app, state| {
         ensure_game_closed()?;
         let game = current_game(state)?;
-        uninstall_one(state, &game.root, &id)
+        uninstall_many(state, &game.root, &[id], &|p| {
+            let _ = app.emit("mods://remove-progress", p);
+        })
+        .map(Option::unwrap_or_default)
     })
     .await
 }
 
-/// Removes one installed mod through the journal (packs are rebuilt
-/// without it) and deletes its thumbnails.
-pub(crate) fn uninstall_one(state: &AppState, game_root: &Path, id: &str) -> CmdResult<String> {
+/// Progress of a removal, sent as `mods://remove-progress`: `building`
+/// (packs that keep some cars, rebuilt once each) then `writing` (journal
+/// steps). `mods` is the number of mods being removed.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoveProgress {
+    pub stage: &'static str,
+    pub done: usize,
+    pub total: usize,
+    pub mods: usize,
+}
+
+/// Removes mods in **one** journal transaction: every pack is rebuilt at
+/// most once, packs that lose all their cars are deleted. `None` when
+/// `ids` is empty.
+pub(crate) fn uninstall_many(
+    state: &AppState,
+    game_root: &Path,
+    ids: &[String],
+    send: &(dyn Fn(RemoveProgress) + Sync),
+) -> CmdResult<Option<String>> {
+    if ids.is_empty() {
+        return Ok(None);
+    }
+    let mods = ids.len();
+    let t0 = std::time::Instant::now();
     let db = lock(&state.db);
-    let p = mod_install::prepare_uninstall(&db, game_root, &state.paths.build_dir(), id)?;
+    let p = mod_install::prepare_uninstall_many(
+        &db,
+        game_root,
+        &state.paths.build_dir(),
+        ids,
+        &|done, total| {
+            send(RemoveProgress {
+                stage: "building",
+                done,
+                total,
+                mods,
+            })
+        },
+    )?;
+    let rebuilt = p.rebuilt_packs.len();
     // Never lowered on removal; only keeps it up (e.g. a gameconfig mod
     // that appeared since is disabled), A32.
     let build = lock(&state.game).as_ref().and_then(|g| g.build);
@@ -864,14 +904,30 @@ pub(crate) fn uninstall_one(state: &AppState, game_root: &Path, id: &str) -> Cmd
     });
     let p = p.with_gameconfig(gameconfig);
     let journal = Journal::new(&db, state.paths.backups());
-    let tx = mod_install::commit_uninstall(&db, &journal, game_root, p).inspect_err(|e| {
+    let tx = mod_install::commit_uninstall_with(
+        &db,
+        |plan| {
+            journal.apply_with_progress(game_root, plan, &|done, total| {
+                send(RemoveProgress {
+                    stage: "writing",
+                    done,
+                    total,
+                    mods,
+                });
+            })
+        },
+        p,
+    )
+    .inspect_err(|e| {
         tracing::error!(error = %e, "uninstall failed");
     })?;
-    tracing::info!(%tx, mod_id = %id, "mod removed");
-    let (auto, custom) = presentation::thumb_paths(&state.paths.thumbs(), id);
-    let _ = std::fs::remove_file(auto);
-    let _ = std::fs::remove_file(custom);
-    Ok(tx)
+    tracing::info!(%tx, mods, rebuilt, secs = t0.elapsed().as_secs_f64(), "mods removed");
+    for id in ids {
+        let (auto, custom) = presentation::thumb_paths(&state.paths.thumbs(), id);
+        let _ = std::fs::remove_file(auto);
+        let _ = std::fs::remove_file(custom);
+    }
+    Ok(Some(tx))
 }
 
 /// What "son kurulumu geri al" and "her şeyi temiz duruma döndür" would do.
@@ -951,19 +1007,25 @@ pub async fn rollback_preview(app: AppHandle) -> CmdResult<RollbackPreview> {
 /// Removes the mods of the most recent install. Returns how many.
 #[tauri::command]
 pub async fn rollback_last(app: AppHandle) -> CmdResult<usize> {
-    blocking(app, move |_, state| rollback_last_in(state)).await
+    blocking(app, move |app, state| {
+        rollback_last_in(state, &|p| {
+            let _ = app.emit("mods://remove-progress", p);
+        })
+    })
+    .await
 }
 
 /// The work of [`rollback_last`] (also used by tests and the M2-final run).
-pub(crate) fn rollback_last_in(state: &AppState) -> CmdResult<usize> {
+pub(crate) fn rollback_last_in(
+    state: &AppState,
+    send: &(dyn Fn(RemoveProgress) + Sync),
+) -> CmdResult<usize> {
     ensure_game_closed()?;
     let game = current_game(state)?;
     let ids = mod_install::last_install(&lock(&state.db))?
         .map(|(_, _, ids)| ids)
         .unwrap_or_default();
-    for id in &ids {
-        uninstall_one(state, &game.root, id)?;
-    }
+    uninstall_many(state, &game.root, &ids, send)?;
     tracing::info!(mods = ids.len(), "last install undone");
     Ok(ids.len())
 }
@@ -983,50 +1045,60 @@ pub struct RollbackOutcome {
 /// goes through the journal; it stops at the first failure.
 #[tauri::command]
 pub async fn rollback_all(app: AppHandle, include_deps: bool) -> CmdResult<RollbackOutcome> {
-    blocking(app, move |_, state| {
-        ensure_game_closed()?;
-        let game = current_game(state)?;
-        let ids: Vec<String> = mod_install::installed(&lock(&state.db))?
-            .into_iter()
-            .map(|m| m.id)
-            .collect();
-        for id in &ids {
-            uninstall_one(state, &game.root, id)?;
-        }
-        let db = lock(&state.db);
-        let journal = Journal::new(&db, state.paths.backups());
-        let gameconfig = gtaforge_core::gameconfig::remove(&db, &journal, &game.root)
-            .map_err(|e| CommandError::new(e.code(), e))?;
-        let mut deps = 0;
-        if include_deps {
-            for id in gtaforge_core::deps::install::installed_deps(&db)?.into_keys() {
-                gtaforge_core::deps::install::uninstall(&journal, &db, &id, false)?;
-                deps += 1;
-            }
-        }
-        let orphans: Vec<String> = mod_install::orphan_folders(&db, &game.root)?
-            .into_iter()
-            .map(|o| o.folder)
-            .collect();
-        if !orphans.is_empty() {
-            let plan = mod_install::orphan_clean_plan(&db, &game.root, &orphans)?;
-            journal.apply(&game.root, &plan)?;
-        }
-        tracing::info!(
-            mods = ids.len(),
-            gameconfig,
-            deps,
-            folders = orphans.len(),
-            "reset to a clean state"
-        );
-        Ok(RollbackOutcome {
-            mods: ids.len(),
-            gameconfig,
-            deps,
-            folders: orphans.len(),
+    blocking(app, move |app, state| {
+        rollback_all_in(state, include_deps, &|p| {
+            let _ = app.emit("mods://remove-progress", p);
         })
     })
     .await
+}
+
+/// The work of [`rollback_all`].
+pub(crate) fn rollback_all_in(
+    state: &AppState,
+    include_deps: bool,
+    send: &(dyn Fn(RemoveProgress) + Sync),
+) -> CmdResult<RollbackOutcome> {
+    ensure_game_closed()?;
+    let game = current_game(state)?;
+    let ids: Vec<String> = mod_install::installed(&lock(&state.db))?
+        .into_iter()
+        .map(|m| m.id)
+        .collect();
+    uninstall_many(state, &game.root, &ids, send)?;
+    let db = lock(&state.db);
+    let journal = Journal::new(&db, state.paths.backups());
+    let gameconfig =
+        gtaforge_core::gameconfig::remove(&db, &journal, &game.root, &state.paths.build_dir())
+            .map_err(|e| CommandError::new(e.code(), e))?;
+    let mut deps = 0;
+    if include_deps {
+        for id in gtaforge_core::deps::install::installed_deps(&db)?.into_keys() {
+            gtaforge_core::deps::install::uninstall(&journal, &db, &id, false)?;
+            deps += 1;
+        }
+    }
+    let orphans: Vec<String> = mod_install::orphan_folders(&db, &game.root)?
+        .into_iter()
+        .map(|o| o.folder)
+        .collect();
+    if !orphans.is_empty() {
+        let plan = mod_install::orphan_clean_plan(&db, &game.root, &orphans)?;
+        journal.apply(&game.root, &plan)?;
+    }
+    tracing::info!(
+        mods = ids.len(),
+        gameconfig,
+        deps,
+        folders = orphans.len(),
+        "reset to a clean state"
+    );
+    Ok(RollbackOutcome {
+        mods: ids.len(),
+        gameconfig,
+        deps,
+        folders: orphans.len(),
+    })
 }
 
 /// A report may not be saved inside the game folder.
@@ -1076,7 +1148,9 @@ pub async fn mods_pick_folder(app: AppHandle) -> CmdResult<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{analyze_paths, dedupe_paths, natural_cmp, sort_natural};
+    use super::{
+        analyze_paths, dedupe_paths, install_batch, natural_cmp, rollback_all_in, sort_natural,
+    };
     use crate::AppState;
 
     #[test]
@@ -1152,6 +1226,72 @@ mod tests {
         b.add_nested("x64/levels/gta5/vehicles/vehicles.rpf", veh)
             .expect("nest");
         b.to_bytes().expect("build")
+    }
+
+    /// M2-final D3 finding: resetting 100 installed cars took minutes
+    /// (every pack rewritten once per removed car). Now one transaction
+    /// deletes the packs: limit 10 s, with progress events.
+    #[test]
+    fn resetting_hundred_cars_is_quick() {
+        use gtaforge_core::game::{GameEdition, GameInstall};
+        const LIMIT_SECS: f64 = 10.0;
+        let t = tempfile::tempdir().expect("tmp");
+        let game_root = t.path().join("game");
+        std::fs::create_dir_all(game_root.join("lml")).expect("game");
+        std::fs::write(game_root.join("GTA5.exe"), b"MZ").expect("exe");
+        let mut paths = Vec::new();
+        for i in 1..=100 {
+            let model = format!("rst{i:03}");
+            let dir = t
+                .path()
+                .join("drop")
+                .join(format!("Car {model}"))
+                .join(&model);
+            std::fs::create_dir_all(&dir).expect("dir");
+            std::fs::write(dir.join("dlc.rpf"), car_pack(&model)).expect("pack");
+            paths.push(dir.parent().expect("parent").to_string_lossy().into_owned());
+        }
+        let game = GameInstall {
+            root: game_root.clone(),
+            edition: GameEdition::Legacy,
+            sources: Vec::new(),
+            exe_version: None,
+            build: Some(3889),
+        };
+        let state = AppState::for_test(&t.path().join("app"), Some(game));
+        analyze_paths(&state, paths, &|_| {}).expect("analysis");
+        let out = install_batch(&state, &|_| {}).expect("install");
+        assert_eq!(out.packs.len(), 10);
+        let events = std::sync::Mutex::new(Vec::new());
+        let t0 = std::time::Instant::now();
+        let r = rollback_all_in(&state, false, &|p| {
+            events
+                .lock()
+                .expect("events")
+                .push((p.stage, p.done, p.total, p.mods));
+        })
+        .expect("reset");
+        let secs = t0.elapsed().as_secs_f64();
+        let events = events.into_inner().expect("events");
+        println!(
+            "reset of 100 cars: {secs:.2} s, {} progress events",
+            events.len()
+        );
+        assert!(secs < LIMIT_SECS, "took {secs:.1} s, limit {LIMIT_SECS} s");
+        assert_eq!(r.mods, 100);
+        assert!(events.iter().all(|e| e.3 == 100));
+        assert!(events.iter().all(|e| e.0 == "writing"), "no pack rebuilt");
+        assert_eq!(
+            events.last().map(|e| (e.1, e.2)).map(|(d, t)| d == t),
+            Some(true)
+        );
+        let left: Vec<_> = std::fs::read_dir(game_root.join("lml"))
+            .expect("lml")
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.starts_with("gtaforge_gfveh"))
+            .collect();
+        assert!(left.is_empty(), "packs left: {left:?}");
     }
 
     /// M2-final A1: 100 cars dropped at once, with a game selected, give a

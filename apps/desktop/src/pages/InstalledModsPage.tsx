@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { EmptyGarage } from "@/components/EmptyGarage";
 import { ModThumb } from "@/components/ModThumb";
 import { PageHeader } from "@/components/PageHeader";
+import { RemovalOverlay } from "@/components/RemovalOverlay";
 import { Renamed } from "@/components/Renamed";
 import { Plate } from "@/components/Plate";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import { formatBytes } from "@/lib/format";
 import { type GarageKind, type GarageSort, garageView, kindOf, titleOf } from "@/lib/garage";
 import { useMotionOff } from "@/lib/motion";
 import { useErrorText } from "@/lib/useErrorText";
+import { useRemoveProgress } from "@/lib/useRemoveProgress";
 import { cn } from "@/lib/utils";
 
 type View = "grid" | "list";
@@ -252,6 +254,7 @@ export function InstalledModsPage() {
       void qc.invalidateQueries({ queryKey: QK.installed });
     },
   });
+  const removing = useRemoveProgress(remove.isPending);
   const changeImage = (id: string) => {
     api
       .modsSetImage(id)
@@ -459,6 +462,9 @@ export function InstalledModsPage() {
       )}
 
       <AnimatePresence>
+        {remove.isPending && <RemovalOverlay progress={removing} title={t("removal.removeOne")} />}
+      </AnimatePresence>
+      <AnimatePresence>
         {details && (
           <DetailsPanel
             key={details.id}
@@ -477,7 +483,7 @@ export function InstalledModsPage() {
         )}
       </AnimatePresence>
       <Dialog
-        open={confirm !== null}
+        open={confirm !== null && !remove.isPending}
         title={t("installed.confirmTitle", { name: confirm ? titleOf(confirm) : "" })}
         onClose={() => {
           setConfirm(null);

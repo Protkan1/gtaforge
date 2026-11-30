@@ -425,3 +425,22 @@ or question; most mod users do not know what a gameconfig is.
   the notes are shown as before (warning when the limit may be exceeded).
 - Old records (folder names only) are read as disabled in the gameconfig's
   own transaction.
+
+## A33 — ScriptHookVDotNet version per game build · D (owner, 2026-11-30)
+
+The SHVDN README says game version 1.0.3258.0 or later needs nightly
+v3.6.0-nightly.89 or later; the stable v3.6.0 predates that build. Owner
+decision:
+
+- build < 3258 → the stable release 3.6.0;
+- build ≥ 3258 → the lowest **verified** nightly that supports the build
+  (GitHub release digest / sha256 checked), never below the SHVDN version
+  the script's assembly references (`pe_facts`);
+- the threshold and the build → version mapping live per build in `data/`;
+- the user never sees the word "nightly": the dependency is shown as
+  "ScriptHookVDotNet (oyun sürümüne uygun)", with one confirmation before
+  it is installed.
+
+Which nightly numbers are "verified" for which build is data that is added
+only after checking the release notes / a test on the owner's machine
+(rule 5).

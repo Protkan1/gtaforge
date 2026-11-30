@@ -636,7 +636,13 @@ pub(crate) fn set_limits_managed(state: &AppState, managed: bool) -> CmdResult<L
                 .is_some()
             {
                 ensure_game_closed()?;
-                gtaforge_core::gameconfig::remove(&db, &journal, &game.root).map_err(err)?;
+                gtaforge_core::gameconfig::remove(
+                    &db,
+                    &journal,
+                    &game.root,
+                    &state.paths.build_dir(),
+                )
+                .map_err(err)?;
                 tracing::info!("GTAForge gameconfig removed, disabled mods restored");
             }
             gtaforge_core::gameconfig::set_managed(&db, false).map_err(err)?;

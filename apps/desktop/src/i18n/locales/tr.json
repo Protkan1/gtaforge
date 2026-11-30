@@ -548,6 +548,21 @@
     "nothing": "Geri alınacak bir şey yok.",
     "lastDone_one": "{{count}} mod kaldırıldı.",
     "lastDone_other": "{{count}} mod kaldırıldı.",
-    "allDone": "Temiz duruma döndürüldü: {{mods}} mod, {{deps}} bağımlılık, {{folders}} klasör kaldırıldı."
+    "allDone": "Temiz duruma döndürüldü: {{mods}} mod, {{deps}} bağımlılık, {{folders}} klasör kaldırıldı.",
+    "allDoneGameconfig": "GTAForge gameconfig’i kaldırıldı, önceki gameconfig geri geldi.",
+    "danger": "Tehlikeli işlem: GTAForge’un oyunda yaptığı her şeyi geri alır."
+  },
+  "removal": {
+    "starting": "Hazırlanıyor…",
+    "count": "{{done}} / {{total}} mod kaldırıldı",
+    "stage": {
+      "building": "Kalan araçların paketleri yeniden kuruluyor",
+      "writing": "Oyun klasöründen kaldırılıyor"
+    },
+    "left": "yaklaşık {{s}} sn kaldı",
+    "keepOpen": "Pencereyi kapatma, işlem sürüyor.",
+    "removeOne": "Mod kaldırılıyor",
+    "last": "Son kurulum geri alınıyor",
+    "all": "Temiz duruma döndürülüyor"
   }
 }

@@ -1122,13 +1122,15 @@ pub fn installed_store_dirs(db: &Db) -> Result<Vec<PathBuf>, InstallError> {
     Ok(dirs.into_iter().map(PathBuf::from).collect())
 }
 
-/// Everything needed to remove one mod.
+/// Everything needed to remove one or more mods in one transaction.
 #[derive(Debug)]
 pub struct PreparedUninstall {
     pub plan: Plan,
-    pub mod_id: String,
+    pub mod_ids: Vec<String>,
+    /// Packs rebuilt (some cars stay) and packs deleted (all cars go).
+    pub rebuilt_packs: Vec<String>,
     removed_packs: Vec<String>,
-    store_dir: PathBuf,
+    store_dirs: Vec<PathBuf>,
     work: PathBuf,
     gameconfig: Option<crate::gameconfig::Upkeep>,
 }
@@ -1152,37 +1154,67 @@ pub fn prepare_uninstall(
     work_root: &Path,
     mod_id: &str,
 ) -> Result<PreparedUninstall, InstallError> {
-    let store: Option<(String, String)> = db
-        .conn
-        .query_row(
-            "SELECT name, store_dir FROM installed_mod WHERE id = ?1",
-            params![mod_id],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
-        .ok();
-    let Some((name, store_dir)) = store else {
-        return Err(InstallError::NotInstalled(mod_id.into()));
-    };
-    let parts = load_parts(db, mod_id)?;
+    prepare_uninstall_many(db, game_root, work_root, &[mod_id.to_string()], &|_, _| {})
+}
+
+/// A car in a pack: mod id, part index, mod name, store folder.
+type PackMember = (String, i64, String, String);
+
+/// Plans the removal of several mods as **one** transaction: a pack whose
+/// cars all go is deleted, a pack that keeps some cars is rebuilt once
+/// (never once per removed car); separate folders are removed and
+/// `lml/mods.xml` is pruned once. `on_pack(done, total)` reports the
+/// rebuilds.
+pub fn prepare_uninstall_many(
+    db: &Db,
+    game_root: &Path,
+    work_root: &Path,
+    mod_ids: &[String],
+    on_pack: &dyn Fn(usize, usize),
+) -> Result<PreparedUninstall, InstallError> {
+    let gone: BTreeSet<&str> = mod_ids.iter().map(String::as_str).collect();
+    let mut names = Vec::new();
+    let mut store_dirs = Vec::new();
+    let mut parts = Vec::new();
+    for id in &gone {
+        let store: Option<(String, String)> = db
+            .conn
+            .query_row(
+                "SELECT name, store_dir FROM installed_mod WHERE id = ?1",
+                params![id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .ok();
+        let Some((name, store_dir)) = store else {
+            return Err(InstallError::NotInstalled((*id).into()));
+        };
+        names.push(name);
+        store_dirs.push(PathBuf::from(store_dir));
+        parts.extend(load_parts(db, id)?);
+    }
     let work = work_root.join(uuid::Uuid::new_v4().to_string());
     fs::create_dir_all(&work)?;
     let mut ops = Vec::new();
     let mut removed_folders: Vec<String> = Vec::new();
     let mut removed_packs = Vec::new();
+    let mut rebuild: Vec<(String, Vec<PackMember>)> = Vec::new();
 
     let packs: BTreeSet<String> = parts.iter().filter_map(|p| p.pack.clone()).collect();
     for pack in packs {
         let folder = pack_folder(&pack);
-        // The other cars that stay in this pack.
+        // The cars that stay in this pack.
         let mut stmt = db.conn.prepare(
             "SELECT p.mod_id, p.part_index, m.name, m.store_dir FROM installed_part p JOIN installed_mod m ON m.id = p.mod_id
-             WHERE p.pack = ?1 AND p.mod_id <> ?2",
+             WHERE p.pack = ?1",
         )?;
-        let others: Vec<(String, i64, String, String)> = stmt
-            .query_map(params![pack, mod_id], |r| {
+        let others: Vec<PackMember> = stmt
+            .query_map(params![pack], |r| {
                 Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
             })?
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .filter(|o: &PackMember| !gone.contains(o.0.as_str()))
+            .collect();
         if others.is_empty() {
             for f in ["dlc.rpf", "install.xml"] {
                 ops.push(Op::Remove {
@@ -1191,8 +1223,14 @@ pub fn prepare_uninstall(
             }
             removed_folders.push(folder);
             removed_packs.push(pack);
-            continue;
+        } else {
+            rebuild.push((pack, others));
         }
+    }
+    let total = rebuild.len();
+    let mut rebuilt_packs = Vec::new();
+    for (done, (pack, others)) in rebuild.into_iter().enumerate() {
+        let folder = pack_folder(&pack);
         let mut cars = Vec::new();
         for (other_id, idx, other_name, other_store) in others {
             let tree = ModTree::from_dir(&other_id, &other_name, Path::new(&other_store))?;
@@ -1212,6 +1250,8 @@ pub fn prepare_uninstall(
             source: dir.join("dlc.rpf"),
             expected_replace: true,
         });
+        rebuilt_packs.push(pack);
+        on_pack(done + 1, total);
     }
     for p in &parts {
         if let Some(folder) = &p.folder {
@@ -1225,12 +1265,13 @@ pub fn prepare_uninstall(
     let mods_xml = game_root.join("lml").join("mods.xml");
     if mods_xml.is_file() && !removed_folders.is_empty() {
         let xml = fs::read_to_string(&mods_xml)?;
-        let gone: BTreeSet<String> = removed_folders
+        let gone_folders: BTreeSet<String> = removed_folders
             .iter()
             .map(|f| f.trim_start_matches("lml/").to_ascii_lowercase())
             .collect();
-        let pruned =
-            crate::lml::prune_mods_xml(&xml, |folder| !gone.contains(&folder.to_ascii_lowercase()));
+        let pruned = crate::lml::prune_mods_xml(&xml, |folder| {
+            !gone_folders.contains(&folder.to_ascii_lowercase())
+        });
         if !pruned.removed.is_empty() {
             let p = work.join("mods.xml");
             fs::write(&p, pruned.xml)?;
@@ -1241,15 +1282,20 @@ pub fn prepare_uninstall(
             });
         }
     }
+    let label = match names.as_slice() {
+        [one] => one.clone(),
+        many => format!("{} mods", many.len()),
+    };
     Ok(PreparedUninstall {
         plan: Plan {
             kind: "uninstall-mod".into(),
-            label: name,
+            label,
             ops,
         },
-        mod_id: mod_id.into(),
+        mod_ids: gone.iter().map(|s| (*s).to_string()).collect(),
+        rebuilt_packs,
         removed_packs,
-        store_dir: PathBuf::from(store_dir),
+        store_dirs,
         work,
         gameconfig: None,
     })
@@ -1277,19 +1323,20 @@ pub fn commit_uninstall_with(
         }
     })?;
     let t = db.conn.unchecked_transaction()?;
-    t.execute(
-        "DELETE FROM installed_part WHERE mod_id = ?1",
-        params![p.mod_id],
-    )?;
-    t.execute("DELETE FROM installed_mod WHERE id = ?1", params![p.mod_id])?;
+    for id in &p.mod_ids {
+        t.execute("DELETE FROM installed_part WHERE mod_id = ?1", params![id])?;
+        t.execute("DELETE FROM installed_mod WHERE id = ?1", params![id])?;
+    }
     for pack in &p.removed_packs {
         t.execute("DELETE FROM gf_pack WHERE name = ?1", params![pack])?;
     }
     t.commit()?;
     let _ = fs::remove_dir_all(&p.work);
     // The stored copy is `<store>/<id>/files`; remove the whole `<id>` folder.
-    if let Some(parent) = p.store_dir.parent() {
-        let _ = fs::remove_dir_all(parent);
+    for dir in &p.store_dirs {
+        if let Some(parent) = dir.parent() {
+            let _ = fs::remove_dir_all(parent);
+        }
     }
     if let Some(u) = &p.gameconfig {
         crate::gameconfig::commit_upkeep(db, &tx, u)

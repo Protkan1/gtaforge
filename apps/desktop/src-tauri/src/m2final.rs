@@ -24,7 +24,7 @@ use crate::AppState;
 use crate::commands::{lock, set_limits_managed};
 use crate::mods::{
     analyze_paths, answer, export_target_ok, install_batch, map_file, rollback_last_in,
-    uninstall_one,
+    uninstall_many,
 };
 
 type Snapshot = BTreeMap<String, (u64, String)>;
@@ -272,7 +272,7 @@ fn m2_final_auto() {
             .find(|m| m.name.contains("C1"))
             .expect("C1 installed")
             .id;
-        uninstall_one(&state, &game_root, &c1_id).expect("remove C1");
+        uninstall_many(&state, &game_root, &[c1_id], &|_| {}).expect("remove C1");
         check!(
             log,
             "C3 removed",
@@ -281,7 +281,7 @@ fn m2_final_auto() {
         );
 
         // D2: undo the last install -> only its (remaining) mods go.
-        let n = rollback_last_in(&state).expect("undo last");
+        let n = rollback_last_in(&state, &|_| {}).expect("undo last");
         let after_d2 = mod_install::installed(&lock(&state.db))
             .expect("list")
             .len();

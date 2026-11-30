@@ -22,6 +22,9 @@ const api = vi.hoisted(() => ({
   onModsProgress: vi.fn<(h: unknown) => Promise<() => void>>(() =>
     Promise.resolve(() => undefined),
   ),
+  onRemoveProgress: vi.fn<(h: unknown) => Promise<() => void>>(() =>
+    Promise.resolve(() => undefined),
+  ),
   modsCancel: vi.fn(),
   modsSetImage: vi.fn(),
   modsAnswer: vi.fn(),
@@ -767,7 +770,22 @@ describe("settings rollback", () => {
 
   it("resets everything, dependencies only when ticked", async () => {
     api.rollbackPreview.mockResolvedValue(preview);
-    api.rollbackAll.mockResolvedValue({ mods: 2, gameconfig: true, deps: 0, folders: 0 });
+    let push: (p: unknown) => void = () => undefined;
+    api.onRemoveProgress.mockImplementation((h: unknown) => {
+      push = h as (p: unknown) => void;
+      return Promise.resolve(() => undefined);
+    });
+    let finish: (o: {
+      mods: number;
+      gameconfig: boolean;
+      deps: number;
+      folders: number;
+    }) => void = () => undefined;
+    api.rollbackAll.mockReturnValue(
+      new Promise((res) => {
+        finish = res;
+      }),
+    );
     renderAt("/settings");
     fireEvent.click(await screen.findByRole("button", { name: "Her şeyi temiz duruma döndür" }));
     const dialog = await screen.findByTestId("rollback-dialog");
@@ -778,7 +796,30 @@ describe("settings rollback", () => {
     await waitFor(() => {
       expect(api.rollbackAll).toHaveBeenCalledWith(false);
     });
-    expect(await screen.findByText(/Temiz duruma döndürüldü: 2 mod/)).toBeInTheDocument();
+    // While it runs: the reverse shutter with a real counter, never just "working".
+    const overlay = await screen.findByTestId("removal-overlay");
+    expect(overlay).toHaveTextContent("Temiz duruma döndürülüyor");
+    expect(overlay).toHaveTextContent("Pencereyi kapatma, işlem sürüyor.");
+    await waitFor(() => {
+      expect(api.onRemoveProgress).toHaveBeenCalled();
+    });
+    act(() => {
+      push({ stage: "writing", done: 69, total: 212, mods: 106 });
+    });
+    expect(within(overlay).getByTestId("removal-count")).toHaveTextContent(
+      "34 / 106 mod kaldırıldı",
+    );
+    act(() => {
+      finish({ mods: 2, gameconfig: true, deps: 0, folders: 0 });
+    });
+    expect(
+      await screen.findByText(
+        /Temiz duruma döndürüldü: 2 mod.*GTAForge gameconfig’i kaldırıldı, önceki gameconfig geri geldi\./,
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByTestId("removal-overlay")).not.toBeInTheDocument();
+    });
   });
 });
 

@@ -548,6 +548,21 @@
     "nothing": "There is nothing to undo.",
     "lastDone_one": "{{count}} mod removed.",
     "lastDone_other": "{{count}} mods removed.",
-    "allDone": "Reset to a clean state: {{mods}} mods, {{deps}} dependencies, {{folders}} folders removed."
+    "allDone": "Reset to a clean state: {{mods}} mods, {{deps}} dependencies, {{folders}} folders removed.",
+    "allDoneGameconfig": "GTAForge’s gameconfig was removed, the previous gameconfig is back.",
+    "danger": "Dangerous: undoes everything GTAForge did in the game."
+  },
+  "removal": {
+    "starting": "Preparing…",
+    "count": "{{done}} / {{total}} mods removed",
+    "stage": {
+      "building": "Rebuilding the packs of the cars that stay",
+      "writing": "Removing from the game folder"
+    },
+    "left": "about {{s}} s left",
+    "keepOpen": "Do not close the window, the work is still running.",
+    "removeOne": "Removing the mod",
+    "last": "Undoing the last install",
+    "all": "Resetting to a clean state"
   }
 }

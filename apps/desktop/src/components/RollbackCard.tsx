@@ -1,12 +1,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { History, RotateCcw } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
+import { RemovalOverlay } from "@/components/RemovalOverlay";
 import { api, QK, type RollbackPreview } from "@/lib/api";
 import { useErrorText } from "@/lib/useErrorText";
+import { useRemoveProgress } from "@/lib/useRemoveProgress";
 
 /** Settings → Geri Al: undo the last install, or reset to a clean state. */
 export function RollbackCard() {
@@ -32,19 +35,23 @@ export function RollbackCard() {
     mutationFn: async (mode: "last" | "all") =>
       mode === "last"
         ? t("rollback.lastDone", { count: await api.rollbackLast() })
-        : (() => api.rollbackAll(withDeps))().then((o) =>
-            t("rollback.allDone", {
-              mods: o.mods,
-              deps: o.deps,
-              folders: o.folders,
-            }),
-          ),
+        : api
+            .rollbackAll(withDeps)
+            .then((o) =>
+              [
+                t("rollback.allDone", { mods: o.mods, deps: o.deps, folders: o.folders }),
+                o.gameconfig ? t("rollback.allDoneGameconfig") : "",
+              ]
+                .filter(Boolean)
+                .join(" "),
+            ),
     onSuccess: (text) => {
       setOpen(null);
       setMessage(text);
       refresh();
     },
   });
+  const removing = useRemoveProgress(run.isPending);
   const p = open?.preview;
   const nothing =
     open?.mode === "last"
@@ -63,7 +70,7 @@ export function RollbackCard() {
         <CardDescription>{t("settings.rollbackHint")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="flex flex-wrap gap-2">
+        <div>
           <Button
             variant="secondary"
             disabled={preview.isPending}
@@ -74,9 +81,11 @@ export function RollbackCard() {
             <History aria-hidden />
             {t("rollback.last")}
           </Button>
+        </div>
+        <div className="mt-5 flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-3">
           <Button
-            variant="ghost"
-            className="text-destructive"
+            variant="outline"
+            className="border-destructive text-destructive hover:bg-destructive/15 hover:text-destructive"
             disabled={preview.isPending}
             onClick={() => {
               preview.mutate("all");
@@ -85,6 +94,7 @@ export function RollbackCard() {
             <RotateCcw aria-hidden />
             {t("rollback.all")}
           </Button>
+          <p className="text-xs text-muted-foreground">{t("rollback.danger")}</p>
         </div>
         {message && (
           <p className="text-sm text-success" role="status">
@@ -97,8 +107,16 @@ export function RollbackCard() {
           </p>
         )}
       </CardContent>
+      <AnimatePresence>
+        {run.isPending && (
+          <RemovalOverlay
+            progress={removing}
+            title={run.variables === "all" ? t("removal.all") : t("removal.last")}
+          />
+        )}
+      </AnimatePresence>
       <Dialog
-        open={open !== null}
+        open={open !== null && !run.isPending}
         title={open?.mode === "last" ? t("rollback.lastTitle") : t("rollback.allTitle")}
         onClose={() => {
           setOpen(null);

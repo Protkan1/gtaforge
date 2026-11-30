@@ -211,3 +211,31 @@ owner.
 
 All tests PASSED except D3 + E5, which the owner runs last or skips. M2
 closed.
+
+### D3 + E5 (owner, 2026-11-30): PASSED, slow — fixed
+
+- "Her şeyi temiz duruma döndür": "106 mod, 0 bağımlılık, 0 klasör
+  kaldırıldı"; the Garage is empty; the game starts without mods; `bcps01`
+  gives "Invalid Model" (expected). Checked by Claude: `lml\` holds only the
+  community `gameconfig\` (pinned sha256), no GTAForge pack or gameconfig,
+  no GTAForge record in the database; 106 removal transactions and one
+  gameconfig removal. `mods.xml` kept a stale `gtaforge_gameconfig` entry
+  (harmless, T3).
+- It took about 8 minutes with only "Çalışıyor…" on screen: every mod was
+  removed in its own transaction and a 10-car pack was rewritten nine
+  times before it was deleted.
+- Fixes: removals of several mods (undo last install, reset, and the
+  Garage) are **one** transaction; a pack that loses all its cars is
+  deleted without a rebuild, a pack that keeps cars is rebuilt once
+  (core test `removing_many_mods_rebuilds_each_pack_at_most_once`). New
+  test `resetting_hundred_cars_is_quick`: 100 synthetic cars reset in about
+  0.2 s (limit 10 s), no pack rebuilt. On the real game the time is now
+  mostly the journal backing up the deleted packs (needed for undo).
+- A full-window progress screen (the shutter in reverse, headlights going
+  dark) with "34 / 106 mod kaldırıldı", a bar, the time left and "Pencereyi
+  kapatma, işlem sürüyor."; the result also says "GTAForge gameconfig'i
+  kaldırıldı, önceki gameconfig geri geldi."; the reset is a red-framed
+  button apart from "Son kurulumu geri al"; removing GTAForge's gameconfig
+  also removes its `mods.xml` entry.
+
+**M2 closed: every M2-final test passed.**

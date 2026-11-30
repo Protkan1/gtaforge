@@ -735,7 +735,31 @@ fn gameconfig_is_managed_with_car_installs_and_gives_mods_back() {
     );
 
     // Removing it brings both disabled mods back with their own files.
-    assert!(gameconfig::remove(&e.db, &journal, &e.game).expect("remove"));
+    put(
+        &e.game,
+        "lml/mods.xml",
+        b"<?xml version=\"1.0\" encoding=\"utf-8\"?>
+<ModsManager>
+  <Mods>
+    <Mod folder=\"gtaforge_gameconfig\">
+      <Name>x</Name>
+    </Mod>
+    <Mod folder=\"othermod\">
+      <Name>y</Name>
+    </Mod>
+  </Mods>
+  <LoadOrder>
+    <Mod>gtaforge_gameconfig</Mod>
+    <Mod>othermod</Mod>
+  </LoadOrder>
+</ModsManager>",
+    );
+    assert!(gameconfig::remove(&e.db, &journal, &e.game, &e.work).expect("remove"));
+    let xml = std::fs::read_to_string(e.game.join("lml/mods.xml")).expect("mods.xml");
+    assert!(
+        !xml.contains("gtaforge_gameconfig") && xml.contains("othermod"),
+        "{xml}"
+    );
     assert!(gameconfig::installed(&e.db).expect("q").is_none());
     assert!(!e.game.join("lml/gtaforge_gameconfig").exists());
     assert_eq!(
@@ -751,7 +775,7 @@ fn gameconfig_is_managed_with_car_installs_and_gives_mods_back() {
     );
     // Car A is still installed.
     assert_eq!(mod_install::installed(&e.db).expect("list").len(), 1);
-    assert!(!gameconfig::remove(&e.db, &journal, &e.game).expect("again"));
+    assert!(!gameconfig::remove(&e.db, &journal, &e.game, &e.work).expect("again"));
 
     // Management on again with a car installed: installed without a new car
     // (Settings -> Advanced, E4).
@@ -907,4 +931,80 @@ fn perf_100_cars_analyse_and_install() {
     );
     assert_eq!(packs, 10);
     assert_eq!(mod_install::installed(&e.db).expect("list").len(), 100);
+}
+
+/// Bulk removal (M2-final D3 finding): one transaction, a pack that loses
+/// every car is deleted without a rebuild, a pack that keeps some cars is
+/// rebuilt once, other packs are not touched.
+#[test]
+fn removing_many_mods_rebuilds_each_pack_at_most_once() {
+    let e = env();
+    let mut batch = Vec::new();
+    for i in 0..25 {
+        let model = format!("bulk{i:02}");
+        put(
+            &e.downloads,
+            &format!("Car {i:02}/{model}/dlc.rpf"),
+            &dlc_rpf(&model),
+        );
+        batch.push(analyse(&e, &format!("Car {i:02}")));
+    }
+    let journal = Journal::new(&e.db, &e.backups);
+    let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).expect("p");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("install");
+    let pack_of = |model: &str| {
+        (1..=3)
+            .map(|n| format!("lml/gtaforge_gfveh{n:03}"))
+            .find(|f| pack_models(&e.game, f).iter().any(|m| m == model))
+            .expect("pack")
+    };
+    // Every car of the first pack, two of the second.
+    let first = pack_of("bulk00");
+    let second = (0..25)
+        .map(|i| format!("bulk{i:02}"))
+        .map(|m| (pack_of(&m), m))
+        .filter(|(f, _)| *f != first)
+        .collect::<Vec<_>>();
+    let second_pack = second[0].0.clone();
+    let mut gone: Vec<String> = pack_models(&e.game, &first);
+    gone.extend(
+        second
+            .iter()
+            .filter(|(f, _)| *f == second_pack)
+            .take(2)
+            .map(|(_, m)| m.clone()),
+    );
+    let third_pack = second
+        .iter()
+        .map(|(f, _)| f.clone())
+        .find(|f| *f != second_pack)
+        .expect("third");
+    let third_before = std::fs::read(e.game.join(&third_pack).join("dlc.rpf")).expect("third");
+    let ids: Vec<String> = mod_install::installed(&e.db)
+        .expect("list")
+        .into_iter()
+        .filter(|m| m.parts.iter().any(|p| gone.contains(&p.title)))
+        .map(|m| m.id)
+        .collect();
+    assert_eq!(ids.len(), 12);
+    let rebuilds = std::sync::atomic::AtomicUsize::new(0);
+    let p = mod_install::prepare_uninstall_many(&e.db, &e.game, &e.work, &ids, &|_, _| {
+        rebuilds.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    })
+    .expect("plan");
+    assert_eq!(
+        rebuilds.into_inner(),
+        1,
+        "one rebuild for the pack that keeps cars"
+    );
+    assert_eq!(p.rebuilt_packs.len(), 1);
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    assert!(!e.game.join(&first).exists(), "emptied pack deleted");
+    assert_eq!(pack_models(&e.game, &second_pack).len(), 8);
+    assert_eq!(
+        std::fs::read(e.game.join(&third_pack).join("dlc.rpf")).expect("third"),
+        third_before,
+        "untouched pack"
+    );
+    assert_eq!(mod_install::installed(&e.db).expect("list").len(), 13);
 }

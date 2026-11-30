@@ -461,6 +461,7 @@ pub fn removal_plan(
     db: &Db,
     journal: &Journal<'_>,
     game_root: &Path,
+    work_root: &Path,
 ) -> Result<Option<Plan>, GameconfigError> {
     let Some(i) = installed(db)? else {
         return Ok(None);
@@ -486,6 +487,23 @@ pub fn removal_plan(
                 .map_err(|e| GameconfigError::Journal(e.to_string()))?,
         );
     }
+    // Like the car packs: LML keeps the entry of a deleted folder (T3).
+    let mods_xml = game_root.join("lml").join("mods.xml");
+    if mods_xml.is_file() {
+        let xml = fs::read_to_string(&mods_xml)?;
+        let ours = FOLDER.trim_start_matches("lml/");
+        let pruned = crate::lml::prune_mods_xml(&xml, |f| !f.eq_ignore_ascii_case(ours));
+        if !pruned.removed.is_empty() {
+            fs::create_dir_all(work_root)?;
+            let p = work_root.join(format!("mods-{}.xml", uuid::Uuid::new_v4()));
+            fs::write(&p, pruned.xml)?;
+            ops.push(Op::Put {
+                rel: "lml/mods.xml".into(),
+                source: p,
+                expected_replace: true,
+            });
+        }
+    }
     Ok(Some(Plan {
         kind: "gameconfig-remove".into(),
         label: "Remove GTAForge gameconfig, restore disabled mods".into(),
@@ -495,8 +513,13 @@ pub fn removal_plan(
 
 /// Removes GTAForge's gameconfig through the journal, brings back the mods
 /// it disabled and forgets it. Returns whether there was one.
-pub fn remove(db: &Db, journal: &Journal<'_>, game_root: &Path) -> Result<bool, GameconfigError> {
-    let Some(plan) = removal_plan(db, journal, game_root)? else {
+pub fn remove(
+    db: &Db,
+    journal: &Journal<'_>,
+    game_root: &Path,
+    work_root: &Path,
+) -> Result<bool, GameconfigError> {
+    let Some(plan) = removal_plan(db, journal, game_root, work_root)? else {
         return Ok(false);
     };
     if !plan.ops.is_empty() {
