@@ -361,3 +361,111 @@ fn revert(state: &AppState, id: &str) -> Result<String, gtaforge_core::journal::
     let db = lock(&state.db);
     Journal::new(&db, state.paths.backups()).revert(id, false)
 }
+
+/// M3 rehearsal (Claude, before the owner's test): the four script archives
+/// and Menyoo on a copy of the game that already has a Menyoo installed by
+/// hand. `GTAFORGE_M3_GAME=<copy of the game> GTAFORGE_M3_STATE=<empty
+/// folder> GTAFORGE_M3_DOWNLOADS=<DOWNLOADS_DIR> cargo test -p
+/// gtaforge-desktop m3_scripts_auto -- --ignored --nocapture`
+#[test]
+#[ignore = "owner's machine only: needs the real archives and a game copy"]
+fn m3_scripts_auto() {
+    let game_root = env("GTAFORGE_M3_GAME");
+    let state_dir = env("GTAFORGE_M3_STATE");
+    let dl = env("GTAFORGE_M3_DOWNLOADS");
+    let game = inspect(&game_root, &PeVersionReader, InstallSource::Manual).expect("game");
+    let state = AppState::for_run(&state_dir, Some(game));
+    let mut log: Vec<String> = Vec::new();
+    let before = snapshot(&game_root);
+    let menyoo_before = std::fs::read(game_root.join("Menyoo.asi")).expect("hand-installed Menyoo");
+    let paths: Vec<String> = [
+        "0cf657-TrainerV.rar",
+        "b5c98a-SimplePoliceMenu [v2.0].rar",
+        "65ad47-MPMenu 3.1.1.zip",
+        "937e7f-LemonUI.zip",
+        "6f8580-MenyooSP.zip",
+    ]
+    .iter()
+    .map(|f| dl.join(f).to_string_lossy().into_owned())
+    .collect();
+    let r = analyze_paths(&state, paths, &|_| {}).expect("analysis");
+    for n in &r.script_needs {
+        println!(
+            "need {} {:?} needed {:?} present {:?}",
+            n.id, n.state, n.needed, n.present
+        );
+    }
+    let menyoo = r
+        .mods
+        .iter()
+        .find(|m| m.analysis.mod_name.contains("Menyoo"))
+        .expect("menyoo");
+    let q = menyoo.analysis.claims[0]
+        .question
+        .clone()
+        .expect("question");
+    check!(
+        log,
+        "M3 Menyoo asked",
+        q.code == "foreign_files",
+        "key {}",
+        q.key
+    );
+    let r = answer(&state, menyoo.analysis.mod_id.clone(), q.key, "keep".into()).expect("keep");
+    check!(
+        log,
+        "M3 installable",
+        r.installable_scripts == 4,
+        "{} script parts",
+        r.installable_scripts
+    );
+    install_batch(&state, &|_| {}).expect("install");
+    let want = [
+        "TrainerV.asi",
+        "trainerv.ini",
+        "scripts/SimplePoliceMenu.dll",
+        "scripts/SimplePoliceMenu.ini",
+        "scripts/MPMenu_Legacy.dll",
+        "scripts/MPMenu.ini",
+        "scripts/LemonUI.SHVDN3.dll",
+    ];
+    check!(
+        log,
+        "M3 files",
+        want.iter().all(|f| game_root.join(f).is_file())
+            && std::fs::read(game_root.join("Menyoo.asi")).ok().as_deref()
+                == Some(&menyoo_before[..]),
+        "{want:?} written; the hand-installed Menyoo.asi untouched"
+    );
+    let ids: BTreeMap<String, String> = mod_install::installed(&lock(&state.db))
+        .expect("list")
+        .into_iter()
+        .map(|m| (m.name, m.id))
+        .collect();
+    let id = |part: &str| {
+        ids.iter()
+            .find(|(n, _)| n.contains(part))
+            .map(|(_, i)| i.clone())
+            .expect(part)
+    };
+    uninstall_many(&state, &game_root, &[id("LemonUI")], &|_| {}).expect("remove lemon");
+    check!(
+        log,
+        "M3 library kept",
+        game_root.join("scripts/LemonUI.SHVDN3.dll").is_file(),
+        "two scripts still use LemonUI"
+    );
+    let lemon = id("LemonUI");
+    let rest: Vec<String> = ids.values().filter(|i| **i != lemon).cloned().collect();
+    uninstall_many(&state, &game_root, &rest, &|_| {}).expect("remove rest");
+    let after = snapshot(&game_root);
+    let diff: Vec<&String> = before
+        .keys()
+        .chain(after.keys())
+        .filter(|k| before.get(*k) != after.get(*k))
+        // GTAForge leaves an empty `scripts` folder (top-level areas stay).
+        .filter(|k| k.as_str() != "scripts/")
+        .collect();
+    check!(log, "M3 removed", diff.is_empty(), "differences: {diff:?}");
+    std::fs::write(state_dir.join("m3-auto.txt"), log.join("\n")).expect("log");
+}

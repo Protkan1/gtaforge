@@ -49,11 +49,13 @@
     "cancel": "İptal",
     "installCars_one": "{{count}} aracı kur",
     "installCars_other": "{{count}} aracı kur",
-    "nothing": "Kurulacak araç yok",
+    "nothing": "Kurulacak bir şey yok",
     "doneTitle_one": "{{count}} araç {{packs}} pakete kuruldu",
     "doneTitle_other": "{{count}} araç {{packs}} pakete kuruldu",
     "installFiles_one": "{{count}} dosyayı kur",
-    "installFiles_other": "{{count}} dosyayı kur"
+    "installFiles_other": "{{count}} dosyayı kur",
+    "installParts_one": "{{count}} parçayı kur",
+    "installParts_other": "{{count}} parçayı kur"
   },
   "installed": {
     "title": "Garaj",
@@ -84,7 +86,8 @@
     "kinds": {
       "all": "Tümü",
       "vehicle": "Araçlar",
-      "other": "Diğer"
+      "other": "Diğer",
+      "script": "Script’ler"
     },
     "sort": "Sırala",
     "sorts": {
@@ -95,7 +98,12 @@
     "count_one": "{{count}} mod",
     "count_other": "{{count}} mod",
     "countOf": "{{count}} / {{total}} mod",
-    "noMatch": "Aramana uyan mod yok."
+    "noMatch": "Aramana uyan mod yok.",
+    "scriptKind": {
+      "scriptAsi": "{{title}} · oyun klasörüne",
+      "scriptDotNet": "{{title}} · scripts klasörüne",
+      "scriptLibrary": "{{title}} · paylaşılan kütüphane (son kullanan mod kaldırılınca silinir)"
+    }
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -417,7 +425,8 @@
     },
     "question": {
       "choose_variant": "Bu modda birbirine eşit birden fazla varyant var. Hangisi kurulsun?",
-      "afterAnalysis": "Seçim, analiz bitince yapılabilir."
+      "afterAnalysis": "Seçim, analiz bitince yapılabilir.",
+      "foreign_files": "Bu modun dosyaları oyunda zaten var ve onları GTAForge kurmadı (örneğin elle kurulmuş). Ne yapılsın?"
     },
     "evidence": {
       "dlc_rpf_found": "dlc.rpf bulundu: {{a0}}",
@@ -427,7 +436,8 @@
       "imports_shv": "{{a0}} Script Hook V’i kullanıyor",
       "asi_plugin": "{{a0}} bir ASI eklentisi",
       "references_shvdn": "{{a0}}, ScriptHookVDotNet {{a1}} ile derlenmiş",
-      "source_uses_gta": "{{a0}} GTA kütüphanesini kullanan bir kaynak kod"
+      "source_uses_gta": "{{a0}} GTA kütüphanesini kullanan bir kaynak kod",
+      "foreign_replace": "Senin seçimin: mevcut dosyaların üzerine yazılacak ({{a0}}); eskileri yedeklenir."
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -443,7 +453,10 @@
     "blocker": {
       "pack_encrypted": "Paket şifreli, kurulamaz: {{a0}}",
       "pack_unreadable": "Paket okunamadı: {{a0}}",
-      "enhanced_only": "{{a0}} sadece GTA V Enhanced için; Legacy’de kurulamaz."
+      "enhanced_only": "{{a0}} sadece GTA V Enhanced için; Legacy’de kurulamaz.",
+      "taken_by_installed": "{{a0}} kurulu bir modun ({{a1}}) dosyası; önce o modu kaldır.",
+      "same_target": "{{a0}} bu partide başka bir modla ({{a1}}) aynı dosya; bu parça kurulmayacak.",
+      "foreign_kept": "Mevcut dosyalar korunuyor, bu parça kurulmayacak: {{a0}}"
     },
     "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)",
     "info": {
@@ -452,7 +465,9 @@
       "library_needed": "{{a0}} {{a1}} gerekiyor (bu modla gelmiyor)",
       "shvdn2_api": "{{a0}} ScriptHookVDotNet’in eski v2 arayüzünü kullanıyor; çalışır ama oyun içinde uyarı gösterebilir",
       "source_api_unknown": "{{a0}} kaynak kod; oyun açılınca derlenir, uyumu önceden bilinemez",
-      "lua_unsupported": "LUA script’leri desteklenmiyor: {{a0}}. İstersen elle eşleyebilirsin."
+      "lua_unsupported": "LUA script’leri desteklenmiyor: {{a0}}. İstersen elle eşleyebilirsin.",
+      "foreign_files": "Oyunda zaten var (GTAForge kurmadı): {{a0}}",
+      "library_present": "{{a0}} oyunda zaten var (GTAForge kurmadı); olduğu gibi kullanılacak."
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -471,7 +486,8 @@
       "conflicts_one": "{{count}} çakışma",
       "conflicts_other": "{{count}} çakışma",
       "conflicts_zero": "Çakışma yok",
-      "choose": "Seçim gerekiyor"
+      "choose": "Seçim gerekiyor",
+      "kept": "Mevcut dosyalar korunuyor"
     },
     "renamed": "{{from}} → {{to}} olarak kuruldu",
     "kind": {
@@ -489,7 +505,10 @@
       "shvdnSource": "Kaynak koddan ScriptHookVDotNet derler; scripts klasörüne kurulur."
     },
     "libraries": "Gereken kütüphaneler: {{names}}",
-    "scriptInstallLater": "Script kurulumu bir sonraki adımda geliyor; şimdilik bu parça kurulmaz."
+    "choice": {
+      "foreign_keep": "Mevcut olanı koru, bunu kurma",
+      "foreign_replace": "Üzerine yaz (eskisi yedeklenir, mod kaldırılınca geri gelir)"
+    }
   },
   "mods": {
     "changeImage": "Resmi değiştir"
@@ -516,7 +535,9 @@
     "warnings_other": "{{count}} uyarı",
     "mapped_one": "{{count}} dosya elle eşlendi",
     "mapped_other": "{{count}} dosya elle eşlendi",
-    "allResolved": "hepsi çözüldü"
+    "allResolved": "hepsi çözüldü",
+    "scripts_one": "{{count}} script",
+    "scripts_other": "{{count}} script"
   },
   "shutter": {
     "starting": "Kurulum başlıyor…",

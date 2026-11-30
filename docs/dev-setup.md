@@ -3,6 +3,14 @@
 Check the repo out to a short path that contains no apostrophe, for example
 `C:\src\gtaforge` (see "Known issue" below).
 
+## Before every push
+
+Run `sh tools/check-before-push.sh`: it refuses uncommitted changes to
+tracked files and untracked source files (a commit that left out one file
+once broke CI while the working tree built fine) and then runs the CI's
+`cargo fmt --all --check` and `cargo clippy --workspace --all-targets --
+-D warnings`. It can also be used as `.git/hooks/pre-push`.
+
 ## Toolchain
 
 | Tool | Version | Check |

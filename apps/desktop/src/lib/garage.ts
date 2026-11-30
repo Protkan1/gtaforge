@@ -1,14 +1,16 @@
 import type { InstalledMod } from "@/lib/api";
 
 export type GarageSort = "name" | "date" | "size";
-export type GarageKind = "all" | "vehicle" | "other";
+export type GarageKind = "all" | "vehicle" | "script" | "other";
 
 export function titleOf(m: InstalledMod): string {
   return m.displayName ?? m.cleanName;
 }
 
 export function kindOf(m: InstalledMod): Exclude<GarageKind, "all"> {
-  return m.parts.some((p) => p.models.length > 0) ? "vehicle" : "other";
+  if (m.parts.some((p) => p.models.length > 0)) return "vehicle";
+  if (m.parts.some((p) => p.kind.startsWith("script"))) return "script";
+  return "other";
 }
 
 /** Lower case without locale surprises (Turkish dotted / dotless i match i). */

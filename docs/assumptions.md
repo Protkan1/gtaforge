@@ -444,3 +444,13 @@ decision:
 Which nightly numbers are "verified" for which build is data that is added
 only after checking the release notes / a test on the owner's machine
 (rule 5).
+
+## A34 — Data folders of root `.asi` scripts · O (question to the owner, 2026-11-30)
+
+Menyoo keeps its data in `menyooStuff\` next to `Menyoo.asi` in the game
+folder (seen on the test machine). The write policy allows only root
+`.asi`/`.dll`/`.ini` files and `lml\`, `mods\`, `scripts\`, so GTAForge
+does not install such a folder; it is listed as unrecognised. Proposal:
+allow a root folder named after the `.asi` (`<name>Stuff\`) for script parts,
+written and removed through the journal like every other file. Waiting
+for the owner.

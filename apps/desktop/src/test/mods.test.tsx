@@ -118,6 +118,7 @@ const report: BatchReport = {
   ],
   failures: [],
   installable: 1,
+  installableScripts: 0,
   mapped: 0,
   limits: {
     build: 3889,
@@ -242,6 +243,7 @@ describe("install screen", () => {
       ],
       conflicts: [],
       installable: 0,
+      installableScripts: 0,
     });
     renderAt("/");
     fireEvent.click(await screen.findByRole("button", { name: /Klasör seç/ }));
@@ -249,7 +251,7 @@ describe("install screen", () => {
     expect(within(row).getByTestId("row-status")).toHaveTextContent("Kurulamaz");
     fireEvent.click(within(row).getByRole("button", { expanded: false, name: /Script/ }));
     expect(within(row).getByText(/Tanınmayan 1 dosya kurulmayacak/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Kurulacak araç yok" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Kurulacak bir şey yok" })).toBeDisabled();
   });
 
   it("the shutter shows real install progress and opens when done", async () => {
@@ -296,6 +298,7 @@ describe("install screen", () => {
       ...report,
       conflicts: [],
       installable: 0,
+      installableScripts: 0,
       mods: [
         {
           ...first,
@@ -332,7 +335,7 @@ describe("install screen", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
     const row = await screen.findByTestId("mod-report");
     expect(within(row).getByTestId("row-status")).toHaveTextContent("Seçim gerekiyor");
-    expect(screen.getByRole("button", { name: "Kurulacak araç yok" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Kurulacak bir şey yok" })).toBeDisabled();
     fireEvent.click(within(row).getByRole("button", { expanded: false, name: /BMW M3 test/ }));
     fireEvent.click(within(row).getByRole("button", { name: "Debadged/m3car" }));
     await waitFor(() => {
@@ -424,6 +427,7 @@ describe("install screen", () => {
       ...report,
       mods: [first, second],
       installable: 2,
+      installableScripts: 0,
       conflicts: [
         {
           kind: "modelName",
@@ -464,6 +468,7 @@ describe("install screen", () => {
       ...report,
       conflicts: [],
       installable: 0,
+      installableScripts: 0,
       mods: [
         {
           ...first,
@@ -562,9 +567,82 @@ describe("install screen", () => {
     const files = within(row).getByTestId("script-files");
     expect(files).toHaveTextContent("Mod/scripts/Police.dll → scripts\\Police.dll");
     expect(files).toHaveTextContent("Gereken kütüphaneler: LemonUI.SHVDN3");
-    expect(files).toHaveTextContent("şimdilik bu parça kurulmaz");
     expect(row).toHaveTextContent("LemonUI.SHVDN3 2.2.0.0 gerekiyor (bu modla gelmiyor)");
     expect(row).toHaveTextContent("LUA script’leri desteklenmiyor: lua/fly.lua");
+  });
+
+  it("asks what to do with files the user installed by hand, and keeps them", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const claim = (over: Partial<BatchReport["mods"][number]["analysis"]["claims"][number]>) => ({
+      handler: "script",
+      kind: "scriptAsi" as const,
+      title: "Menyoo.asi",
+      files: ["Menyoo.asi"],
+      ignored: [],
+      score: 95,
+      evidence: [],
+      warnings: [],
+      infos: [{ code: "foreign_files", args: ["Menyoo.asi"] }],
+      needs: ["scripthookv"],
+      question: null,
+      blocker: null,
+      detail: {
+        type: "script" as const,
+        runtime: "scriptHookV" as const,
+        shvdnVersion: null,
+        assembly: null,
+        libraries: [],
+        imports: ["scripthookv.dll"],
+        files: [{ rel: "Menyoo.asi", target: "Menyoo.asi" }],
+      },
+      ...over,
+    });
+    const withClaim = (c: ReturnType<typeof claim>): BatchReport => ({
+      ...report,
+      conflicts: [],
+      installable: 0,
+      installableScripts: c.question || c.blocker ? 0 : 1,
+      mods: [
+        {
+          ...first,
+          cleanName: "Menyoo",
+          analysis: { ...first.analysis, modId: "menyoo", claims: [c] },
+        },
+      ],
+    });
+    const asking = withClaim(
+      claim({
+        question: {
+          key: "foreign:menyoo.asi",
+          code: "foreign_files",
+          options: [
+            { id: "keep", label: { code: "foreign_keep", args: [] } },
+            { id: "replace", label: { code: "foreign_replace", args: [] } },
+          ],
+          suggested: "keep",
+        },
+      }),
+    );
+    api.modsPickFiles.mockResolvedValue(["menyoo.zip"]);
+    api.modsAnalyze.mockResolvedValue(asking);
+    api.modsAnswer.mockResolvedValue(
+      withClaim(claim({ blocker: { code: "foreign_kept", args: ["Menyoo.asi"] } })),
+    );
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const row = await screen.findByTestId("mod-report");
+    fireEvent.click(within(row).getByRole("button", { expanded: false, name: /Menyoo/ }));
+    expect(row).toHaveTextContent("Oyunda zaten var (GTAForge kurmadı): Menyoo.asi");
+    expect(within(row).getByRole("button", { name: /Üzerine yaz/ })).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole("button", { name: "Mevcut olanı koru, bunu kurma" }));
+    await waitFor(() => {
+      expect(api.modsAnswer).toHaveBeenCalledWith("menyoo", "foreign:menyoo.asi", "keep");
+    });
+    expect(await within(row).findByTestId("row-status")).toHaveTextContent(
+      "Mevcut dosyalar korunuyor",
+    );
+    expect(screen.getByRole("button", { name: "Kurulacak bir şey yok" })).toBeDisabled();
   });
 
   it("maps unrecognised files by hand on the mapping screen", async () => {
@@ -574,6 +652,7 @@ describe("install screen", () => {
       ...report,
       conflicts: [],
       installable: 0,
+      installableScripts: 0,
       mods: [
         {
           ...first,
@@ -593,7 +672,7 @@ describe("install screen", () => {
     });
     renderAt("/");
     fireEvent.click(await screen.findByRole("button", { name: /Klasör seç/ }));
-    expect(await screen.findByRole("button", { name: "Kurulacak araç yok" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Kurulacak bir şey yok" })).toBeDisabled();
     const row = screen.getByTestId("mod-report");
     fireEvent.click(within(row).getByRole("button", { expanded: false, name: /My Tool/ }));
     fireEvent.click(within(row).getByRole("button", { name: "Elle eşle…" }));
@@ -700,6 +779,8 @@ describe("installed screen", () => {
           classes: ["VC_SPORT"],
           pack: "gfveh001",
           folder: "lml/gtaforge_gfveh001",
+          kind: "vehicle",
+          files: [],
         },
       ],
     },
@@ -721,6 +802,8 @@ describe("installed screen", () => {
         classes: ["VC_SUPER"],
         pack: "gfveh004",
         folder: "lml/gtaforge_gfveh004",
+        kind: "vehicle",
+        files: [],
       },
     ],
   });
@@ -733,7 +816,16 @@ describe("installed screen", () => {
       cleanName: "TrainerV",
     };
     script.parts = [
-      { title: "manual", models: [], renamedFrom: [], classes: [], pack: null, folder: "." },
+      {
+        title: "TrainerV.asi",
+        models: [],
+        renamedFrom: [],
+        classes: [],
+        pack: null,
+        folder: ".",
+        kind: "scriptAsi",
+        files: ["TrainerV.asi", "trainerv.ini"],
+      },
     ];
     api.modsInstalled.mockResolvedValue([car(10), car(2), car(1), script]);
     renderAt("/installed");
@@ -747,6 +839,8 @@ describe("installed screen", () => {
     fireEvent.change(screen.getByLabelText("Tür"), { target: { value: "vehicle" } });
     expect(names()).toEqual(["bcps10", "bcps02", "bcps01"]);
     expect(screen.getByTestId("garage-toolbar")).toHaveTextContent("3 / 4 mod");
+    fireEvent.change(screen.getByLabelText("Tür"), { target: { value: "script" } });
+    expect(names()).toEqual(["TrainerV"]);
     fireEvent.change(screen.getByLabelText("Tür"), { target: { value: "all" } });
     // Model name, file name; Turkish İ/ı match i.
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "BCPS02" } });

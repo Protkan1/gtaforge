@@ -106,13 +106,27 @@ function DetailsPanel({
         {mod.parts.map((p) => (
           <div key={`${p.title}-${p.folder}`} className="space-y-0.5">
             <dt className="text-muted-foreground">
-              {p.title === "manual"
-                ? t("installed.manualFiles")
-                : p.pack
-                  ? t("installed.inPack", { pack: p.pack })
-                  : t("installed.separate")}
+              {p.kind.startsWith("script")
+                ? t(`installed.scriptKind.${p.kind}`, { title: p.title })
+                : p.title === "manual"
+                  ? t("installed.manualFiles")
+                  : p.pack
+                    ? t("installed.inPack", { pack: p.pack })
+                    : t("installed.separate")}
             </dt>
-            <dd className="font-mono text-xs break-all">{p.folder}</dd>
+            {p.kind.startsWith("script") ? (
+              <dd>
+                <ul className="space-y-0.5" data-testid="part-files">
+                  {p.files.map((f) => (
+                    <li key={f} className="font-mono text-xs break-all">
+                      {f.replace(/\//g, "\\")}
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            ) : (
+              <dd className="font-mono text-xs break-all">{p.folder}</dd>
+            )}
           </div>
         ))}
         <div className="flex justify-between gap-4">
@@ -410,7 +424,7 @@ export function InstalledModsPage() {
               }}
               className="h-9 rounded-md bg-card px-2 text-foreground"
             >
-              {(["all", "vehicle", "other"] as const).map((k) => (
+              {(["all", "vehicle", "script", "other"] as const).map((k) => (
                 <option key={k} value={k}>
                   {t(`installed.kinds.${k}`)}
                 </option>

@@ -265,6 +265,8 @@ export interface BatchReport {
   conflicts: Conflict[];
   failures: { path: string; code: string; message: string }[];
   installable: number;
+  /** Script parts that would be installed (M3). */
+  installableScripts: number;
   /** Unrecognised files the user mapped to a target. */
   mapped: number;
   /** Limit advisor for installed + this batch; null without a game. */
@@ -338,6 +340,9 @@ export interface InstalledMod {
     classes: string[];
     pack: string | null;
     folder: string;
+    /** vehicle, manual, scriptAsi, scriptDotNet, scriptLibrary. */
+    kind: string;
+    files: string[];
   }[];
 }
 

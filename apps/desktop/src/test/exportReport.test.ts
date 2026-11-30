@@ -49,6 +49,7 @@ const report: BatchReport = {
     { path: "C:\\Users\\JDoe\\Downloads\\bad.7z", code: "E_INTAKE_ENCRYPTED", message: "x" },
   ],
   installable: 1,
+  installableScripts: 0,
   mapped: 0,
   limits: null,
   limitsManaged: false,

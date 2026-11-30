@@ -64,6 +64,8 @@ pub struct BatchReport {
     pub failures: Vec<ImportFailure>,
     /// Number of vehicle parts that would be installed.
     pub installable: usize,
+    /// Number of script parts that would be installed (M3).
+    pub installable_scripts: usize,
     /// Number of unrecognised files the user mapped to a target.
     pub mapped: usize,
     /// Limit advisor for installed + this batch (`None` without a game).
@@ -84,15 +86,33 @@ pub struct ModsInstallOutcome {
 }
 
 fn installable(a: &Analysis) -> usize {
+    ready(a, |d| matches!(d, PartDetail::Vehicle(_)))
+}
+
+fn installable_scripts(a: &Analysis) -> usize {
+    ready(a, |d| matches!(d, PartDetail::Script(_)))
+}
+
+fn ready(a: &Analysis, kind: impl Fn(&PartDetail) -> bool) -> usize {
     a.claims
         .iter()
         .filter(|c| {
-            matches!(c.detail, PartDetail::Vehicle(_))
+            kind(&c.detail)
                 && c.blocker.is_none()
                 && c.question.is_none()
                 && c.score >= engine::CONFIDENT
         })
         .count()
+}
+
+/// Compares the script parts of the batch with the game (M3 3.4): files
+/// that exist, the same target twice, files of installed mods.
+fn check_scripts(state: &AppState, batch: &mut [BatchMod]) -> CmdResult<()> {
+    let Some(root) = lock(&state.game).as_ref().map(|g| g.root.clone()) else {
+        return Ok(());
+    };
+    gtaforge_core::script_check::annotate(&lock(&state.db), &root, batch)?;
+    Ok(())
 }
 
 /// Conflicts of the batch with the user's stored choices applied (what
@@ -498,6 +518,7 @@ pub(crate) fn analyze_paths(
         let keep: Vec<PathBuf> = batch.iter().map(|m| m.tree.root.clone()).collect();
         clean_store(state, &keep);
         let t0 = std::time::Instant::now();
+        check_scripts(state, &mut batch)?;
         let report = batch_report(state, &thumbs, &batch, failures)?;
         tracing::info!(
             mods = batch.len(),
@@ -557,6 +578,7 @@ fn batch_report(
         conflicts,
         failures,
         installable: batch.iter().map(|m| installable(&m.analysis)).sum(),
+        installable_scripts: batch.iter().map(|m| installable_scripts(&m.analysis)).sum(),
         mapped: batch.iter().map(mapped_count).sum(),
         limits_managed,
         limits,
@@ -664,6 +686,7 @@ pub(crate) fn answer(
     gtaforge_core::answers::save(&lock(&state.db), &mod_id, &key, Some(&value))?;
     m.analysis = analyse(state, &m.tree);
     tracing::info!(mod_id = %mod_id, %key, %value, "question answered");
+    check_scripts(state, &mut batch)?;
     batch_report(state, &thumbs, &batch, Vec::new())
 }
 
@@ -699,7 +722,9 @@ pub(crate) fn install_batch(
 ) -> CmdResult<ModsInstallOutcome> {
     ensure_game_closed()?;
     let game = current_game(state)?;
-    let batch = std::mem::take(&mut *lock(&state.batch));
+    let mut batch = std::mem::take(&mut *lock(&state.batch));
+    // The game may have changed since the report: check again.
+    check_scripts(state, &mut batch)?;
     if batch.is_empty() {
         return Err(CommandError::new(
             "E_NOTHING_TO_INSTALL",
@@ -895,6 +920,7 @@ pub(crate) fn uninstall_many(
         &db,
         game_root,
         &state.paths.build_dir(),
+        &state.paths.backups(),
         ids,
         &|done, total| {
             send(RemoveProgress {

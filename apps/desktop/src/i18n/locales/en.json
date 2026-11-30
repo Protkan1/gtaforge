@@ -53,7 +53,9 @@
     "doneTitle_one": "{{count}} car installed into {{packs}} pack(s)",
     "doneTitle_other": "{{count}} cars installed into {{packs}} pack(s)",
     "installFiles_one": "Install {{count}} file",
-    "installFiles_other": "Install {{count}} files"
+    "installFiles_other": "Install {{count}} files",
+    "installParts_one": "Install {{count}} part",
+    "installParts_other": "Install {{count}} parts"
   },
   "installed": {
     "title": "Garage",
@@ -84,7 +86,8 @@
     "kinds": {
       "all": "All",
       "vehicle": "Vehicles",
-      "other": "Other"
+      "other": "Other",
+      "script": "Scripts"
     },
     "sort": "Sort",
     "sorts": {
@@ -95,7 +98,12 @@
     "count_one": "{{count}} mod",
     "count_other": "{{count}} mods",
     "countOf": "{{count}} of {{total}} mods",
-    "noMatch": "No mod matches your search."
+    "noMatch": "No mod matches your search.",
+    "scriptKind": {
+      "scriptAsi": "{{title}} · game folder",
+      "scriptDotNet": "{{title}} · scripts folder",
+      "scriptLibrary": "{{title}} · shared library (removed with its last user)"
+    }
   },
   "packs": {
     "title": "Mod Packs",
@@ -417,7 +425,8 @@
     },
     "question": {
       "choose_variant": "This mod has several equal variants. Which one should be installed?",
-      "afterAnalysis": "You can choose once the analysis is finished."
+      "afterAnalysis": "You can choose once the analysis is finished.",
+      "foreign_files": "Files of this mod are already in the game and GTAForge did not install them (installed by hand, for example). What should happen?"
     },
     "evidence": {
       "dlc_rpf_found": "dlc.rpf found: {{a0}}",
@@ -427,7 +436,8 @@
       "imports_shv": "{{a0}} uses Script Hook V",
       "asi_plugin": "{{a0}} is an ASI plugin",
       "references_shvdn": "{{a0}} was built against ScriptHookVDotNet {{a1}}",
-      "source_uses_gta": "{{a0}} is source code using the GTA library"
+      "source_uses_gta": "{{a0}} is source code using the GTA library",
+      "foreign_replace": "Your choice: the existing files are replaced ({{a0}}); the old ones are backed up."
     },
     "warning": {
       "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
@@ -443,7 +453,10 @@
     "blocker": {
       "pack_encrypted": "Pack is encrypted and cannot be installed: {{a0}}",
       "pack_unreadable": "Pack could not be read: {{a0}}",
-      "enhanced_only": "{{a0}} is only for GTA V Enhanced; it cannot be installed on Legacy."
+      "enhanced_only": "{{a0}} is only for GTA V Enhanced; it cannot be installed on Legacy.",
+      "taken_by_installed": "{{a0}} belongs to an installed mod ({{a1}}); remove that mod first.",
+      "same_target": "{{a0}} is the same file as another mod of this batch ({{a1}}); this part is not installed.",
+      "foreign_kept": "Existing files are kept, this part is not installed: {{a0}}"
     },
     "ignoredSummary": "{{count}} unused files (other variants)",
     "info": {
@@ -452,7 +465,9 @@
       "library_needed": "{{a0}} {{a1}} is needed (not included in this mod)",
       "shvdn2_api": "{{a0}} uses ScriptHookVDotNet’s old v2 API; it runs but may show a warning in game",
       "source_api_unknown": "{{a0}} is source code; it is compiled when the game starts, compatibility is not known before",
-      "lua_unsupported": "LUA scripts are not supported: {{a0}}. You can still map them by hand."
+      "lua_unsupported": "LUA scripts are not supported: {{a0}}. You can still map them by hand.",
+      "foreign_files": "Already in the game (not installed by GTAForge): {{a0}}",
+      "library_present": "{{a0}} is already in the game (not installed by GTAForge); it is used as it is."
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -471,7 +486,8 @@
       "conflicts_one": "{{count}} conflict",
       "conflicts_other": "{{count}} conflicts",
       "conflicts_zero": "No conflicts",
-      "choose": "Choice needed"
+      "choose": "Choice needed",
+      "kept": "Existing files are kept"
     },
     "renamed": "installed as {{to}} (was {{from}})",
     "kind": {
@@ -489,7 +505,10 @@
       "shvdnSource": "Source code compiled by ScriptHookVDotNet; goes into the scripts folder."
     },
     "libraries": "Libraries needed: {{names}}",
-    "scriptInstallLater": "Installing scripts comes with the next step; this part is not installed yet."
+    "choice": {
+      "foreign_keep": "Keep the existing one, do not install this",
+      "foreign_replace": "Replace (the old one is backed up and comes back when the mod is removed)"
+    }
   },
   "mods": {
     "changeImage": "Change picture"
@@ -516,7 +535,9 @@
     "warnings_other": "{{count}} warnings",
     "mapped_one": "{{count}} file mapped",
     "mapped_other": "{{count}} files mapped",
-    "allResolved": "all resolved"
+    "allResolved": "all resolved",
+    "scripts_one": "{{count}} script",
+    "scripts_other": "{{count}} scripts"
   },
   "shutter": {
     "starting": "Starting the install…",

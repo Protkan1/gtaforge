@@ -79,7 +79,15 @@ Proof from the files (`pe_facts`), never from names alone:
   bring), `shvdn2_api`, `source_api_unknown`; LUA files give the mod-level
   note `lua_unsupported` (`Handler::notes`) and stay unrecognised, so they
   can still be mapped by hand (owner answer 5).
-- Install (3.5) is not done yet: the report says so on every script part.
+- Checks against the game (3.4, `script_check`): a target of an installed
+  GTAForge mod → blocker `taken_by_installed`; the same target twice in a
+  batch → `same_target`; files that exist and that GTAForge did not write
+  → question `foreign:<target>` (keep, default / replace: backed up, put
+  back on removal); a foreign copy of a library → `library_present`, used
+  as it is.
+- Install (3.5): script parts are file parts (`installed_part.kind`);
+  shared library files are written once and every mod that ships or needs
+  them is recorded in `shared_file`; the file goes with its last user.
 
 ## Adding a handler (M3+)
 

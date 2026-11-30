@@ -109,6 +109,7 @@ function SummaryBar({
   const { t } = useTranslation();
   const warnings = report.mods.reduce((n, m) => n + modWarnings(m, report.conflicts), 0);
   const cars = report.installable;
+  const scripts = report.installableScripts;
   const files = report.mapped;
   return (
     <div
@@ -116,7 +117,10 @@ function SummaryBar({
       data-testid="summary-bar"
     >
       <p className="text-sm">
-        <span className="font-medium">{t("summary.cars", { count: cars })}</span>
+        <span className="font-medium">
+          {t("summary.cars", { count: cars })}
+          {scripts > 0 && ` · ${t("summary.scripts", { count: scripts })}`}
+        </span>
         <span className="text-muted-foreground">
           {" · "}
           {t("summary.conflicts", { count: report.conflicts.length })}
@@ -140,12 +144,14 @@ function SummaryBar({
         <Button variant="ghost" disabled={busy} onClick={onCancel}>
           {t("common.cancel")}
         </Button>
-        <Button disabled={busy || (cars === 0 && files === 0)} onClick={onInstall}>
-          {cars > 0
+        <Button disabled={busy || (cars === 0 && scripts === 0 && files === 0)} onClick={onInstall}>
+          {cars > 0 && scripts === 0
             ? t("install.installCars", { count: cars })
-            : files > 0
-              ? t("install.installFiles", { count: files })
-              : t("install.nothing")}
+            : cars + scripts > 0
+              ? t("install.installParts", { count: cars + scripts })
+              : files > 0
+                ? t("install.installFiles", { count: files })
+                : t("install.nothing")}
         </Button>
       </div>
     </div>

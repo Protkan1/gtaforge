@@ -313,7 +313,7 @@ function QuestionBox({
   onAnswer: AnswerFn | undefined;
   busy: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const q = claim.question;
   if (!q) return null;
   return (
@@ -334,7 +334,11 @@ function QuestionBox({
               onAnswer?.(q.key, o.id);
             }}
           >
-            <span className="font-mono text-xs">{o.id}</span>
+            {i18n.exists(`report.choice.${o.label.code}`) ? (
+              t(`report.choice.${o.label.code}`)
+            ) : (
+              <span className="font-mono text-xs">{o.id}</span>
+            )}
           </Button>
         ))}
       </div>
@@ -414,7 +418,6 @@ function ScriptFiles({ claim }: { claim: Claim }) {
           </li>
         ))}
       </ul>
-      <NoteBox level="info">{t("report.scriptInstallLater")}</NoteBox>
     </div>
   );
 }
@@ -465,6 +468,8 @@ export function ManifestRow({
   const mine = conflictsFor(a.modId, conflicts);
   const warnings = modWarnings(mod, conflicts);
   const blocked = modBlocked(mod);
+  // Every part stays out because the user keeps files already there.
+  const keptOnly = a.claims.length > 0 && a.claims.every((c) => c.blocker?.code === "foreign_kept");
   const title = mod.displayName ?? mod.cleanName;
   const first = a.claims[0];
   return (
@@ -514,7 +519,9 @@ export function ManifestRow({
             )}
           </div>
           <div className="shrink-0 text-right text-sm" data-testid="row-status">
-            {blocked ? (
+            {blocked && keptOnly ? (
+              <span className="text-muted-foreground">{t("report.status.kept")}</span>
+            ) : blocked ? (
               <span className="text-destructive">{t("report.status.blocked")}</span>
             ) : asks ? (
               <span className="inline-flex items-center gap-1 text-warning">
