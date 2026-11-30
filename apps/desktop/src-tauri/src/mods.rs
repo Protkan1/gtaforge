@@ -140,7 +140,7 @@ fn conflict_parts(state: &AppState, batch: &[BatchMod]) -> CmdResult<ConflictPar
                     PartDetail::Vehicle(v) => {
                         Some((mod_install::part_key(&m.analysis.mod_id, i), v.clone()))
                     }
-                    PartDetail::None => None,
+                    PartDetail::None | PartDetail::Script(_) => None,
                 })
         })
         .map(|(k, v)| (k, *v))
