@@ -588,57 +588,64 @@ pub async fn limits_setting(app: AppHandle) -> CmdResult<LimitsSetting> {
 /// away when cars are installed. Both through the journal.
 #[tauri::command]
 pub async fn limits_set_managed(app: AppHandle, managed: bool) -> CmdResult<LimitsSetting> {
-    blocking(app, move |_, state| {
-        let game = lock(&state.game).clone();
-        let db = lock(&state.db);
-        let err = |e: gtaforge_core::gameconfig::GameconfigError| CommandError::new(e.code(), e);
-        if let Some(game) = &game {
-            let journal = Journal::new(&db, state.paths.backups());
-            if managed {
-                gtaforge_core::gameconfig::set_managed(&db, true).map_err(err)?;
-                let usage = gtaforge_core::mod_install::installed_usage(&db)?;
-                if usage.cars > 0 {
-                    ensure_game_closed()?;
-                    if let Some(u) = gtaforge_core::gameconfig::auto(
-                        &db,
-                        &game.root,
-                        &state.paths.gameconfig_cache(),
-                        &state.paths.build_dir(),
-                        game.build.and_then(gtaforge_core::limits::for_build).as_ref(),
-                        Default::default(),
-                        true,
-                    )
-                    .map_err(err)?
-                    {
-                        let tx = journal
-                            .apply(
-                                &game.root,
-                                &gtaforge_core::journal::Plan {
-                                    kind: "gameconfig".into(),
-                                    label: format!("GTAForge gameconfig, chandlingobject {}", u.value),
-                                    ops: u.ops.clone(),
-                                },
-                            )
-                            .inspect_err(|_| u.discard())?;
-                        gtaforge_core::gameconfig::commit_upkeep(&db, &tx, &u).map_err(err)?;
-                        tracing::info!(%tx, value = u.value, disabled = ?u.disables(), "GTAForge gameconfig installed");
-                    }
+    blocking(app, move |_, state| set_limits_managed(state, managed)).await
+}
+
+/// The work of [`limits_set_managed`] (also used by tests and the M2-final run).
+pub(crate) fn set_limits_managed(state: &AppState, managed: bool) -> CmdResult<LimitsSetting> {
+    let game = lock(&state.game).clone();
+    let db = lock(&state.db);
+    let err = |e: gtaforge_core::gameconfig::GameconfigError| CommandError::new(e.code(), e);
+    if let Some(game) = &game {
+        let journal = Journal::new(&db, state.paths.backups());
+        if managed {
+            gtaforge_core::gameconfig::set_managed(&db, true).map_err(err)?;
+            let usage = gtaforge_core::mod_install::installed_usage(&db)?;
+            if usage.cars > 0 {
+                ensure_game_closed()?;
+                if let Some(u) = gtaforge_core::gameconfig::auto(
+                    &db,
+                    &game.root,
+                    &state.paths.gameconfig_cache(),
+                    &state.paths.build_dir(),
+                    game.build
+                        .and_then(gtaforge_core::limits::for_build)
+                        .as_ref(),
+                    Default::default(),
+                    true,
+                )
+                .map_err(err)?
+                {
+                    let tx = journal
+                        .apply(
+                            &game.root,
+                            &gtaforge_core::journal::Plan {
+                                kind: "gameconfig".into(),
+                                label: format!("GTAForge gameconfig, chandlingobject {}", u.value),
+                                ops: u.ops.clone(),
+                            },
+                        )
+                        .inspect_err(|_| u.discard())?;
+                    gtaforge_core::gameconfig::commit_upkeep(&db, &tx, &u).map_err(err)?;
+                    tracing::info!(%tx, value = u.value, disabled = ?u.disables(), "GTAForge gameconfig installed");
                 }
-            } else {
-                if gtaforge_core::gameconfig::installed(&db).map_err(err)?.is_some() {
-                    ensure_game_closed()?;
-                    gtaforge_core::gameconfig::remove(&db, &journal, &game.root).map_err(err)?;
-                    tracing::info!("GTAForge gameconfig removed, disabled mods restored");
-                }
-                gtaforge_core::gameconfig::set_managed(&db, false).map_err(err)?;
             }
         } else {
-            gtaforge_core::gameconfig::set_managed(&db, managed).map_err(err)?;
+            if gtaforge_core::gameconfig::installed(&db)
+                .map_err(err)?
+                .is_some()
+            {
+                ensure_game_closed()?;
+                gtaforge_core::gameconfig::remove(&db, &journal, &game.root).map_err(err)?;
+                tracing::info!("GTAForge gameconfig removed, disabled mods restored");
+            }
+            gtaforge_core::gameconfig::set_managed(&db, false).map_err(err)?;
         }
-        Ok(LimitsSetting {
-            managed: gtaforge_core::gameconfig::managed(&db),
-            installed: gtaforge_core::gameconfig::installed(&db).map_err(err)?,
-        })
+    } else {
+        gtaforge_core::gameconfig::set_managed(&db, managed).map_err(err)?;
+    }
+    Ok(LimitsSetting {
+        managed: gtaforge_core::gameconfig::managed(&db),
+        installed: gtaforge_core::gameconfig::installed(&db).map_err(err)?,
     })
-    .await
 }

@@ -403,7 +403,8 @@ pub fn upkeep(
 /// (`install` = true, `new` = what the batch adds) or a removal. `None` when
 /// management is off, the build has no measured `limits`, or nothing
 /// changes.
-/// An install with no car (`new.cars` = 0) installs nothing new.
+/// Nothing new is installed while no car is installed or added (cars
+/// already installed count: turning management back on installs it).
 pub fn auto(
     db: &Db,
     game_root: &Path,
@@ -429,7 +430,7 @@ pub fn auto(
         work_root,
         limits,
         needed,
-        install && new.cars > 0,
+        install && installed.cars + new.cars > 0,
     )
 }
 

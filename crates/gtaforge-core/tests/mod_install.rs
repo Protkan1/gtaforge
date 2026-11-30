@@ -735,6 +735,27 @@ fn gameconfig_is_managed_with_car_installs_and_gives_mods_back() {
     // Car A is still installed.
     assert_eq!(mod_install::installed(&e.db).expect("list").len(), 1);
     assert!(!gameconfig::remove(&e.db, &journal, &e.game).expect("again"));
+
+    // Management on again with a car installed: installed without a new car
+    // (Settings -> Advanced, E4).
+    gameconfig::set_managed(&e.db, true).expect("on");
+    let u = gameconfig::auto(
+        &e.db,
+        &e.game,
+        &cache,
+        &e.work,
+        Some(&l),
+        limits::Usage::default(),
+        true,
+    )
+    .expect("auto")
+    .expect("installs with the installed car");
+    assert!(u.value >= 3000);
+    assert_eq!(
+        u.disables(),
+        ["lml/gameconfig".to_string(), "lml/gc_other".to_string()]
+    );
+    u.discard();
 }
 
 /// A32 fault injection: a car install that fails after the community

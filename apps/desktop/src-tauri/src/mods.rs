@@ -26,14 +26,14 @@ impl From<mod_install::InstallError> for CommandError {
 }
 
 /// A readme shown in the report (first 16 KiB).
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Readme {
     pub rel: String,
     pub text: String,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModReport {
     pub analysis: Analysis,
@@ -568,35 +568,41 @@ pub async fn mods_map_file(
     rel: String,
     target: String,
 ) -> CmdResult<BatchReport> {
-    blocking(app, move |_, state| {
-        let thumbs = state.paths.thumbs();
-        let game = current_game(state)?;
-        let mut batch = lock(&state.batch);
-        let Some(m) = batch.iter_mut().find(|m| m.analysis.mod_id == mod_id) else {
-            return Err(CommandError::new("E_BAD_ID", &mod_id));
-        };
-        if !m.analysis.unclaimed.contains(&rel) {
-            return Err(CommandError::new("E_BAD_ANSWER", &rel));
+    blocking(app, move |_, state| map_file(state, mod_id, rel, target)).await
+}
+
+/// The work of [`mods_map_file`] (also used by tests and the M2-final run).
+pub(crate) fn map_file(
+    state: &AppState,
+    mod_id: String,
+    rel: String,
+    target: String,
+) -> CmdResult<BatchReport> {
+    let thumbs = state.paths.thumbs();
+    let game = current_game(state)?;
+    let mut batch = lock(&state.batch);
+    let Some(m) = batch.iter_mut().find(|m| m.analysis.mod_id == mod_id) else {
+        return Err(CommandError::new("E_BAD_ID", &mod_id));
+    };
+    if !m.analysis.unclaimed.contains(&rel) {
+        return Err(CommandError::new("E_BAD_ANSWER", &rel));
+    }
+    let t = mod_install::MapTarget::parse(&target)
+        .ok_or_else(|| CommandError::new("E_BAD_ANSWER", &target))?;
+    mod_install::mapped_path(&rel, t, &game.root).map_err(|e| CommandError::new(e.code(), e))?;
+    let key = format!("{}{rel}", gtaforge_core::answers::MAP);
+    let stored = (t != mod_install::MapTarget::Skip).then_some(target.as_str());
+    gtaforge_core::answers::save(&lock(&state.db), &mod_id, &key, stored)?;
+    match stored {
+        Some(v) => {
+            m.mapped.insert(rel.clone(), v.to_string());
         }
-        let t = mod_install::MapTarget::parse(&target)
-            .ok_or_else(|| CommandError::new("E_BAD_ANSWER", &target))?;
-        mod_install::mapped_path(&rel, t, &game.root)
-            .map_err(|e| CommandError::new(e.code(), e))?;
-        let key = format!("{}{rel}", gtaforge_core::answers::MAP);
-        let stored = (t != mod_install::MapTarget::Skip).then_some(target.as_str());
-        gtaforge_core::answers::save(&lock(&state.db), &mod_id, &key, stored)?;
-        match stored {
-            Some(v) => {
-                m.mapped.insert(rel.clone(), v.to_string());
-            }
-            None => {
-                m.mapped.remove(&rel);
-            }
+        None => {
+            m.mapped.remove(&rel);
         }
-        tracing::info!(mod_id = %mod_id, file = %rel, %target, "file mapped");
-        batch_report(state, &thumbs, &batch, Vec::new())
-    })
-    .await
+    }
+    tracing::info!(mod_id = %mod_id, file = %rel, %target, "file mapped");
+    batch_report(state, &thumbs, &batch, Vec::new())
 }
 
 /// Answers a question of an analysed mod (e.g. which variant to install).
@@ -609,29 +615,36 @@ pub async fn mods_answer(
     key: String,
     value: String,
 ) -> CmdResult<BatchReport> {
-    blocking(app, move |_, state| {
-        let thumbs = state.paths.thumbs();
-        let mut batch = lock(&state.batch);
-        let Some(m) = batch.iter_mut().find(|m| m.analysis.mod_id == mod_id) else {
-            return Err(CommandError::new("E_BAD_ID", &mod_id));
-        };
-        let valid = m.analysis.claims.iter().any(|c| {
-            c.question
-                .as_ref()
-                .is_some_and(|q| q.key == key && q.options.iter().any(|o| o.id == value))
-        });
-        if !valid {
-            return Err(CommandError::new(
-                "E_BAD_ANSWER",
-                format!("{key} = {value}"),
-            ));
-        }
-        gtaforge_core::answers::save(&lock(&state.db), &mod_id, &key, Some(&value))?;
-        m.analysis = analyse(state, &m.tree);
-        tracing::info!(mod_id = %mod_id, %key, %value, "question answered");
-        batch_report(state, &thumbs, &batch, Vec::new())
-    })
-    .await
+    blocking(app, move |_, state| answer(state, mod_id, key, value)).await
+}
+
+/// The work of [`mods_answer`] (also used by tests and the M2-final run).
+pub(crate) fn answer(
+    state: &AppState,
+    mod_id: String,
+    key: String,
+    value: String,
+) -> CmdResult<BatchReport> {
+    let thumbs = state.paths.thumbs();
+    let mut batch = lock(&state.batch);
+    let Some(m) = batch.iter_mut().find(|m| m.analysis.mod_id == mod_id) else {
+        return Err(CommandError::new("E_BAD_ID", &mod_id));
+    };
+    let valid = m.analysis.claims.iter().any(|c| {
+        c.question
+            .as_ref()
+            .is_some_and(|q| q.key == key && q.options.iter().any(|o| o.id == value))
+    });
+    if !valid {
+        return Err(CommandError::new(
+            "E_BAD_ANSWER",
+            format!("{key} = {value}"),
+        ));
+    }
+    gtaforge_core::answers::save(&lock(&state.db), &mod_id, &key, Some(&value))?;
+    m.analysis = analyse(state, &m.tree);
+    tracing::info!(mod_id = %mod_id, %key, %value, "question answered");
+    batch_report(state, &thumbs, &batch, Vec::new())
 }
 
 /// Asks a running [`mods_analyze`] to stop.
@@ -652,75 +665,91 @@ pub async fn mods_cancel(app: AppHandle) -> CmdResult<()> {
 #[tauri::command]
 pub async fn mods_install(app: AppHandle) -> CmdResult<ModsInstallOutcome> {
     blocking(app, move |app, state| {
-        ensure_game_closed()?;
-        let game = current_game(state)?;
-        let batch = std::mem::take(&mut *lock(&state.batch));
-        if batch.is_empty() {
-            return Err(CommandError::new(
-                "E_NOTHING_TO_INSTALL",
-                "no analysed mods",
-            ));
-        }
-        let resolutions: Vec<Resolution> = conflicts_of(state, &batch)?
-            .into_iter()
-            .filter_map(|c| c.suggestions.into_iter().next())
-            .collect();
-        let progress = |stage: &'static str, done: usize, total: usize| {
-            let _ = app.emit("mods://install-progress", InstallProgress { stage, done, total });
-        };
-        let db = lock(&state.db);
-        let prepared = match mod_install::prepare_install_with(
-            &db,
-            &game.root,
-            &state.paths.build_dir(),
-            &batch,
-            &resolutions,
-            DEFAULT_CARS_PER_PACK,
-            &|done, total| progress("building", done, total),
-        ) {
-            Ok(p) => p,
-            Err(e) => {
-                drop(db);
-                *lock(&state.batch) = batch;
-                return Err(e.into());
-            }
-        };
-        // GTAForge's gameconfig rides along in the same transaction (A32).
-        let gameconfig = gtaforge_core::gameconfig::auto(
-            &db,
-            &game.root,
-            &state.paths.gameconfig_cache(),
-            &state.paths.build_dir(),
-            game.build.and_then(gtaforge_core::limits::for_build).as_ref(),
-            mod_install::batch_usage(&batch),
-            true,
-        )
-        .unwrap_or_else(|e| {
-            tracing::warn!(error = %e, "gameconfig not managed for this install");
-            None
-        });
-        let prepared = prepared.with_gameconfig(gameconfig);
-        let gameconfig_value = prepared.gameconfig_value();
-        let packs = prepared.packs.clone();
-        let skipped = prepared.skipped.clone();
-        let journal = Journal::new(&db, state.paths.backups());
-        let t0 = std::time::Instant::now();
-        let tx = mod_install::commit_install_with(
-            &db,
-            |plan| journal.apply_with_progress(&game.root, plan, &|done, total| progress("writing", done, total)),
-            prepared,
-        )
-        .inspect_err(|e| {
-            tracing::error!(error = %e, "install failed");
-        })?;
-        tracing::info!(%tx, packs = ?packs, skipped = skipped.len(), gameconfig = ?gameconfig_value, secs = t0.elapsed().as_secs_f64(), "mods installed");
-        Ok(ModsInstallOutcome {
-            tx_id: tx,
-            packs,
-            skipped,
+        install_batch(state, &|p| {
+            let _ = app.emit("mods://install-progress", p);
         })
     })
     .await
+}
+
+/// The work of [`mods_install`] (also used by tests and the M2-final run).
+pub(crate) fn install_batch(
+    state: &AppState,
+    send: &(dyn Fn(InstallProgress) + Sync),
+) -> CmdResult<ModsInstallOutcome> {
+    ensure_game_closed()?;
+    let game = current_game(state)?;
+    let batch = std::mem::take(&mut *lock(&state.batch));
+    if batch.is_empty() {
+        return Err(CommandError::new(
+            "E_NOTHING_TO_INSTALL",
+            "no analysed mods",
+        ));
+    }
+    let resolutions: Vec<Resolution> = conflicts_of(state, &batch)?
+        .into_iter()
+        .filter_map(|c| c.suggestions.into_iter().next())
+        .collect();
+    let progress = |stage: &'static str, done: usize, total: usize| {
+        send(InstallProgress { stage, done, total });
+    };
+    let db = lock(&state.db);
+    let prepared = match mod_install::prepare_install_with(
+        &db,
+        &game.root,
+        &state.paths.build_dir(),
+        &batch,
+        &resolutions,
+        DEFAULT_CARS_PER_PACK,
+        &|done, total| progress("building", done, total),
+    ) {
+        Ok(p) => p,
+        Err(e) => {
+            drop(db);
+            *lock(&state.batch) = batch;
+            return Err(e.into());
+        }
+    };
+    // GTAForge's gameconfig rides along in the same transaction (A32).
+    let gameconfig = gtaforge_core::gameconfig::auto(
+        &db,
+        &game.root,
+        &state.paths.gameconfig_cache(),
+        &state.paths.build_dir(),
+        game.build
+            .and_then(gtaforge_core::limits::for_build)
+            .as_ref(),
+        mod_install::batch_usage(&batch),
+        true,
+    )
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "gameconfig not managed for this install");
+        None
+    });
+    let prepared = prepared.with_gameconfig(gameconfig);
+    let gameconfig_value = prepared.gameconfig_value();
+    let packs = prepared.packs.clone();
+    let skipped = prepared.skipped.clone();
+    let journal = Journal::new(&db, state.paths.backups());
+    let t0 = std::time::Instant::now();
+    let tx = mod_install::commit_install_with(
+        &db,
+        |plan| {
+            journal.apply_with_progress(&game.root, plan, &|done, total| {
+                progress("writing", done, total)
+            })
+        },
+        prepared,
+    )
+    .inspect_err(|e| {
+        tracing::error!(error = %e, "install failed");
+    })?;
+    tracing::info!(%tx, packs = ?packs, skipped = skipped.len(), gameconfig = ?gameconfig_value, secs = t0.elapsed().as_secs_f64(), "mods installed");
+    Ok(ModsInstallOutcome {
+        tx_id: tx,
+        packs,
+        skipped,
+    })
 }
 
 #[tauri::command]
@@ -814,7 +843,7 @@ pub async fn mods_uninstall(app: AppHandle, id: String) -> CmdResult<String> {
 
 /// Removes one installed mod through the journal (packs are rebuilt
 /// without it) and deletes its thumbnails.
-fn uninstall_one(state: &AppState, game_root: &Path, id: &str) -> CmdResult<String> {
+pub(crate) fn uninstall_one(state: &AppState, game_root: &Path, id: &str) -> CmdResult<String> {
     let db = lock(&state.db);
     let p = mod_install::prepare_uninstall(&db, game_root, &state.paths.build_dir(), id)?;
     // Never lowered on removal; only keeps it up (e.g. a gameconfig mod
@@ -922,19 +951,21 @@ pub async fn rollback_preview(app: AppHandle) -> CmdResult<RollbackPreview> {
 /// Removes the mods of the most recent install. Returns how many.
 #[tauri::command]
 pub async fn rollback_last(app: AppHandle) -> CmdResult<usize> {
-    blocking(app, |_, state| {
-        ensure_game_closed()?;
-        let game = current_game(state)?;
-        let ids = mod_install::last_install(&lock(&state.db))?
-            .map(|(_, _, ids)| ids)
-            .unwrap_or_default();
-        for id in &ids {
-            uninstall_one(state, &game.root, id)?;
-        }
-        tracing::info!(mods = ids.len(), "last install undone");
-        Ok(ids.len())
-    })
-    .await
+    blocking(app, move |_, state| rollback_last_in(state)).await
+}
+
+/// The work of [`rollback_last`] (also used by tests and the M2-final run).
+pub(crate) fn rollback_last_in(state: &AppState) -> CmdResult<usize> {
+    ensure_game_closed()?;
+    let game = current_game(state)?;
+    let ids = mod_install::last_install(&lock(&state.db))?
+        .map(|(_, _, ids)| ids)
+        .unwrap_or_default();
+    for id in &ids {
+        uninstall_one(state, &game.root, id)?;
+    }
+    tracing::info!(mods = ids.len(), "last install undone");
+    Ok(ids.len())
 }
 
 #[derive(Debug, Serialize)]
@@ -996,6 +1027,17 @@ pub async fn rollback_all(app: AppHandle, include_deps: bool) -> CmdResult<Rollb
         })
     })
     .await
+}
+
+/// A report may not be saved inside the game folder.
+pub(crate) fn export_target_ok(state: &AppState, path: &Path) -> CmdResult<()> {
+    match lock(&state.game).as_ref() {
+        Some(game) if path.starts_with(&game.root) => Err(CommandError::new(
+            "E_EXPORT_GAME_DIR",
+            "not inside the game folder",
+        )),
+        _ => Ok(()),
+    }
 }
 
 /// Lets the user pick archives.
@@ -1217,14 +1259,7 @@ pub async fn mods_export_report(
         else {
             return Ok(None);
         };
-        if let Some(game) = lock(&state.game).as_ref()
-            && path.starts_with(&game.root)
-        {
-            return Err(CommandError::new(
-                "E_EXPORT_GAME_DIR",
-                "not inside the game folder",
-            ));
-        }
+        export_target_ok(state, &path)?;
         std::fs::write(&path, content).map_err(|e| CommandError::new("E_IO", e))?;
         tracing::info!(kind = %ext, "report exported");
         Ok(path.file_name().map(|n| n.to_string_lossy().into_owned()))

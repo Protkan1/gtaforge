@@ -610,6 +610,18 @@ impl<'a> Journal<'a> {
             .collect())
     }
 
+    /// Every transaction as `(id, kind, state)`, oldest first.
+    pub fn transactions(&self) -> Result<Vec<(String, String, String)>, JournalError> {
+        let mut stmt = self
+            .db
+            .conn
+            .prepare("SELECT id, kind, state FROM tx ORDER BY rowid")?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
     pub fn tx_state(&self, tx: &str) -> Result<Option<String>, JournalError> {
         use rusqlite::OptionalExtension;
         Ok(self

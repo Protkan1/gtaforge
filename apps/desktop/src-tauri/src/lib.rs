@@ -3,6 +3,8 @@
 //! core.
 
 mod commands;
+#[cfg(test)]
+mod m2final;
 mod mods;
 
 use std::collections::HashMap;
@@ -57,6 +59,16 @@ impl AppState {
             cancel: std::sync::atomic::AtomicBool::new(false),
             analysing: std::sync::atomic::AtomicBool::new(false),
             _log_guard: None,
+        }
+    }
+    /// A state over a prepared app folder with its own database file
+    /// (M2-final run on a copy of the app's data).
+    pub(crate) fn for_run(app_dir: &std::path::Path, game: Option<GameInstall>) -> Self {
+        let paths = AppPaths::new(app_dir);
+        let db = Db::open(&paths.database()).expect("db");
+        Self {
+            db: Mutex::new(db),
+            ..Self::for_test(app_dir, game)
         }
     }
 }

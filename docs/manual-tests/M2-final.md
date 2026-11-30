@@ -145,3 +145,47 @@ closed):
 - Owner design findings: the Garage's ⋯ menu on the bottom row opens below
   the window edge ("Kaldır" hidden); with 105 cars the Garage needs
   search, sort and a filter, and a virtualised list. Fixed before B1.
+
+### B1, B2 (owner, 2026-11-30)
+
+- **B1 PASSED with findings.** The conflict was found (model `gfdup01` and
+  the BMW's modkit id 1254, suggestion 1254 → 1255). Findings, fixed
+  afterwards: a refused name ("adder") gave no message; the rename was
+  offered only on the Chiron's row, the BMW's row showed a warning without
+  saying what happens; the suggested name `gfdup012` read badly; the summary
+  still said "2 çakışma" after every conflict had a choice.
+- **B2 PASSED with a serious finding.** Both cars spawned (`gfdup01` the
+  BMW, `gfdupbmw` the renamed Chiron); the BMW could be tuned in Menyoo
+  (the modkit id change caused no problem). But the renamed car's plate,
+  copied name and card title still said `gfdup01` (result cards and
+  Garage); copying the Chiron's plate gave `gfdup01`, which spawns the
+  BMW. Fixed afterwards (names shown everywhere are the installed ones).
+
+### B3, B4, C1, C2, C3, D1 (backend part), D2, E3, E4 — automatically verified (Claude, 2026-11-30)
+
+Run on the real game folder (game closed) with
+`m2final::m2_final_auto` (src-tauri, ignored test): the same functions the
+commands call (analysis, answer, mapping, install, removal, undo last,
+limits setting), on a **copy** of the app's database, backups and
+gameconfig cache, so the app's own data was not written. Every change went
+through the journal; at the end all 6 transactions of the run were undone,
+newest first, and the watched game files (`lml\`, `scripts\`, root
+`.asi`/`.dll`/`.ini`: 80 files and folders, sha256 each) were compared
+with the start: no difference. A rehearsal on a copy of `lml\` ran first;
+it found one bug (E4, below), fixed before the real run.
+
+| Test | Result |
+|---|---|
+| B3 | PASSED: "choose_variant" with 2 options; after the answer no question; dropping the archive again does not ask again |
+| B4 | PASSED: only `Legacy/avantcps/dlc.rpf` is installed, the Enhanced copy is ignored |
+| C1 | PASSED: `notes.bin` and `sample_plugin.asi` are unrecognised, nothing of them by default |
+| C2 | PASSED: the `.asi` mapped to the game folder is installed there (same bytes), `notes.bin` nowhere; the three cars went into a new pack |
+| C3 | PASSED: removing the mod removed the `.asi` |
+| D1 | Backend PASSED: saving into the game folder is refused, elsewhere allowed. The save dialog itself needs the app; report contents are covered by the UI tests (`exportReport.test.ts`) |
+| D2 | PASSED: "undo last install" removed exactly the two remaining mods of the newest install |
+| E3 | PASSED: off removes GTAForge's gameconfig, the community one is back with the pinned sha256 |
+| E4 | PASSED after a fix: on again (cars installed) puts GTAForge's gameconfig back (3000) and disables the community one. **Bug found in the rehearsal:** turning it on installed nothing, because only cars of a new batch counted; installed cars count now (core test added) |
+
+The test `.asi` was installed and removed again within the run; it is not
+in the game folder. D3 + E5 ("Her şeyi temiz duruma döndür") are left to the
+owner.
