@@ -456,7 +456,7 @@ function CompatChip({ compat }: { compat: Compat }) {
     ...compat.hints.map((n) => note("compatHint", n)),
   ].join(" · ");
   return (
-    <span className={cn("text-xs", style)} title={detail} data-testid="compat">
+    <span className={cn("block text-xs", style)} title={detail} data-testid="compat">
       {t(`report.compat.${compat.label}`)}
     </span>
   );

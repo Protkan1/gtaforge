@@ -376,8 +376,13 @@ export function InstallPage() {
     onMutate: () => {
       setInstallProgress(null);
     },
-    onSuccess: (out) => {
-      setDone({ outcome: out, mods: report?.mods ?? [], conflicts: report?.conflicts ?? [] });
+    onSuccess: (out, exclude) => {
+      // Only what was installed: unticked mods stay out of the result (M3.5).
+      setDone({
+        outcome: out,
+        mods: (report?.mods ?? []).filter((m) => !exclude.includes(m.analysis.modId)),
+        conflicts: report?.conflicts ?? [],
+      });
       setReport(null);
       setItems([]);
       void qc.invalidateQueries({ queryKey: QK.installed });

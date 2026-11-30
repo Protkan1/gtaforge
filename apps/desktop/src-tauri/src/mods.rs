@@ -841,7 +841,11 @@ pub(crate) fn enable_mod(
         }];
         check_scripts(state, &mut batch)?;
         let out = install_mods(state, &game, &batch, send)?;
-        mod_install::forget_disabled(&lock(&state.db), &id, false)?;
+        let db = lock(&state.db);
+        // The Garage keeps the first install date (owner, M3.5 test K5).
+        mod_install::restore_installed_at(&db, &id, d.snapshot.installed_at)?;
+        mod_install::forget_disabled(&db, &id, false)?;
+        drop(db);
         tracing::info!(mod_id = %id, "mod enabled");
         Ok(out)
     }
@@ -1300,7 +1304,8 @@ fn remove_mods(
         tracing::error!(error = %e, "uninstall failed");
     })?;
     tracing::info!(%tx, mods, rebuilt, secs = t0.elapsed().as_secs_f64(), "mods removed");
-    for id in ids {
+    // A disabled mod keeps its picture (owner, M3.5 test K5).
+    for id in ids.iter().filter(|_| !keep_store) {
         let (auto, custom) = presentation::thumb_paths(&state.paths.thumbs(), id);
         let _ = std::fs::remove_file(auto);
         let _ = std::fs::remove_file(custom);
@@ -1657,7 +1662,14 @@ mod tests {
             .id;
         let pack = || std::fs::read(game_root.join("lml/gtaforge_gfveh001/dlc.rpf")).expect("pack");
         let with_three = pack();
+        // First install date and picture survive disable / enable.
+        gtaforge_core::mod_install::restore_installed_at(&lock(&state.db), &id, 1_000)
+            .expect("date");
+        let (_, custom) = gtaforge_core::presentation::thumb_paths(&state.paths.thumbs(), &id);
+        std::fs::create_dir_all(custom.parent().expect("dir")).expect("thumbs");
+        std::fs::write(&custom, b"img").expect("thumb");
         disable_mod(&state, &id, &|_| {}).expect("disable");
+        assert!(custom.exists(), "picture kept while disabled");
         assert_eq!(installed().len(), 2);
         let disabled = gtaforge_core::mod_install::disabled(&lock(&state.db)).expect("disabled");
         assert_eq!(disabled.len(), 1);
@@ -1665,6 +1677,9 @@ mod tests {
         assert_ne!(pack(), with_three, "pack rebuilt without it");
         enable_mod(&state, &id, &|_| {}).expect("enable");
         assert_eq!(installed().len(), 3);
+        let back = installed().into_iter().find(|m| m.id == id).expect("back");
+        assert_eq!(back.installed_at, 1_000, "first install date kept");
+        assert!(custom.exists(), "picture kept after enable");
         assert!(
             gtaforge_core::mod_install::disabled(&lock(&state.db))
                 .expect("d")

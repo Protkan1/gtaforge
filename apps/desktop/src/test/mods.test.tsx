@@ -827,6 +827,10 @@ describe("compatibility (M3.5)", () => {
     await waitFor(() => {
       expect(api.modsInstall).toHaveBeenCalledWith(["m2"]);
     });
+    // The result shows only what was installed (owner, M3.5 test K2).
+    const done = await screen.findByTestId("install-done");
+    expect(done).not.toHaveTextContent("Old Map");
+    expect(done).toHaveTextContent("1 araç");
   });
 });
 
@@ -1215,7 +1219,7 @@ describe("installed screen", () => {
     api.modsInstalled.mockResolvedValue([]);
     renderAt("/installed");
     const empty = await screen.findByTestId("empty-garage");
-    expect(empty).toHaveTextContent("Henüz araç yok");
+    expect(empty).toHaveTextContent("Henüz mod yok");
     expect(within(empty).getByRole("link", { name: "Kurulum'a git" })).toHaveAttribute("href", "/");
   });
 });

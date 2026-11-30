@@ -1814,6 +1814,16 @@ pub fn record_disabled(
     Ok(())
 }
 
+/// Sets a mod's install time back to `at` (after "Etkinleştir" the Garage
+/// keeps the first install date).
+pub fn restore_installed_at(db: &Db, id: &str, at: i64) -> Result<(), InstallError> {
+    db.conn.execute(
+        "UPDATE installed_mod SET installed_at = ?2 WHERE id = ?1",
+        params![id, at],
+    )?;
+    Ok(())
+}
+
 /// Every disabled mod, newest first.
 pub fn disabled(db: &Db) -> Result<Vec<DisabledMod>, InstallError> {
     let mut stmt = db.conn.prepare(
