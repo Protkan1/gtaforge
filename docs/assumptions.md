@@ -513,7 +513,7 @@ not confirmed. `setup2.xml` fields are not used. Packs GTAForge merged are
 not counted as present (their device is renamed), so a mod that reads from
 another add-on car's pack is flagged; this matters for M4.
 
-## A36 — One car crashes the game only in GTAForge's merged pack · O (owner A/B tests, 2026-12-01)
+## A36 — One car crashed the game in GTAForge's merged pack · X (not reproducible, closed 2026-12-01)
 
 Owner finding (2026-12-01, Legacy 3889): one add-on car (model
 `palisade26`) makes the game drop frames and crash about 5 s after it is
@@ -629,8 +629,19 @@ that evening (checked by Claude from the journal and its backups):
 **T5** restores all of that exactly from the backups (folder, `install.xml`,
 pack, `mods.xml` order) without rebuilding anything.
 
-Side note (owner): the car spawns without a number plate, also from its
-own pack (test A): the mod itself, not GTAForge.
+**Test T5 (owner, 2026-12-01): no crash.** The crash evening restored byte
+for byte from the journal backups: folder `gtaforge_gfveh001`, its
+`install.xml`, the pack (sha256 `47e03b9b…`), the LML load order, the same
+gameconfig. **Closed as not reproducible** (owner decision): our packing
+was clean in five tests (B1, T1–T5); the crash most likely came from
+something else running on the machine that evening. Kept anyway: the
+safety rule (`keep_apart`: a car whose own pack loads its layouts first,
+or lists a file type the merge does not handle, is installed as shipped)
+and the `layout_ref_undefined` warning. Test packs were removed through
+the journal (`stress revert`), stale `mods.xml` entries pruned.
+
+Side note (owner): the car has a Menyoo plate at the front but **no rear
+plate**, also from its own pack (test A): the mod itself, not GTAForge.
 
 ## A37 — How map mods are recognised · O (to confirm with the owner's real mods, M4)
 

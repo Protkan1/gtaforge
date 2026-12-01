@@ -51,4 +51,8 @@ Reading the results:
   `waldlc` in the Garage; installed as `lml\gtaforge_gfveh001_t4\`.
 - **T4: no crash** (owner; all five cars driven). Next T5: the evening's
   state from the backups (folder name, `install.xml`, LML load order).
-- The car has no number plate in game, also from its own pack: the mod.
+- **T5: no crash** (owner): the crash evening restored from the backups.
+- **Closed: not reproducible.** Test packs reverted through the journal,
+  stale `mods.xml` entries pruned; the safety rule stays.
+- The car has a front plate (Menyoo) but no rear plate, also from its own
+  pack: the mod.
