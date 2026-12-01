@@ -597,6 +597,9 @@ the car with `avantcps` and `waldlc` (the two that ship the same layouts
 file), renamed with GTAForge's own `rename_pack` so they can sit next to
 the installed originals; then **T3** = with `m3g80` and `bcps`; then pairs.
 
+**Test T1 (owner, 2026-12-01): no crash.** Three copies of the layouts
+file in one pack are not the cause. T2 next.
+
 Side note (owner): the car spawns without a number plate, also from its
 own pack (test A): the mod itself, not GTAForge.
 

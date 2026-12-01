@@ -43,4 +43,5 @@ Reading the results:
   `vehiclelayouts.meta`, one pack. T2 (`…\t2\palisade_ab_t2\`): the car +
   `avantcps` → `abavant` + `waldlc` → `abwald`. Built with
   `stress multi-pack` (GTAForge's merge and rename code).
+- **T1: no crash** (owner). T2 installed next.
 - The car has no number plate in game, also from its own pack: the mod.
