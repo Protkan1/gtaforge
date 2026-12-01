@@ -22,6 +22,10 @@ use crate::db::Db;
 use crate::engine::{Choice, Claim, Note, PartDetail, PartKind, Question};
 use crate::mod_install::{BatchMod, InstallError, written_files};
 
+fn root_name(target: &str) -> String {
+    target.rsplit('/').next().unwrap_or(target).to_string()
+}
+
 /// Map Editor's script (A38).
 const MAP_EDITOR: &str = "scripts/MapEditor.dll";
 
@@ -37,6 +41,7 @@ const OURS: &[&str] = &[
     "menyoo_missing",
     "placement_exists",
     "mapeditor_missing",
+    "library_newer_in_batch",
 ];
 
 fn clear(c: &mut Claim) {
@@ -59,6 +64,49 @@ fn clear(c: &mut Claim) {
 pub fn annotate(db: &Db, game_root: &Path, batch: &mut [BatchMod]) -> Result<(), InstallError> {
     let written = written_files(db)?;
     let mut seen: BTreeMap<String, String> = BTreeMap::new();
+    // The newest copy of each shared library in the batch is the one
+    // installed; older copies say so (M4 owner test, NativeUI 1.0 / 1.9.1).
+    let newest = crate::mod_install::newest_libraries(batch);
+    let newest_v: BTreeMap<String, Option<[u16; 4]>> = newest
+        .iter()
+        .map(|(k, p)| (k.clone(), crate::mod_install::assembly_version(p)))
+        .collect();
+    let ver = |v: Option<[u16; 4]>| {
+        v.map_or_else(
+            || "?".to_string(),
+            |v| format!("{}.{}.{}.{}", v[0], v[1], v[2], v[3]),
+        )
+    };
+    let mut older: Vec<(usize, usize, Note)> = Vec::new();
+    for (mi, m) in batch.iter().enumerate() {
+        for (ci, c) in m.analysis.claims.iter().enumerate() {
+            let PartDetail::Script(sd) = &c.detail else {
+                continue;
+            };
+            if c.kind != PartKind::ScriptLibrary {
+                continue;
+            }
+            for f in sd
+                .files
+                .iter()
+                .filter(|f| f.rel.to_ascii_lowercase().ends_with(".dll"))
+            {
+                let mine = crate::mod_install::assembly_version(&m.tree.path(&f.rel));
+                if let Some(best) = newest_v.get(&f.target.to_ascii_lowercase())
+                    && *best > mine
+                {
+                    older.push((
+                        mi,
+                        ci,
+                        Note::new(
+                            "library_newer_in_batch",
+                            &[&root_name(&f.target), &ver(mine), &ver(*best)],
+                        ),
+                    ));
+                }
+            }
+        }
+    }
     // Map Editor in this batch (A38): its maps need it.
     let editor_in_batch = batch.iter().any(|m| {
         m.analysis.claims.iter().any(|c| match &c.detail {
@@ -167,6 +215,14 @@ pub fn annotate(db: &Db, game_root: &Path, batch: &mut [BatchMod]) -> Result<(),
             }
         }
     }
+    for (mi, ci, note) in older {
+        if let Some(c) = batch
+            .get_mut(mi)
+            .and_then(|m| m.analysis.claims.get_mut(ci))
+        {
+            c.infos.push(note);
+        }
+    }
     Ok(())
 }
 
@@ -272,6 +328,39 @@ mod tests {
                 dotnet(("LemonUI.SHVDN3", v), &[V3]),
             )],
         )
+    }
+
+    /// M4 owner test: Map Editor brings NativeUI 1.0, another mod 1.9.1;
+    /// the newest is installed whatever the order, and the report says so.
+    #[test]
+    fn the_newest_shared_library_of_a_batch_is_installed() {
+        let e = env();
+        const UI10: (&str, [u16; 4]) = ("NativeUI", [1, 0, 0, 0]);
+        const UI191: (&str, [u16; 4]) = ("NativeUI", [1, 9, 1, 0]);
+        let editor = batch_mod(
+            &e,
+            "Editor",
+            &[
+                ("Editor.dll", dotnet(("Editor", [1, 0, 0, 0]), &[V3, UI10])),
+                ("NativeUI.dll", dotnet(UI10, &[V3])),
+            ],
+        );
+        let release = batch_mod(&e, "Release", &[("NativeUI.dll", dotnet(UI191, &[V3]))]);
+        let mut batch = vec![editor, release];
+        annotate(&e.db, &e.game, &mut batch).expect("annotate");
+        let note = batch[0]
+            .analysis
+            .claims
+            .iter()
+            .flat_map(|c| &c.infos)
+            .find(|n| n.code == "library_newer_in_batch")
+            .expect("note on the older copy");
+        assert_eq!(note.args, ["NativeUI.dll", "1.0.0.0", "1.9.1.0"]);
+        install(&e, batch).expect("install");
+        assert_eq!(
+            mod_install::assembly_version(&e.game.join("scripts/NativeUI.dll")),
+            Some([1, 9, 1, 0])
+        );
     }
 
     #[test]

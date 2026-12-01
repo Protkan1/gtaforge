@@ -536,7 +536,8 @@
       "oiv_dlclist_skipped": "Paketin dlclist.xml adımı gerekmiyor: LML {{a0}} paketini kendisi yükler, oyun dosyası değişmez",
       "map_editor_map": "Map Editor haritası ({{a0}}): kurulum yeri doğrulanınca desteklenecek, şimdilik kurulmaz",
       "map_editor_autoload": "scripts\\AutoloadMaps klasörüne kurulur; Map Editor oyun açılınca kendisi yükler.",
-      "facts_files": "Yazarın talimatına göre yerleştirilir: {{a0}}"
+      "facts_files": "Yazarın talimatına göre yerleştirilir: {{a0}}",
+      "library_newer_in_batch": "{{a0}}: bu modun getirdiği {{a1}} yerine partideki daha yeni {{a2}} kurulur"
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",

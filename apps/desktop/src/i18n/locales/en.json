@@ -536,7 +536,8 @@
       "oiv_dlclist_skipped": "The package's dlclist.xml step is not needed: LML loads {{a0}} itself, no game file changes",
       "map_editor_map": "Map Editor map ({{a0}}): supported once its folder is confirmed; not installed for now",
       "map_editor_autoload": "Installed into scripts\\AutoloadMaps; Map Editor loads it when the game starts.",
-      "facts_files": "Placed as the author says: {{a0}}"
+      "facts_files": "Placed as the author says: {{a0}}",
+      "library_newer_in_batch": "{{a0}}: the newer {{a2}} in this batch is installed instead of this mod's {{a1}}"
     },
     "confidence": {
       "high": "Recognised as {{kind}}",

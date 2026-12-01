@@ -801,6 +801,7 @@ fn m4_editor_auto() {
         "b983e5-MapEditor.zip",
         "4aa684-Highway outpost.zip",
         "b33185-WorkingBurgerShot2.0.zip",
+        "Release.zip",
     ]
     .iter()
     .map(|f| dl.join(f).to_string_lossy().into_owned())
@@ -885,6 +886,28 @@ fn m4_editor_auto() {
         "into scripts/AutoloadMaps, Map Editor in the batch; location {:?}; left unrecognised (no place known): {unclaimed:?}",
         outpost.location
     );
+    let nativeui = r
+        .mods
+        .iter()
+        .find(|m| m.analysis.mod_name == "Release.zip")
+        .expect("Release.zip");
+    let older_note = m("MapEditor")
+        .analysis
+        .claims
+        .iter()
+        .flat_map(|c| &c.infos)
+        .find(|n| n.code == "library_newer_in_batch")
+        .map(|n| n.args.clone());
+    check!(
+        log,
+        "M4E NativeUI newest",
+        nativeui.display_name.as_deref() == Some("NativeUI")
+            && older_note
+                .as_ref()
+                .is_some_and(|a| a[1] == "1.0.0.0" && a[2] == "1.9.0.0"),
+        "Release.zip shown as {:?}; Map Editor's copy: {older_note:?}",
+        nativeui.display_name
+    );
     install_batch(&state, &[], &|_| {}).expect("install");
     let want = [
         "ikpMP3.dll",
@@ -905,6 +928,13 @@ fn m4_editor_auto() {
         .iter()
         .filter(|f| !game_root.join(f).is_file())
         .collect();
+    let ui = gtaforge_core::mod_install::assembly_version(&game_root.join("scripts/NativeUI.dll"));
+    check!(
+        log,
+        "M4E NativeUI 1.9 installed",
+        ui == Some([1, 9, 0, 0]),
+        "scripts/NativeUI.dll {ui:?}"
+    );
     check!(log, "M4E files", missing.is_empty(), "missing: {missing:?}");
     let ids: Vec<String> = mod_install::installed(&lock(&state.db))
         .expect("list")

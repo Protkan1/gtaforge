@@ -120,6 +120,36 @@ fn gxt2_of(tree: &ModTree, source: &VehicleSource) -> Option<Vec<u8>> {
 /// make label is found and the file holds exactly one other text, that one
 /// is taken as the model name. `None` when nothing can be read.
 pub fn display_name(tree: &ModTree, analysis: &Analysis) -> Option<String> {
+    car_name(tree, analysis).or_else(|| content_name(analysis))
+}
+
+/// Archive names that say nothing about the mod (`Release.zip`, …).
+const GENERIC_NAMES: [&str; 8] = [
+    "release", "releases", "download", "files", "mod", "main", "build", "bin",
+];
+
+/// For an archive with a generic name: the name of its main part
+/// (`NativeUI.dll` → "NativeUI"; owner, M4 test).
+pub fn content_name(analysis: &Analysis) -> Option<String> {
+    let clean = clean_name(&analysis.mod_name).to_ascii_lowercase();
+    let generic = GENERIC_NAMES.iter().any(|g| {
+        clean == *g
+            || clean.strip_prefix(g).is_some_and(|r| {
+                r.trim_start_matches(['_', '-', ' ', 'v', '.'])
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || c == '.')
+            })
+    });
+    if !generic {
+        return None;
+    }
+    let first = analysis.claims.iter().find(|c| c.blocker.is_none())?;
+    let title = first.title.rsplit('/').next().unwrap_or(&first.title);
+    let stem = title.rsplit_once('.').map_or(title, |(s, _)| s);
+    (!stem.is_empty()).then(|| stem.to_string())
+}
+
+fn car_name(tree: &ModTree, analysis: &Analysis) -> Option<String> {
     let v = analysis.claims.iter().find_map(|c| match &c.detail {
         PartDetail::Vehicle(v) => Some(v),
         PartDetail::None
@@ -256,6 +286,41 @@ pub fn thumbnail_url(dir: &Path, mod_id: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn generic_archive_names_take_the_content_name() {
+        let claim = |title: &str| crate::engine::Claim {
+            handler: "script".into(),
+            kind: crate::engine::PartKind::ScriptLibrary,
+            title: title.into(),
+            files: Vec::new(),
+            ignored: Vec::new(),
+            score: 95,
+            evidence: Vec::new(),
+            warnings: Vec::new(),
+            infos: Vec::new(),
+            needs: Vec::new(),
+            question: None,
+            blocker: None,
+            detail: PartDetail::None,
+        };
+        let a = |name: &str| Analysis {
+            mod_id: "x".into(),
+            mod_name: name.into(),
+            claims: vec![claim("NativeUI.dll")],
+            overlaps: Vec::new(),
+            unclaimed: Vec::new(),
+            readmes: Vec::new(),
+            extras: Vec::new(),
+            infos: Vec::new(),
+        };
+        assert_eq!(content_name(&a("Release.zip")).as_deref(), Some("NativeUI"));
+        assert_eq!(
+            content_name(&a("a1b2c3-release_v1.9.1.zip")).as_deref(),
+            Some("NativeUI")
+        );
+        assert_eq!(content_name(&a("Working Burger Shot.zip")), None);
+    }
 
     #[test]
     fn clean_names() {

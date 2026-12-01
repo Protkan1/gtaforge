@@ -58,6 +58,7 @@ ASI loader shipped with Script Hook V reports `1.0.0.1`, for example.
 | Packfile Limit Adjuster | yes | copyFiles | no (gta5-mods page) | VirusTotal link on the page (unverified) |
 | Script Hook V | optional | copyFiles | no | not known |
 | ScriptHookVDotNet | optional | copyFiles | **yes** (GitHub nightly.206) | GitHub digest |
+| NativeUI | optional | copyFiles (`scripts/NativeUI.dll`) | **yes** (GitHub 1.9.1 `Release.zip`) | owner's download of the official asset (size matches the API; GitHub gives no digest), MIT |
 | OpenIV | optional | ownInstaller | no | not known (site unreachable when checked) |
 
 ## Updating the data

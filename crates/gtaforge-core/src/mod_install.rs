@@ -608,6 +608,9 @@ pub fn prepare_install_with(
     // Shared library files already planned in this batch (lower case).
     let mut batch_shared: BTreeSet<String> = BTreeSet::new();
     let libs = library_files(db, game_root, batch)?;
+    // The newest copy of each shared library in the batch (M4 owner test:
+    // two mods brought NativeUI 1.0 and 1.9.1; the first one used to win).
+    let newest = newest_libraries(batch);
     let mut data_folders: Vec<String> = Vec::new();
     // A35 exception (M4 4.9): a car pack another mod reads from keeps its
     // own name in its own folder instead of being merged.
@@ -649,6 +652,7 @@ pub fn prepare_install_with(
                     &mut ops,
                     &mut mapped_targets,
                     &mut batch_shared,
+                    &newest,
                     &mut row.shared,
                     &libs,
                     &mut data_folders,
@@ -1152,6 +1156,42 @@ pub fn written_files(db: &Db) -> Result<BTreeMap<String, (String, bool)>, Instal
 
 /// Library files GTAForge provides, by assembly name (lower case): the ones
 /// it wrote for installed mods and the ones this batch will write.
+/// .NET assembly version of a file, if it is one.
+pub fn assembly_version(p: &Path) -> Option<[u16; 4]> {
+    crate::pe_facts::read(p)
+        .ok()
+        .and_then(|x| x.dotnet?.assembly.map(|a| a.version))
+}
+
+/// For every shared library target (lower case) the batch brings, the copy
+/// with the highest assembly version.
+pub fn newest_libraries(batch: &[BatchMod]) -> BTreeMap<String, PathBuf> {
+    let mut best: BTreeMap<String, (Option<[u16; 4]>, PathBuf)> = BTreeMap::new();
+    for m in batch {
+        for c in &m.analysis.claims {
+            let PartDetail::Script(sd) = &c.detail else {
+                continue;
+            };
+            if c.kind != crate::engine::PartKind::ScriptLibrary || c.blocker.is_some() {
+                continue;
+            }
+            for f in sd
+                .files
+                .iter()
+                .filter(|f| f.rel.to_ascii_lowercase().ends_with(".dll"))
+            {
+                let path = m.tree.path(&f.rel);
+                let v = assembly_version(&path);
+                let key = f.target.to_ascii_lowercase();
+                if best.get(&key).is_none_or(|(bv, _)| v > *bv) {
+                    best.insert(key, (v, path));
+                }
+            }
+        }
+    }
+    best.into_iter().map(|(k, (_, p))| (k, p)).collect()
+}
+
 fn library_files(
     db: &Db,
     game_root: &Path,
@@ -1219,6 +1259,7 @@ fn plan_script_part(
     ops: &mut Vec<Op>,
     targets: &mut BTreeSet<String>,
     batch_shared: &mut BTreeSet<String>,
+    newest: &BTreeMap<String, PathBuf>,
     mod_shared: &mut Vec<String>,
     libs: &BTreeMap<String, String>,
     data_folders: &mut Vec<String>,
@@ -1280,21 +1321,17 @@ fn plan_script_part(
                 continue;
             }
             mod_shared.push(dest.clone());
+            let source = newest
+                .get(&lower)
+                .cloned()
+                .unwrap_or_else(|| tree.path(&f.rel));
             if !batch_shared.insert(lower) {
                 continue;
             }
-            let newer = || {
-                let v = |p: &Path| {
-                    crate::pe_facts::read(p)
-                        .ok()
-                        .and_then(|x| x.dotnet?.assembly.map(|a| a.version))
-                };
-                v(&tree.path(&f.rel)) > v(&path)
-            };
-            if !exists || newer() {
+            if !exists || assembly_version(&source) > assembly_version(&path) {
                 ops.push(Op::Put {
                     rel: dest,
-                    source: tree.path(&f.rel),
+                    source,
                     expected_replace: exists,
                 });
             }

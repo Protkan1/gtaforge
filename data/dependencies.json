@@ -199,6 +199,28 @@
       ]
     },
     {
+      "id": "nativeui",
+      "name": "NativeUI",
+      "requirement": "optional",
+      "requirementNote": "Menu library many ScriptHookVDotNet scripts need (e.g. Map Editor, Working Burger Shot). MIT licence. GTAForge installs the newest copy a mod batch brings; this entry is for mods that do not ship it.",
+      "officialPage": "https://github.com/Guad/NativeUI",
+      "install": "copyFiles",
+      "directDownload": true,
+      "detect": { "anyOf": ["scripts/NativeUI.dll"], "verified": true },
+      "releases": [
+        {
+          "version": "1.9.1",
+          "date": "2019-05-02",
+          "builds": { "any": true, "note": "Library for ScriptHookVDotNet scripts; not tied to a game build." },
+          "downloadUrl": "https://github.com/Guad/NativeUI/releases/download/1.9.1/Release.zip",
+          "archive": "zip",
+          "sha256": "690aae3de0e4bc177658425d76f90bea48ff2305e39b174ff4adec2a2a34cf6e",
+          "sha256Source": "Owner's download of Release.zip from the official GitHub release 1.9.1 on 2026-12-01: 41320 bytes, the size the GitHub release API gives for this asset (GitHub publishes no digest for it). Holds NativeUI.dll and NativeUI.xml dated 2019-05-02.",
+          "files": [{ "match": "NativeUI.dll", "to": "scripts/NativeUI.dll" }]
+        }
+      ]
+    },
+    {
       "id": "menyoo",
       "name": "Menyoo PC (trainer)",
       "requirement": "optional",

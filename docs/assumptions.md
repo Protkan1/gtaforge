@@ -804,3 +804,17 @@ Script data folders: a script's folder next to it (`MyMod.dll` +
 mod without its own `scripts` folder were flattened (found with Working
 Burger Shot, whose code reads `scripts\WorkingBurgerShot\Audio\...`).
 
+**Owner test W / E (2026-12-01), neither worked; cause found:** the
+ScriptHookVDotNet log showed NativeUI 1.0 (the copy Map Editor ships) fail
+to load on the current SHVDN, and with it MapEditor.dll and
+WorkingBurgerShot.dll (type-load errors), so Map Editor never loaded the
+map. NativeUI 1.9.1 (`Release.zip`, assembly version 1.9.0.0) was in the
+same batch but was not installed: the first mod to bring a shared library
+won. Fixed: the newest copy of each shared library in a batch is
+installed (`mod_install::newest_libraries`), the older copy says so in the
+report (`library_newer_in_batch`); an archive with a generic name
+(`Release.zip`) is named after its content ("NativeUI"); NativeUI 1.9.1 is
+in the Dependencies screen. Rehearsal `m4_editor_auto` checks all of it.
+Script runtimes on the test machine were fine (ScriptHookVDotNet2.dll
+2.11.6 present; New Families Hood ran).
+
