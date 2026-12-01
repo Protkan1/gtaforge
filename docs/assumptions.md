@@ -230,7 +230,8 @@ and 274 bytes, under one 512-byte block). So the reader's formula is
 confirmed on real data; the earlier doubt about byte 2 is answered. The
 owner rule below was applied (the car got its own LML pack, unchanged) and
 the car works in the game (owner, 2026-12-01). Writing such resources
-(merging these cars) stays off until the owner decides.
+(merging these cars) stays off: **owner decision 2026-12-01**, the separate
+pack works.
 
 **Owner rule until A19 is solved:** a car with any resource of 16 MiB or
 more is never merged and GTAForge writes no RPF for it. A ready OPEN

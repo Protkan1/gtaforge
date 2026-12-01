@@ -57,7 +57,7 @@ installed without a manual mapping (A30).
 | Gameplay scripts (heists, farms, jobs, police, fire, ambulance, businesses, properties) | ✅ | M3 | as above; script + map mods: M4 type C |
 | RAGE Plugin Hook plugins (`Plugins/*.dll`) | ⏳ | M6.5 | references `RagePluginHook.SDK` → `Plugins/`; RPH is a dependency (user installs) |
 | LSPDFR and its plugins / callouts (`Plugins/LSPDFR/`) | ⏳ | M6.5 | references LSPDFR API → `Plugins/LSPDFR/`; LSPDFR detected, never bundled |
-| LUA scripts (old LUA plugin) | ❓ | — | the LUA plugin is outdated: install or only explain? owner decision |
+| LUA scripts (old LUA plugin) | ✅ explained | never (owner, 2026-12-01) | not installed; the report says "LUA desteklenmiyor" |
 | Script data (`.ini`, `.xml` config next to scripts) | ✅ | M3 | with the script |
 | Menyoo / Map Editor `.xml` placements, Menyoo outfits | ⏳ | detected in M4, installed M5+ | detected, "Menyoo içinden yüklenir, şimdilik kurulmaz" |
 | ASI loaders / Script Hook V itself, ScriptHookVDotNet itself | ✅ | M1 | Dependencies screen, sha256-checked, never from a mod archive |
@@ -100,7 +100,7 @@ installed without a manual mapping (A30).
 | Traffic / population / spawn edits (`popgroups`, `vehiclemodelsets`) | ⏳ | M5 | data replace → LML |
 | Limit adjusters (Heap Adjuster, Packfile Limit Adjuster), gameconfig | ✅ | M1 / M2 | Dependencies screen; gameconfig managed (A32) |
 | `.oiv` packages (any type inside) | ⏳ | M6 | `assembly.xml` read (public docs only) → mapped to our own plans; never run |
-| Save games | ❓ | — | target is outside the game folder (`Documents\Rockstar Games\…`): owner decision |
+| Save games | explained only | never (owner, 2026-12-01) | not installed (target outside the game folder); the report explains it |
 | GTAForge mod packs (`.gfpack`) | ⏳ | M7 | manifest + sha256 → one-click install |
 
 ## Tools
@@ -122,4 +122,4 @@ installed without a manual mapping (A30).
 | M6.5 | RAGE Plugin Hook plugins and LSPDFR (with their callouts) |
 | M7 | `.gfpack` mod packs |
 | M8 | Polish and release |
-| Backlog | crash / problem mark in the Garage; Launcher 7002.1 hint; spatial map overlap; LUA; save games |
+| Backlog | crash / problem mark in the Garage; Launcher 7002.1 hint; spatial map overlap; a "save game" note in the report (detect `SGTA5*` files) |
