@@ -240,7 +240,9 @@ fn multi_pack(pack: &str, out: &Path, cars: &[&str]) -> Res<()> {
             .map_err(|e| e.to_string())?;
         let key = match parts.get(2) {
             Some(new) => {
-                files = rename_pack(&files, model, new).map_err(|e| e.to_string())?.0;
+                files = rename_pack(&files, model, new)
+                    .map_err(|e| e.to_string())?
+                    .0;
                 *new
             }
             None => model,

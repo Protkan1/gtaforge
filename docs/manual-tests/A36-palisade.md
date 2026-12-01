@@ -39,8 +39,8 @@ Reading the results:
   only one Palisade pack is in the game at a time; GTAForge's own
   Palisade stays disabled.
 - **B1: no crash** (owner). B2 dropped.
-- T1 (`…	1\palisade_ab_t1\`): the car + two extra copies of its
-  `vehiclelayouts.meta`, one pack. T2 (`…	2\palisade_ab_t2\`): the car +
+- T1 (`…\t1\palisade_ab_t1\`): the car + two extra copies of its
+  `vehiclelayouts.meta`, one pack. T2 (`…\t2\palisade_ab_t2\`): the car +
   `avantcps` → `abavant` + `waldlc` → `abwald`. Built with
   `stress multi-pack` (GTAForge's merge and rename code).
 - The car has no number plate in game, also from its own pack: the mod.
