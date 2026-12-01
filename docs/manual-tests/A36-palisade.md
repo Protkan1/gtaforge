@@ -32,8 +32,8 @@ Reading the results:
 ## Results and next steps (2026-12-01)
 
 - **A (original pack alone): no crash** (owner). C dropped.
-- B1: `<WORK_DIR>\palisade-ab1\palisade_ab_b1\` (the car through
-  GTAForge's merge code, alone). B2: `…2\palisade_ab_b2\` (B1 with only
+- B1: `<WORK_DIR>\palisade-ab\b1\palisade_ab_b1\` (the car through
+  GTAForge's merge code, alone). B2: `…\b2\palisade_ab_b2\` (B1 with only
   the layouts entry first). Claude installs and removes them through the
   journal (`stress install` / `revert`, state in `<WORK_DIR>\palisade-ab\state`);
   only one Palisade pack is in the game at a time; GTAForge's own
