@@ -1,5 +1,15 @@
 {
   "schemaVersion": 1,
   "notes": "Mods known to cause problems on some game builds. Only entries the owner added or approved (M3.5). Matched by sha256 of a mod's file, never by name.",
-  "entries": []
+  "entries": [
+    {
+      "sha256": "c99e4c8cd21471ceda1147f6517b17a8099818fb08c4cd261a72d74a05ee7e8a",
+      "name": "Interlagos Circuit (Sampaio), Singleplayer .oiv, file interlagos.ymap",
+      "builds": {
+        "min": 2545
+      },
+      "issue": "Bu pist yeni oyun sürümlerinde (b2545+) zemin çarpışmasını kaybediyor",
+      "source": "Owner test H6, Legacy 3889, 2026-12-01 (track drawn, no collision; GTAForge's pack matched the package byte for byte)"
+    }
+  ]
 }
