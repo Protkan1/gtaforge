@@ -956,6 +956,17 @@ pub(crate) fn installed_risks(
         let Ok(tree) = ModTree::from_dir(&m.id, &name, &store) else {
             continue;
         };
+        // Without scripts only a known issue can make a mod risky: hashes
+        // (cached) are enough, no analysis.
+        if !scripts {
+            if let Some(build) = game.build
+                && let Some(c) =
+                    compat::known_issue_for(&issues, build, &|| compat::tree_hashes(&tree))
+            {
+                out.insert(m.id, c);
+            }
+            continue;
+        }
         let analysis = analyse(state, &tree);
         if deps.is_none() {
             deps = Some(crate::commands::dep_statuses(state, &game).unwrap_or_default());

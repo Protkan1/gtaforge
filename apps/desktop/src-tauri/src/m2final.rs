@@ -537,6 +537,18 @@ fn m4_maps_auto() {
         t0.elapsed().as_secs_f64(),
         unclaimed.len()
     );
+    let known = r
+        .mods
+        .iter()
+        .find(|m| m.analysis.mod_name.contains("Interlagos"))
+        .and_then(|m| m.compat.as_ref())
+        .map(|c| (c.label, c.default_install));
+    check!(
+        log,
+        "M4 Interlagos known issue",
+        known == Some((gtaforge_core::compat::CompatLabel::KnownIssue, false)),
+        "label {known:?} (data/known-issues.json, keyed by its .ymap)"
+    );
     let chalet = r
         .mods
         .iter()

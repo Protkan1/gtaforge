@@ -116,7 +116,76 @@ pub fn pack_references_enabled() -> bool {
 /// Files whose hash can match a known issue: packs and code.
 pub fn hashed_file(rel: &str) -> bool {
     let l = rel.to_ascii_lowercase();
-    l.ends_with(".rpf") || l.ends_with(".asi") || l.ends_with(".dll")
+    HASHED_EXTS.iter().any(|e| l.ends_with(e))
+}
+
+/// Files a known issue can name (M4: map files too, so a map shipped as
+/// loose files, an `.oiv` package or a ready pack is found by its map).
+const HASHED_EXTS: [&str; 7] = [".rpf", ".asi", ".dll", ".oiv", ".ymap", ".ybn", ".ytyp"];
+
+/// Map files inside a pack that a known issue can name.
+const HASHED_INNER: [&str; 3] = [".ymap", ".ybn", ".ytyp"];
+
+type HashKey = (std::path::PathBuf, u64, Option<std::time::SystemTime>);
+
+/// sha256 of a file, remembered by path, size and modification time, so
+/// re-checking installed mods (Garage, Doctor) does not hash big packs again.
+pub fn cached_sha256(path: &Path) -> Option<String> {
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<std::collections::HashMap<HashKey, String>>> = OnceLock::new();
+    let meta = std::fs::metadata(path).ok()?;
+    let key = (path.to_path_buf(), meta.len(), meta.modified().ok());
+    let cache = CACHE.get_or_init(|| Mutex::new(std::collections::HashMap::new()));
+    if let Some(h) = cache.lock().ok().and_then(|c| c.get(&key).cloned()) {
+        return Some(h);
+    }
+    let h = crate::hash::sha256_file(path).ok()?;
+    if let Ok(mut c) = cache.lock() {
+        c.insert(key, h.clone());
+    }
+    Some(h)
+}
+
+/// sha256 of the map files inside a pack (nested archives too), remembered
+/// like [`cached_sha256`].
+fn inner_hashes(path: &Path) -> Vec<String> {
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<std::collections::HashMap<HashKey, Vec<String>>>> =
+        OnceLock::new();
+    let Ok(meta) = std::fs::metadata(path) else {
+        return Vec::new();
+    };
+    let key = (path.to_path_buf(), meta.len(), meta.modified().ok());
+    let cache = CACHE.get_or_init(|| Mutex::new(std::collections::HashMap::new()));
+    if let Some(h) = cache.lock().ok().and_then(|c| c.get(&key).cloned()) {
+        return h;
+    }
+    let h = inner_hashes_uncached(path);
+    if let Ok(mut c) = cache.lock() {
+        c.insert(key, h.clone());
+    }
+    h
+}
+
+fn inner_hashes_uncached(path: &Path) -> Vec<String> {
+    let Ok(f) = std::fs::File::open(path) else {
+        return Vec::new();
+    };
+    let Ok(mut a) = crate::rpf::Archive::open(f) else {
+        return Vec::new();
+    };
+    let mut files = std::collections::BTreeMap::new();
+    if crate::vehicle_pack::read_tree(&mut a, "", &mut files).is_err() {
+        return Vec::new();
+    }
+    files
+        .iter()
+        .filter(|(k, _)| {
+            let l = k.to_ascii_lowercase();
+            HASHED_INNER.iter().any(|e| l.ends_with(e))
+        })
+        .map(|(_, v)| crate::hash::sha256_bytes(v))
+        .collect()
 }
 
 /// Build numbers and editions the author mentions (information only).
@@ -342,13 +411,41 @@ pub fn game_packs(root: &Path) -> std::collections::BTreeSet<String> {
     out
 }
 
+/// The known issue of this build that one of `hashes` matches, as a label
+/// (used for installed mods without scripts: no analysis needed).
+pub fn known_issue_for(
+    issues: &[KnownIssue],
+    build: u32,
+    hashes: &dyn Fn() -> Vec<String>,
+) -> Option<Compat> {
+    let relevant: Vec<&KnownIssue> = issues.iter().filter(|i| i.builds.contains(build)).collect();
+    if relevant.is_empty() {
+        return None;
+    }
+    let mine = hashes();
+    let hit = relevant
+        .iter()
+        .find(|i| mine.iter().any(|h| h.eq_ignore_ascii_case(&i.sha256)))?;
+    Some(Compat {
+        label: CompatLabel::KnownIssue,
+        reasons: vec![Note::new("known_issue", &[&hit.issue, &hit.source])],
+        hints: Vec::new(),
+        default_install: false,
+    })
+}
+
 /// sha256 of the files of `tree` a known issue can name.
 pub fn tree_hashes(tree: &crate::modtree::ModTree) -> Vec<String> {
-    tree.files
-        .iter()
-        .filter(|f| hashed_file(&f.rel))
-        .filter_map(|f| crate::hash::sha256_file(&tree.path(&f.rel)).ok())
-        .collect()
+    let mut out = Vec::new();
+    for f in tree.files.iter().filter(|f| hashed_file(&f.rel)) {
+        let path = tree.path(&f.rel);
+        out.extend(cached_sha256(&path));
+        // The content of a pack: a known map found in any packaging.
+        if f.rel.to_ascii_lowercase().ends_with(".rpf") {
+            out.extend(inner_hashes(&path));
+        }
+    }
+    out
 }
 
 /// sha256 of game-relative files that exist (installed mods).

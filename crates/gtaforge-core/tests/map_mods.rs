@@ -902,3 +902,43 @@ fn fivem_lua_is_not_reported_as_unsupported_lua() {
     let lua = all("Lua Mod");
     assert!(lua.infos.iter().any(|n| n.code == "lua_unsupported"));
 }
+
+/// M4 close: a known issue keyed by a map file is found whether the map
+/// comes as loose files or inside a ready pack, and only on listed builds.
+#[test]
+fn known_issues_match_map_files_loose_and_inside_packs() {
+    use gtaforge_core::compat::{self, BuildRange, KnownIssue};
+    let e = env();
+    let ymap = rsc(2, b"placements of beachbar");
+    put(&e.downloads, "Loose/stream/beachbar_place.ymap", &ymap);
+    put(
+        &e.downloads,
+        "Packed/beachbar/dlc.rpf",
+        &map_pack("beachbar", None, None),
+    );
+    let issue = |sha: String| KnownIssue {
+        sha256: sha,
+        name: "Beach Bar".into(),
+        builds: BuildRange {
+            min: Some(2545),
+            max: None,
+            listed: Vec::new(),
+        },
+        issue: "no collision".into(),
+        source: "test".into(),
+    };
+    let loose = analyse(&e, "Loose");
+    let sha = gtaforge_core::hash::sha256_bytes(&ymap);
+    let issues = vec![issue(sha)];
+    let hit = compat::known_issue_for(&issues, 3889, &|| compat::tree_hashes(&loose.tree));
+    assert!(hit.is_some(), "loose map file matched");
+    assert!(compat::known_issue_for(&issues, 2372, &|| compat::tree_hashes(&loose.tree)).is_none());
+    // Inside the ready pack: the placement file in its nested archive.
+    let packed = analyse(&e, "Packed");
+    let inner = gtaforge_core::hash::sha256_bytes(&rsc(2, b"placements"));
+    let issues = vec![issue(inner)];
+    assert!(
+        compat::known_issue_for(&issues, 3889, &|| compat::tree_hashes(&packed.tree)).is_some(),
+        "map file inside the pack matched"
+    );
+}
