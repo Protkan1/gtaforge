@@ -135,7 +135,14 @@
     "enabledMsg": "{{name}} enabled.",
     "enabling": "Enabling {{name}}… Other actions wait until it is done.",
     "confirmMap": "The map pack (and its Menyoo file, if any) is removed from the game; other mods stay. Done through the journal, can be undone.",
-    "confirmMixed": "Every part of the mod ({{kinds}}) is removed from the game; other mods stay. Done through the journal, can be undone."
+    "confirmMixed": "Every part of the mod ({{kinds}}) is removed from the game; other mods stay. Done through the journal, can be undone.",
+    "location": "Location: {{coords}}",
+    "locationCopy": "Copy the coordinates",
+    "locationCopied": "Location copied: {{coords}}",
+    "settingApply": "Set to {{value}}",
+    "settingBack": "Back to the mod's value ({{value}})",
+    "settingApplied": "{{key}} changed (through the journal; can be undone).",
+    "settingReset": "{{key}} is back to the mod's own value."
   },
   "packs": {
     "title": "Mod Packs",
@@ -592,7 +599,9 @@
       "readme_build": "The author mentions build {{a0}} (information only).",
       "readme_enhanced": "The author mentions Enhanced (information only).",
       "readme_legacy": "The author mentions Legacy (information only)."
-    }
+    },
+    "location": "Location: {{coords}}",
+    "setting": "Setting to know: {{key}} = {{value}} (suggested: {{suggested}}) — {{about}}. After installing you can change it in the Garage with one click."
   },
   "mods": {
     "changeImage": "Change picture"
@@ -718,5 +727,9 @@
       "library_missing": "{{name}} {{needed}} is needed ({{mods}}): drop the library’s archive too.",
       "library_tooOld": "{{name}} is old ({{present}}), at least {{needed}} is needed: drop its newer archive."
     }
+  },
+  "settingAbout": {
+    "doorBlips": "marks the doors on the map",
+    "doorMarkers": "shows a marker at the doors"
   }
 }

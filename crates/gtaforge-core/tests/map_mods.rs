@@ -916,8 +916,9 @@ fn known_issues_match_map_files_loose_and_inside_packs() {
         "Packed/beachbar/dlc.rpf",
         &map_pack("beachbar", None, None),
     );
-    let issue = |sha: String| KnownIssue {
+    let issue = |sha: String, size: u64| KnownIssue {
         sha256: sha,
+        size: Some(size),
         name: "Beach Bar".into(),
         builds: BuildRange {
             min: Some(2545),
@@ -929,16 +930,29 @@ fn known_issues_match_map_files_loose_and_inside_packs() {
     };
     let loose = analyse(&e, "Loose");
     let sha = gtaforge_core::hash::sha256_bytes(&ymap);
-    let issues = vec![issue(sha)];
-    let hit = compat::known_issue_for(&issues, 3889, &|| compat::tree_hashes(&loose.tree));
+    let issues = vec![issue(sha, ymap.len() as u64)];
+    let hit = compat::known_issue_for(&issues, 3889, &|sz| {
+        compat::tree_hashes_sized(&loose.tree, sz)
+    });
     assert!(hit.is_some(), "loose map file matched");
-    assert!(compat::known_issue_for(&issues, 2372, &|| compat::tree_hashes(&loose.tree)).is_none());
+    assert!(
+        compat::known_issue_for(&issues, 2372, &|sz| compat::tree_hashes_sized(
+            &loose.tree,
+            sz
+        ))
+        .is_none()
+    );
     // Inside the ready pack: the placement file in its nested archive.
     let packed = analyse(&e, "Packed");
-    let inner = gtaforge_core::hash::sha256_bytes(&rsc(2, b"placements"));
-    let issues = vec![issue(inner)];
+    let inner_file = rsc(2, b"placements");
+    let inner = gtaforge_core::hash::sha256_bytes(&inner_file);
+    let issues = vec![issue(inner, inner_file.len() as u64)];
     assert!(
-        compat::known_issue_for(&issues, 3889, &|| compat::tree_hashes(&packed.tree)).is_some(),
+        compat::known_issue_for(&issues, 3889, &|sz| compat::tree_hashes_sized(
+            &packed.tree,
+            sz
+        ))
+        .is_some(),
         "map file inside the pack matched"
     );
 }

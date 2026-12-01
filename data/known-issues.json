@@ -1,9 +1,10 @@
 {
   "schemaVersion": 1,
-  "notes": "Mods known to cause problems on some game builds. Only entries the owner added or approved (M3.5). Matched by sha256 of a mod's file, never by name.",
+  "notes": "Mods known to cause problems on some game builds. Only entries the owner added or approved (M3.5). Matched by sha256 of a mod's file, never by name. Each entry has the file's size, so only files of that size are hashed.",
   "entries": [
     {
       "sha256": "c99e4c8cd21471ceda1147f6517b17a8099818fb08c4cd261a72d74a05ee7e8a",
+      "size": 2071,
       "name": "Interlagos Circuit (Sampaio), Singleplayer .oiv, file interlagos.ymap",
       "builds": {
         "min": 2545

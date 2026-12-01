@@ -284,6 +284,8 @@ export interface ModReport {
   installableScripts?: number;
   /** Map packs that can be installed (M4). */
   installableMaps?: number;
+  location?: ModLocation | null;
+  settings?: ModSetting[];
 }
 
 export interface Compat {
@@ -404,6 +406,30 @@ export interface InstalledMod {
   disabled?: boolean;
   /** Why it looks risky on this game build (M3.5). */
   risk?: Compat | null;
+  /** Where it is in the game (M4). */
+  location?: ModLocation | null;
+  /** Settings the user should know about, with the game's values (M4). */
+  settings?: ModSetting[];
+}
+
+/** A place in the game and where GTAForge learnt it. */
+export interface ModLocation {
+  x: number;
+  y: number;
+  z: number;
+  source: "facts" | "menyoo" | "readme";
+}
+
+/** A mod setting from the owner's data (`data/mod-facts.json`). */
+export interface ModSetting {
+  file: string;
+  section: string;
+  key: string;
+  suggested: string;
+  /** i18n code: `settingAbout.<about>`. */
+  about: string;
+  current: string | null;
+  shipped: string | null;
 }
 
 export function isCommandError(e: unknown): e is CommandError {
@@ -450,6 +476,8 @@ export const api = {
   modsDisable: (id: string) => call<null>("mods_disable", { id }),
   modsEnable: (id: string) => call<ModsInstallOutcome>("mods_enable", { id }),
   modsForgetDisabled: (id: string) => call<null>("mods_forget_disabled", { id }),
+  modsSetSetting: (id: string, file: string, key: string, apply: boolean) =>
+    call<null>("mods_set_setting", { id, file, key, apply }),
   modsInstall: (exclude: string[] = []) => call<ModsInstallOutcome>("mods_install", { exclude }),
   modsInstalled: () => call<InstalledMod[]>("mods_installed"),
   modsUninstall: (id: string) => call<string>("mods_uninstall", { id }),

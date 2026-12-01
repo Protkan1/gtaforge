@@ -537,6 +537,42 @@ fn m4_maps_auto() {
         t0.elapsed().as_secs_f64(),
         unclaimed.len()
     );
+    let loc = |part: &str| {
+        r.mods
+            .iter()
+            .find(|m| m.analysis.mod_name.contains(part))
+            .and_then(|m| m.location.clone())
+            .map(|l| (l.source, l.at.x.round() as i64, l.at.y.round() as i64))
+    };
+    let nfh_settings: Vec<(String, Option<String>)> = r
+        .mods
+        .iter()
+        .find(|m| m.analysis.mod_name.contains("New Families"))
+        .map(|m| {
+            m.settings
+                .iter()
+                .map(|s| (s.fact.key.clone(), s.current.clone()))
+                .collect()
+        })
+        .unwrap_or_default();
+    check!(
+        log,
+        "M4 location and settings",
+        loc("New Families") == Some(("facts", -283, -1635))
+            && loc("CHALET") == Some(("menyoo", -636, 5099))
+            && loc("Interlagos") == Some(("readme", -5984, 1605))
+            && loc("Burgershot").is_none()
+            && nfh_settings
+                == vec![
+                    ("EnableDoorBlips".to_string(), Some("false".to_string())),
+                    ("EnableDoorMarkers".to_string(), Some("false".to_string())),
+                ],
+        "New Families Hood {:?} (owner data), Chalet {:?} (Menyoo file), Interlagos {:?} (readme), Burgershot none; settings {:?}",
+        loc("New Families"),
+        loc("CHALET"),
+        loc("Interlagos"),
+        nfh_settings
+    );
     let known = r
         .mods
         .iter()
@@ -693,6 +729,27 @@ fn m4_maps_auto() {
         gone && lml.join("gtaforge_chalet2/dlc.rpf").is_file()
             && game_root.join("menyooStuff/Spooner/chalet.xml").is_file(),
         "Chalet pack and its Menyoo file out while disabled, back after enable"
+    );
+    // One click: the suggested value through the journal, and back.
+    let ini_path = game_root.join("scripts/NewFamiliesHoodEnterableDoors/Settings.ini");
+    let file = "scripts/NewFamiliesHoodEnterableDoors/Settings.ini";
+    crate::mods::set_setting(&state, &id("New Families"), file, "EnableDoorMarkers", true)
+        .expect("apply");
+    let on = std::fs::read_to_string(&ini_path).unwrap_or_default();
+    crate::mods::set_setting(
+        &state,
+        &id("New Families"),
+        file,
+        "EnableDoorMarkers",
+        false,
+    )
+    .expect("back");
+    let off = std::fs::read_to_string(&ini_path).unwrap_or_default();
+    check!(
+        log,
+        "M4 setting by one click",
+        on.contains("EnableDoorMarkers=true") && off.contains("EnableDoorMarkers=false"),
+        "EnableDoorMarkers=true after apply, false after going back (journal)"
     );
     // The owner's own change to the script's Settings.ini survives a
     // disable / enable (M4 close).

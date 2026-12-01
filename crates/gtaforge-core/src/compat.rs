@@ -73,6 +73,10 @@ impl BuildRange {
 #[serde(rename_all = "camelCase")]
 pub struct KnownIssue {
     pub sha256: String,
+    /// Size of the file in bytes: only files of this size are hashed, so
+    /// checking a batch stays cheap (M4 close).
+    #[serde(default)]
+    pub size: Option<u64>,
     pub name: String,
     pub builds: BuildRange,
     pub issue: String,
@@ -416,13 +420,13 @@ pub fn game_packs(root: &Path) -> std::collections::BTreeSet<String> {
 pub fn known_issue_for(
     issues: &[KnownIssue],
     build: u32,
-    hashes: &dyn Fn() -> Vec<String>,
+    hashes: &dyn Fn(&Sizes) -> Vec<String>,
 ) -> Option<Compat> {
     let relevant: Vec<&KnownIssue> = issues.iter().filter(|i| i.builds.contains(build)).collect();
     if relevant.is_empty() {
         return None;
     }
-    let mine = hashes();
+    let mine = hashes(&sizes_of(relevant.iter().map(|i| i.size)));
     let hit = relevant
         .iter()
         .find(|i| mine.iter().any(|h| h.eq_ignore_ascii_case(&i.sha256)))?;
@@ -432,6 +436,88 @@ pub fn known_issue_for(
         hints: Vec::new(),
         default_install: false,
     })
+}
+
+/// File sizes worth hashing; `None` = every size (an entry without size).
+pub type Sizes = Option<std::collections::BTreeSet<u64>>;
+
+/// The sizes of a list of entries; one entry without a size means all.
+pub fn sizes_of(sizes: impl Iterator<Item = Option<u64>>) -> Sizes {
+    let mut out = std::collections::BTreeSet::new();
+    for s in sizes {
+        out.insert(s?);
+    }
+    Some(out)
+}
+
+fn size_ok(sizes: &Sizes, n: u64) -> bool {
+    sizes.as_ref().is_none_or(|s| s.contains(&n))
+}
+
+/// sha256 of the files of `tree` (and of map files inside its packs) a
+/// known issue or a mod fact can name, only of the given sizes.
+pub fn tree_hashes_sized(tree: &crate::modtree::ModTree, sizes: &Sizes) -> Vec<String> {
+    if sizes
+        .as_ref()
+        .is_some_and(std::collections::BTreeSet::is_empty)
+    {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for f in tree.files.iter().filter(|f| hashed_file(&f.rel)) {
+        let path = tree.path(&f.rel);
+        if size_ok(sizes, f.size) {
+            out.extend(cached_sha256(&path));
+        }
+        if f.rel.to_ascii_lowercase().ends_with(".rpf") {
+            out.extend(inner_hashes_sized(&path, sizes));
+        }
+    }
+    out
+}
+
+/// Map files inside a pack of the given sizes (only their entries are read).
+fn inner_hashes_sized(path: &Path, sizes: &Sizes) -> Vec<String> {
+    if sizes.is_none() {
+        return inner_hashes(path);
+    }
+    let Ok(f) = std::fs::File::open(path) else {
+        return Vec::new();
+    };
+    let Ok(mut a) = crate::rpf::Archive::open(f) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    inner_walk(&mut a, sizes, &mut out, 0);
+    out
+}
+
+fn inner_walk<R: std::io::Read + std::io::Seek>(
+    a: &mut crate::rpf::Archive<R>,
+    sizes: &Sizes,
+    out: &mut Vec<String>,
+    nesting: u32,
+) {
+    let items: Vec<_> = a
+        .list()
+        .into_iter()
+        .map(|(id, e)| (id, e.name.to_ascii_lowercase(), e.kind))
+        .collect();
+    for (id, name, kind) in items {
+        if name.ends_with(".rpf") && nesting < 4 {
+            if let Ok(mut n) = a.open_nested(id) {
+                inner_walk(&mut n, sizes, out, nesting + 1);
+            }
+            continue;
+        }
+        if HASHED_INNER.iter().any(|e| name.ends_with(e))
+            && size_ok(sizes, kind.size())
+            && let Ok(data) = a.read(id)
+            && size_ok(sizes, data.len() as u64)
+        {
+            out.push(crate::hash::sha256_bytes(&data));
+        }
+    }
 }
 
 /// sha256 of the files of `tree` a known issue can name.
@@ -516,6 +602,7 @@ mod tests {
     fn issue(sha: &str) -> KnownIssue {
         KnownIssue {
             sha256: sha.into(),
+            size: None,
             name: "Some House".into(),
             builds: BuildRange {
                 min: Some(3400),

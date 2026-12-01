@@ -745,3 +745,32 @@ owner's A/B (H6 re-test): the same package installed the author's way. If
 that has no collision either, the mod is the cause and its hash can go into
 the known-issues list (owner-approved).
 
+## A41 — Where a map mod is, without guessing · D for the sources used, O for `.ymap` / script reading (owner, 2026-12-01)
+
+Owner request (M4 close): show "Konum: X, Y, Z" for map, MLO and house
+mods, taken from the `.ymap` (and the script). Used now, because each is
+plain and documented by the file itself:
+1. `data/mod-facts.json` (owner-approved, matched by a file's sha256 and
+   size): New Families Hood, X -283.0, Y -1635.0, Z 32.5 (the owner went
+   there in test H4b).
+2. A Menyoo placement file's `ReferenceCoords` (A38).
+3. A readme line `X <n> Y <n> Z <n>` (e.g. Interlagos' teleport point).
+
+Not used, question to the owner:
+- **`.ymap`**: the place is inside the binary map data (a compressed RSC7
+  resource). We found no public description of its layout; reading floats
+  out of it would be guessing (rule 5) and could show a wrong place.
+- **Script constants**: Claude read the 30 door positions of New Families
+  Hood from the `ldc.r4` float constants of its .NET code (test H4). That
+  is a heuristic that happened to work; it can pick up any three numbers.
+Proposal: keep the three sources above; add places for mods the owner has
+tested to `data/mod-facts.json`; revisit `.ymap` when a documented layout
+or our own `.ymap` writer (roadmap) exists.
+
+The same data file lists **settings worth knowing** (file, `[section]`,
+key, suggested value): shown in the report and the Garage; one click sets
+the suggested value or the mod's own value back through the journal
+(kind `mod-setting`), only for listed settings of installed mods. Known
+issues and mod facts carry the file's size, so only files of that size are
+hashed (a batch of 100 cars is not slowed down).
+

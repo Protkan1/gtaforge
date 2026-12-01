@@ -28,6 +28,7 @@ import { formatBytes } from "@/lib/format";
 import {
   type GarageKind,
   type GarageSort,
+  coordsText,
   garageView,
   kindOf,
   kindsOf,
@@ -318,6 +319,24 @@ export function InstalledModsPage() {
       void qc.invalidateQueries({ queryKey: QK.installed });
     },
   });
+  const setting = useMutation({
+    mutationFn: (v: { id: string; file: string; key: string; apply: boolean }) =>
+      api.modsSetSetting(v.id, v.file, v.key, v.apply),
+    onSuccess: (_r, v) => {
+      setMessage(
+        t(v.apply ? "installed.settingApplied" : "installed.settingReset", { key: v.key }),
+      );
+      void qc.invalidateQueries({ queryKey: QK.installed });
+    },
+  });
+  const copyLocation = (l: { x: number; y: number; z: number }) => {
+    void navigator.clipboard
+      .writeText(coordsText(l))
+      .then(() => {
+        setMessage(t("installed.locationCopied", { coords: coordsText(l) }));
+      })
+      .catch(() => undefined);
+  };
   const forget = useMutation({
     mutationFn: (id: string) => api.modsForgetDisabled(id),
     onSuccess: (_r, id) => {
@@ -331,7 +350,12 @@ export function InstalledModsPage() {
   // One Garage action at a time: every menu is locked while one runs, so
   // quick clicks cannot queue more actions unseen (owner finding,
   // 2026-12-01: five "Etkinleştir" ran back to back).
-  const busy = remove.isPending || disable.isPending || enable.isPending || forget.isPending;
+  const busy =
+    remove.isPending ||
+    disable.isPending ||
+    enable.isPending ||
+    forget.isPending ||
+    setting.isPending;
   const enabling = enable.isPending ? list.data?.find((x) => x.id === enable.variables) : undefined;
   /** What removing this mod does, in words that fit its kind. */
   const confirmText = (m: InstalledMod) => {
@@ -406,6 +430,52 @@ export function InstalledModsPage() {
                 {t("installed.riskBadge")}
               </p>
             )}
+            {m.location && (
+              <button
+                type="button"
+                className="block text-left text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                title={t("installed.locationCopy")}
+                data-testid="location"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (m.location) copyLocation(m.location);
+                }}
+              >
+                {t("installed.location", { coords: coordsText(m.location) })}
+              </button>
+            )}
+            {(m.settings ?? []).map((s) => {
+              const on = s.current === s.suggested;
+              return (
+                <div
+                  key={`${s.file}-${s.key}`}
+                  className="flex flex-wrap items-center gap-x-2 text-xs"
+                  data-testid="mod-setting"
+                >
+                  <span
+                    className={on ? "text-muted-foreground" : "text-warning"}
+                    title={t(`settingAbout.${s.about}`)}
+                  >
+                    {s.key} = {s.current ?? "?"}
+                  </span>
+                  {!on || s.shipped !== s.suggested ? (
+                    <button
+                      type="button"
+                      disabled={busy || m.disabled === true}
+                      className="font-medium text-primary hover:underline disabled:opacity-40"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setting.mutate({ id: m.id, file: s.file, key: s.key, apply: !on });
+                      }}
+                    >
+                      {on
+                        ? t("installed.settingBack", { value: s.shipped ?? "?" })
+                        : t("installed.settingApply", { value: s.suggested })}
+                    </button>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
           <ActionMenu
             disabled={busy}

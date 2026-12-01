@@ -131,8 +131,8 @@ installed without a manual mapping (A30).
 
 | Priority | Item |
 |---|---|
-| After M4, first | **Mod settings**: read a mod's settings files (`Settings.ini`, …); show settings the user should know about in the report and the Garage (e.g. New Families Hood ships door markers and blips off); change them with one button through the journal (undoable); the user's own edits are not drift and survive a mod update |
-| After M4 | **Location of map mods**: take the place from the `.ymap` or the script and show "Konum: X, Y, Z" in the Garage, so the user knows where to go |
+| ✅ M4 close | **Mod settings**: read a mod's settings files (`Settings.ini`, …); show settings the user should know about in the report and the Garage (e.g. New Families Hood ships door markers and blips off); change them with one button through the journal (undoable); the user's own edits are not drift and survive a mod update |
+| ✅ M4 close (A41: owner data, Menyoo, readme; `.ymap` open) | **Location of map mods**: take the place from the `.ymap` or the script and show "Konum: X, Y, Z" in the Garage, so the user knows where to go |
 | After M4 | **Dependency test with "Working Burger Shot"** (already in `docs/milestones/M2.md` backlog) |
-| After M4 | **Known issues for map mods**: `compat::hashed_file` hashes only `.rpf` / `.asi` / `.dll`; the Interlagos entry in `data/known-issues.json` is keyed by its `.ymap` and matches only once map files (`.ymap`) are hashed too |
+| ✅ M4 close | **Known issues for map mods**: `compat::hashed_file` hashes only `.rpf` / `.asi` / `.dll`; the Interlagos entry in `data/known-issues.json` is keyed by its `.ymap` and matches only once map files (`.ymap`) are hashed too |
 | After M5, research | **Collision auto-fix**: GTAForge repairs add-on tracks / maps that lost collision on b2545+ itself; first test mod: Interlagos (A39, A40) |

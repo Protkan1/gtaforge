@@ -12,6 +12,7 @@ import { confidenceOf, type ConfidenceLevel } from "@/lib/confidence";
 import { claimKindKey, conflictsFor, modBlocked, modWarnings, vehicleModels } from "@/lib/report";
 import { useErrorText } from "@/lib/useErrorText";
 import { useNote } from "@/lib/useNote";
+import { coordsText } from "@/lib/garage";
 import { cn } from "@/lib/utils";
 
 const LEVEL_STYLE: Record<ConfidenceLevel, string> = {
@@ -613,6 +614,21 @@ export function ManifestRow({
             {a.claims.length === 0 && (
               <NoteBox level="blocker">{t("report.nothingRecognised")}</NoteBox>
             )}
+            {mod.location && (
+              <NoteBox level="info">
+                {t("report.location", { coords: coordsText(mod.location) })}
+              </NoteBox>
+            )}
+            {(mod.settings ?? []).map((s) => (
+              <NoteBox key={`${s.file}-${s.key}`} level="info">
+                {t("report.setting", {
+                  key: s.key,
+                  value: s.current ?? "?",
+                  suggested: s.suggested,
+                  about: t(`settingAbout.${s.about}`),
+                })}
+              </NoteBox>
+            ))}
             {a.infos.map((n, i) => (
               <NoteBox key={`mi${String(i)}`} level="info">
                 {note("info", n)}

@@ -135,7 +135,14 @@
     "enabledMsg": "{{name}} etkinleştirildi.",
     "enabling": "{{name}} etkinleştiriliyor… Bitene kadar başka işlem yapılamaz.",
     "confirmMap": "Harita paketi (ve varsa Menyoo dosyası) oyundan kaldırılır; diğer modlar etkilenmez. İşlem journal ile yapılır ve geri alınabilir.",
-    "confirmMixed": "Modun tüm parçaları ({{kinds}}) oyundan kaldırılır; diğer modlar etkilenmez. İşlem journal ile yapılır ve geri alınabilir."
+    "confirmMixed": "Modun tüm parçaları ({{kinds}}) oyundan kaldırılır; diğer modlar etkilenmez. İşlem journal ile yapılır ve geri alınabilir.",
+    "location": "Konum: {{coords}}",
+    "locationCopy": "Koordinatı panoya kopyala",
+    "locationCopied": "Konum panoya kopyalandı: {{coords}}",
+    "settingApply": "{{value}} yap",
+    "settingBack": "Modun değerine dön ({{value}})",
+    "settingApplied": "{{key}} değiştirildi (journal ile; geri alınabilir).",
+    "settingReset": "{{key}} modun kendi değerine döndü."
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -592,7 +599,9 @@
       "readme_build": "Yazar build {{a0}} diyor (sadece bilgi).",
       "readme_enhanced": "Yazar Enhanced’dan bahsediyor (sadece bilgi).",
       "readme_legacy": "Yazar Legacy’den bahsediyor (sadece bilgi)."
-    }
+    },
+    "location": "Konum: {{coords}}",
+    "setting": "Bilmen gereken ayar: {{key}} = {{value}} (öneri: {{suggested}}) — {{about}}. Kurduktan sonra Garaj'dan tek tıkla değiştirebilirsin."
   },
   "mods": {
     "changeImage": "Resmi değiştir"
@@ -718,5 +727,9 @@
       "library_missing": "{{name}} {{needed}} gerekli ({{mods}}): kütüphanenin arşivini de bırak.",
       "library_tooOld": "{{name}} eski ({{present}}), en az {{needed}} gerekli: yeni sürümünün arşivini bırak."
     }
+  },
+  "settingAbout": {
+    "doorBlips": "kapıları haritada işaretler",
+    "doorMarkers": "kapıların önünde işaret gösterir"
   }
 }

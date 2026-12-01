@@ -53,6 +53,84 @@ pub struct ModReport {
     pub installable_scripts: usize,
     /// Map packs that can be installed (M4).
     pub installable_maps: usize,
+    /// Where the mod is in the game, when GTAForge knows (M4 close).
+    pub location: Option<gtaforge_core::mod_facts::Location>,
+    /// Settings the user should know about (`data/mod-facts.json`).
+    pub settings: Vec<SettingView>,
+}
+
+/// A mod setting the user should know about, with its value.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingView {
+    #[serde(flatten)]
+    pub fact: gtaforge_core::mod_facts::SettingFact,
+    /// The value in the game (installed mods) or in the mod (report).
+    pub current: Option<String>,
+    /// The value the mod ships with.
+    pub shipped: Option<String>,
+}
+
+/// The owner's facts entry for a mod tree (hashing only files of the sizes
+/// the entries name).
+fn facts_of(tree: &ModTree) -> Option<gtaforge_core::mod_facts::FactEntry> {
+    let entries = gtaforge_core::mod_facts::facts();
+    if entries.is_empty() {
+        return None;
+    }
+    let hashes =
+        gtaforge_core::compat::tree_hashes_sized(tree, &gtaforge_core::mod_facts::sizes(&entries));
+    gtaforge_core::mod_facts::entry_for(&entries, &hashes).cloned()
+}
+
+/// The mod's own copy of a game-relative settings file: the tree file
+/// whose path ends with the target's path below its first folder.
+fn shipped_value(tree: &ModTree, s: &gtaforge_core::mod_facts::SettingFact) -> Option<String> {
+    let tail = s
+        .file
+        .split_once('/')
+        .map_or(s.file.as_str(), |(_, t)| t)
+        .to_ascii_lowercase();
+    let f = tree.files.iter().find(|f| {
+        let r = f.rel.to_ascii_lowercase();
+        r == tail || r.ends_with(&format!("/{tail}"))
+    })?;
+    let text = tree.read_text(&f.rel, 1 << 20).ok()?;
+    gtaforge_core::mod_facts::ini_get(&text, &s.section, &s.key)
+}
+
+/// Location and settings of a mod (report: values from the mod; installed:
+/// values from the game when `game_root` is given).
+fn mod_extras(
+    tree: &ModTree,
+    game_root: Option<&Path>,
+) -> (Option<gtaforge_core::mod_facts::Location>, Vec<SettingView>) {
+    let entry = facts_of(tree);
+    let location = gtaforge_core::mod_facts::location(tree, entry.as_ref());
+    let settings = entry
+        .map(|e| {
+            e.settings
+                .into_iter()
+                .map(|fact| {
+                    let shipped = shipped_value(tree, &fact);
+                    let current = match game_root {
+                        Some(root) => std::fs::read_to_string(root.join(&fact.file))
+                            .ok()
+                            .and_then(|t| {
+                                gtaforge_core::mod_facts::ini_get(&t, &fact.section, &fact.key)
+                            }),
+                        None => shipped.clone(),
+                    };
+                    SettingView {
+                        fact,
+                        current,
+                        shipped,
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    (location, settings)
 }
 
 #[derive(Debug, Serialize)]
@@ -336,7 +414,10 @@ fn ensure_thumbnail(thumbs: &Path, m: &BatchMod) {
 }
 
 fn report_of(thumbs: &Path, m: &BatchMod) -> ModReport {
+    let (location, settings) = mod_extras(&m.tree, None);
     ModReport {
+        location,
+        settings,
         clean_name: presentation::clean_name(&m.analysis.mod_name),
         display_name: presentation::display_name(&m.tree, &m.analysis),
         thumbnail: presentation::thumbnail_url(thumbs, &m.analysis.mod_id),
@@ -619,6 +700,8 @@ fn batch_report(
         None => Vec::new(),
     };
     let issues = gtaforge_core::compat::known_issues();
+    // Only files of the sizes the entries name are hashed (M4 close).
+    let issue_sizes = gtaforge_core::compat::sizes_of(issues.iter().map(|i| i.size));
     // Packs a mod may read from (A35): the game's, packs installed under
     // their own name, and the batch's packs (a car pack another mod reads
     // from is not merged, M4 4.9).
@@ -655,7 +738,7 @@ fn batch_report(
                     &script_needs,
                     game.as_ref().and_then(|g| g.build),
                     &issues,
-                    &|| gtaforge_core::compat::tree_hashes(&m.tree),
+                    &|| gtaforge_core::compat::tree_hashes_sized(&m.tree, &issue_sizes),
                     &texts,
                 );
                 // A35: a pack the game lacks is a warning only.
@@ -962,8 +1045,9 @@ pub(crate) fn installed_risks(
         // (cached) are enough, no analysis.
         if !scripts {
             if let Some(build) = game.build
-                && let Some(c) =
-                    compat::known_issue_for(&issues, build, &|| compat::tree_hashes(&tree))
+                && let Some(c) = compat::known_issue_for(&issues, build, &|sz| {
+                    compat::tree_hashes_sized(&tree, sz)
+                })
             {
                 out.insert(m.id, c);
             }
@@ -985,7 +1069,7 @@ pub(crate) fn installed_risks(
             &needs,
             game.build,
             &issues,
-            &|| compat::tree_hashes(&tree),
+            &|| compat::tree_hashes_sized(&tree, &compat::sizes_of(issues.iter().map(|i| i.size))),
             &[],
         );
         let broken: Vec<&gtaforge_core::script_needs::ScriptNeed> = needs
@@ -1166,25 +1250,33 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
                         .collect();
                     gtaforge_core::handlers::script::menu_key(r, &files)
                 });
+                let (location, settings) = installed_extras(state, &m.id, root.as_deref());
                 InstalledView {
                     clean_name: presentation::clean_name(&m.name),
                     thumbnail: presentation::thumbnail_url(&thumbs, &m.id),
                     menu_key,
                     disabled: false,
                     risk: risks.get(&m.id).cloned(),
+                    location,
+                    settings,
                     installed: m,
                 }
             })
-            .chain(disabled.into_iter().map(|d| InstalledView {
-                clean_name: presentation::clean_name(&d.snapshot.name),
-                thumbnail: presentation::thumbnail_url(&thumbs, &d.snapshot.id),
-                menu_key: None,
-                disabled: true,
-                risk: None,
-                installed: InstalledMod {
-                    size_bytes: d.stored_bytes,
-                    ..d.snapshot
-                },
+            .chain(disabled.into_iter().map(|d| {
+                let (location, _) = installed_extras(state, &d.snapshot.id, None);
+                InstalledView {
+                    clean_name: presentation::clean_name(&d.snapshot.name),
+                    thumbnail: presentation::thumbnail_url(&thumbs, &d.snapshot.id),
+                    menu_key: None,
+                    disabled: true,
+                    risk: None,
+                    location,
+                    settings: Vec::new(),
+                    installed: InstalledMod {
+                        size_bytes: d.stored_bytes,
+                        ..d.snapshot
+                    },
+                }
             }))
             .collect())
     })
@@ -1230,6 +1322,83 @@ pub struct InstalledView {
     pub disabled: bool,
     /// Why the mod looks risky on this game build (M3.5), if it does.
     pub risk: Option<gtaforge_core::compat::Compat>,
+    /// Where it is in the game, when GTAForge knows (M4 close).
+    pub location: Option<gtaforge_core::mod_facts::Location>,
+    /// Settings the user should know about, with the game's values.
+    pub settings: Vec<SettingView>,
+}
+
+/// Location and settings of an installed or disabled mod, from its stored
+/// copy.
+fn installed_extras(
+    state: &AppState,
+    id: &str,
+    root: Option<&Path>,
+) -> (Option<gtaforge_core::mod_facts::Location>, Vec<SettingView>) {
+    let store = mod_install::store_of(&lock(&state.db), id).ok().flatten();
+    let Some((name, store)) = store.or_else(|| {
+        mod_install::disabled(&lock(&state.db))
+            .ok()?
+            .into_iter()
+            .find(|d| d.snapshot.id == id)
+            .map(|d| (d.snapshot.name, PathBuf::from(d.store_dir)))
+    }) else {
+        return (None, Vec::new());
+    };
+    let Ok(tree) = ModTree::from_dir(id, &name, &store) else {
+        return (None, Vec::new());
+    };
+    mod_extras(&tree, root)
+}
+
+/// Sets a mod setting the owner's data lists (`data/mod-facts.json`) to
+/// its suggested value (`apply`) or back to the mod's own value, through
+/// the journal (M4 close). Only listed settings of installed mods.
+#[tauri::command]
+pub async fn mods_set_setting(
+    app: AppHandle,
+    id: String,
+    file: String,
+    key: String,
+    apply: bool,
+) -> CmdResult<()> {
+    blocking(app, move |_, state| {
+        set_setting(state, &id, &file, &key, apply)
+    })
+    .await
+}
+
+/// The work of [`mods_set_setting`].
+pub(crate) fn set_setting(
+    state: &AppState,
+    id: &str,
+    file: &str,
+    key: &str,
+    apply: bool,
+) -> CmdResult<()> {
+    ensure_game_closed()?;
+    let game = current_game(state)?;
+    let (name, store) = mod_install::store_of(&lock(&state.db), id)?
+        .ok_or_else(|| CommandError::new("E_MOD_NOT_INSTALLED", id))?;
+    let tree = ModTree::from_dir(id, &name, &store).map_err(|e| CommandError::new("E_IO", e))?;
+    let entry = facts_of(&tree).ok_or_else(|| CommandError::new("E_NO_SETTING", key))?;
+    let fact = entry
+        .settings
+        .iter()
+        .find(|s| s.file.eq_ignore_ascii_case(file) && s.key.eq_ignore_ascii_case(key))
+        .ok_or_else(|| CommandError::new("E_NO_SETTING", key))?;
+    let value = if apply {
+        fact.suggested.clone()
+    } else {
+        shipped_value(&tree, fact).ok_or_else(|| CommandError::new("E_NO_SETTING", key))?
+    };
+    let work = state.paths.build_dir().join("settings");
+    let plan = gtaforge_core::mod_facts::setting_plan(&game.root, &work, fact, &value)
+        .map_err(|e| CommandError::new("E_SETTING", e))?;
+    let db = lock(&state.db);
+    let tx = Journal::new(&db, state.paths.backups()).apply(&game.root, &plan)?;
+    tracing::info!(%tx, mod_id = %id, %key, %value, "mod setting changed");
+    Ok(())
 }
 
 /// Lets the user pick their own picture for a mod (analysed or installed);

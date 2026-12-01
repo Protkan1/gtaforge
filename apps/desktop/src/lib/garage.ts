@@ -23,6 +23,11 @@ export function kindOf(m: InstalledMod): Exclude<GarageKind, "all" | "disabled">
   return "other";
 }
 
+/** "X, Y, Z" with one decimal, as a teleport field takes it. */
+export function coordsText(l: { x: number; y: number; z: number }): string {
+  return [l.x, l.y, l.z].map((n) => n.toFixed(1)).join(", ");
+}
+
 /** Lower case without locale surprises (Turkish dotted / dotless i match i). */
 function norm(s: string): string {
   return s.toLowerCase().replace(/ı/g, "i").replace(/i̇/g, "i");

@@ -44,3 +44,18 @@ Findings (Claude):
 | H4b | Game closed: open `<GAME_DIR>\scripts\NewFamiliesHoodEnterableDoors\Settings.ini`, set `EnableDoorBlips=true` and `EnableDoorMarkers=true`. Story Mode, teleport X -283.0, Y -1635.0, Z 32.5 | Door markers and blips around you (30 doors); E at a door → a motel room; E inside → back out. Undo the two lines after the test if you like |
 | H6b | Optional A/B (GTAForge not involved): install `Singleplayer\Interlagos.oiv` the author's way (OpenIV → Package Installer → "mods" folder), Story Mode, teleport X -5984.0, Y 1604.8, Z 64.5 | Collision or not. No collision → the mod itself (A40), we record it; collision → GTAForge's install differs, Claude looks again. Remove it the same way afterwards |
 
+## Last tests before closing M4 (owner downloads the mods)
+
+Checked automatically first: the report shows Interlagos as a known issue
+(unticked); New Families Hood shows "Konum: -283.0, -1635.0, 32.5" and its
+two settings; one click turns a setting on and back; your own edit of
+`Settings.ini` survives disable / enable.
+
+| # | Do | Expect |
+|---|---|---|
+| W1 | Drop "Working Burger Shot" (jedijosh920) | Script part; NativeUI listed as needed (installed with it if the archive has it, else Dependencies); `ikpMP3.dll` going into the game folder; no red / unrecognised files. Claude checks the archive first and says what to expect |
+| W2 | Install; Story Mode, go to the Burger Shot from H3 | The job / script works inside the Burgershot interior |
+| W3 | Garage → Working Burger Shot → Kaldır | Its files go, `ikpMP3.dll` too; Burgershot and NativeUI stay if something else uses them |
+| E1 | Drop Map Editor (Guadmaz) and the Map Editor map (e.g. "Highway outpost") | Map Editor = script; the map = "Map Editor haritası … şimdilik kurulmaz" (A38) |
+| E2 | Install Map Editor; put the map's `.xml` where its readme says (e.g. `scripts\AutoloadMaps\`) by hand; Story Mode | The map loads on its own (autoload) or from Map Editor's menu; tell Claude which, and the folder: then GTAForge installs it there |
+

@@ -32,6 +32,7 @@ const api = vi.hoisted(() => ({
   modsDisable: vi.fn(),
   modsEnable: vi.fn(),
   modsForgetDisabled: vi.fn(),
+  modsSetSetting: vi.fn(),
   modsSetImage: vi.fn(),
   modsAnswer: vi.fn(),
   modsChooseConflict: vi.fn(),
@@ -1012,12 +1013,34 @@ describe("map packs (M4)", () => {
     api.modsCurrent.mockResolvedValue({
       ...report,
       conflicts: [],
-      mods: [{ ...first, analysis: { ...first.analysis, claims: [script, map] } }],
+      mods: [
+        {
+          ...first,
+          location: { x: -283, y: -1635, z: 32.5, source: "facts" as const },
+          settings: [
+            {
+              file: "scripts/Doors/Settings.ini",
+              section: "Blips",
+              key: "EnableDoorBlips",
+              suggested: "true",
+              about: "doorBlips",
+              current: "false",
+              shipped: "false",
+            },
+          ],
+          analysis: { ...first.analysis, claims: [script, map] },
+        },
+      ],
     });
     renderAt("/");
     const row = await screen.findByTestId("mod-report");
     expect(within(row).getByTestId("confidence")).toHaveTextContent(
       "ScriptHookVDotNet script’i + Harita paketi olarak tanındı",
+    );
+    fireEvent.click(within(row).getByRole("button", { expanded: false, name: /BMW M3 test/ }));
+    expect(row).toHaveTextContent("Konum: -283.0, -1635.0, 32.5");
+    expect(row).toHaveTextContent(
+      "Bilmen gereken ayar: EnableDoorBlips = false (öneri: true) — kapıları haritada işaretler.",
     );
   });
 
@@ -1067,6 +1090,55 @@ describe("map packs (M4)", () => {
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("Modun tüm parçaları (Script’ler + Haritalar)");
     expect(dialog).not.toHaveTextContent("araçlar kalır");
+  });
+
+  it("shows where a map is (copied on click) and its settings with one-click change", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { clipboard: { writeText } });
+    const house: InstalledMod = {
+      id: "nfh",
+      name: "New Families Hood.rar",
+      displayName: null,
+      cleanName: "New Families Hood",
+      thumbnail: null,
+      sizeBytes: 5000,
+      installedAt: 1000,
+      parts: [],
+      location: { x: -283, y: -1635, z: 32.5, source: "facts" },
+      settings: [
+        {
+          file: "scripts/Doors/Settings.ini",
+          section: "Blips",
+          key: "EnableDoorBlips",
+          suggested: "true",
+          about: "doorBlips",
+          current: "false",
+          shipped: "false",
+        },
+      ],
+    };
+    api.modsInstalled.mockResolvedValue([house]);
+    api.modsSetSetting.mockResolvedValue(null);
+    renderAt("/installed");
+    const card = (await screen.findAllByTestId("installed-mod"))[0] as HTMLElement;
+    const loc = within(card).getByTestId("location");
+    expect(loc).toHaveTextContent("Konum: -283.0, -1635.0, 32.5");
+    fireEvent.click(loc);
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith("-283.0, -1635.0, 32.5");
+    });
+    expect(await screen.findByText(/Konum panoya kopyalandı/)).toBeInTheDocument();
+    const setting = within(card).getByTestId("mod-setting");
+    expect(setting).toHaveTextContent("EnableDoorBlips = false");
+    fireEvent.click(within(setting).getByRole("button", { name: "true yap" }));
+    await waitFor(() => {
+      expect(api.modsSetSetting).toHaveBeenCalledWith(
+        "nfh",
+        "scripts/Doors/Settings.ini",
+        "EnableDoorBlips",
+        true,
+      );
+    });
   });
 
   it("the Garage has a map filter with a map placeholder", async () => {

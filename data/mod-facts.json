@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "notes": "Facts about specific mods that the user should know: where the mod is in the game and settings worth changing. Only entries the owner added or approved (M4 close, like known-issues.json). Matched by sha256 of one of the mod's files, never by name. Each entry has the file's size, so only files of that size are hashed.",
+  "entries": [
+    {
+      "sha256": "3d4d703bd5f1287f5967e501174858c43f3c9eee9c8bcb0541a56c6da8b542ee",
+      "size": 20992,
+      "name": "New Families Hood (YMAP & Enterable Script), NewFamiliesHoodEnterableDoors.dll",
+      "location": {
+        "x": -283.0,
+        "y": -1635.0,
+        "z": 32.5
+      },
+      "settings": [
+        {
+          "file": "scripts/NewFamiliesHoodEnterableDoors/Settings.ini",
+          "section": "Blips",
+          "key": "EnableDoorBlips",
+          "suggested": "true",
+          "about": "doorBlips"
+        },
+        {
+          "file": "scripts/NewFamiliesHoodEnterableDoors/Settings.ini",
+          "section": "Markers",
+          "key": "EnableDoorMarkers",
+          "suggested": "true",
+          "about": "doorMarkers"
+        }
+      ],
+      "source": "Owner test H4b, Legacy 3889, 2026-12-01: doors at this place, both settings off as shipped, turned on by hand and working"
+    }
+  ]
+}

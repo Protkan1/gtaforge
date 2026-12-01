@@ -158,6 +158,7 @@ pub fn run() {
             mods::mods_installed,
             mods::mods_uninstall,
             mods::mods_set_image,
+            mods::mods_set_setting,
             mods::mods_answer,
             mods::mods_choose_conflict,
             mods::mods_map_file,
