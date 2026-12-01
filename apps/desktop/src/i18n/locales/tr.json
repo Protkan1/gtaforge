@@ -510,7 +510,8 @@
       "map_with_vehicles": "{{a0}} araç da içeriyor; paketin tamamı olduğu gibi kurulur",
       "map_replacement": "Bu mod oyunun kendi harita dosyalarını değiştiriyor; M5’te desteklenecek ({{a0}})",
       "loose_map_wait": "Gevşek harita dosyaları ({{a0}}): nasıl yükleneceği test edilince desteklenecek; şimdilik kurulmaz",
-      "menyoo_map": "Menyoo içinden yüklenir, şimdilik kurulmaz ({{a0}})"
+      "menyoo_map": "Menyoo içinden yüklenir, şimdilik kurulmaz ({{a0}})",
+      "merge_kept_apart": "Birleştirilmeden kendi paketiyle kurulur: paketin yükleme sırası veya dosya türleri birleşik pakette korunamıyor ({{a0}})"
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",

@@ -84,6 +84,13 @@ pub struct VehicleDetail {
     /// exception); its `dlc_name` must then be unique (conflicts).
     #[serde(default)]
     pub own_pack: bool,
+    /// Why the pack cannot be merged without changing how the game loads
+    /// it (A36 safety rule): `layouts_first` (its `content.xml` loads its
+    /// own `vehiclelayouts.meta` before `vehicles.meta`; a merged pack
+    /// orders by type), `type:<fileType>` (a listed file of a type the merge
+    /// does not handle). Such a car is installed as shipped.
+    #[serde(default)]
+    pub keep_apart: Vec<String>,
 }
 
 /// The add-on vehicle handler. `choices` holds the user's answers to
@@ -305,6 +312,7 @@ fn pack_candidate(tree: &ModTree, f: &ModFile) -> Candidate {
             has_name_text: false,
             pack_refs: Vec::new(),
             own_pack: false,
+            keep_apart: Vec::new(),
         },
     };
     if let FileKind::Rpf { encryption } = f.kind
@@ -377,6 +385,41 @@ fn setup_device<R: Read + Seek>(a: &mut Archive<R>) -> Option<String> {
     })
 }
 
+/// `content.xml` file types a merged pack carries (`vehicle_pack`).
+const MERGEABLE_TYPES: [&str; 8] = [
+    "VEHICLE_METADATA_FILE",
+    "HANDLING_FILE",
+    "VEHICLE_VARIATION_FILE",
+    "CARCOLS_FILE",
+    "VEHICLE_LAYOUTS_FILE",
+    "TEXTFILE_METAFILE",
+    "VEHICLE_SHOP_DLC_FILE",
+    "RPF_FILE",
+];
+
+/// What a merged pack could not keep of this pack (A36 safety rule, see
+/// [`VehicleDetail::keep_apart`]). Only files that exist count.
+fn keep_apart<R: Read + Seek>(a: &mut Archive<R>, data_files: &[(String, String)]) -> Vec<String> {
+    let present: Vec<&(String, String)> = data_files
+        .iter()
+        .filter(|(p, _)| a.find(p).is_some())
+        .collect();
+    let pos = |t: &str| present.iter().position(|(_, ty)| ty == t);
+    let mut out = Vec::new();
+    if let (Some(l), Some(v)) = (pos("VEHICLE_LAYOUTS_FILE"), pos("VEHICLE_METADATA_FILE"))
+        && l < v
+    {
+        out.push("layouts_first".to_string());
+    }
+    for (_, ty) in &present {
+        let key = format!("type:{ty}");
+        if !MERGEABLE_TYPES.contains(&ty.as_str()) && !out.contains(&key) {
+            out.push(key);
+        }
+    }
+    out
+}
+
 /// `dlc_other:/x` on a pack whose own device is `dlc_mine` → `other` (A35).
 /// Base game devices (`platform:`, `common:`, `update:` …) are not packs.
 pub fn other_pack(filename: &str, own_device: Option<&str>) -> Option<String> {
@@ -430,6 +473,13 @@ fn read_pack<R: Read + Seek>(a: &mut Archive<R>, rel: &str, c: &mut Candidate) {
     let mut audio = false;
     scan_archive(a, "", &mut c.detail, &mut yfts, &mut audio, 0);
 
+    c.detail.keep_apart = keep_apart(a, &data_files);
+    if !c.detail.keep_apart.is_empty() {
+        c.infos.push(Note::new(
+            "merge_kept_apart",
+            &[&c.detail.keep_apart.join(", ")],
+        ));
+    }
     for (path, ty) in &data_files {
         let exists = a.find(path).is_some();
         if !exists {
@@ -741,6 +791,7 @@ fn loose_candidates(tree: &ModTree, skip: &dyn Fn(&str) -> bool) -> Vec<Candidat
             has_name_text: false,
             pack_refs: Vec::new(),
             own_pack: false,
+            keep_apart: Vec::new(),
         };
         let parse_file = |f: &ModFile, warnings: &mut Vec<Note>| -> Option<Element> {
             let text = tree.read_text(&f.rel, MAX_META).ok()?;

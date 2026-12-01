@@ -71,6 +71,7 @@ impl MapDetail {
             has_name_text: false,
             pack_refs: self.pack_refs.clone(),
             own_pack: true,
+            keep_apart: Vec::new(),
         }
     }
 }

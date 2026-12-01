@@ -510,7 +510,8 @@
       "map_with_vehicles": "{{a0}} also holds cars; the whole pack is installed as shipped",
       "map_replacement": "This mod changes the game's own map files; supported in M5 ({{a0}})",
       "loose_map_wait": "Loose map files ({{a0}}): supported once loading them is tested; not installed for now",
-      "menyoo_map": "Loaded from inside Menyoo, not installed for now ({{a0}})"
+      "menyoo_map": "Loaded from inside Menyoo, not installed for now ({{a0}})",
+      "merge_kept_apart": "Installed as shipped in its own pack: its load order or file types cannot be kept in a merged pack ({{a0}})"
     },
     "confidence": {
       "high": "Recognised as {{kind}}",

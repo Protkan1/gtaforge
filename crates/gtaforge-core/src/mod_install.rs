@@ -193,6 +193,7 @@ fn manual_detail() -> VehicleDetail {
         has_name_text: false,
         pack_refs: Vec::new(),
         own_pack: false,
+        keep_apart: Vec::new(),
     }
 }
 
@@ -496,7 +497,7 @@ pub fn own_pack_names(db: &Db) -> Result<BTreeSet<String>, InstallError> {
     Ok(rows
         .iter()
         .filter_map(|j| serde_json::from_str::<VehicleDetail>(j).ok())
-        .filter(|d| d.own_pack || !d.large_resources.is_empty())
+        .filter(|d| d.own_pack || !d.large_resources.is_empty() || !d.keep_apart.is_empty())
         .filter_map(|d| d.dlc_name.map(|n| n.to_ascii_lowercase()))
         .collect())
 }
@@ -673,22 +674,23 @@ pub fn prepare_install_with(
                     .dlc_name
                     .as_ref()
                     .is_some_and(|n| referenced.contains(&n.to_ascii_lowercase()));
+            let apart = read_by_others || !detail.keep_apart.is_empty();
             let mut part = PartRow {
                 detail: VehicleDetail {
-                    own_pack: read_by_others,
+                    own_pack: apart,
                     ..(**detail).clone()
                 },
                 changes: changes.clone(),
                 ..PartRow::new(i, &claim.title, "vehicle")
             };
-            if detail.large_resources.is_empty() && !read_by_others {
+            if detail.large_resources.is_empty() && !apart {
                 let car = load_car(&m.tree, detail, &changes)?;
                 part.car_key = Some(car.key.clone());
                 row.parts.push(part);
                 merged.push((mods.len(), row.parts.len() - 1, car));
             } else {
-                // A19 rule (and A35 exception): install as shipped, in a
-                // folder of its own.
+                // A19 rule, A35 exception, A36 safety rule: install as
+                // shipped, in a folder of its own.
                 let base = detail
                     .dlc_name
                     .clone()

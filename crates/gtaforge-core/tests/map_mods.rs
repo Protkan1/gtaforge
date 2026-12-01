@@ -421,6 +421,101 @@ fn two_map_packs_with_one_name_and_a_game_pack_name_are_pack_conflicts() {
     );
 }
 
+/// A car pack with its own `vehiclelayouts.meta`, listed before or after
+/// `vehicles.meta`, and optionally a file of a type the merge does not know.
+fn layout_car(model: &str, layouts_first: bool, extra_type: Option<&str>) -> Vec<u8> {
+    let veh_item = format!(
+        "<Item><filename>dlc_{model}:/common/data/vehicles.meta</filename><fileType>VEHICLE_METADATA_FILE</fileType></Item>"
+    );
+    let lay_item = format!(
+        "<Item><filename>dlc_{model}:/common/data/ai/vehiclelayouts.meta</filename><fileType>VEHICLE_LAYOUTS_FILE</fileType></Item>"
+    );
+    let mut items = if layouts_first {
+        format!("{lay_item}{veh_item}")
+    } else {
+        format!("{veh_item}{lay_item}")
+    };
+    if let Some(t) = extra_type {
+        items.push_str(&format!("<Item><filename>dlc_{model}:/common/data/extra.meta</filename><fileType>{t}</fileType></Item>"));
+    }
+    items.push_str(&format!("<Item><filename>dlc_{model}:/%PLATFORM%/levels/gta5/vehicles/vehicles.rpf</filename><fileType>RPF_FILE</fileType></Item>"));
+    let mut veh = Builder::new();
+    veh.add_file(&format!("{model}.yft"), rsc(162, model.as_bytes()))
+        .expect("add");
+    veh.add_file(&format!("{model}_hi.yft"), rsc(162, b"hi"))
+        .expect("add");
+    veh.add_file(&format!("{model}.ytd"), rsc(13, b"t"))
+        .expect("add");
+    let mut b = Builder::new();
+    b.add_file("setup2.xml", format!("<SSetupData><deviceName>dlc_{model}</deviceName><nameHash>{model}</nameHash></SSetupData>").into_bytes()).expect("add");
+    b.add_file("content.xml", format!("<CDataFileMgr__ContentsOfDataFileXml><dataFiles>{items}</dataFiles></CDataFileMgr__ContentsOfDataFileXml>").into_bytes()).expect("add");
+    b.add_file("common/data/vehicles.meta", format!("<CVehicleModelInfo__InitDataList><InitDatas><Item><modelName>{model}</modelName><txdName>{model}</txdName><handlingId>{model}</handlingId><gameName>{model}</gameName><audioNameHash>{model}</audioNameHash></Item></InitDatas></CVehicleModelInfo__InitDataList>").into_bytes()).expect("add");
+    b.add_file(
+        "common/data/ai/vehiclelayouts.meta",
+        b"<CVehicleMetadataMgr><VehicleLayoutInfos/></CVehicleMetadataMgr>".to_vec(),
+    )
+    .expect("add");
+    if extra_type.is_some() {
+        b.add_file("common/data/extra.meta", b"<Extra/>".to_vec())
+            .expect("add");
+    }
+    b.add_nested("x64/levels/gta5/vehicles/vehicles.rpf", veh)
+        .expect("nest");
+    b.to_bytes().expect("build")
+}
+
+/// A36 safety rule: a car whose own load order or file types a merged pack
+/// cannot keep is installed as shipped, under its own name.
+#[test]
+fn a_car_the_merge_cannot_keep_as_shipped_gets_its_own_pack() {
+    let e = env();
+    put(
+        &e.downloads,
+        "First/lfirst/dlc.rpf",
+        &layout_car("lfirst", true, None),
+    );
+    put(
+        &e.downloads,
+        "After/lafter/dlc.rpf",
+        &layout_car("lafter", false, None),
+    );
+    put(
+        &e.downloads,
+        "Odd/lodd/dlc.rpf",
+        &layout_car("lodd", false, Some("CONTENT_UNLOCKING_META_FILE")),
+    );
+    let batch = vec![
+        analyse(&e, "First"),
+        analyse(&e, "After"),
+        analyse(&e, "Odd"),
+    ];
+    let detail = |m: &BatchMod| match &m.analysis.claims[0].detail {
+        PartDetail::Vehicle(v) => v.keep_apart.clone(),
+        _ => panic!("vehicle"),
+    };
+    assert_eq!(detail(&batch[0]), ["layouts_first"]);
+    assert!(detail(&batch[1]).is_empty());
+    assert_eq!(detail(&batch[2]), ["type:CONTENT_UNLOCKING_META_FILE"]);
+    assert!(codes(&batch[0].analysis.claims[0].infos).contains(&"merge_kept_apart"));
+    let journal = Journal::new(&e.db, &e.backups);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).expect("prepare");
+    assert_eq!(p.packs, ["gfveh001"], "only the plain car is merged");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    for (folder, mod_name) in [("lfirst", "First"), ("lodd", "Odd")] {
+        assert_eq!(
+            std::fs::read(e.game.join(format!("lml/gtaforge_{folder}/dlc.rpf"))).expect("own pack"),
+            std::fs::read(e.downloads.join(format!("{mod_name}/{folder}/dlc.rpf")))
+                .expect("shipped"),
+        );
+    }
+    let names = mod_install::own_pack_names(&e.db).expect("names");
+    assert!(
+        names.contains("lfirst") && names.contains("lodd"),
+        "{names:?}"
+    );
+}
+
 fn walk(root: &Path) -> Vec<(String, Vec<u8>)> {
     let mut out = Vec::new();
     let mut stack = vec![root.to_path_buf()];

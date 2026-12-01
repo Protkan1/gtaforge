@@ -513,7 +513,7 @@ not confirmed. `setup2.xml` fields are not used. Packs GTAForge merged are
 not counted as present (their device is renamed), so a mod that reads from
 another add-on car's pack is flagged; this matters for M4.
 
-## A36 — A car's self-named layout entry that is defined nowhere · O (owner A/B test, 2026-12-01)
+## A36 — One car crashes the game only in GTAForge's merged pack · O (owner A/B tests, 2026-12-01)
 
 Owner finding (2026-12-01, Legacy 3889): one add-on car (model
 `palisade26`) makes the game drop frames and crash about 5 s after it is
@@ -548,10 +548,42 @@ is not, the game may crash. The vehicle handler now warns about it
 game's own entries are never flagged, because they do not contain the
 add-on's model name. The warning does not block and changes nothing.
 
-Owner A/B/C test: `docs/manual-tests/A36-palisade.md`. If C (the same pack
-with only that one name changed to `DOMINATOR_COVER_OFFSET_INFO`) stops the
-crash, the cause is confirmed (status V) and a fix can be proposed (a
-question to the owner first: GTAForge does not change a mod's metas today).
+Owner A/B/C test: `docs/manual-tests/A36-palisade.md`.
+
+**Test A (owner, 2026-12-01): no crash.** The mod's own `dlc.rpf`, alone in
+an LML folder: 2–3 minutes of driving and tuning, no crash. So the
+undefined cover name is **not** the cause; the crash needs GTAForge's
+merged pack. (Test C dropped.) The `layout_ref_undefined` warning stays as
+a plain warning.
+
+Structural differences between the original pack and the merged one
+(same file bytes everywhere):
+1. **Load order.** The original `content.xml` lists
+   `VEHICLE_LAYOUTS_FILE` **first**, before `VEHICLE_METADATA_FILE`; so do
+   the other two real packs that ship a `vehiclelayouts.meta`. The merged
+   pack sorts by type and loads every car's `vehicles.meta` first and the
+   layouts files later (`vehicle_pack::META_TYPES`).
+2. **Three copies** of the same 1.9 MB `vehiclelayouts.meta` (a full copy
+   of the game's) are loaded in the merged pack (three cars ship it).
+3. Its `dlctext.meta` is dropped (one text file per merged pack, A26); it
+   points to no language files, so nothing is lost.
+4. Paths change (`common/data/<model>/…`), metas are deflate-compressed,
+   the device is `dlc_gfvehNNN`; `CARCOLS_FILE` / `dlctext` entries whose
+   files the original pack does not have are left out.
+
+Next tests (one car only, so other cars play no part): **B1** = the car
+through GTAForge's merge code alone (`stress one-pack`), **B2** = B1 with
+only the layouts entry moved before `vehicles.meta`. B1 crashes and B2 does
+not → the load order (1) is the cause. B1 does not crash → the other cars
+of the pack (2) or (3) are involved.
+
+**Safety rule until the cause is known (owner, 2026-12-01):** a car is not
+merged when the merged pack could not keep what its own pack does
+(`VehicleDetail::keep_apart`): its `content.xml` loads its own layouts
+before `vehicles.meta` (`layouts_first`), or it lists an existing file of a
+type the merge does not handle (`type:<fileType>`). It is installed as
+shipped under its own name, and the report says so (`merge_kept_apart`).
+On the test machine this affects three of eight cars.
 
 ## A37 — How map mods are recognised · O (to confirm with the owner's real mods, M4)
 

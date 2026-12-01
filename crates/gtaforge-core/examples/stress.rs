@@ -69,6 +69,7 @@ fn main() -> ExitCode {
         ["revert", game, state, tx] => revert(Path::new(game), Path::new(state), tx),
         ["analyse", store, paths @ ..] => analyse(Path::new(store), paths),
         ["cat", rpf, names @ ..] => cat(Path::new(rpf), names),
+        ["one-pack", rpf, key, pack, out] => one_pack(Path::new(rpf), key, pack, Path::new(out)),
         ["build-zips", src, model, out, first, last, classes] => build_zips(
             Path::new(src),
             model,
@@ -201,6 +202,24 @@ fn build(src: &Path, model: &str, out: &Path, first: u32, last: u32) -> Res<()> 
 }
 
 /// Prints text files of an RPF (read only; names may be suffixes).
+/// One real car through GTAForge's merge code alone (`car_from_pack` +
+/// `build_pack`) into a pack named `pack`: A/B tests of the merge (A36).
+fn one_pack(rpf: &Path, key: &str, pack: &str, out: &Path) -> Res<()> {
+    let mut a = Archive::open(fs::File::open(rpf).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
+    let mut files = BTreeMap::new();
+    gtaforge_core::vehicle_pack::read_tree(&mut a, "", &mut files).map_err(|e| e.to_string())?;
+    let car = gtaforge_core::vehicle_pack::car_from_pack(key, &files);
+    let b = gtaforge_core::vehicle_pack::build_pack(pack, &[&car]).map_err(|e| e.to_string())?;
+    if let Some(dir) = out.parent() {
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let mut f = fs::File::create(out).map_err(|e| e.to_string())?;
+    b.write(&mut f).map_err(|e| e.to_string())?;
+    println!("wrote {}", out.display());
+    Ok(())
+}
+
 fn cat(rpf: &Path, names: &[&str]) -> Res<()> {
     let mut a = Archive::open(fs::File::open(rpf).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
