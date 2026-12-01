@@ -70,6 +70,7 @@ fn main() -> ExitCode {
         ["analyse", store, paths @ ..] => analyse(Path::new(store), paths),
         ["cat", rpf, names @ ..] => cat(Path::new(rpf), names),
         ["one-pack", rpf, key, pack, out] => one_pack(Path::new(rpf), key, pack, Path::new(out)),
+        ["multi-pack", pack, out, cars @ ..] => multi_pack(pack, Path::new(out), cars),
         ["build-zips", src, model, out, first, last, classes] => build_zips(
             Path::new(src),
             model,
@@ -211,6 +212,43 @@ fn one_pack(rpf: &Path, key: &str, pack: &str, out: &Path) -> Res<()> {
     gtaforge_core::vehicle_pack::read_tree(&mut a, "", &mut files).map_err(|e| e.to_string())?;
     let car = gtaforge_core::vehicle_pack::car_from_pack(key, &files);
     let b = gtaforge_core::vehicle_pack::build_pack(pack, &[&car]).map_err(|e| e.to_string())?;
+    if let Some(dir) = out.parent() {
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let mut f = fs::File::create(out).map_err(|e| e.to_string())?;
+    b.write(&mut f).map_err(|e| e.to_string())?;
+    println!("wrote {}", out.display());
+    Ok(())
+}
+
+/// Several real cars through GTAForge's merge code into one pack (A36
+/// pair tests). Each car is `<dlc.rpf>|<model>[|<new model>]`; a new name
+/// renames the car with GTAForge's own `rename_pack`, so the test pack can
+/// sit next to the installed original.
+fn multi_pack(pack: &str, out: &Path, cars: &[&str]) -> Res<()> {
+    let mut loaded = Vec::new();
+    for spec in cars {
+        let parts: Vec<&str> = spec.split('|').collect();
+        let (rpf, model) = match parts.as_slice() {
+            [r, m] | [r, m, _] => (*r, *m),
+            _ => return Err(format!("bad car spec {spec}")),
+        };
+        let mut a = Archive::open(fs::File::open(rpf).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+        let mut files = BTreeMap::new();
+        gtaforge_core::vehicle_pack::read_tree(&mut a, "", &mut files)
+            .map_err(|e| e.to_string())?;
+        let key = match parts.get(2) {
+            Some(new) => {
+                files = rename_pack(&files, model, new).map_err(|e| e.to_string())?.0;
+                *new
+            }
+            None => model,
+        };
+        loaded.push(gtaforge_core::vehicle_pack::car_from_pack(key, &files));
+    }
+    let refs: Vec<&gtaforge_core::vehicle_pack::CarFiles> = loaded.iter().collect();
+    let b = gtaforge_core::vehicle_pack::build_pack(pack, &refs).map_err(|e| e.to_string())?;
     if let Some(dir) = out.parent() {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }

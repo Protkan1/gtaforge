@@ -585,6 +585,21 @@ type the merge does not handle (`type:<fileType>`). It is installed as
 shipped under its own name, and the report says so (`merge_kept_apart`).
 On the test machine this affects three of eight cars.
 
+**Test B1 (owner, 2026-12-01): no crash.** The car through GTAForge's merge
+code alone (our order, deflate, renamed paths, `dlc_gfab1`): fine, also
+with Menyoo tuning, next to the other installed cars. So neither our load
+order nor our packing alone causes it; the crash needs the car **inside the
+same merged pack as other cars**. B2 dropped. Next, halving the suspects
+(cars of the crashing pack: `avantcps`, `bcps`, `m3g80`, `waldlc`):
+**T1** = the car plus two more copies of the same `vehiclelayouts.meta` in
+one pack (three copies, as in the crashing pack, no other car); **T2** =
+the car with `avantcps` and `waldlc` (the two that ship the same layouts
+file), renamed with GTAForge's own `rename_pack` so they can sit next to
+the installed originals; then **T3** = with `m3g80` and `bcps`; then pairs.
+
+Side note (owner): the car spawns without a number plate, also from its
+own pack (test A): the mod itself, not GTAForge.
+
 ## A37 — How map mods are recognised · O (to confirm with the owner's real mods, M4)
 
 - **Map pack**: a `dlc.rpf` that holds `.ymap` (placements) or `.ytyp`
