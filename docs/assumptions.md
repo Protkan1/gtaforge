@@ -605,6 +605,14 @@ each driven). `avantcps` and `waldlc` are out. **T3** next: the car with
 `m3g80` → `abm3` (its mod kit 1254 → 1299 with the A25 code, so it does
 not clash with the installed original) and `bcps` → `abbc`.
 
+**Test T3 (owner, 2026-12-01): no crash** (the car, `abm3`, `abbc`). No
+pair or trio crashes. **T4** next: the crashing pack itself, byte for
+byte (sha256 `47e03b9b…`, taken from the journal backup made when the car
+was disabled), with the four other cars disabled in GTAForge so the pack
+name `dlc_gfveh001` is free. T4 crashes → the five cars together
+(size, file count, `vehicles.rpf` size) → halve. T4 does not crash →
+something else differed when it crashed (gameconfig, other mods, timing).
+
 Side note (owner): the car spawns without a number plate, also from its
 own pack (test A): the mod itself, not GTAForge.
 
