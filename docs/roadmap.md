@@ -1,0 +1,125 @@
+# Roadmap — every kind of GTA V mod (owner request, 2026-12-01)
+
+Goal: GTAForge installs **every kind** of GTA V Legacy story-mode mod by
+drag and drop. This list follows the main categories of gta5-mods.com
+(Vehicles, Paint Jobs, Weapons, Scripts, Player, Maps, Misc, Tools) and
+says for each type: (a) supported now?, (b) milestone, (c) how it is
+detected and where it goes (short). "LML" = an `lml/<name>/` folder with
+`install.xml`, through the journal. Nothing for GTA Online or FiveM servers.
+
+Status: ✅ done · ⏳ planned · ❓ needs an owner decision first. Today an
+unknown type is shown as "Bilinmiyor" with its file tree and is never
+installed without a manual mapping (A30).
+
+## Vehicles
+
+| Type | (a) | (b) | (c) Detection → target |
+|---|---|---|---|
+| Add-on car, ready `dlc.rpf` | ✅ | M2 | `setup2.xml` + `content.xml` + `vehicles.meta` → merged LML pack `gfvehNNN` |
+| Add-on car, loose files (`stream/` + `data/`, also FiveM-style folders) | ✅ | M2 | `.yft`/`.ytd` + metas → merged pack (built with RPF-a) |
+| Add-on car with 16 MiB+ resources | ✅ | M2 (A19) | own LML pack, unchanged |
+| Add-on car another mod reads from (A35 exception) | ⏳ | M4 | not merged, own LML pack with its own name |
+| Replace car (`.yft`/`.ytd` with a game model's name) | ⏳ | M5 | name equals a base model → LML `FileReplacement` |
+| Vehicle tuning parts / mod kits for a game car | ⏳ | M5 | replace of the car's `_mods` archive / carcols → LML |
+| Wheels / rims packs | ⏳ | M5 | `vehshare` / wheel `.ytd`/`.ydr` replace → LML |
+| Handling-only mods (`handling.meta` edits) | ⏳ | M5 | a lone `handling.meta` for game cars → LML data replace |
+| Vehicle megapacks (many add-ons in one archive) | ✅ | M2 | one claim per car, variant questions |
+| Emergency lighting (ELS) cars | ⏳ | M6 | car + `.xml` VCF for ELS; needs the ELS plugin (dependency) |
+| Vehicle sounds (engine sound add-on packs, `.awc`/`.rel`) | ⏳ | M6 | audio dlc pack → own LML pack; `audioNameHash` link checked |
+| Vehicle sound replace | ⏳ | M5 | game audio file names → LML `FileReplacement` |
+
+## Paint Jobs
+
+| Type | (a) | (b) | (c) |
+|---|---|---|---|
+| Livery for an add-on car | ⏳ | M5 | `.ytd` / `_sign_*` textures of an installed add-on → rebuild its pack |
+| Livery / paint for a game car (texture replace) | ⏳ | M5 | `.ytd` with a game model's name → LML `FileReplacement` |
+| Livery that adds new paint colours (`carcols.meta`) | ⏳ | M5 | carcols data → LML data file |
+
+## Weapons
+
+| Type | (a) | (b) | (c) |
+|---|---|---|---|
+| Add-on weapon (`weapons.meta`, `weaponarchetypes.meta`, `.ydr`) | ⏳ | M6 | weapon metas in a dlc pack or loose → own LML pack |
+| Weapon replace (model / texture) | ⏳ | M5 | game weapon file names (`w_*.ydr`/`.ytd`) → LML `FileReplacement` |
+| Weapon components / attachments | ⏳ | M6 | `weaponcomponents.meta` → with the add-on weapon |
+| Weapon sounds | ⏳ | M5 | game audio names → LML `FileReplacement` |
+| Weapon behaviour (`weapons.meta` edits for game weapons) | ⏳ | M5 | data replace → LML |
+
+## Scripts
+
+| Type | (a) | (b) | (c) |
+|---|---|---|---|
+| `.asi` plugins (Script Hook V) | ✅ | M3 | PE imports `ScriptHookV.dll` → game root, data folder (A34) |
+| ScriptHookVDotNet scripts (`.dll`, `.cs`, `.vb`) | ✅ | M3 | .NET metadata → `scripts/`, SHVDN per build (A33) |
+| Script libraries (LemonUI, NativeUI, iFruitAddon…) | ✅ | M3 | shared, ref-counted |
+| Trainers (Menyoo, Simple Trainer, Enhanced Native Trainer) | ✅ | M3 | as `.asi` / SHVDN scripts + their folders |
+| Gameplay scripts (heists, farms, jobs, police, fire, ambulance, businesses, properties) | ✅ | M3 | as above; script + map mods: M4 type C |
+| RAGE Plugin Hook plugins (`Plugins/*.dll`) | ⏳ | M6.5 | references `RagePluginHook.SDK` → `Plugins/`; RPH is a dependency (user installs) |
+| LSPDFR and its plugins / callouts (`Plugins/LSPDFR/`) | ⏳ | M6.5 | references LSPDFR API → `Plugins/LSPDFR/`; LSPDFR detected, never bundled |
+| LUA scripts (old LUA plugin) | ❓ | — | the LUA plugin is outdated: install or only explain? owner decision |
+| Script data (`.ini`, `.xml` config next to scripts) | ✅ | M3 | with the script |
+| Menyoo / Map Editor `.xml` placements, Menyoo outfits | ⏳ | detected in M4, installed M5+ | detected, "Menyoo içinden yüklenir, şimdilik kurulmaz" |
+| ASI loaders / Script Hook V itself, ScriptHookVDotNet itself | ✅ | M1 | Dependencies screen, sha256-checked, never from a mod archive |
+
+## Player (peds, clothes, animations)
+
+| Type | (a) | (b) | (c) |
+|---|---|---|---|
+| Add-on ped (`peds.meta`, `.ydd`/`.ytd`/`.yft`) | ⏳ | M6 | ped metas in a dlc pack or loose → own LML pack |
+| Ped replace (game ped name, e.g. `player_zero`) | ⏳ | M5 | game ped file names → LML `FileReplacement` |
+| Clothes for freemode / story characters (add-on clothing packs) | ⏳ | M6 | `.ymt` + component files in a dlc pack → own LML pack |
+| Clothes replace (texture / model) | ⏳ | M5 | game component names → LML `FileReplacement` |
+| EUP-style uniform packs | ⏳ | M6 | add-on clothing + its menu script; menu through M3 |
+| Faces, hair, tattoos, overlays | ⏳ | M5 / M6 | replace → M5, add-on (`.ymt` overlays) → M6 |
+| Animations (`.ycd` replace, add-on clip dictionaries) | ⏳ | M5 / M6 | replace → M5; add-on dicts used by scripts → M6 |
+
+## Maps
+
+| Type | (a) | (b) | (c) |
+|---|---|---|---|
+| Add-on map / props pack (`dlc.rpf`) | ⏳ | M4 | map content in `content.xml` → own LML pack, never merged |
+| MLO interior add-on | ⏳ | M4 | as above (interior files) |
+| House / garage mod (script + map) | ⏳ | M4 | M3 handler + map handler, one mod |
+| Loose `.ymap` / `.ytyp` | ⏳ | M4 (after owner test) | A36-style owner test first |
+| Map replacement (game map files, `x64*.rpf`) | ⏳ | detected in M4, installed M5 | refused in M4: "Bu mod oyunun kendi harita dosyalarını değiştiriyor; M5'te desteklenecek" |
+| Large map port (e.g. GTA IV city) | ⏳ | M4.5 | many packs; converter never run by GTAForge |
+| Spatial overlap of two maps | ⏳ | later | needs binary `.ymap` reading |
+
+## Misc
+
+| Type | (a) | (b) | (c) |
+|---|---|---|---|
+| Graphics presets: ReShade (`dxgi.dll`/`d3d11.dll` + `.ini` + shaders) | ⏳ | M5 | root DLL names known → root (policy: explicit intent; clash with other proxy DLLs checked) |
+| ENB (`d3d11.dll` + `enbseries/`) | ⏳ | M5 | as ReShade; folder `enbseries/` |
+| Visual overhauls (timecycle, visualsettings, weather; e.g. large packs) | ⏳ | M5 | game data file names → LML `FileReplacement` |
+| Texture packs (roads, HD textures, vegetation) | ⏳ | M5 | game texture names → LML `FileReplacement` |
+| Sound replacements (gunshots, ambient, radio replace) | ⏳ | M5 | game audio names → LML `FileReplacement` |
+| Add-on radio stations | ⏳ | M6 | audio dlc pack → own LML pack (+ script if it ships one) |
+| Loading screens, HUD / minimap / fonts | ⏳ | M5 | frontend file names → LML `FileReplacement` |
+| Traffic / population / spawn edits (`popgroups`, `vehiclemodelsets`) | ⏳ | M5 | data replace → LML |
+| Limit adjusters (Heap Adjuster, Packfile Limit Adjuster), gameconfig | ✅ | M1 / M2 | Dependencies screen; gameconfig managed (A32) |
+| `.oiv` packages (any type inside) | ⏳ | M6 | `assembly.xml` read (public docs only) → mapped to our own plans; never run |
+| Save games | ❓ | — | target is outside the game folder (`Documents\Rockstar Games\…`): owner decision |
+| GTAForge mod packs (`.gfpack`) | ⏳ | M7 | manifest + sha256 → one-click install |
+
+## Tools
+
+| Type | (a) | (b) | (c) |
+|---|---|---|---|
+| Modding tools (OpenIV, CodeWalker, editors, converters) | — | never | not mods: detected, "Bu bir araç, GTAForge kurmaz" |
+| Mod loaders GTAForge relies on (LML) | ✅ | M1 | detected and guided, never installed (licence) |
+| Runtimes (Script Hook V, SHVDN, RPH) | ✅ / ⏳ | M1 / M6.5 | Dependencies screen |
+
+## Milestones (updated)
+
+| | Scope |
+|---|---|
+| M4 | Maps, houses, garages, interiors (types A–C; D after the owner's test); A35 exception for cars other mods read from; F and Menyoo XML detected only |
+| M4.5 | Large map port (GTA IV city) |
+| M5 | Replace mods through LML `FileReplacement`: vehicles, liveries, weapons, peds, clothes, textures, sounds, visuals, HUD, map replacements; ReShade / ENB |
+| M6 | Add-on peds, clothes, weapons, sounds, radio; ELS cars; `.oiv` packages |
+| M6.5 | RAGE Plugin Hook plugins and LSPDFR (with their callouts) |
+| M7 | `.gfpack` mod packs |
+| M8 | Polish and release |
+| Backlog | crash / problem mark in the Garage; Launcher 7002.1 hint; spatial map overlap; LUA; save games |
