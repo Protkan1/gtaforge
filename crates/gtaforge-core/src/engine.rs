@@ -82,6 +82,8 @@ pub enum PartKind {
     MapAddon,
     /// Menyoo placement file (`menyooStuff/Spooner/`, A38).
     MenyooPlacement,
+    /// Map Editor map (`scripts/AutoloadMaps/`, A38).
+    MapEditorPlacement,
 }
 
 /// One handler's claim on part of a mod.

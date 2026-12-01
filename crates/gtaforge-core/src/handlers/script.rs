@@ -415,9 +415,20 @@ impl Handler for ScriptHandler {
                         .starts_with(&format!("{}/", sub.to_ascii_lowercase()))
                 }) {
                     if !mains.contains(f.rel.as_str()) && !is_note(f) {
+                        // Keep the folder: `MyMod/Audio/a.wav` next to
+                        // `MyMod.dll` goes to `scripts/MyMod/Audio/a.wav`,
+                        // where the script looks for it (M4 owner test).
+                        let script_dir = scripts_target(&x.rel)
+                            .rsplit_once('/')
+                            .map_or_else(|| "scripts".to_string(), |(d, _)| d.to_string());
+                        let below = if dir.is_empty() {
+                            f.rel.clone()
+                        } else {
+                            f.rel[dir.len() + 1..].to_string()
+                        };
                         files.push(ScriptFile {
                             rel: f.rel.clone(),
-                            target: target_of(&f.rel),
+                            target: format!("{script_dir}/{below}"),
                         });
                     }
                 }
@@ -864,6 +875,26 @@ mod tests {
             lib.ignored
                 .iter()
                 .any(|i| i.reason.code == "developer_docs")
+        );
+    }
+
+    /// M4 owner test (Working Burger Shot, Map Editor): the script's folder
+    /// next to it at the archive root keeps its path below `scripts/`.
+    #[test]
+    fn a_data_folder_next_to_a_root_script_keeps_its_path() {
+        let (_t, t) = tree(&[
+            ("Shop.dll", dotnet(("Shop", [2, 0, 0, 0]), &[V3])),
+            ("Shop/Settings.ini", b"[General]".to_vec()),
+            ("Shop/Audio/FFD2/hi.wav", b"RIFF".to_vec()),
+        ]);
+        let a = run(&t, &[]);
+        assert_eq!(
+            targets(&a.claims[0]),
+            [
+                "scripts/Shop.dll",
+                "scripts/Shop/Audio/FFD2/hi.wav",
+                "scripts/Shop/Settings.ini"
+            ]
         );
     }
 

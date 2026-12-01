@@ -706,8 +706,15 @@ pub fn prepare_install_with(
                     skipped.push(format!("{}: {}", m.analysis.mod_name, claim.title));
                     continue;
                 }
-                // A38: Menyoo's placement folder, a data folder of Menyoo.asi.
-                let mut part = PartRow::new(i, &claim.title, "menyooPlacement");
+                // A38: Menyoo's placement folder (a data folder of
+                // Menyoo.asi) or Map Editor's autoload folder.
+                let editor = pd.tool == "mapEditor";
+                let kind = if editor {
+                    "mapEditorPlacement"
+                } else {
+                    "menyooPlacement"
+                };
+                let mut part = PartRow::new(i, &claim.title, kind);
                 let source =
                     settings_source(db, &work, m.tree.path(&pd.rel), &pd.target, &mut restored)?;
                 ops.push(Op::Put {
@@ -715,14 +722,22 @@ pub fn prepare_install_with(
                     source,
                     expected_replace: false,
                 });
-                if !data_folders
-                    .iter()
-                    .any(|d| d.eq_ignore_ascii_case(MENYOO_DATA))
+                if !editor
+                    && !data_folders
+                        .iter()
+                        .any(|d| d.eq_ignore_ascii_case(MENYOO_DATA))
                 {
                     data_folders.push(MENYOO_DATA.into());
                 }
                 part.files.push(pd.target.clone());
-                part.folder = Some(crate::handlers::map::SPOONER_DIR.into());
+                part.folder = Some(
+                    if editor {
+                        crate::handlers::map::AUTOLOAD_DIR
+                    } else {
+                        crate::handlers::map::SPOONER_DIR
+                    }
+                    .into(),
+                );
                 row.parts.push(part);
                 continue;
             }
@@ -1223,6 +1238,7 @@ fn plan_script_part(
         PartKind::VehicleAddon => "vehicle",
         PartKind::MapAddon => "map",
         PartKind::MenyooPlacement => "menyooPlacement",
+        PartKind::MapEditorPlacement => "mapEditorPlacement",
     };
     let library = claim.kind == PartKind::ScriptLibrary;
     let replace = claim.evidence.iter().any(|n| n.code == "foreign_replace");

@@ -28,6 +28,61 @@
         }
       ],
       "source": "Owner test H4b, Legacy 3889, 2026-12-01: doors at this place, both settings off as shipped, turned on by hand and working"
+    },
+    {
+      "sha256": "608f88d1d1533b098c06cd5bf441b5da8e32215082445b5164515d53f83ae597",
+      "size": 44032,
+      "name": "Working Burger Shot 2.0 (jedijosh920), WorkingBurgerShot.dll",
+      "files": [
+        {
+          "name": "irrKlang.NET4.dll",
+          "to": "scripts"
+        },
+        {
+          "name": "ikpFlac.dll",
+          "to": "scripts"
+        },
+        {
+          "name": "ikpMP3.dll",
+          "to": "root"
+        }
+      ],
+      "source": "Author's install steps on gta5-mods (read 2026-12-01): WorkingBurgerShot.dll, irrKlang.NET4.dll, ikpFlac.dll and the WorkingBurgerShot folder into scripts, ikpMP3.dll into the game folder. The script references irrKlang.NET4. Needs the Burger Shot interior by Smallo."
+    },
+    {
+      "sha256": "60fb5455a5122ca9f0a4e639d55f8510067cfe9da8674664703224568fbcd3f7",
+      "size": 171520,
+      "name": "Map Editor (Guadmaz), MapEditor.dll",
+      "files": [
+        {
+          "name": "ClearScript.dll",
+          "to": "scripts"
+        },
+        {
+          "name": "ObjectList.ini",
+          "to": "scripts"
+        },
+        {
+          "name": "PedList.ini",
+          "to": "scripts"
+        },
+        {
+          "name": "VehicleList.ini",
+          "to": "scripts"
+        }
+      ],
+      "source": "MapEditor.dll itself (2026-12-01): it references the ClearScript assembly and reads scripts\\ObjectList.ini, scripts\\PedList.ini, scripts\\VehicleList.ini; maps from scripts\\AutoloadMaps (A38)."
+    },
+    {
+      "sha256": "a6c524689be2a7dd6ce1d2bffd4ea72989366a4a70cb888af0a0ca7190a85cd2",
+      "size": 16456704,
+      "name": "Burgershot interior (SP dlc.rpf)",
+      "location": {
+        "x": -1179.3,
+        "y": -891.5,
+        "z": 13.9
+      },
+      "source": "The mod's own FiveM client.lua (door it hides at this place); owner test H3 found the interior there, 2026-12-01"
     }
   ]
 }

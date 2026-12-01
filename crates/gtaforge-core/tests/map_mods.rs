@@ -329,11 +329,6 @@ fn loose_map_files_are_explained_not_installed() {
         "Readme Replace/readme.txt",
         b"Open OpenIV, go to x64q.rpf and replace the file.",
     );
-    put(
-        &e.downloads,
-        "Map Editor/ramp.xml",
-        b"<?xml version=\"1.0\"?><Map><Objects/></Map>",
-    );
     let notes = |f: &str| {
         let m = analyse(&e, f);
         assert!(
@@ -350,7 +345,6 @@ fn loose_map_files_are_explained_not_installed() {
     assert_eq!(notes("Replace"), ["map_replacement"]);
     assert_eq!(notes("Loose"), ["loose_map_wait"]);
     assert_eq!(notes("Readme Replace"), ["map_replacement"]);
-    assert_eq!(notes("Map Editor"), ["map_editor_map"]);
 }
 
 #[test]
@@ -992,4 +986,51 @@ fn the_users_own_settings_survive_removal_and_reinstall() {
     let id = mod_install::installed(&e.db).expect("list")[0].id.clone();
     let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &id).expect("plan");
     assert!(p.kept_settings.is_empty(), "{:?}", p.kept_settings.len());
+}
+
+/// A38: a Map Editor map goes into `scripts/AutoloadMaps/` (the folder
+/// `MapEditor.dll` names), needs Map Editor (installed or in the batch),
+/// and its place is read from the map.
+#[test]
+fn a_map_editor_map_is_installed_into_autoload_maps() {
+    let e = env();
+    let xml = b"<?xml version=\"1.0\"?><Map><Objects><MapObject><Type>Prop</Type><Position><X>-1845.5</X><Y>-585.8</Y><Z>10.5</Z></Position></MapObject></Objects><Metadata><TeleportPoint xsi:nil=\"true\" /></Metadata></Map>";
+    put(&e.downloads, "Outpost/Highway outpost.xml", xml);
+    let mut batch = vec![analyse(&e, "Outpost")];
+    let c = &batch[0].analysis.claims[0];
+    assert_eq!(c.kind, PartKind::MapEditorPlacement);
+    let PartDetail::Placement(pd) = &c.detail else {
+        panic!("placement");
+    };
+    assert_eq!(pd.target, "scripts/AutoloadMaps/Highway outpost.xml");
+    let loc = gtaforge_core::mod_facts::location(&batch[0].tree, None).expect("location");
+    assert_eq!(
+        (loc.source, loc.at.x, loc.at.z),
+        ("mapEditor", -1845.5, 10.5)
+    );
+    gtaforge_core::script_check::annotate(&e.db, &e.game, &mut batch).expect("annotate");
+    assert_eq!(
+        batch[0].analysis.claims[0]
+            .blocker
+            .as_ref()
+            .map(|b| b.code.as_str()),
+        Some("mapeditor_missing")
+    );
+    put(&e.game, "scripts/MapEditor.dll", b"MZ");
+    gtaforge_core::script_check::annotate(&e.db, &e.game, &mut batch).expect("annotate");
+    assert!(batch[0].analysis.claims[0].blocker.is_none());
+    let before = walk(&e.game);
+    let journal = Journal::new(&e.db, &e.backups);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("install");
+    assert_eq!(
+        std::fs::read(e.game.join("scripts/AutoloadMaps/Highway outpost.xml")).expect("installed"),
+        xml
+    );
+    let list = mod_install::installed(&e.db).expect("list");
+    assert_eq!(list[0].parts[0].kind, "mapEditorPlacement");
+    let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &list[0].id).expect("plan");
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    assert_eq!(walk(&e.game), before);
 }

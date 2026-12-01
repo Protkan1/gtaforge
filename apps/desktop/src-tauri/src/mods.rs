@@ -599,8 +599,8 @@ pub(crate) fn analyze_paths(
                                 ModTree::from_import(&imp).map_err(|e| ("E_IO".to_string(), e.to_string()))
                             })
                             .map(|tree| {
-                                let analysis = analyse(state, &tree);
-                                let mapped = stored_mappings(state, &tree.id);
+                                let mut analysis = analyse(state, &tree);
+                                let mapped = mappings_for(state, &tree, &mut analysis);
                                 BatchMod { tree, analysis, mapped }
                             });
                         let secs = t0.elapsed().as_secs_f64();
@@ -770,6 +770,30 @@ fn mapped_count(m: &BatchMod) -> usize {
         .count()
 }
 
+/// The user's mappings, over the places the owner's data gives for
+/// unrecognised files (`data/mod-facts.json` `files`); adds a report note
+/// for the latter.
+fn mappings_for(
+    state: &AppState,
+    tree: &ModTree,
+    analysis: &mut Analysis,
+) -> std::collections::BTreeMap<String, String> {
+    let mut out = facts_of(tree)
+        .map(|e| gtaforge_core::mod_facts::auto_mappings(&e, &analysis.unclaimed))
+        .unwrap_or_default();
+    if !out.is_empty() {
+        let list: Vec<String> = out
+            .iter()
+            .map(|(rel, to)| format!("{} → {to}", rel.rsplit('/').next().unwrap_or(rel)))
+            .collect();
+        analysis
+            .infos
+            .push(engine::Note::new("facts_files", &[&list.join(", ")]));
+    }
+    out.extend(stored_mappings(state, &tree.id));
+    out
+}
+
 fn stored_mappings(state: &AppState, mod_id: &str) -> std::collections::BTreeMap<String, String> {
     let all = gtaforge_core::answers::load(&lock(&state.db), mod_id).unwrap_or_default();
     gtaforge_core::answers::with_prefix(&all, gtaforge_core::answers::MAP)
@@ -860,7 +884,10 @@ pub(crate) fn answer(
         ));
     }
     gtaforge_core::answers::save(&lock(&state.db), &mod_id, &key, Some(&value))?;
-    m.analysis = analyse(state, &m.tree);
+    let mut analysis = analyse(state, &m.tree);
+    let mapped = mappings_for(state, &m.tree, &mut analysis);
+    m.analysis = analysis;
+    m.mapped = mapped;
     tracing::info!(mod_id = %mod_id, %key, %value, "question answered");
     check_scripts(state, &mut batch)?;
     batch_report(state, &thumbs, &batch, Vec::new())
@@ -981,8 +1008,8 @@ pub(crate) fn enable_mod(
             .ok_or_else(|| CommandError::new("E_MOD_NOT_INSTALLED", &id))?;
         let tree = ModTree::from_dir(&id, &d.snapshot.name, Path::new(&d.store_dir))
             .map_err(|e| CommandError::new("E_IO", e))?;
-        let analysis = analyse(state, &tree);
-        let mapped = stored_mappings(state, &tree.id);
+        let mut analysis = analyse(state, &tree);
+        let mapped = mappings_for(state, &tree, &mut analysis);
         let mut batch = vec![BatchMod {
             tree,
             analysis,

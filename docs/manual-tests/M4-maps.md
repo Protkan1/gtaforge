@@ -44,18 +44,25 @@ Findings (Claude):
 | H4b | Game closed: open `<GAME_DIR>\scripts\NewFamiliesHoodEnterableDoors\Settings.ini`, set `EnableDoorBlips=true` and `EnableDoorMarkers=true`. Story Mode, teleport X -283.0, Y -1635.0, Z 32.5 | Door markers and blips around you (30 doors); E at a door → a motel room; E inside → back out. Undo the two lines after the test if you like |
 | H6b | Optional A/B (GTAForge not involved): install `Singleplayer\Interlagos.oiv` the author's way (OpenIV → Package Installer → "mods" folder), Story Mode, teleport X -5984.0, Y 1604.8, Z 64.5 | Collision or not. No collision → the mod itself (A40), we record it; collision → GTAForge's install differs, Claude looks again. Remove it the same way afterwards |
 
-## Last tests before closing M4 (owner downloads the mods)
+## Last tests before closing M4 (owner's archives in `<WORK_DIR>\m4\`)
 
-Checked automatically first: the report shows Interlagos as a known issue
-(unticked); New Families Hood shows "Konum: -283.0, -1635.0, 32.5" and its
-two settings; one click turns a setting on and back; your own edit of
-`Settings.ini` survives disable / enable.
+Checked automatically by Claude on the game copy (`m4_editor_auto`, with
+Burgershot, Map Editor, Highway outpost, Working Burger Shot in one batch):
+Working Burger Shot's folder kept (`scripts\WorkingBurgerShot\Audio\...`,
+`Settings.ini`), `irrKlang.NET4.dll` / `ikpFlac.dll` into `scripts`,
+`ikpMP3.dll` into the game folder (author's page); Map Editor with its
+`MapEditor\` folder, `ClearScript.dll` and the three lists in `scripts`;
+the map into `scripts\AutoloadMaps\` (Map Editor's own folder, A38);
+everything removed with nothing left. Found: Map Editor brings NativeUI
+1.0, Working Burger Shot needs NativeUI 1.8 (the report says "çok eski").
+
+Teleport: Burgershot X -1179.3, Y -891.5, Z 13.9; Highway outpost
+X -1845.5, Y -585.8, Z 10.5.
 
 | # | Do | Expect |
 |---|---|---|
-| W1 | Drop "Working Burger Shot" (jedijosh920) | Script part; NativeUI listed as needed (installed with it if the archive has it, else Dependencies); `ikpMP3.dll` going into the game folder; no red / unrecognised files. Claude checks the archive first and says what to expect |
-| W2 | Install; Story Mode, go to the Burger Shot from H3 | The job / script works inside the Burgershot interior |
-| W3 | Garage → Working Burger Shot → Kaldır | Its files go, `ikpMP3.dll` too; Burgershot and NativeUI stay if something else uses them |
-| E1 | Drop Map Editor (Guadmaz) and the Map Editor map (e.g. "Highway outpost") | Map Editor = script; the map = "Map Editor haritası … şimdilik kurulmaz" (A38) |
-| E2 | Install Map Editor; put the map's `.xml` where its readme says (e.g. `scripts\AutoloadMaps\`) by hand; Story Mode | The map loads on its own (autoload) or from Map Editor's menu; tell Claude which, and the folder: then GTAForge installs it there |
-
+| W0 | Download NativeUI (latest, gta5-mods) into `<WORK_DIR>\m4\` | — |
+| W1 | Drop Working Burger Shot, Map Editor, Highway outpost and NativeUI together | Report: Working Burger Shot = script, "Yazarın talimatına göre yerleştirilir: ikpFlac.dll → scripts, ikpMP3.dll → root, irrKlang.NET4.dll → scripts"; Map Editor = script + NativeUI library; Highway outpost = "Map Editor haritası" (AutoloadMaps); NativeUI no longer "çok eski". Left unrecognised: the optional clerk texture `u_m_y_burgerdrug_01.ytd` and Map Editor's optional `Expanded ObjectList.ini` (skip both) |
+| W2 | Install; Story Mode; teleport X -1179.3, Y -891.5, Z 13.9 | The Burger Shot job / script works inside the Burgershot interior |
+| E1 | Teleport X -1845.5, Y -585.8, Z 10.5 | The highway police outpost is there without opening Map Editor (loaded on start) |
+| E2 | Garage: Highway outpost shows "Konum: -1845.5, -585.8, 10.5"; remove it; Story Mode, go there | The outpost is gone; Map Editor stays |

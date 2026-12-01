@@ -33,7 +33,8 @@ pub struct Coords {
 pub struct Location {
     #[serde(flatten)]
     pub at: Coords,
-    /// `facts` (owner data), `menyoo` (placement file), `readme`.
+    /// `facts` (owner data), `menyoo` / `mapEditor` (placement file),
+    /// `readme`.
     pub source: &'static str,
 }
 
@@ -61,7 +62,21 @@ pub struct FactEntry {
     pub location: Option<Coords>,
     #[serde(default)]
     pub settings: Vec<SettingFact>,
+    /// Files the handlers leave unrecognised and where the author (or the
+    /// mod's own code) puts them: mapped for the user (M4 close).
+    #[serde(default)]
+    pub files: Vec<FilePlacement>,
     pub source: String,
+}
+
+/// An unrecognised file of a mod and its place: `root` (game folder) or
+/// `scripts` (the manual-mapping targets, A30).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FilePlacement {
+    /// The file name in the mod.
+    pub name: String,
+    pub to: String,
 }
 
 #[derive(Deserialize)]
@@ -80,6 +95,14 @@ pub fn parse_facts(json: &str) -> Result<Vec<FactEntry>, String> {
         if !crate::hash::is_sha256(&e.sha256) {
             return Err(format!("{}: sha256 is not a sha256", e.name));
         }
+        for f in &e.files {
+            if f.name.contains('/')
+                || f.name.contains('\\')
+                || !["root", "scripts"].contains(&f.to.as_str())
+            {
+                return Err(format!("{}: bad file placement {}", e.name, f.name));
+            }
+        }
         for s in &e.settings {
             if !crate::kept_settings::is_settings_file(&s.file)
                 || !s.file.to_ascii_lowercase().ends_with(".ini")
@@ -97,6 +120,25 @@ pub fn parse_facts(json: &str) -> Result<Vec<FactEntry>, String> {
 /// The sizes of the files the entries name.
 pub fn sizes(entries: &[FactEntry]) -> crate::compat::Sizes {
     Some(entries.iter().map(|e| e.size).collect())
+}
+
+/// Mappings (`rel` -> `root` / `scripts`) for unrecognised files the entry
+/// places.
+pub fn auto_mappings(
+    entry: &FactEntry,
+    unclaimed: &[String],
+) -> std::collections::BTreeMap<String, String> {
+    let mut out = std::collections::BTreeMap::new();
+    for f in &entry.files {
+        if let Some(rel) = unclaimed.iter().find(|r| {
+            r.rsplit('/')
+                .next()
+                .is_some_and(|n| n.eq_ignore_ascii_case(&f.name))
+        }) {
+            out.insert(rel.clone(), f.to.clone());
+        }
+    }
+    out
 }
 
 /// The entry one of `hashes` matches.
@@ -122,6 +164,15 @@ pub fn location(tree: &ModTree, entry: Option<&FactEntry>) -> Option<Location> {
             return Some(Location {
                 at,
                 source: "menyoo",
+            });
+        }
+        if matches!(&f.kind, FileKind::Xml { root } if root.eq_ignore_ascii_case("Map"))
+            && let Ok(text) = tree.read_text(&f.rel, 16 << 20)
+            && let Some(at) = map_editor_point(&text)
+        {
+            return Some(Location {
+                at,
+                source: "mapEditor",
             });
         }
     }
@@ -152,6 +203,29 @@ pub fn menyoo_reference(xml: &str) -> Option<Coords> {
         y: n("Y")?,
         z: n("Z")?,
     })
+}
+
+/// A Map Editor map's teleport or loading point, else its first object.
+pub fn map_editor_point(xml: &str) -> Option<Coords> {
+    let doc = crate::xmldom::parse(xml.trim_start_matches('\u{feff}')).ok()?;
+    let xyz = |e: &crate::xmldom::Element| {
+        let n = |k: &str| e.text_at(k)?.trim().parse::<f64>().ok();
+        Some(Coords {
+            x: n("X")?,
+            y: n("Y")?,
+            z: n("Z")?,
+        })
+    };
+    if let Some(meta) = doc.child("Metadata") {
+        for k in ["TeleportPoint", "LoadingPoint"] {
+            if let Some(c) = meta.child(k).and_then(xyz) {
+                return Some(c);
+            }
+        }
+    }
+    doc.child("Objects")?
+        .children_named("MapObject")
+        .find_map(|o| o.child("Position").and_then(xyz))
 }
 
 /// `X <n> Y <n> Z <n>` (also with `:` or `=`), as authors write a teleport

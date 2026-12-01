@@ -561,16 +561,17 @@ fn m4_maps_auto() {
         loc("New Families") == Some(("facts", -283, -1635))
             && loc("CHALET") == Some(("menyoo", -636, 5099))
             && loc("Interlagos") == Some(("readme", -5984, 1605))
-            && loc("Burgershot").is_none()
+            && loc("Burgershot") == Some(("facts", -1179, -892))
             && nfh_settings
                 == vec![
                     ("EnableDoorBlips".to_string(), Some("false".to_string())),
                     ("EnableDoorMarkers".to_string(), Some("false".to_string())),
                 ],
-        "New Families Hood {:?} (owner data), Chalet {:?} (Menyoo file), Interlagos {:?} (readme), Burgershot none; settings {:?}",
+        "New Families Hood {:?} (owner data), Chalet {:?} (Menyoo file), Interlagos {:?} (readme), Burgershot {:?} (owner data); settings {:?}",
         loc("New Families"),
         loc("CHALET"),
         loc("Interlagos"),
+        loc("Burgershot"),
         nfh_settings
     );
     let known = r
@@ -779,4 +780,145 @@ fn m4_maps_auto() {
         .collect();
     check!(log, "M4 removed", diff.is_empty(), "differences: {diff:?}");
     std::fs::write(state_dir.join("m4-auto.txt"), log.join("\n")).expect("log");
+}
+
+/// M4 last owner set (2026-12-01): Working Burger Shot (needs the
+/// Burgershot interior, NativeUI, irrKlang), Map Editor and a Map Editor map,
+/// on the M4 game copy (same variables as `m4_maps_auto`).
+#[test]
+#[ignore = "owner's machine only: needs the real archives and a game copy"]
+fn m4_editor_auto() {
+    use gtaforge_core::engine::{PartDetail, PartKind};
+    let game_root = env("GTAFORGE_M4_GAME");
+    let state_dir = env("GTAFORGE_M4_STATE");
+    let dl = env("GTAFORGE_M4_DOWNLOADS");
+    let game = inspect(&game_root, &PeVersionReader, InstallSource::Manual).expect("game");
+    let state = AppState::for_run(&state_dir, Some(game));
+    let mut log: Vec<String> = Vec::new();
+    let before = snapshot(&game_root);
+    let paths: Vec<String> = [
+        "616d61-Burgershot.rar",
+        "b983e5-MapEditor.zip",
+        "4aa684-Highway outpost.zip",
+        "b33185-WorkingBurgerShot2.0.zip",
+    ]
+    .iter()
+    .map(|f| dl.join(f).to_string_lossy().into_owned())
+    .collect();
+    let r = analyze_paths(&state, paths, &|_| {}).expect("analysis");
+    for n in &r.script_needs {
+        println!(
+            "need {} {:?} needed {:?} present {:?} mods {:?}",
+            n.id, n.state, n.needed, n.present, n.mods
+        );
+    }
+    let m = |part: &str| {
+        r.mods
+            .iter()
+            .find(|m| m.analysis.mod_name.contains(part))
+            .expect(part)
+    };
+    let targets = |part: &str| -> Vec<String> {
+        m(part)
+            .analysis
+            .claims
+            .iter()
+            .filter_map(|c| match &c.detail {
+                PartDetail::Script(sd) => Some(sd.files.iter().map(|f| f.target.clone())),
+                _ => None,
+            })
+            .flatten()
+            .collect()
+    };
+    let wbs = targets("WorkingBurgerShot");
+    let editor = targets("MapEditor");
+    check!(
+        log,
+        "M4E folders kept",
+        wbs.iter()
+            .any(|t| t == "scripts/WorkingBurgerShot/Audio/FFD2/FFD2_THANKS_01.wav")
+            && wbs
+                .iter()
+                .any(|t| t == "scripts/WorkingBurgerShot/Settings.ini")
+            && editor.iter().any(|t| t == "scripts/MapEditor/American.xml"),
+        "Working Burger Shot audio and settings under scripts/WorkingBurgerShot/, Map Editor languages under scripts/MapEditor/"
+    );
+    let mapped = |part: &str| m(part).mapped.clone();
+    let wbs_mapped = mapped("WorkingBurgerShot");
+    let editor_mapped = mapped("MapEditor");
+    let to = |map: &BTreeMap<String, String>, name: &str| {
+        map.iter()
+            .find(|(k, _)| k.ends_with(name))
+            .map(|(_, v)| v.clone())
+    };
+    check!(
+        log,
+        "M4E author placements",
+        to(&wbs_mapped, "ikpMP3.dll").as_deref() == Some("root")
+            && to(&wbs_mapped, "ikpFlac.dll").as_deref() == Some("scripts")
+            && to(&wbs_mapped, "irrKlang.NET4.dll").as_deref() == Some("scripts")
+            && to(&editor_mapped, "ClearScript.dll").as_deref() == Some("scripts")
+            && to(&editor_mapped, "ObjectList.ini").as_deref() == Some("scripts"),
+        "Working Burger Shot {wbs_mapped:?}; Map Editor {editor_mapped:?}"
+    );
+    let unclaimed: Vec<&String> = r
+        .mods
+        .iter()
+        .flat_map(|m| {
+            m.analysis
+                .unclaimed
+                .iter()
+                .filter(|u| !m.mapped.contains_key(*u))
+        })
+        .collect();
+    let outpost = m("Highway outpost");
+    let oc = &outpost.analysis.claims[0];
+    check!(
+        log,
+        "M4E Map Editor map",
+        oc.kind == PartKind::MapEditorPlacement
+            && oc.blocker.is_none()
+            && outpost
+                .location
+                .as_ref()
+                .is_some_and(|l| l.source == "mapEditor" && (l.at.x + 1845.5).abs() < 0.1),
+        "into scripts/AutoloadMaps, Map Editor in the batch; location {:?}; left unrecognised (no place known): {unclaimed:?}",
+        outpost.location
+    );
+    install_batch(&state, &[], &|_| {}).expect("install");
+    let want = [
+        "ikpMP3.dll",
+        "scripts/ikpFlac.dll",
+        "scripts/irrKlang.NET4.dll",
+        "scripts/WorkingBurgerShot.dll",
+        "scripts/WorkingBurgerShot/Settings.ini",
+        "scripts/WorkingBurgerShot/Audio/FFD2/FFD2_THANKS_01.wav",
+        "scripts/MapEditor.dll",
+        "scripts/ClearScript.dll",
+        "scripts/ObjectList.ini",
+        "scripts/MapEditor/American.xml",
+        "scripts/NativeUI.dll",
+        "scripts/AutoloadMaps/Highway outpost.xml",
+        "lml/gtaforge_burgershot/dlc.rpf",
+    ];
+    let missing: Vec<&&str> = want
+        .iter()
+        .filter(|f| !game_root.join(f).is_file())
+        .collect();
+    check!(log, "M4E files", missing.is_empty(), "missing: {missing:?}");
+    let ids: Vec<String> = mod_install::installed(&lock(&state.db))
+        .expect("list")
+        .into_iter()
+        .map(|m| m.id)
+        .collect();
+    uninstall_many(&state, &game_root, &ids, &|_| {}).expect("remove all");
+    let after = snapshot(&game_root);
+    let diff: Vec<&String> = before
+        .keys()
+        .chain(after.keys())
+        .filter(|k| before.get(*k) != after.get(*k))
+        .filter(|k| k.as_str() != "scripts/")
+        .collect();
+    check!(log, "M4E removed", diff.is_empty(), "differences: {diff:?}");
+    std::fs::write(state_dir.join("m4e-auto.txt"), log.join("\n")).expect("log");
 }

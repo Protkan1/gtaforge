@@ -22,6 +22,9 @@ use crate::db::Db;
 use crate::engine::{Choice, Claim, Note, PartDetail, PartKind, Question};
 use crate::mod_install::{BatchMod, InstallError, written_files};
 
+/// Map Editor's script (A38).
+const MAP_EDITOR: &str = "scripts/MapEditor.dll";
+
 /// Answer key prefix of the "files exist" question.
 pub const FOREIGN: &str = "foreign:";
 const OURS: &[&str] = &[
@@ -33,6 +36,7 @@ const OURS: &[&str] = &[
     "library_present",
     "menyoo_missing",
     "placement_exists",
+    "mapeditor_missing",
 ];
 
 fn clear(c: &mut Claim) {
@@ -55,6 +59,16 @@ fn clear(c: &mut Claim) {
 pub fn annotate(db: &Db, game_root: &Path, batch: &mut [BatchMod]) -> Result<(), InstallError> {
     let written = written_files(db)?;
     let mut seen: BTreeMap<String, String> = BTreeMap::new();
+    // Map Editor in this batch (A38): its maps need it.
+    let editor_in_batch = batch.iter().any(|m| {
+        m.analysis.claims.iter().any(|c| match &c.detail {
+            PartDetail::Script(sd) => sd
+                .files
+                .iter()
+                .any(|f| f.target.eq_ignore_ascii_case(MAP_EDITOR)),
+            _ => false,
+        })
+    });
     for m in batch.iter_mut() {
         let answers = crate::answers::load(db, &m.analysis.mod_id).unwrap_or_default();
         let mod_name = m.analysis.mod_name.clone();
@@ -64,7 +78,15 @@ pub fn annotate(db: &Db, game_root: &Path, batch: &mut [BatchMod]) -> Result<(),
             // placement file GTAForge did not write.
             if let PartDetail::Placement(pd) = &c.detail {
                 if c.blocker.is_none() {
-                    if !game_root.join("Menyoo.asi").is_file() {
+                    if pd.tool == "mapEditor" {
+                        if !editor_in_batch && !game_root.join(MAP_EDITOR).is_file() {
+                            c.blocker = Some(Note::new("mapeditor_missing", &[&pd.target]));
+                        } else if game_root.join(&pd.target).is_file()
+                            && !written.contains_key(&pd.target.to_ascii_lowercase())
+                        {
+                            c.blocker = Some(Note::new("placement_exists", &[&pd.target]));
+                        }
+                    } else if !game_root.join("Menyoo.asi").is_file() {
                         c.blocker = Some(Note::new("menyoo_missing", &[&pd.target]));
                     } else if game_root.join(&pd.target).is_file()
                         && !written.contains_key(&pd.target.to_ascii_lowercase())

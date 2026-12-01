@@ -486,7 +486,8 @@
       "source_uses_gta": "{{a0}} is source code using the GTA library",
       "foreign_replace": "Your choice: the existing files are replaced ({{a0}}); the old ones are backed up.",
       "map_files_found": "{{a0}} placement (.ymap) and {{a1}} archetype (.ytyp) files found",
-      "menyoo_placements": "{{a0}}: {{a1}} placements (Menyoo Spooner file)"
+      "menyoo_placements": "{{a0}}: {{a1}} placements (Menyoo Spooner file)",
+      "map_editor_objects": "{{a0}}: {{a1}} objects (Map Editor map)"
     },
     "warning": {
       "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
@@ -511,7 +512,8 @@
       "placement_exists": "{{a0}} already exists and GTAForge did not install it; it is not overwritten",
       "oiv_other_steps": "This OIV package does more than build a map pack ({{a0}}); OIV support comes in M6",
       "oiv_source_missing": "Files missing in the OIV package: {{a0}}",
-      "oiv_large_resource": "Holds files of 16 MiB or more ({{a0}}); GTAForge does not build packs with them (A19)"
+      "oiv_large_resource": "Holds files of 16 MiB or more ({{a0}}); GTAForge does not build packs with them (A19)",
+      "mapeditor_missing": "Map Editor is not installed; add Map Editor to this batch or install it first ({{a0}})"
     },
     "ignoredSummary": "{{count}} unused files (other variants)",
     "info": {
@@ -532,7 +534,9 @@
       "menyoo_load_hint": "Installed into menyooStuff\\Spooner. Load it once in game: Menyoo (F8) → Object Spooner → Manage Saved Files → {{a0}} → Load Placements. Menyoo does not load these files by itself.",
       "oiv_map_built": "OIV package: GTAForge builds the {{a0}} map pack from the package's files and installs it in its own LML folder",
       "oiv_dlclist_skipped": "The package's dlclist.xml step is not needed: LML loads {{a0}} itself, no game file changes",
-      "map_editor_map": "Map Editor map ({{a0}}): supported once its folder is confirmed; not installed for now"
+      "map_editor_map": "Map Editor map ({{a0}}): supported once its folder is confirmed; not installed for now",
+      "map_editor_autoload": "Installed into scripts\\AutoloadMaps; Map Editor loads it when the game starts.",
+      "facts_files": "Placed as the author says: {{a0}}"
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -562,7 +566,8 @@
       "scriptDotNet": "a ScriptHookVDotNet script",
       "scriptLibrary": "a script library",
       "mapAddon": "a map pack",
-      "menyooPlacement": "a Menyoo placement file"
+      "menyooPlacement": "a Menyoo placement file",
+      "mapEditorPlacement": "a Map Editor map"
     },
     "runtime": {
       "scriptHookV": "Runs on Script Hook V; goes into the game folder.",

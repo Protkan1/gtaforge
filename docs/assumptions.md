@@ -659,7 +659,7 @@ plate**, also from its own pack (test A): the mod itself, not GTAForge.
   is `SpoonerPlacements` (Menyoo) or `Map` (Map Editor). Not confirmed from
   documentation; the owner's type-E download is the check.
 
-## A38 — Menyoo placement files and Map Editor maps · D for Menyoo (owner, 2026-12-01), O for Map Editor
+## A38 — Menyoo placement files and Map Editor maps · D (owner, 2026-12-01; Map Editor folder confirmed the same day)
 
 Owner decision (2026-12-01): a mod's Menyoo `.xml` must not be left to
 the user; GTAForge installs it.
@@ -690,6 +690,17 @@ GTAForge did not write. The report tells the user how to load it once.
 is not confirmed (one map page mentions a `scripts/AutoloadMaps` folder; no
 documentation of the Map Editor itself found). Explained only, until the
 owner confirms with a real Map Editor mod.
+
+**Confirmed (2026-12-01)** from `MapEditor.dll` itself (Map Editor by
+Guadmaz, the owner's download): its text names `scripts\AutoloadMaps`
+(maps loaded on start), `scripts\MapEditor` (its own data) and
+`scripts\ObjectList.ini`, `scripts\PedList.ini`, `scripts\VehicleList.ini`;
+the "Highway outpost" map page says the same folder. GTAForge now installs
+a Map Editor map (root `Map` with `Objects/MapObject`) into
+`scripts/AutoloadMaps/<file>.xml` through the journal; it needs Map Editor
+(`scripts/MapEditor.dll` in the game or in the batch), otherwise the part
+is blocked. Its place is the map's teleport / loading point, else its
+first object (A41).
 
 ## A39 — OIV packages that only build a map pack · O (owner's in-game test, M4)
 
@@ -773,4 +784,23 @@ the suggested value or the mod's own value back through the journal
 (kind `mod-setting`), only for listed settings of installed mods. Known
 issues and mod facts carry the file's size, so only files of that size are
 hashed (a batch of 100 cars is not slowed down).
+
+**Update (2026-12-01):** more sources, each from the mod's own files: a Map
+Editor map's teleport / loading point or first object (Highway outpost:
+X -1845.5, Y -585.8, Z 10.5); the Burgershot interior's place from the
+door its own FiveM `client.lua` hides (X -1179.3, Y -891.5, Z 13.9; added
+to `data/mod-facts.json`, keyed by its SP `dlc.rpf`; found there in H3).
+
+`data/mod-facts.json` also lists **file placements** for files the handlers
+leave unrecognised, each from a source: Working Burger Shot (author's
+page: `irrKlang.NET4.dll` and `ikpFlac.dll` into `scripts`, `ikpMP3.dll`
+into the game folder) and Map Editor (`ClearScript.dll`, which it
+references, and the three lists its code reads, into `scripts`). They are
+applied as the manual mapping (A30) of those files; the user's own mapping
+wins. The report says "Yazarın talimatına göre yerleştirilir".
+
+Script data folders: a script's folder next to it (`MyMod.dll` +
+`MyMod/Audio/a.wav`) keeps its path below `scripts/`; before, files of a
+mod without its own `scripts` folder were flattened (found with Working
+Burger Shot, whose code reads `scripts\WorkingBurgerShot\Audio\...`).
 

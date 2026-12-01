@@ -177,7 +177,8 @@ export interface Claim {
     | "scriptDotNet"
     | "scriptLibrary"
     | "mapAddon"
-    | "menyooPlacement";
+    | "menyooPlacement"
+    | "mapEditorPlacement";
   title: string;
   files: string[];
   ignored: { rel: string; reason: Note }[];
@@ -236,6 +237,7 @@ export interface Claim {
         rel: string;
         target: string;
         placements: number;
+        tool?: string;
       };
 }
 
@@ -417,7 +419,7 @@ export interface ModLocation {
   x: number;
   y: number;
   z: number;
-  source: "facts" | "menyoo" | "readme";
+  source: "facts" | "menyoo" | "mapEditor" | "readme";
 }
 
 /** A mod setting from the owner's data (`data/mod-facts.json`). */

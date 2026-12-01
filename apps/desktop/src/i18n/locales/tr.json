@@ -486,7 +486,8 @@
       "source_uses_gta": "{{a0}} GTA kütüphanesini kullanan bir kaynak kod",
       "foreign_replace": "Senin seçimin: mevcut dosyaların üzerine yazılacak ({{a0}}); eskileri yedeklenir.",
       "map_files_found": "{{a0}} yerleşim (.ymap), {{a1}} arşetip (.ytyp) dosyası bulundu",
-      "menyoo_placements": "{{a0}}: {{a1}} yerleşim (Menyoo Spooner dosyası)"
+      "menyoo_placements": "{{a0}}: {{a1}} yerleşim (Menyoo Spooner dosyası)",
+      "map_editor_objects": "{{a0}}: {{a1}} nesne (Map Editor haritası)"
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -511,7 +512,8 @@
       "placement_exists": "{{a0}} zaten var ve GTAForge kurmadı; üzerine yazılmaz",
       "oiv_other_steps": "Bu OIV paketi harita paketi oluşturmaktan başka adımlar da içeriyor ({{a0}}); OIV desteği M6'da gelecek",
       "oiv_source_missing": "OIV paketinde dosyalar eksik: {{a0}}",
-      "oiv_large_resource": "16 MiB üstü dosya içeriyor ({{a0}}); GTAForge bunları içeren paket oluşturmaz (A19)"
+      "oiv_large_resource": "16 MiB üstü dosya içeriyor ({{a0}}); GTAForge bunları içeren paket oluşturmaz (A19)",
+      "mapeditor_missing": "Map Editor kurulu değil; Map Editor'ı da bu partiye ekle ya da önce onu kur ({{a0}})"
     },
     "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)",
     "info": {
@@ -532,7 +534,9 @@
       "menyoo_load_hint": "menyooStuff\\Spooner klasörüne kurulur. Oyunda bir kez yükle: Menyoo (F8) → Object Spooner → Manage Saved Files → {{a0}} → Load Placements. Menyoo bu dosyaları kendiliğinden yüklemez.",
       "oiv_map_built": "OIV paketi: GTAForge {{a0}} harita paketini paketin dosyalarından oluşturur ve kendi LML klasörüne kurar",
       "oiv_dlclist_skipped": "Paketin dlclist.xml adımı gerekmiyor: LML {{a0}} paketini kendisi yükler, oyun dosyası değişmez",
-      "map_editor_map": "Map Editor haritası ({{a0}}): kurulum yeri doğrulanınca desteklenecek, şimdilik kurulmaz"
+      "map_editor_map": "Map Editor haritası ({{a0}}): kurulum yeri doğrulanınca desteklenecek, şimdilik kurulmaz",
+      "map_editor_autoload": "scripts\\AutoloadMaps klasörüne kurulur; Map Editor oyun açılınca kendisi yükler.",
+      "facts_files": "Yazarın talimatına göre yerleştirilir: {{a0}}"
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -562,7 +566,8 @@
       "scriptDotNet": "ScriptHookVDotNet script’i",
       "scriptLibrary": "Script kütüphanesi",
       "mapAddon": "Harita paketi",
-      "menyooPlacement": "Menyoo yerleşimi"
+      "menyooPlacement": "Menyoo yerleşimi",
+      "mapEditorPlacement": "Map Editor haritası"
     },
     "runtime": {
       "scriptHookV": "Script Hook V ile çalışır; oyun klasörüne kurulur.",

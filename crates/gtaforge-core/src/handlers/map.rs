@@ -86,9 +86,16 @@ pub struct PlacementDetail {
     pub rel: String,
     /// Game-relative target, `menyooStuff/Spooner/<name>.xml`.
     pub target: String,
-    /// `<Placement>` entries in it.
+    /// `<Placement>` / `<MapObject>` entries in it.
     pub placements: u32,
+    /// `menyoo` (default) or `mapEditor`.
+    #[serde(default)]
+    pub tool: String,
 }
+
+/// Where Map Editor loads maps from on start: `MapEditor.dll` itself names
+/// `scripts\AutoloadMaps` (checked 2026-12-01, A38).
+pub const AUTOLOAD_DIR: &str = "scripts/AutoloadMaps";
 
 /// Where Menyoo keeps its placement files (A38).
 pub const SPOONER_DIR: &str = "menyooStuff/Spooner";
@@ -201,6 +208,10 @@ impl Handler for MapHandler {
             if matches!(&f.kind, FileKind::Xml { root } if root.eq_ignore_ascii_case("SpoonerPlacements"))
             {
                 claims.push(placement_claim(tree, f));
+            } else if matches!(&f.kind, FileKind::Xml { root } if root.eq_ignore_ascii_case("Map"))
+                && let Some(c) = map_editor_claim(tree, f)
+            {
+                claims.push(c);
             }
         }
         if let Some(first) = claims.first_mut() {
@@ -241,20 +252,6 @@ impl Handler for MapHandler {
             } else {
                 out.push(Note::new("loose_map_wait", &[&names]));
             }
-        }
-        let map_editor: Vec<&str> = tree
-            .files
-            .iter()
-            .filter(
-                |f| matches!(&f.kind, FileKind::Xml { root } if root.eq_ignore_ascii_case("Map")),
-            )
-            .map(ModFile::name)
-            .collect();
-        if !map_editor.is_empty() {
-            out.push(Note::new(
-                "map_editor_map",
-                &[&short_list(map_editor.into_iter())],
-            ));
         }
         out
     }
@@ -308,8 +305,41 @@ fn placement_claim(tree: &ModTree, f: &ModFile) -> Claim {
             rel: f.rel.clone(),
             target,
             placements,
+            tool: "menyoo".into(),
         })),
     }
+}
+
+/// A Map Editor map (root `Map` with `Objects/MapObject`): installed into
+/// `scripts/AutoloadMaps/`, where Map Editor loads it on start (A38).
+fn map_editor_claim(tree: &ModTree, f: &ModFile) -> Option<Claim> {
+    let text = tree.read_text(&f.rel, 16 << 20).ok()?;
+    let doc = xmldom::parse(text.trim_start_matches('\u{feff}')).ok()?;
+    let objects = doc.child("Objects")?;
+    let placements = objects.children_named("MapObject").count() as u32;
+    Some(Claim {
+        handler: "map".into(),
+        kind: PartKind::MapEditorPlacement,
+        title: f.name().to_string(),
+        files: vec![f.rel.clone()],
+        ignored: Vec::new(),
+        score: SCORE_PACK,
+        evidence: vec![Note::new(
+            "map_editor_objects",
+            &[f.name(), &placements.to_string()],
+        )],
+        warnings: Vec::new(),
+        infos: vec![Note::new("map_editor_autoload", &[])],
+        needs: vec!["shvdn".into()],
+        question: None,
+        blocker: None,
+        detail: PartDetail::Placement(Box::new(PlacementDetail {
+            rel: f.rel.clone(),
+            target: format!("{AUTOLOAD_DIR}/{}", f.name()),
+            placements,
+            tool: "mapEditor".into(),
+        })),
+    })
 }
 
 // ------------------------------------------------------------------ OIV (A39)

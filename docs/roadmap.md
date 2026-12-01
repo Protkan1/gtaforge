@@ -60,7 +60,8 @@ installed without a manual mapping (A30).
 | LUA scripts (old LUA plugin) | ✅ explained | never (owner, 2026-12-01) | not installed; the report says "LUA desteklenmiyor" |
 | Script data (`.ini`, `.xml` config next to scripts) | ✅ | M3 | with the script |
 | Menyoo `.xml` placements | ✅ | M4 | `SpoonerPlacements` root → `menyooStuff/Spooner/` (A38); loaded once from Menyoo's menu |
-| Map Editor `.xml` maps, Menyoo outfits | ⏳ | M5 | Map Editor folder to be confirmed (A38) | detected, "Menyoo içinden yüklenir, şimdilik kurulmaz" |
+| Map Editor `.xml` maps | ✅ | M4 | root `Map` → `scripts/AutoloadMaps/` (A38, folder from `MapEditor.dll`); needs Map Editor |
+| Menyoo outfits | ⏳ | M5 | | detected, "Menyoo içinden yüklenir, şimdilik kurulmaz" |
 | ASI loaders / Script Hook V itself, ScriptHookVDotNet itself | ✅ | M1 | Dependencies screen, sha256-checked, never from a mod archive |
 
 ## Player (peds, clothes, animations)

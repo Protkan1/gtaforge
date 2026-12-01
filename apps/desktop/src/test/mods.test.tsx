@@ -1141,6 +1141,56 @@ describe("map packs (M4)", () => {
     });
   });
 
+  it("a Map Editor map is a part with its autoload folder; placed files are explained", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const claim = {
+      handler: "map",
+      kind: "mapEditorPlacement" as const,
+      title: "Highway outpost.xml",
+      files: ["Highway outpost.xml"],
+      ignored: [],
+      score: 95,
+      evidence: [{ code: "map_editor_objects", args: ["Highway outpost.xml", "98"] }],
+      warnings: [],
+      infos: [{ code: "map_editor_autoload", args: [] }],
+      needs: ["shvdn"],
+      question: null,
+      blocker: null,
+      detail: {
+        type: "placement" as const,
+        rel: "Highway outpost.xml",
+        target: "scripts/AutoloadMaps/Highway outpost.xml",
+        placements: 98,
+        tool: "mapEditor",
+      },
+    };
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      mods: [
+        {
+          ...first,
+          cleanName: "Highway outpost",
+          installableMaps: 1,
+          analysis: {
+            ...first.analysis,
+            modId: "ho1",
+            modName: "Highway outpost.zip",
+            claims: [claim],
+            infos: [{ code: "facts_files", args: ["ikpMP3.dll → root"] }],
+          },
+        },
+      ],
+    });
+    renderAt("/");
+    const row = await screen.findByTestId("mod-report");
+    expect(row).toHaveTextContent("Map Editor haritası olarak tanındı");
+    fireEvent.click(within(row).getByRole("button", { expanded: false, name: /Highway outpost/ }));
+    expect(row).toHaveTextContent(/AutoloadMaps klasörüne kurulur/);
+    expect(row).toHaveTextContent("Yazarın talimatına göre yerleştirilir: ikpMP3.dll → root");
+  });
+
   it("the Garage has a map filter with a map placeholder", async () => {
     const map: InstalledMod = {
       id: "map1",
