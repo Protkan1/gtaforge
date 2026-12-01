@@ -1311,6 +1311,45 @@ describe("installed screen", () => {
     });
   });
 
+  it("runs one Garage action at a time; a double click enables once", async () => {
+    const a: InstalledMod = { ...car(7), id: "d7", cleanName: "bcps07", disabled: true };
+    const b: InstalledMod = { ...car(8), id: "d8", cleanName: "bcps08", disabled: true };
+    api.modsInstalled.mockResolvedValue([a, b]);
+    let finish: (v: {
+      txId: string;
+      packs: string[];
+      skipped: string[];
+      kept: string[];
+    }) => void = () => undefined;
+    api.modsEnable.mockImplementation(
+      () =>
+        new Promise((r) => {
+          finish = r;
+        }),
+    );
+    renderAt("/installed");
+    const cards = await screen.findAllByTestId("installed-mod");
+    const first = cards[0] as HTMLElement;
+    const second = cards[1] as HTMLElement;
+    fireEvent.click(within(first).getByRole("button", { name: /için işlemler/ }));
+    const item = screen.getByRole("menuitem", { name: "Etkinleştir" });
+    fireEvent.click(item);
+    fireEvent.click(item);
+    expect(await screen.findByTestId("garage-busy")).toHaveTextContent("etkinleştiriliyor");
+    const other = within(second).getByRole("button", { name: /için işlemler/ });
+    expect(other).toBeDisabled();
+    fireEvent.click(other);
+    expect(screen.queryByRole("menuitem", { name: "Etkinleştir" })).not.toBeInTheDocument();
+    expect(api.modsEnable).toHaveBeenCalledTimes(1);
+    act(() => {
+      finish({ txId: "t", packs: [], skipped: [], kept: [] });
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("garage-busy")).not.toBeInTheDocument();
+    });
+    expect(api.modsEnable).toHaveBeenCalledTimes(1);
+  });
+
   it("lists mods and removes one after confirmation", async () => {
     api.modsInstalled.mockResolvedValue(mods);
     api.modsUninstall.mockResolvedValue("tx2");

@@ -21,14 +21,23 @@ export function ActionMenu({
   label,
   items,
   className,
+  disabled = false,
 }: {
   label: string;
   items: MenuItem[];
   className?: string;
+  /** While another action runs: the menu cannot be opened. */
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  // The exiting menu keeps the props of its last render (open), so a ref
+  // tells whether a click may still run an action.
+  const live = useRef(false);
+  useEffect(() => {
+    live.current = open;
+  }, [open]);
   const { style, side } = useFloating(button, menu, open, { prefer: "below", align: "end" });
 
   useEffect(() => {
@@ -56,10 +65,11 @@ export function ActionMenu({
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-raised hover:text-foreground"
+        disabled={disabled}
+        className="flex size-8 disabled:pointer-events-none disabled:opacity-40 items-center justify-center rounded-md text-muted-foreground hover:bg-raised hover:text-foreground"
         onClick={(e) => {
           e.stopPropagation();
-          setOpen(!open);
+          if (!disabled) setOpen(!open);
         }}
       >
         <Ellipsis className="size-4" aria-hidden />
@@ -90,6 +100,10 @@ export function ActionMenu({
                   )}
                   onClick={(e) => {
                     e.stopPropagation();
+                    // A closing menu stays on screen for its exit animation:
+                    // a second click there must not run the action again.
+                    if (!live.current) return;
+                    live.current = false;
                     setOpen(false);
                     it.onSelect();
                   }}

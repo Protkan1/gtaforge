@@ -131,7 +131,8 @@
     "forgetTitle": "{{name}} kalıcı olarak silinsin mi?",
     "forgetText": "Saklanan kopya silinir; mod bir daha etkinleştirilemez (arşivi yeniden bırakman gerekir).",
     "disabledMsg": "{{name}} devre dışı bırakıldı.",
-    "enabledMsg": "{{name}} etkinleştirildi."
+    "enabledMsg": "{{name}} etkinleştirildi.",
+    "enabling": "{{name}} etkinleştiriliyor… Bitene kadar başka işlem yapılamaz."
   },
   "packs": {
     "title": "Mod Paketleri",

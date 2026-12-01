@@ -317,6 +317,11 @@ export function InstalledModsPage() {
     },
   });
   const removing = useRemoveProgress(remove.isPending || disable.isPending);
+  // One Garage action at a time: every menu is locked while one runs, so
+  // quick clicks cannot queue more actions unseen (owner finding,
+  // 2026-12-01: five "Etkinleştir" ran back to back).
+  const busy = remove.isPending || disable.isPending || enable.isPending || forget.isPending;
+  const enabling = enable.isPending ? list.data?.find((x) => x.id === enable.variables) : undefined;
   /** What removing this mod does, in words that fit its kind. */
   const confirmText = (m: InstalledMod) => {
     const lib = m.parts.find((p) => p.kind === "scriptLibrary");
@@ -386,6 +391,7 @@ export function InstalledModsPage() {
             )}
           </div>
           <ActionMenu
+            disabled={busy}
             label={t("installed.actions", { name: titleOf(m) })}
             items={
               m.disabled
@@ -486,7 +492,12 @@ export function InstalledModsPage() {
           ))}
         </div>
       </PageHeader>
-      {message && (
+      {enable.isPending && (
+        <p className="mb-3 text-sm text-muted-foreground" role="status" data-testid="garage-busy">
+          {t("installed.enabling", { name: enabling ? titleOf(enabling) : "" })}
+        </p>
+      )}
+      {message && !busy && (
         <p className="mb-3 text-sm text-success" role="status">
           {message}
         </p>

@@ -847,6 +847,7 @@ pub(crate) fn disable_mod(
     send: &(dyn Fn(RemoveProgress) + Sync),
 ) -> CmdResult<()> {
     let id = id.to_string();
+    tracing::info!(mod_id = %id, "disable requested");
     {
         ensure_game_closed()?;
         let game = current_game(state)?;
@@ -882,6 +883,8 @@ pub(crate) fn enable_mod(
     send: &(dyn Fn(InstallProgress) + Sync),
 ) -> CmdResult<ModsInstallOutcome> {
     let id = id.to_string();
+    // Logged on arrival, so queued requests can be told apart later.
+    tracing::info!(mod_id = %id, "enable requested");
     {
         ensure_game_closed()?;
         let game = current_game(state)?;

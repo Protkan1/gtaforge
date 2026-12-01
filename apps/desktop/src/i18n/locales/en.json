@@ -131,7 +131,8 @@
     "forgetTitle": "Delete {{name}} for good?",
     "forgetText": "The stored copy is deleted; the mod cannot be enabled again (drop its archive again).",
     "disabledMsg": "{{name}} disabled.",
-    "enabledMsg": "{{name}} enabled."
+    "enabledMsg": "{{name}} enabled.",
+    "enabling": "Enabling {{name}}… Other actions wait until it is done."
   },
   "packs": {
     "title": "Mod Packs",
