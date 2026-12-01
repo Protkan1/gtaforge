@@ -600,6 +600,11 @@ the installed originals; then **T3** = with `m3g80` and `bcps`; then pairs.
 **Test T1 (owner, 2026-12-01): no crash.** Three copies of the layouts
 file in one pack are not the cause. T2 next.
 
+**Test T2 (owner, 2026-12-01): no crash** (the car, `abavant`, `abwald`;
+each driven). `avantcps` and `waldlc` are out. **T3** next: the car with
+`m3g80` → `abm3` (its mod kit 1254 → 1299 with the A25 code, so it does
+not clash with the installed original) and `bcps` → `abbc`.
+
 Side note (owner): the car spawns without a number plate, also from its
 own pack (test A): the mod itself, not GTAForge.
 

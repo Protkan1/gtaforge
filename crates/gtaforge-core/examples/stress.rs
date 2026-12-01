@@ -222,7 +222,7 @@ fn one_pack(rpf: &Path, key: &str, pack: &str, out: &Path) -> Res<()> {
 }
 
 /// Several real cars through GTAForge's merge code into one pack (A36
-/// pair tests). Each car is `<dlc.rpf>|<model>[|<new model>]`; a new name
+/// pair tests). Each car is `<dlc.rpf>|<model>[|<new model>[|kit=<a>><b>]]`; a new name
 /// renames the car with GTAForge's own `rename_pack`, so the test pack can
 /// sit next to the installed original.
 fn multi_pack(pack: &str, out: &Path, cars: &[&str]) -> Res<()> {
@@ -230,7 +230,7 @@ fn multi_pack(pack: &str, out: &Path, cars: &[&str]) -> Res<()> {
     for spec in cars {
         let parts: Vec<&str> = spec.split('|').collect();
         let (rpf, model) = match parts.as_slice() {
-            [r, m] | [r, m, _] => (*r, *m),
+            [r, m] | [r, m, _] | [r, m, _, _] => (*r, *m),
             _ => return Err(format!("bad car spec {spec}")),
         };
         let mut a = Archive::open(fs::File::open(rpf).map_err(|e| e.to_string())?)
@@ -247,6 +247,20 @@ fn multi_pack(pack: &str, out: &Path, cars: &[&str]) -> Res<()> {
             }
             None => model,
         };
+        // `kit=<from>><to>`: give a mod-kit id a new value (A25 code).
+        if let Some(kit) = parts.get(3).and_then(|k| k.strip_prefix("kit=")) {
+            let (from, to) = kit
+                .split_once('>')
+                .and_then(|(f, t)| Some((f.parse().ok()?, t.parse().ok()?)))
+                .ok_or_else(|| format!("bad kit spec {kit}"))?;
+            let n = gtaforge_core::conflicts::reassign_carcols_id(
+                &mut files,
+                gtaforge_core::conflicts::ConflictKind::ModkitId,
+                from,
+                to,
+            );
+            println!("{key}: kit {from} -> {to}, {n} change(s)");
+        }
         loaded.push(gtaforge_core::vehicle_pack::car_from_pack(key, &files));
     }
     let refs: Vec<&gtaforge_core::vehicle_pack::CarFiles> = loaded.iter().collect();

@@ -44,4 +44,6 @@ Reading the results:
   `avantcps` → `abavant` + `waldlc` → `abwald`. Built with
   `stress multi-pack` (GTAForge's merge and rename code).
 - **T1: no crash** (owner). T2 installed next.
+- **T2: no crash** (owner). T3 (`stress multi-pack` with `kit=1254>1299`)
+  installed next.
 - The car has no number plate in game, also from its own pack: the mod.
