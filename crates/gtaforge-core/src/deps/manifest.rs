@@ -93,6 +93,11 @@ pub struct Release {
     pub sha256_source: Option<String>,
     #[serde(default)]
     pub files: Vec<FileMap>,
+    /// File version of the release's main file (the detected `.dll` /
+    /// `.asi`), when it is known: a copy found in the game with a lower
+    /// file version is "outdated", even when GTAForge did not install it.
+    #[serde(default)]
+    pub file_version: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -122,6 +127,11 @@ pub struct Dependency {
     pub detect: Detect,
     #[serde(default)]
     pub incompatible_below: Option<IncompatibleBelow>,
+    /// The file whose version is the installed version, when it is not the
+    /// first detected `.dll` / `.asi` (SHVDN nightly: the loader ASI keeps
+    /// 3.6.0.0, `ScriptHookVDotNet.dll` has the real version).
+    #[serde(default)]
+    pub version_file: Option<String>,
     /// The UI shows step-by-step manual install instructions
     /// (`deps.guide.<id>.*`) and an "open game folder" button.
     #[serde(default)]

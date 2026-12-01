@@ -818,3 +818,37 @@ in the Dependencies screen. Rehearsal `m4_editor_auto` checks all of it.
 Script runtimes on the test machine were fine (ScriptHookVDotNet2.dll
 2.11.6 present; New Families Hood ran).
 
+
+## A42 — Legacy v2 scripts and the SHVDN 3.7 nightly · O (SHVDN, not GTAForge; owner decides)
+
+Owner test (2026-12-01, Legacy 3889, SHVDN 3.7.0-nightly.206): after the
+NativeUI fix, `NativeUI.dll` 1.9 loads (API v2 resolved to 2.11.6) and New
+Families Hood (API v3) runs, but `MapEditor.dll` and `WorkingBurgerShot.dll`
+still fail with `ReflectionTypeLoadException`.
+
+Facts (checked by Claude, no mod code run; .NET reflection-only loading):
+- The failing DLLs reference the **legacy** assembly name
+  `ScriptHookVDotNet` (MapEditor 0.0.0.0, Working Burger Shot 2.9.0.0; no
+  public key token); everything that loads references `ScriptHookVDotNet2`
+  / `ScriptHookVDotNet3`. NativeUI 1.0 (legacy name too) failed the same
+  way in the first test: 3 of 3 legacy-name DLLs fail, 2 of 2 others load.
+- With the legacy name resolved to `ScriptHookVDotNet2.dll` (2.11.6) and
+  NativeUI 1.9, all their types load (13 and 102 types).
+- With it bound to the nightly's core `ScriptHookVDotNet.dll` 3.7.0.206 in
+  the game folder (same simple name, no `GTA.*` types), the exact failure
+  class appears: `TypeLoadException` for `GTA.Script` / `GTA.Math.Vector3`.
+  SHVDN logs the full exception only when the first loader exception is
+  not "file not found", which matches the log (source read: SHVDN
+  `ScriptDomain.cs`, zlib licence, 2026-12-01).
+- SHVDN GitHub discussion #1829 (2026-11-08): users report legacy v2 mods
+  failing on recent nightlies; a maintainer calls it a likely edge case of a
+  recent change to script loading; no fix recorded.
+
+Assumption (not proven, the in-game binding was not observed): on this
+nightly, legacy-name references bind to the core assembly instead of the
+v2 API. Not something GTAForge can fix without changing the mods' files
+(never done). GTAForge now offers nightly.211 (GitHub digest) as an update,
+and its Dependencies screen reads SHVDN's version from
+`ScriptHookVDotNet.dll` (the loader ASI keeps 3.6.0.0, which made a hand
+install look "too old") and marks an older copy of a library it did not
+install (NativeUI 1.0) as outdated (`fileVersion`).

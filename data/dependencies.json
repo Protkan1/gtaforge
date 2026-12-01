@@ -165,8 +165,27 @@
       "install": "copyFiles",
       "directDownload": true,
       "detect": { "anyOf": ["ScriptHookVDotNet-Loader.asi", "ScriptHookVDotNet.asi"], "verified": true },
+      "versionFile": "ScriptHookVDotNet.dll",
       "incompatibleBelow": { "minBuild": 3258, "maxVersion": "3.6.0", "note": "README: v3.6.0 and v3.5.1 are incompatible with game 1.0.3258.0+; use nightly.89 or later." },
       "releases": [
+        {
+          "version": "3.7.0-nightly.211",
+          "date": "2026-11-29",
+          "builds": {
+            "minBuild": 3258,
+            "note": "Newest nightly when checked (2026-12-01); not yet run in game by the owner. Offered as an update of nightly.206 (owner test M4, legacy v2 scripts)."
+          },
+          "downloadUrl": "https://github.com/scripthookvdotnet/scripthookvdotnet-nightly/releases/download/v3.7.0-nightly.211/ScriptHookVDotNet-v3.7.0-nightly.211.zip",
+          "archive": "zip",
+          "sha256": "a084fee07d5a535eef793c24d94373ab3f6bfe3437121f295e36cdadae826d2d",
+          "sha256Source": "GitHub release asset digest (checked 2026-12-01)",
+          "files": [
+            { "match": "ScriptHookVDotNet-Loader.asi", "to": "ScriptHookVDotNet-Loader.asi" },
+            { "match": "ScriptHookVDotNet.dll", "to": "ScriptHookVDotNet.dll", "optional": true },
+            { "match": "ScriptHookVDotNet2.dll", "to": "ScriptHookVDotNet2.dll" },
+            { "match": "ScriptHookVDotNet3.dll", "to": "ScriptHookVDotNet3.dll" }
+          ]
+        },
         {
           "version": "3.7.0-nightly.206",
           "date": "2026-11-15",
@@ -216,6 +235,7 @@
           "archive": "zip",
           "sha256": "690aae3de0e4bc177658425d76f90bea48ff2305e39b174ff4adec2a2a34cf6e",
           "sha256Source": "Owner's download of Release.zip from the official GitHub release 1.9.1 on 2026-12-01: 41320 bytes, the size the GitHub release API gives for this asset (GitHub publishes no digest for it). Holds NativeUI.dll and NativeUI.xml dated 2019-05-02.",
+          "fileVersion": "1.9.0.0",
           "files": [{ "match": "NativeUI.dll", "to": "scripts/NativeUI.dll" }]
         }
       ]

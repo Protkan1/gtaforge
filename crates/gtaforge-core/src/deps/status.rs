@@ -110,11 +110,15 @@ fn status_of(
         .cloned()
         .collect();
     let ours = installed.get(&d.id);
-    let file_version = detected
-        .iter()
-        .find(|p| {
-            let l = p.to_ascii_lowercase();
-            l.ends_with(".dll") || l.ends_with(".asi")
+    let file_version = d
+        .version_file
+        .as_ref()
+        .filter(|p| !detected.is_empty() && fs.is_file(p))
+        .or_else(|| {
+            detected.iter().find(|p| {
+                let l = p.to_ascii_lowercase();
+                l.ends_with(".dll") || l.ends_with(".asi")
+            })
         })
         .and_then(|p| versions.file_version(&fs.abs(p)).ok().flatten());
     let installed_version = ours
@@ -152,6 +156,16 @@ fn status_of(
         } else if let (Some((v, _)), Some(l)) = (ours, latest)
             && version_key(v) < version_key(&l.version)
         {
+            reasons.push(Reason::NewerRelease);
+            DepState::Outdated
+        } else if let (None, Some(fv), Some(lfv)) = (
+            ours,
+            file_version,
+            latest.and_then(|l| l.file_version.as_deref()),
+        ) && version_key(&fv.to_string()) < version_key(lfv)
+        {
+            // A copy GTAForge did not install (a mod brought it, or by
+            // hand) that is older than the release (owner, M4 test).
             reasons.push(Reason::NewerRelease);
             DepState::Outdated
         } else {
@@ -279,6 +293,60 @@ mod tests {
         );
         // LML: detected by vfs.dll (verified in T1) and listed for 3889.
         assert_eq!(find(&s, "lml").state, DepState::Installed);
+    }
+
+    /// M4 owner test: a NativeUI 1.0 that a mod brought is older than the
+    /// release (file version 1.9.0.0): "outdated", not just "installed".
+    #[test]
+    fn an_older_copy_not_installed_by_us_is_outdated() {
+        let fs = MemGameFs::new().with_file("scripts/NativeUI.dll", b"x");
+        let old = FakeVersionReader::default().with(
+            "NativeUI.dll",
+            FileVersion {
+                major: 1,
+                minor: 0,
+                build: 0,
+                revision: 0,
+            },
+        );
+        let s = statuses(&m(), &fs, &old, Some(3889), &InstalledMap::new());
+        assert_eq!(find(&s, "nativeui").state, DepState::Outdated);
+        assert_eq!(find(&s, "nativeui").reasons, vec![Reason::NewerRelease]);
+        let new = FakeVersionReader::default().with(
+            "NativeUI.dll",
+            FileVersion {
+                major: 1,
+                minor: 9,
+                build: 0,
+                revision: 0,
+            },
+        );
+        let s = statuses(&m(), &fs, &new, Some(3889), &InstalledMap::new());
+        assert_eq!(find(&s, "nativeui").state, DepState::Installed);
+    }
+
+    /// SHVDN nightly installed by hand: the loader ASI says 3.6.0.0, the
+    /// core DLL the real version; it must not look "too old".
+    #[test]
+    fn shvdn_version_comes_from_its_core_dll() {
+        let fs = MemGameFs::new()
+            .with_file("ScriptHookVDotNet-Loader.asi", b"x")
+            .with_file("ScriptHookVDotNet.dll", b"x");
+        let v = |major, minor, build, revision| FileVersion {
+            major,
+            minor,
+            build,
+            revision,
+        };
+        let r = FakeVersionReader::default()
+            .with("ScriptHookVDotNet-Loader.asi", v(3, 6, 0, 0))
+            .with("ScriptHookVDotNet.dll", v(3, 7, 0, 211));
+        let s = statuses(&m(), &fs, &r, Some(3889), &InstalledMap::new());
+        assert_ne!(find(&s, "shvdn").state, DepState::Incompatible);
+        assert_eq!(
+            find(&s, "shvdn").installed_version.as_deref(),
+            Some("3.7.0.211")
+        );
     }
 
     #[test]
