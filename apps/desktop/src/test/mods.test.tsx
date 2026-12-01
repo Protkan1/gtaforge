@@ -910,11 +910,57 @@ describe("map packs (M4)", () => {
     expect(rep).toHaveTextContent(
       "Bu mod oyunun kendi harita dosyalarını değiştiriyor; M5’te desteklenecek (area.ymap)",
     );
-    expect(screen.getByTestId("summary-bar")).toHaveTextContent("1 harita paketi");
+    expect(screen.getByTestId("summary-bar")).toHaveTextContent("1 harita parçası");
     fireEvent.click(screen.getByRole("button", { name: "1 parçayı kur" }));
     const done = await screen.findByTestId("install-done");
-    expect(done).toHaveTextContent("1 harita paketi kuruldu");
+    expect(done).toHaveTextContent("1 harita parçası kuruldu");
     expect(done).not.toHaveTextContent("araç");
+  });
+
+  it("a Menyoo placement is a part with a load hint; without Menyoo it is blocked", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const claim = {
+      handler: "map",
+      kind: "menyooPlacement" as const,
+      title: "chalet.xml",
+      files: ["GTA5/chalet.xml"],
+      ignored: [],
+      score: 95,
+      evidence: [{ code: "menyoo_placements", args: ["chalet.xml", "57"] }],
+      warnings: [],
+      infos: [{ code: "menyoo_load_hint", args: ["chalet"] }],
+      needs: ["menyoo"],
+      question: null,
+      blocker: { code: "menyoo_missing", args: ["menyooStuff/Spooner/chalet.xml"] },
+      detail: {
+        type: "placement" as const,
+        rel: "GTA5/chalet.xml",
+        target: "menyooStuff/Spooner/chalet.xml",
+        placements: 57,
+      },
+    };
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      installable: 0,
+      mods: [
+        {
+          ...first,
+          cleanName: "Chalet",
+          installable: 0,
+          installableScripts: 0,
+          installableMaps: 0,
+          analysis: { ...first.analysis, modId: "ch1", modName: "Chalet.rar", claims: [claim] },
+        },
+      ],
+    });
+    renderAt("/");
+    const row = await screen.findByTestId("mod-report");
+    expect(row).toHaveTextContent("Menyoo yerleşimi olarak tanındı");
+    fireEvent.click(within(row).getByRole("button", { expanded: false, name: /Chalet/ }));
+    expect(row).toHaveTextContent("Manage Saved Files → chalet → Load Placements");
+    expect(row).toHaveTextContent("Menyoo kurulu değil");
   });
 
   it("the Garage has a map filter with a map placeholder", async () => {

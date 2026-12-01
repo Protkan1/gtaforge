@@ -1,27 +1,24 @@
-# M4 — owner test list (short)
+# M4 — owner test list (real mods, short)
 
-Restart the app first. Archives under `<WORK_DIR>\m4\`. Game closed unless
-a step says otherwise.
+Restart the app (`npx tauri dev`). Archives in `<WORK_DIR>\m4\`. Game
+closed while installing. Menyoo installed (it is).
 
-Verified automatically by Claude: detection of map packs (also with a car
-inside), install unchanged into its own LML folder, removal with nothing
-left, a failing write changing nothing, pack-name conflicts (two maps with
-one name, a game pack name), the A35 exception (a car another mod reads
-from is not merged), notes for map replacements / loose map files /
-Menyoo files (synthetic packs); the eight installed cars still analyse the
-same.
+Verified automatically by Claude on a game copy with these four archives:
+recognition (no unrecognised file), the variant question, one install of
+everything (5 map parts + 1 script), packs byte for byte, the Interlagos
+pack built from its `.oiv` (113 files), disable / enable, removal with
+nothing left. Not verifiable here: that the game loads them.
 
 | # | Do | Expect |
 |---|---|---|
-| H1 | Drop the add-on map / props pack (type A) | One row "Harita paketi olarak tanındı"; open it: "kendi adıyla ayrı bir LML paketi olarak kurulur"; summary "1 harita paketi" |
-| H2 | Install; Story Mode, go to the place | The place / props are there |
-| H3 | Drop the MLO interior (type B), install; Story Mode, go inside | The interior loads; if it needs another pack, the label says which one |
-| H4 | Drop the house / garage mod (type C) | Two parts in one row (script + map); install; in game the property and its script work |
-| H5 | Garage → Tür: "Haritalar" | The map mods only, with a map icon when they have no picture |
-| H6 | Garage → a map → "Geçici olarak devre dışı bırak"; Story Mode | The place is gone; "Etkinleştir" → back |
-| H7 | Drop the map replacement (type F) and the Menyoo map (type E) | Nothing installable; open the row: the M5 / Menyoo explanation |
-| H8 | Drop the two versions of the same place (if they share a pack name) | A pack-name conflict; the second one is skipped by default |
+| H1 | Drop all four archives | Report: New Families Hood = script + "Harita paketi"; Burgershot = "Harita paketi" (FiveM folder listed as ignored); Chalet = "Harita paketi" asking "ELVEE / ULTRA" + "Menyoo yerleşimi"; Interlagos = "Harita paketi" with "OIV paketi: GTAForge interlagos harita paketini … oluşturur". No red / unrecognised files |
+| H2 | Chalet: pick ULTRA (or ELVEE); install | One install; result "… harita parçası … script"; Garage → Tür: "Haritalar" lists the four maps |
+| H3 | Story Mode: go to the Burger Shot the mod changes (its readme gives no place; its map files are named `vb_*`, the game's Vespucci Beach area, so start there; the mod page pictures show it) | The new interior is there, you can walk in |
+| H4 | New Families Hood: its readme gives no place (the name points to the Families area; check the mod page pictures). Door markers and blips are off in its `Settings.ini` by default; the key is E | The changed street is there; E at a door takes you inside |
+| H5 | Menyoo (F8) → Object Spooner → Manage Saved Files → chalet → Load Placements | You are taken to the chalet (north, near Mount Chiliad); house, garage, pool load; the cars / markers from the file appear |
+| H6 | Teleport to Interlagos: X -5984.0, Y 1604.8, Z 64.5 (Menyoo teleport) | The circuit with collision (you do not fall through); drive a lap |
+| H7 | Garage → Chalet → "Geçici olarak devre dışı bırak"; Story Mode, go there | The chalet is gone and `chalet` is not in Manage Saved Files; "Etkinleştir" → both back |
+| H8 | Garage → remove Interlagos | The track is gone from the ocean; the other maps stay |
 
-Write down for each map: name, did it load, anything odd (missing
-collisions, flickering, a crash). For a map that does not load, keep the
-archive: Claude will compare it with the A37 rules.
+Write down any map that does not load, flickers or crashes, and keep the
+archive.

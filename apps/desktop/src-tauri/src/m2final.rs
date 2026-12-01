@@ -479,3 +479,210 @@ fn m3_scripts_auto() {
     check!(log, "M3 removed", diff.is_empty(), "differences: {diff:?}");
     std::fs::write(state_dir.join("m3-auto.txt"), log.join("\n")).expect("log");
 }
+
+/// M4 rehearsal (owner request 2026-12-01) with the owner's four real map
+/// archives on a small game copy (GTA5.exe, Script Hook V, Menyoo with its
+/// `menyooStuff`, the game's DLC pack folder names):
+///
+/// ```text
+/// GTAFORGE_M4_GAME=<game copy> GTAFORGE_M4_STATE=<scratch app dir>
+/// GTAFORGE_M4_DOWNLOADS=<WORK_DIR>/m4
+/// cargo test -p gtaforge-desktop m4_maps_auto -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "owner's machine only: needs the real archives and a game copy"]
+fn m4_maps_auto() {
+    use gtaforge_core::engine::{PartDetail, PartKind};
+    let game_root = env("GTAFORGE_M4_GAME");
+    let state_dir = env("GTAFORGE_M4_STATE");
+    let dl = env("GTAFORGE_M4_DOWNLOADS");
+    let game = inspect(&game_root, &PeVersionReader, InstallSource::Manual).expect("game");
+    let state = AppState::for_run(&state_dir, Some(game));
+    let mut log: Vec<String> = Vec::new();
+    let before = snapshot(&game_root);
+    let paths: Vec<String> = [
+        "559177-New Families Hood (YMAP & Enterable Script).rar",
+        "616d61-Burgershot.rar",
+        "d3b7bd-CHALET.rar",
+        "ff389f-Interlagos_Release.zip",
+    ]
+    .iter()
+    .map(|f| dl.join(f).to_string_lossy().into_owned())
+    .collect();
+    let t0 = std::time::Instant::now();
+    let r = analyze_paths(&state, paths, &|_| {}).expect("analysis");
+    let kinds = |part: &str| -> Vec<PartKind> {
+        r.mods
+            .iter()
+            .find(|m| m.analysis.mod_name.contains(part))
+            .expect(part)
+            .analysis
+            .claims
+            .iter()
+            .map(|c| c.kind)
+            .collect()
+    };
+    let unclaimed: Vec<&String> = r.mods.iter().flat_map(|m| &m.analysis.unclaimed).collect();
+    check!(
+        log,
+        "M4 analysis",
+        kinds("New Families").contains(&PartKind::ScriptDotNet)
+            && kinds("New Families").contains(&PartKind::MapAddon)
+            && kinds("Burgershot") == [PartKind::MapAddon]
+            && kinds("CHALET").contains(&PartKind::MenyooPlacement)
+            && kinds("CHALET").contains(&PartKind::MapAddon)
+            && kinds("Interlagos") == [PartKind::MapAddon]
+            && unclaimed.is_empty(),
+        "4 archives in {:.1}s: script + map, map, Menyoo + map, OIV map; unrecognised files: {}",
+        t0.elapsed().as_secs_f64(),
+        unclaimed.len()
+    );
+    let chalet = r
+        .mods
+        .iter()
+        .find(|m| m.analysis.mod_name.contains("CHALET"))
+        .expect("chalet");
+    let map = chalet
+        .analysis
+        .claims
+        .iter()
+        .find(|c| c.kind == PartKind::MapAddon)
+        .expect("map");
+    let q = map.question.clone().expect("variant question");
+    let elvee = q
+        .options
+        .iter()
+        .find(|o| o.id.contains("ELVEE"))
+        .expect("ELVEE")
+        .id
+        .clone();
+    check!(
+        log,
+        "M4 Chalet variants",
+        q.code == "choose_variant" && q.options.len() == 2,
+        "asks between {:?}; ELVEE chosen for the run",
+        q.options.iter().map(|o| o.id.as_str()).collect::<Vec<_>>()
+    );
+    let r = answer(&state, chalet.analysis.mod_id.clone(), q.key, elvee).expect("answer");
+    check!(
+        log,
+        "M4 installable",
+        r.installable_maps == 5 && r.installable_scripts == 1,
+        "{} map parts, {} script",
+        r.installable_maps,
+        r.installable_scripts
+    );
+    let t1 = std::time::Instant::now();
+    install_batch(&state, &[], &|_| {}).expect("install");
+    let secs = t1.elapsed().as_secs_f64();
+    let lml = game_root.join("lml");
+    let want = [
+        "lml/gtaforge_newfamilieshood/dlc.rpf",
+        "lml/gtaforge_burgershot/dlc.rpf",
+        "lml/gtaforge_chalet2/dlc.rpf",
+        "lml/gtaforge_interlagos/dlc.rpf",
+        "menyooStuff/Spooner/chalet.xml",
+        "scripts/NewFamiliesHoodEnterableDoors.dll",
+        "scripts/NewFamiliesHoodEnterableDoors/Settings.ini",
+    ];
+    check!(
+        log,
+        "M4 files",
+        want.iter().all(|f| game_root.join(f).is_file()),
+        "{want:?} in {secs:.1}s"
+    );
+    // Ready packs are installed byte for byte.
+    let store_of = |part: &str, pack: &str| -> Vec<u8> {
+        let m = r
+            .mods
+            .iter()
+            .find(|m| m.analysis.mod_name.contains(part))
+            .expect(part);
+        let c = m
+            .analysis
+            .claims
+            .iter()
+            .find(|c| c.kind == PartKind::MapAddon)
+            .expect("map");
+        let (_, store) = mod_install::store_of(&lock(&state.db), &m.analysis.mod_id)
+            .expect("db")
+            .expect("store");
+        let rel = c.files.first().expect("pack").clone();
+        let _ = pack;
+        std::fs::read(store.join(rel)).expect("stored pack")
+    };
+    let same = |part: &str, pack: &str| {
+        std::fs::read(lml.join(format!("gtaforge_{pack}/dlc.rpf"))).expect("installed")
+            == store_of(part, pack)
+    };
+    check!(
+        log,
+        "M4 packs as shipped",
+        same("New Families", "newfamilieshood") && same("Burgershot", "burgershot"),
+        "New Families Hood and Burgershot byte for byte"
+    );
+    // The Interlagos pack built from the OIV package.
+    let mut a = gtaforge_core::rpf::Archive::open(
+        std::fs::File::open(lml.join("gtaforge_interlagos/dlc.rpf")).expect("open"),
+    )
+    .expect("rpf");
+    let mut files = BTreeMap::new();
+    gtaforge_core::vehicle_pack::read_tree(&mut a, "", &mut files).expect("tree");
+    let inner = files
+        .keys()
+        .filter(|k| k.starts_with("x64/levels/gta5/interlagos.rpf/"))
+        .count();
+    let interlagos = r
+        .mods
+        .iter()
+        .find(|m| m.analysis.mod_name.contains("Interlagos"))
+        .expect("interlagos");
+    let entries = match &interlagos.analysis.claims[0].detail {
+        PartDetail::Map(d) => d.build.len(),
+        _ => 0,
+    };
+    check!(
+        log,
+        "M4 Interlagos built",
+        files.contains_key("setup2.xml")
+            && files.contains_key("content.xml")
+            && files.contains_key("common/data/interlagos_gtxd.meta")
+            && inner + 3 == entries,
+        "{} files in interlagos.rpf + setup2, content, gtxd = {} OIV entries",
+        inner,
+        entries
+    );
+    let ids: BTreeMap<String, String> = mod_install::installed(&lock(&state.db))
+        .expect("list")
+        .into_iter()
+        .map(|m| (m.name, m.id))
+        .collect();
+    let id = |part: &str| {
+        ids.iter()
+            .find(|(n, _)| n.contains(part))
+            .map(|(_, i)| i.clone())
+            .expect(part)
+    };
+    crate::mods::disable_mod(&state, &id("CHALET"), &|_| {}).expect("disable");
+    let gone = !lml.join("gtaforge_chalet2").exists()
+        && !game_root.join("menyooStuff/Spooner/chalet.xml").exists();
+    crate::mods::enable_mod(&state, &id("CHALET"), &|_| {}).expect("enable");
+    check!(
+        log,
+        "M4 disable / enable",
+        gone && lml.join("gtaforge_chalet2/dlc.rpf").is_file()
+            && game_root.join("menyooStuff/Spooner/chalet.xml").is_file(),
+        "Chalet pack and its Menyoo file out while disabled, back after enable"
+    );
+    let all: Vec<String> = ids.values().cloned().collect();
+    uninstall_many(&state, &game_root, &all, &|_| {}).expect("remove all");
+    let after = snapshot(&game_root);
+    let diff: Vec<&String> = before
+        .keys()
+        .chain(after.keys())
+        .filter(|k| before.get(*k) != after.get(*k))
+        .filter(|k| k.as_str() != "scripts/")
+        .collect();
+    check!(log, "M4 removed", diff.is_empty(), "differences: {diff:?}");
+    std::fs::write(state_dir.join("m4-auto.txt"), log.join("\n")).expect("log");
+}

@@ -122,7 +122,10 @@ fn gxt2_of(tree: &ModTree, source: &VehicleSource) -> Option<Vec<u8>> {
 pub fn display_name(tree: &ModTree, analysis: &Analysis) -> Option<String> {
     let v = analysis.claims.iter().find_map(|c| match &c.detail {
         PartDetail::Vehicle(v) => Some(v),
-        PartDetail::None | PartDetail::Script(_) | PartDetail::Map(_) => None,
+        PartDetail::None
+        | PartDetail::Script(_)
+        | PartDetail::Map(_)
+        | PartDetail::Placement(_) => None,
     })?;
     let m = v.models.first()?;
     let texts = parse_gxt2(&gxt2_of(tree, &v.source)?).ok()?;

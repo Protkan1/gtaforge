@@ -137,7 +137,7 @@ fn under(rel: &str, dir: &str) -> bool {
 }
 
 /// Variant folders that are never installed as add-ons, with the reason.
-fn variant_roots(tree: &ModTree) -> Vec<(String, &'static str)> {
+pub(crate) fn variant_roots(tree: &ModTree) -> Vec<(String, &'static str)> {
     let mut out: Vec<(String, &'static str)> = Vec::new();
     let mut add = |dir: String, code: &'static str| {
         if !out.iter().any(|(d, _)| under(&dir, d) || *d == dir) {

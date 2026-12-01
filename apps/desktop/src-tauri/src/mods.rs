@@ -101,7 +101,9 @@ fn installable(a: &Analysis) -> usize {
 }
 
 fn installable_maps(a: &Analysis) -> usize {
-    ready(a, |d| matches!(d, PartDetail::Map(_)))
+    ready(a, |d| {
+        matches!(d, PartDetail::Map(_) | PartDetail::Placement(_))
+    })
 }
 
 fn installable_scripts(a: &Analysis) -> usize {
@@ -195,7 +197,7 @@ fn conflict_parts(state: &AppState, batch: &[BatchMod]) -> CmdResult<ConflictPar
                         mod_install::part_key(&m.analysis.mod_id, i),
                         Box::new(d.as_pack_detail()),
                     )),
-                    PartDetail::None | PartDetail::Script(_) => None,
+                    PartDetail::None | PartDetail::Script(_) | PartDetail::Placement(_) => None,
                 })
         })
         .map(|(k, v)| (k, *v))

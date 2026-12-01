@@ -64,8 +64,8 @@
     "pending_one": "Yarım kalan bir analiz var ({{count}} arşiv). Devam edilsin mi?",
     "pending_other": "Yarım kalan bir analiz var ({{count}} arşiv). Devam edilsin mi?",
     "pendingResume": "Devam et",
-    "doneMaps_one": "{{count}} harita paketi kuruldu",
-    "doneMaps_other": "{{count}} harita paketi kuruldu"
+    "doneMaps_one": "{{count}} harita parçası kuruldu",
+    "doneMaps_other": "{{count}} harita parçası kuruldu"
   },
   "installed": {
     "title": "Garaj",
@@ -475,7 +475,8 @@
       "references_shvdn": "{{a0}}, ScriptHookVDotNet {{a1}} ile derlenmiş",
       "source_uses_gta": "{{a0}} GTA kütüphanesini kullanan bir kaynak kod",
       "foreign_replace": "Senin seçimin: mevcut dosyaların üzerine yazılacak ({{a0}}); eskileri yedeklenir.",
-      "map_files_found": "{{a0}} yerleşim (.ymap), {{a1}} arşetip (.ytyp) dosyası bulundu"
+      "map_files_found": "{{a0}} yerleşim (.ymap), {{a1}} arşetip (.ytyp) dosyası bulundu",
+      "menyoo_placements": "{{a0}}: {{a1}} yerleşim (Menyoo Spooner dosyası)"
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -495,7 +496,12 @@
       "enhanced_only": "{{a0}} sadece GTA V Enhanced için; Legacy’de kurulamaz.",
       "taken_by_installed": "{{a0}} kurulu bir modun ({{a1}}) dosyası; önce o modu kaldır.",
       "same_target": "{{a0}} bu partide başka bir modla ({{a1}}) aynı dosya; bu parça kurulmayacak.",
-      "foreign_kept": "Mevcut dosyalar korunuyor, bu parça kurulmayacak: {{a0}}"
+      "foreign_kept": "Mevcut dosyalar korunuyor, bu parça kurulmayacak: {{a0}}",
+      "menyoo_missing": "Menyoo kurulu değil; önce Bağımlılıklar'dan Menyoo'yu kur ({{a0}})",
+      "placement_exists": "{{a0}} zaten var ve GTAForge kurmadı; üzerine yazılmaz",
+      "oiv_other_steps": "Bu OIV paketi harita paketi oluşturmaktan başka adımlar da içeriyor ({{a0}}); OIV desteği M6'da gelecek",
+      "oiv_source_missing": "OIV paketinde dosyalar eksik: {{a0}}",
+      "oiv_large_resource": "16 MiB üstü dosya içeriyor ({{a0}}); GTAForge bunları içeren paket oluşturmaz (A19)"
     },
     "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)",
     "info": {
@@ -512,7 +518,11 @@
       "map_replacement": "Bu mod oyunun kendi harita dosyalarını değiştiriyor; M5’te desteklenecek ({{a0}})",
       "loose_map_wait": "Gevşek harita dosyaları ({{a0}}): nasıl yükleneceği test edilince desteklenecek; şimdilik kurulmaz",
       "menyoo_map": "Menyoo içinden yüklenir, şimdilik kurulmaz ({{a0}})",
-      "merge_kept_apart": "Birleştirilmeden kendi paketiyle kurulur: paketin yükleme sırası veya dosya türleri birleşik pakette korunamıyor ({{a0}})"
+      "merge_kept_apart": "Birleştirilmeden kendi paketiyle kurulur: paketin yükleme sırası veya dosya türleri birleşik pakette korunamıyor ({{a0}})",
+      "menyoo_load_hint": "menyooStuff\\Spooner klasörüne kurulur. Oyunda bir kez yükle: Menyoo (F8) → Object Spooner → Manage Saved Files → {{a0}} → Load Placements. Menyoo bu dosyaları kendiliğinden yüklemez.",
+      "oiv_map_built": "OIV paketi: GTAForge {{a0}} harita paketini paketin dosyalarından oluşturur ve kendi LML klasörüne kurar",
+      "oiv_dlclist_skipped": "Paketin dlclist.xml adımı gerekmiyor: LML {{a0}} paketini kendisi yükler, oyun dosyası değişmez",
+      "map_editor_map": "Map Editor haritası ({{a0}}): kurulum yeri doğrulanınca desteklenecek, şimdilik kurulmaz"
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -541,7 +551,8 @@
       "asiPlugin": "ASI eklentisi",
       "scriptDotNet": "ScriptHookVDotNet script’i",
       "scriptLibrary": "Script kütüphanesi",
-      "mapAddon": "Harita paketi"
+      "mapAddon": "Harita paketi",
+      "menyooPlacement": "Menyoo yerleşimi"
     },
     "runtime": {
       "scriptHookV": "Script Hook V ile çalışır; oyun klasörüne kurulur.",
@@ -608,8 +619,8 @@
     "allResolved": "hepsi çözüldü",
     "scripts_one": "{{count}} script",
     "scripts_other": "{{count}} script",
-    "maps_one": "{{count}} harita paketi",
-    "maps_other": "{{count}} harita paketi"
+    "maps_one": "{{count}} harita parçası",
+    "maps_other": "{{count}} harita parçası"
   },
   "shutter": {
     "starting": "Kurulum başlıyor…",

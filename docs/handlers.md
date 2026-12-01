@@ -101,10 +101,19 @@ Proof from the files (`pe_facts`), never from names alone:
   never merged (`mod_install::own_pack`). Its name must be unique: the
   `packName` conflict covers map packs, packs installed under their own
   name and the game's own `dlcpacks` folder names (owner "GTA V").
+- Variants: two packs with one name in different folders are one group;
+  the shallower one wins, equal depth asks (`variant:map:<name>`). FiveM
+  copies (`variant_roots`) are ignored with a reason.
+- Menyoo placements (`SpoonerPlacements`) are a `MenyooPlacement` part:
+  `menyooStuff/Spooner/<file>` (A38), needs Menyoo, never replaces a file
+  GTAForge did not write (`script_check::annotate`).
+- OIV packages whose only steps build `update\x64\dlcpacks\<name>\dlc.rpf`
+  (and list it in `dlclist.xml`) become a map pack GTAForge builds
+  (`MapDetail::build`, `build_oiv_pack`, A39); other steps block.
 - Not installed, explained as mod notes: loose map files under a folder
   named like a game archive, or with a readme naming `x64?.rpf`
   (`map_replacement`, M5); other loose map files (`loose_map_wait`, after
-  the owner's test); Menyoo / Map Editor placements (`menyoo_map`, A37).
+  the owner's test); Map Editor maps (`map_editor_map`, A38).
 - A35 exception: a car pack whose name another mod reads from
   (`dlc_<name>:/`) is installed unchanged under its own name, not merged.
 

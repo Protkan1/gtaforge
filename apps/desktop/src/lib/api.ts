@@ -171,7 +171,13 @@ export interface Note {
 
 export interface Claim {
   handler: string;
-  kind: "vehicleAddon" | "scriptAsi" | "scriptDotNet" | "scriptLibrary" | "mapAddon";
+  kind:
+    | "vehicleAddon"
+    | "scriptAsi"
+    | "scriptDotNet"
+    | "scriptLibrary"
+    | "mapAddon"
+    | "menyooPlacement";
   title: string;
   files: string[];
   ignored: { rel: string; reason: Note }[];
@@ -224,6 +230,12 @@ export interface Claim {
         archives: number;
         vehicles: boolean;
         packRefs: string[];
+      }
+    | {
+        type: "placement";
+        rel: string;
+        target: string;
+        placements: number;
       };
 }
 
@@ -378,7 +390,7 @@ export interface InstalledMod {
     classes: string[];
     pack: string | null;
     folder: string;
-    /** vehicle, manual, scriptAsi, scriptDotNet, scriptLibrary, map. */
+    /** vehicle, manual, scriptAsi, scriptDotNet, scriptLibrary, map, menyooPlacement. */
     kind: string;
     files: string[];
     /** Library parts: other installed mods that use its files. */

@@ -659,3 +659,54 @@ plate**, also from its own pack (test A): the mod itself, not GTAForge.
   is `SpoonerPlacements` (Menyoo) or `Map` (Map Editor). Not confirmed from
   documentation; the owner's type-E download is the check.
 
+## A38 — Menyoo placement files and Map Editor maps · D for Menyoo (owner, 2026-12-01), O for Map Editor
+
+Owner decision (2026-12-01): a mod's Menyoo `.xml` must not be left to
+the user; GTAForge installs it.
+
+Checked:
+- **Target folder**: Menyoo's own `menyooStuff/Spooner/Spooner.readme.txt`
+  (shipped with Menyoo, read on the test machine) says "Add Object Spooner
+  'map-mod' xml files here". Mods' readmes say the same (e.g. the M4 test
+  chalet). Files are recognised by their root element `SpoonerPlacements`.
+- **Autoload**: none documented. Menyoo's `menyooConfig.ini`
+  `[object-spooner]` section has no such key (test machine); guides load a
+  file from the menu (Object Spooner, Manage Saved Files, the file, Load
+  Placements); `TeleportToReferenceWhenLoadingFile = true` takes the player
+  there. A third-party script (MenyooMapLoaderAuto, gta5-mods) loads Menyoo
+  maps by area from its **own** folder; not used, not checked further.
+  Sources: gta5-mods pages of Menyoo map mods and MenyooMapLoaderAuto,
+  the Menyoo Object Spooner tutorial on GTAForums / GitHub (5mod-tutorials),
+  MenyooSP `MenuConfig.cpp` flag list (as summarised by a web search,
+  2026-12-01).
+
+Implemented: a `MenyooPlacement` part writes the file to
+`menyooStuff/Spooner/<name>.xml` through the journal (Menyoo's data folder,
+the A34 mechanism), needs Menyoo (blocked with "install Menyoo from
+Dependencies" when `Menyoo.asi` is missing) and never replaces a file
+GTAForge did not write. The report tells the user how to load it once.
+
+**Map Editor** (`.xml` with root `Map`): where it loads maps from on start
+is not confirmed (one map page mentions a `scripts/AutoloadMaps` folder; no
+documentation of the Map Editor itself found). Explained only, until the
+owner confirms with a real Map Editor mod.
+
+## A39 — OIV packages that only build a map pack · O (owner's in-game test, M4)
+
+The OIV package format has no public specification that we found
+(searched 2026-12-01). GTAForge reads only this subset of a package's
+`assembly.xml`, as the Interlagos package uses it:
+- `<archive path="update\x64\dlcpacks\<name>\dlc.rpf" createIfNotExist="True" type="RPF7">`
+  with `<add source="a\b">x\y</add>` (file `content/a/b` of the package
+  goes to `x/y` inside the pack) and nested `<archive path="...">` steps
+  (nested RPF7 archives inside the pack);
+- `<archive path="update\update.rpf">` holding only `<xml path="common\data\dlclist.xml">`
+  edits: **skipped**, because LML loads the pack without `dlclist.xml`
+  (verified T2, `docs/rpf-options.md`).
+Anything else in the package blocks the part ("OIV support comes in M6").
+GTAForge builds the pack with RPF-a (resources stored as they are, no
+encryption) and installs it like any map pack (own LML folder); files of
+16 MiB or more block (A19). The package is never run. Checked
+automatically: the built pack holds every listed file at its path (113 for
+Interlagos). Open: that the game loads it (owner test H6).
+

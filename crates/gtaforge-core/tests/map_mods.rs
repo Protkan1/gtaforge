@@ -151,7 +151,7 @@ fn analyse(e: &Env, folder: &str) -> BatchMod {
     let imp = import(&e.downloads.join(folder), &e.store, IntakeLimits::default()).expect("import");
     let tree = ModTree::from_import(&imp).expect("tree");
     let v = VehicleHandler::default();
-    let m = MapHandler;
+    let m = MapHandler::default();
     let analysis = engine::analyze(&[&v as &dyn Handler, &m], &tree);
     BatchMod {
         tree,
@@ -314,7 +314,7 @@ fn a_car_pack_another_mod_reads_from_keeps_its_own_name() {
 }
 
 #[test]
-fn loose_map_files_and_placements_are_explained_not_installed() {
+fn loose_map_files_are_explained_not_installed() {
     let e = env();
     put(
         &e.downloads,
@@ -331,8 +331,8 @@ fn loose_map_files_and_placements_are_explained_not_installed() {
     );
     put(
         &e.downloads,
-        "Menyoo/ramp.xml",
-        b"<?xml version=\"1.0\"?><SpoonerPlacements><Placement/></SpoonerPlacements>",
+        "Map Editor/ramp.xml",
+        b"<?xml version=\"1.0\"?><Map><Objects/></Map>",
     );
     let notes = |f: &str| {
         let m = analyse(&e, f);
@@ -350,7 +350,7 @@ fn loose_map_files_and_placements_are_explained_not_installed() {
     assert_eq!(notes("Replace"), ["map_replacement"]);
     assert_eq!(notes("Loose"), ["loose_map_wait"]);
     assert_eq!(notes("Readme Replace"), ["map_replacement"]);
-    assert_eq!(notes("Menyoo"), ["menyoo_map"]);
+    assert_eq!(notes("Map Editor"), ["map_editor_map"]);
 }
 
 #[test]
@@ -536,4 +536,288 @@ fn walk(root: &Path) -> Vec<(String, Vec<u8>)> {
     }
     out.sort();
     out
+}
+
+const SPOONER: &[u8] = b"<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n<SpoonerPlacements><Placement><HashName>prop_a</HashName></Placement><Placement><HashName>prop_b</HashName></Placement></SpoonerPlacements>";
+
+/// M4 owner set: High / Ultra variants of one pack ask; a FiveM copy is
+/// ignored, not "unrecognised"; a Menyoo file is its own part.
+#[test]
+fn variants_ask_fivem_is_ignored_and_menyoo_is_a_part() {
+    let e = env();
+    put(
+        &e.downloads,
+        "Chalet/GTA5/VERSION/HIGH/chalet2/dlc.rpf",
+        &map_pack("chalet2", None, None),
+    );
+    put(
+        &e.downloads,
+        "Chalet/GTA5/VERSION/ULTRA/chalet2/dlc.rpf",
+        &map_pack("chalet2", None, None),
+    );
+    put(&e.downloads, "Chalet/GTA5/chalet.xml", SPOONER);
+    put(
+        &e.downloads,
+        "Chalet/FIVEM/chalet/__resource.lua",
+        b"files {}",
+    );
+    put(
+        &e.downloads,
+        "Chalet/FIVEM/chalet/stream/cs1_15c.ymap",
+        &rsc(2, b"p"),
+    );
+    let m = analyse(&e, "Chalet");
+    assert_eq!(m.analysis.claims.len(), 2, "{:#?}", m.analysis.claims);
+    let by = |k: PartKind| {
+        m.analysis
+            .claims
+            .iter()
+            .find(|c| c.kind == k)
+            .expect("claim kind")
+    };
+    let map = by(PartKind::MapAddon);
+    let q = map.question.as_ref().expect("variant question");
+    assert_eq!(q.code, "choose_variant");
+    assert_eq!(q.options.len(), 2);
+    let menyoo = by(PartKind::MenyooPlacement);
+    let PartDetail::Placement(pd) = &menyoo.detail else {
+        panic!("placement");
+    };
+    assert_eq!(pd.target, "menyooStuff/Spooner/chalet.xml");
+    assert_eq!(pd.placements, 2);
+    assert!(
+        m.analysis.unclaimed.is_empty(),
+        "{:?}",
+        m.analysis.unclaimed
+    );
+    assert!(
+        m.analysis.infos.is_empty(),
+        "no loose-map note for FiveM: {:?}",
+        m.analysis.infos
+    );
+    assert!(
+        map.ignored.iter().any(|i| i.reason.code == "variant_fivem"),
+        "{:?}",
+        map.ignored
+    );
+    // The user's answer picks the variant.
+    let ultra = q
+        .options
+        .iter()
+        .find(|o| o.id.ends_with("ULTRA/chalet2"))
+        .expect("ultra")
+        .id
+        .clone();
+    let mut choices = std::collections::BTreeMap::new();
+    choices.insert("map:chalet2".to_string(), ultra.clone());
+    let h = MapHandler { choices };
+    let claims = h.detect(&m.tree);
+    let map = claims
+        .iter()
+        .find(|c| c.kind == PartKind::MapAddon)
+        .expect("map");
+    assert!(map.question.is_none());
+    assert_eq!(map.files, [format!("{ultra}/dlc.rpf")]);
+}
+
+/// A38: a Menyoo placement goes into Menyoo's Spooner folder through the
+/// journal, needs Menyoo, never replaces a file GTAForge did not write, and
+/// its removal leaves Menyoo's own files alone.
+#[test]
+fn a_menyoo_placement_is_installed_and_removed_through_the_journal() {
+    let e = env();
+    put(&e.downloads, "Ramp/ramp.xml", SPOONER);
+    put(&e.downloads, "Taken/taken.xml", SPOONER);
+    let mut batch = vec![analyse(&e, "Ramp")];
+    // Without Menyoo: blocked.
+    gtaforge_core::script_check::annotate(&e.db, &e.game, &mut batch).expect("annotate");
+    assert_eq!(
+        batch[0].analysis.claims[0]
+            .blocker
+            .as_ref()
+            .map(|b| b.code.as_str()),
+        Some("menyoo_missing")
+    );
+    // With Menyoo and its own files.
+    put(&e.game, "Menyoo.asi", b"MZ");
+    put(&e.game, "menyooStuff/menyooConfig.ini", b"[settings]");
+    put(
+        &e.game,
+        "menyooStuff/Spooner/taken.xml",
+        b"<SpoonerPlacements/>",
+    );
+    put(
+        &e.game,
+        "menyooStuff/Spooner/mine.xml",
+        b"<SpoonerPlacements/>",
+    );
+    let mut taken = vec![analyse(&e, "Taken")];
+    gtaforge_core::script_check::annotate(&e.db, &e.game, &mut taken).expect("annotate");
+    assert_eq!(
+        taken[0].analysis.claims[0]
+            .blocker
+            .as_ref()
+            .map(|b| b.code.as_str()),
+        Some("placement_exists")
+    );
+    gtaforge_core::script_check::annotate(&e.db, &e.game, &mut batch).expect("annotate");
+    assert!(batch[0].analysis.claims[0].blocker.is_none());
+    let before = walk(&e.game);
+    let journal = Journal::new(&e.db, &e.backups);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    assert_eq!(
+        std::fs::read(e.game.join("menyooStuff/Spooner/ramp.xml")).expect("installed"),
+        SPOONER
+    );
+    let list = mod_install::installed(&e.db).expect("list");
+    assert_eq!(list[0].parts[0].kind, "menyooPlacement");
+    let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &list[0].id).expect("plan");
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    assert_eq!(walk(&e.game), before, "Menyoo's own files untouched");
+}
+
+/// A39: an OIV package that only builds a map pack (and lists it in
+/// dlclist.xml) is built by GTAForge into its own LML pack; any other OIV
+/// step blocks.
+#[test]
+fn an_oiv_map_package_is_built_into_its_own_pack() {
+    use gtaforge_core::rpf::Archive;
+    let e = env();
+    let assembly = r#"<?xml version="1.0" encoding="UTF-8"?>
+<package version="2.1" target="Five">
+  <metadata><name>Track</name></metadata>
+  <content>
+    <archive path="update\x64\dlcpacks\track\dlc.rpf" createIfNotExist="True" type="RPF7">
+      <add source="dlc\content.xml">content.xml</add>
+      <add source="dlc\setup2.xml">setup2.xml</add>
+      <archive path="x64\levels\gta5\track.rpf" createIfNotExist="True" type="RPF7">
+        <add source="stream\track.ymap">track.ymap</add>
+        <add source="stream\track.ytyp">track.ytyp</add>
+        <add source="stream\track_0.ydr">track_0.ydr</add>
+      </archive>
+    </archive>
+    <archive path="update\update.rpf" createIfNotExist="False" type="RPF7">
+      <xml path="common\data\dlclist.xml">
+        <add xpath="/SMandatoryPacksData/Paths" append="Last"><Item>dlcpacks:/track/</Item></add>
+      </xml>
+    </archive>
+  </content>
+</package>"#;
+    let base = "Track/Singleplayer/Track.oiv";
+    put(
+        &e.downloads,
+        &format!("{base}/assembly.xml"),
+        assembly.as_bytes(),
+    );
+    put(
+        &e.downloads,
+        &format!("{base}/content/dlc/setup2.xml"),
+        b"<SSetupData><deviceName>dlc_track</deviceName><nameHash>track</nameHash></SSetupData>",
+    );
+    put(&e.downloads, &format!("{base}/content/dlc/content.xml"), b"<CDataFileMgr__ContentsOfDataFileXml><dataFiles><Item><filename>dlc_track:/%PLATFORM%/levels/gta5/track.rpf</filename><fileType>RPF_FILE</fileType></Item></dataFiles></CDataFileMgr__ContentsOfDataFileXml>");
+    put(
+        &e.downloads,
+        &format!("{base}/content/stream/track.ymap"),
+        &rsc(2, b"placements"),
+    );
+    put(
+        &e.downloads,
+        &format!("{base}/content/stream/track.ytyp"),
+        &rsc(2, b"arch"),
+    );
+    put(
+        &e.downloads,
+        &format!("{base}/content/stream/track_0.ydr"),
+        &rsc(165, b"model"),
+    );
+    put(
+        &e.downloads,
+        "Track/FiveM/track/fxmanifest.lua",
+        b"fx_version 'cerulean'",
+    );
+    put(
+        &e.downloads,
+        "Track/FiveM/track/stream/track.ymap",
+        &rsc(2, b"placements"),
+    );
+    let m = analyse(&e, "Track");
+    assert_eq!(m.analysis.claims.len(), 1, "{:#?}", m.analysis.claims);
+    let c = &m.analysis.claims[0];
+    assert_eq!(
+        (c.kind, c.title.as_str(), c.score),
+        (PartKind::MapAddon, "track", 95)
+    );
+    assert!(c.blocker.is_none(), "{:?}", c.blocker);
+    assert!(codes(&c.infos).contains(&"oiv_dlclist_skipped"));
+    assert!(
+        m.analysis.unclaimed.is_empty(),
+        "{:?}",
+        m.analysis.unclaimed
+    );
+    let PartDetail::Map(d) = &c.detail else {
+        panic!("map");
+    };
+    assert_eq!((d.ymaps, d.ytyps, d.models, d.archives), (1, 1, 1, 2));
+    let journal = Journal::new(&e.db, &e.backups);
+    let before = walk(&e.game);
+    let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &[m], &[], 10).expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    let mut a = Archive::open(
+        std::fs::File::open(e.game.join("lml/gtaforge_track/dlc.rpf")).expect("pack"),
+    )
+    .expect("rpf");
+    let mut files = std::collections::BTreeMap::new();
+    gtaforge_core::vehicle_pack::read_tree(&mut a, "", &mut files).expect("tree");
+    assert!(
+        files.contains_key("setup2.xml") && files.contains_key("content.xml"),
+        "{:?}",
+        files.keys()
+    );
+    assert_eq!(
+        files
+            .get("x64/levels/gta5/track.rpf/track.ymap")
+            .map(Vec::as_slice),
+        Some(rsc(2, b"placements").as_slice())
+    );
+    assert!(files.contains_key("x64/levels/gta5/track.rpf/track_0.ydr"));
+    for m in mod_install::installed(&e.db).expect("list") {
+        let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &m.id).expect("plan");
+        mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    }
+    assert_eq!(walk(&e.game), before);
+
+    // Any other OIV step blocks the part.
+    let other = assembly.replace(
+        r#"<archive path="update\update.rpf""#,
+        r#"<archive path="x64a.rpf" createIfNotExist="False" type="RPF7"><add source="dlc\setup2.xml">x.xml</add></archive><archive path="update\update.rpf""#,
+    );
+    put(
+        &e.downloads,
+        &format!("Other/{base}/assembly.xml"),
+        other.as_bytes(),
+    );
+    for f in [
+        "content/dlc/setup2.xml",
+        "content/dlc/content.xml",
+        "content/stream/track.ymap",
+        "content/stream/track.ytyp",
+        "content/stream/track_0.ydr",
+    ] {
+        let data = std::fs::read(
+            e.downloads
+                .join(format!("Track/Singleplayer/Track.oiv/{f}")),
+        )
+        .expect("copy");
+        put(&e.downloads, &format!("Other/{base}/{f}"), &data);
+    }
+    let m = analyse(&e, "Other");
+    assert_eq!(
+        m.analysis.claims[0]
+            .blocker
+            .as_ref()
+            .map(|b| b.code.as_str()),
+        Some("oiv_other_steps")
+    );
 }

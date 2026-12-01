@@ -461,6 +461,9 @@ pub fn prepare_install(
 
 /// [`prepare_install`] that reports `(packs built, packs to build)` after
 /// every merged pack (the slow part), for a progress display.
+/// Menyoo's data folder (A38).
+const MENYOO_DATA: &str = "menyooStuff";
+
 /// Pack names (lower case) that mods of `batch` or installed mods read
 /// from (`content.xml` paths on another pack's device, A35).
 fn referenced_packs(db: &Db, batch: &[BatchMod]) -> Result<BTreeSet<String>, InstallError> {
@@ -645,15 +648,47 @@ pub fn prepare_install_with(
                 // the limit advisor and A35 later.
                 part.detail = md.as_pack_detail();
                 let base = md.dlc_name.clone().unwrap_or_else(|| claim.title.clone());
+                // A ready pack as shipped, or the pack of an OIV map package
+                // built from its loose files (A39).
+                let source = if md.build.is_empty() {
+                    m.tree.path(&md.rel)
+                } else {
+                    let out = work.join(format!("oiv-{}-{i}.rpf", mods.len()));
+                    crate::handlers::map::build_oiv_pack(&m.tree, &md.build, &out)?;
+                    out
+                };
                 own_pack(
                     game_root,
                     &work,
                     &mut folders_used,
                     &base,
-                    &m.tree.path(&md.rel),
+                    &source,
                     &mut ops,
                     &mut part,
                 )?;
+                row.parts.push(part);
+                continue;
+            }
+            if let PartDetail::Placement(pd) = &claim.detail {
+                if claim.blocker.is_some() || claim.question.is_some() || claim.score < CONFIDENT {
+                    skipped.push(format!("{}: {}", m.analysis.mod_name, claim.title));
+                    continue;
+                }
+                // A38: Menyoo's placement folder, a data folder of Menyoo.asi.
+                let mut part = PartRow::new(i, &claim.title, "menyooPlacement");
+                ops.push(Op::Put {
+                    rel: pd.target.clone(),
+                    source: m.tree.path(&pd.rel),
+                    expected_replace: false,
+                });
+                if !data_folders
+                    .iter()
+                    .any(|d| d.eq_ignore_ascii_case(MENYOO_DATA))
+                {
+                    data_folders.push(MENYOO_DATA.into());
+                }
+                part.files.push(pd.target.clone());
+                part.folder = Some(crate::handlers::map::SPOONER_DIR.into());
                 row.parts.push(part);
                 continue;
             }
@@ -1147,6 +1182,7 @@ fn plan_script_part(
         PartKind::ScriptLibrary => "scriptLibrary",
         PartKind::VehicleAddon => "vehicle",
         PartKind::MapAddon => "map",
+        PartKind::MenyooPlacement => "menyooPlacement",
     };
     let library = claim.kind == PartKind::ScriptLibrary;
     let replace = claim.evidence.iter().any(|n| n.code == "foreign_replace");

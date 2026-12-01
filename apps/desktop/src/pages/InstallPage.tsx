@@ -215,7 +215,9 @@ function InstalledCards({
   const isScript = (m: ModReport) =>
     m.analysis.claims.some((c) => c.detail.type === "script" && c.blocker === null);
   const isMap = (m: ModReport) =>
-    m.analysis.claims.some((c) => c.detail.type === "map" && c.blocker === null);
+    m.analysis.claims.some(
+      (c) => (c.detail.type === "map" || c.detail.type === "placement") && c.blocker === null,
+    );
   const maps = shown.filter(isMap).length;
   const scripts = shown.filter((m) => !isMap(m) && isScript(m)).length;
   const cars = shown.length - scripts - maps;

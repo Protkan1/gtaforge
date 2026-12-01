@@ -24,8 +24,10 @@ pub fn with_answers(answers: &std::collections::BTreeMap<String, String>) -> Vec
         .map(|(k, v)| (format!("{}{k}", crate::answers::VARIANT), v.clone()))
         .collect();
     vec![
-        Box::new(vehicle::VehicleHandler { choices: variants }),
+        Box::new(vehicle::VehicleHandler {
+            choices: variants.clone(),
+        }),
         Box::new(script::ScriptHandler { choices: scripts }),
-        Box::new(map::MapHandler),
+        Box::new(map::MapHandler { choices: variants }),
     ]
 }

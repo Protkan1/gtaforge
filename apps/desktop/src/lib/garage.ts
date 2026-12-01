@@ -10,7 +10,7 @@ export function titleOf(m: InstalledMod): string {
 export function kindOf(m: InstalledMod): Exclude<GarageKind, "all" | "disabled"> {
   if (m.parts.some((p) => p.models.length > 0)) return "vehicle";
   if (m.parts.some((p) => p.kind.startsWith("script"))) return "script";
-  if (m.parts.some((p) => p.kind === "map")) return "map";
+  if (m.parts.some((p) => p.kind === "map" || p.kind === "menyooPlacement")) return "map";
   return "other";
 }
 

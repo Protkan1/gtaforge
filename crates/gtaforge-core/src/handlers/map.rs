@@ -10,13 +10,24 @@
 //!   folder named like a game archive (`x64i.rpf/…`, `update.rpf/…`) or a
 //!   readme that says to put them into one are a *map replacement* (type F,
 //!   M5); other loose map files wait for the owner's test (type D).
-//! - Menyoo / Map Editor `.xml` placements (type E) are recognised by their
-//!   root element (A37) and explained, not installed (owner answer 3).
+//! - Menyoo placements (`SpoonerPlacements` `.xml`, type E) are installed
+//!   into `menyooStuff/Spooner/` (owner, 2026-12-01; A38): Menyoo loads them
+//!   from its menu, it has no documented autoload. Map Editor `.xml` (root
+//!   `Map`) is only explained until its folder is confirmed (A38).
+//! - An `.oiv` package whose only work is to create a map pack
+//!   (`update\x64\dlcpacks\<name>\dlc.rpf` from loose files) and to list it
+//!   in `dlclist.xml` is built into that pack by GTAForge (A39); LML loads
+//!   it, so the `dlclist.xml` edit is not needed. Any other OIV step blocks
+//!   the part (OIV packages in general: M6).
+//! - Two packs with one name in different folders (High / Ultra, ...) are
+//!   variants: the shallower one wins, equal depth asks the user.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Seek};
 
-use crate::engine::{Claim, Handler, Note, PartDetail, PartKind};
+use crate::engine::{
+    Choice as QChoice, Claim, Handler, Ignored, Note, PartDetail, PartKind, Question,
+};
 use crate::modtree::{FileKind, ModFile, ModTree, RpfEncryption};
 use crate::rpf::{Archive, EntryKind};
 use crate::xmldom;
@@ -50,7 +61,37 @@ pub struct MapDetail {
     pub vehicles: bool,
     /// Other packs its `content.xml` reads from (A35).
     pub pack_refs: Vec<String>,
+    /// For a pack GTAForge builds from an OIV package (A39): what goes into
+    /// `dlc.rpf` (path inside, nested archives as `a.rpf/b`) from which mod
+    /// file. Empty for a ready `dlc.rpf` (`rel`).
+    #[serde(default)]
+    pub build: Vec<BuildEntry>,
 }
+
+/// One file of a pack GTAForge builds (A39).
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildEntry {
+    /// Path inside `dlc.rpf`, `/`-separated.
+    pub path: String,
+    /// `ModFile::rel` of the source.
+    pub source: String,
+}
+
+/// A Menyoo placement file to put into `menyooStuff/Spooner/` (A38).
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlacementDetail {
+    /// The file, `ModFile::rel`.
+    pub rel: String,
+    /// Game-relative target, `menyooStuff/Spooner/<name>.xml`.
+    pub target: String,
+    /// `<Placement>` entries in it.
+    pub placements: u32,
+}
+
+/// Where Menyoo keeps its placement files (A38).
+pub const SPOONER_DIR: &str = "menyooStuff/Spooner";
 
 impl MapDetail {
     /// The pack facts conflicts and the install record use (pack name,
@@ -76,8 +117,12 @@ impl MapDetail {
     }
 }
 
+/// The map handler; `choices` holds the user's variant answers (group key
+/// -> chosen folder), as for cars.
 #[derive(Debug, Default, Clone)]
-pub struct MapHandler;
+pub struct MapHandler {
+    pub choices: BTreeMap<String, String>,
+}
 
 impl Handler for MapHandler {
     fn id(&self) -> &'static str {
@@ -85,23 +130,103 @@ impl Handler for MapHandler {
     }
 
     fn detect(&self, tree: &ModTree) -> Vec<Claim> {
-        tree.files
+        let excluded = crate::handlers::vehicle::variant_roots(tree);
+        let skip = |rel: &str| excluded.iter().any(|(d, _)| under(rel, d));
+        // (group key, folder, claim)
+        let mut cands: Vec<(String, String, Claim)> = Vec::new();
+        for f in tree
+            .files
             .iter()
-            .filter(|f| is_pack_file(f))
-            .filter_map(|f| {
-                let d = map_facts(tree, f)?;
-                Some(claim_of(f, d))
-            })
-            .collect()
+            .filter(|f| is_pack_file(f) && !skip(&f.rel))
+        {
+            if let Some(d) = map_facts(tree, f) {
+                let key = group_key(&d);
+                cands.push((key, f.dir().to_string(), claim_of(f, d)));
+            }
+        }
+        for (dir, c) in oiv_claims(tree) {
+            if skip(&dir) {
+                continue;
+            }
+            if let PartDetail::Map(d) = &c.detail {
+                cands.push((group_key(d), dir, c));
+            }
+        }
+        let mut groups: BTreeMap<String, Vec<(String, Claim)>> = BTreeMap::new();
+        for (key, dir, c) in cands {
+            groups.entry(key).or_default().push((dir, c));
+        }
+        let mut claims = Vec::new();
+        let mut ignored = Vec::new();
+        for (key, mut group) in groups {
+            group.sort_by(|a, b| depth(&a.0).cmp(&depth(&b.0)).then_with(|| a.0.cmp(&b.0)));
+            let (pick, question) = match self.choices.get(&key) {
+                Some(r) if group.iter().any(|(d, _)| d == r) => {
+                    (group.iter().position(|(d, _)| d == r).unwrap_or(0), None)
+                }
+                _ if group.len() == 1 => (0, None),
+                _ if depth(&group[0].0) < depth(&group[1].0) => (0, None),
+                _ => (
+                    0,
+                    Some(Question {
+                        key: format!("{}{key}", crate::answers::VARIANT),
+                        code: "choose_variant".into(),
+                        options: group
+                            .iter()
+                            .map(|(d, _)| QChoice {
+                                id: d.clone(),
+                                label: Note::new("variant_folder", &[d]),
+                            })
+                            .collect(),
+                        suggested: None,
+                    }),
+                ),
+            };
+            let (dir, mut claim) = group.remove(pick);
+            for (other, c) in &group {
+                for rel in &c.files {
+                    ignored.push(Ignored {
+                        rel: rel.clone(),
+                        reason: Note::new("variant_alternative", &[other, &dir]),
+                    });
+                }
+            }
+            if !group.is_empty() && question.is_none() {
+                claim.evidence.push(Note::new("variant_chosen", &[&dir]));
+            }
+            claim.question = question;
+            claims.push(claim);
+        }
+        for f in tree.files.iter().filter(|f| !skip(&f.rel)) {
+            if matches!(&f.kind, FileKind::Xml { root } if root.eq_ignore_ascii_case("SpoonerPlacements"))
+            {
+                claims.push(placement_claim(tree, f));
+            }
+        }
+        if let Some(first) = claims.first_mut() {
+            for f in &tree.files {
+                if let Some((d, code)) = excluded.iter().find(|(d, _)| under(&f.rel, d)) {
+                    ignored.push(Ignored {
+                        rel: f.rel.clone(),
+                        reason: Note::new(code, &[d]),
+                    });
+                }
+            }
+            first.ignored = ignored;
+        }
+        claims
     }
 
     fn notes(&self, tree: &ModTree) -> Vec<Note> {
         let mut out = Vec::new();
+        let excluded = crate::handlers::vehicle::variant_roots(tree);
         let packs: Vec<String> = tree
             .files
             .iter()
             .filter(|f| is_pack_file(f))
             .map(|f| f.dir().to_string())
+            .chain(oiv_dirs(tree))
+            .chain(excluded.into_iter().map(|(d, _)| d))
             .collect();
         let loose: Vec<&ModFile> = tree
             .files
@@ -117,22 +242,364 @@ impl Handler for MapHandler {
                 out.push(Note::new("loose_map_wait", &[&names]));
             }
         }
-        let menyoo: Vec<&str> = tree
+        let map_editor: Vec<&str> = tree
             .files
             .iter()
-            .filter(|f| matches!(&f.kind, FileKind::Xml { root } if placement_root(root)))
+            .filter(
+                |f| matches!(&f.kind, FileKind::Xml { root } if root.eq_ignore_ascii_case("Map")),
+            )
             .map(ModFile::name)
             .collect();
-        if !menyoo.is_empty() {
-            out.push(Note::new("menyoo_map", &[&short_list(menyoo.into_iter())]));
+        if !map_editor.is_empty() {
+            out.push(Note::new(
+                "map_editor_map",
+                &[&short_list(map_editor.into_iter())],
+            ));
         }
         out
     }
 }
 
-/// Root elements of Menyoo / Map Editor placement files (A37).
-fn placement_root(root: &str) -> bool {
-    root.eq_ignore_ascii_case("SpoonerPlacements") || root.eq_ignore_ascii_case("Map")
+fn group_key(d: &MapDetail) -> String {
+    format!(
+        "map:{}",
+        d.dlc_name
+            .as_deref()
+            .map_or_else(|| d.rel.to_ascii_lowercase(), str::to_ascii_lowercase)
+    )
+}
+
+fn depth(dir: &str) -> usize {
+    if dir.is_empty() {
+        0
+    } else {
+        dir.split('/').count()
+    }
+}
+
+/// A Menyoo placement file: installed into `menyooStuff/Spooner/` (A38).
+fn placement_claim(tree: &ModTree, f: &ModFile) -> Claim {
+    let placements = tree
+        .read_text(&f.rel, 16 << 20)
+        .map_or(0, |t| t.matches("<Placement>").count() as u32);
+    let target = format!("{SPOONER_DIR}/{}", f.name());
+    let stem = f
+        .name()
+        .rsplit_once('.')
+        .map_or(f.name(), |(s, _)| s)
+        .to_string();
+    Claim {
+        handler: "map".into(),
+        kind: PartKind::MenyooPlacement,
+        title: f.name().to_string(),
+        files: vec![f.rel.clone()],
+        ignored: Vec::new(),
+        score: SCORE_PACK,
+        evidence: vec![Note::new(
+            "menyoo_placements",
+            &[f.name(), &placements.to_string()],
+        )],
+        warnings: Vec::new(),
+        infos: vec![Note::new("menyoo_load_hint", &[&stem])],
+        needs: vec!["menyoo".into()],
+        question: None,
+        blocker: None,
+        detail: PartDetail::Placement(Box::new(PlacementDetail {
+            rel: f.rel.clone(),
+            target,
+            placements,
+        })),
+    }
+}
+
+// ------------------------------------------------------------------ OIV (A39)
+
+/// Folders of extracted `.oiv` packages (`.../x.oiv/assembly.xml`).
+fn oiv_dirs(tree: &ModTree) -> Vec<String> {
+    tree.files
+        .iter()
+        .filter(|f| {
+            f.name().eq_ignore_ascii_case("assembly.xml")
+                && f.dir().to_ascii_lowercase().ends_with(".oiv")
+        })
+        .map(|f| f.dir().to_string())
+        .collect()
+}
+
+/// `update\x64\dlcpacks\<name>\dlc.rpf` -> `name`.
+fn dlcpack_name(path: &str) -> Option<String> {
+    let p = slash(path).to_ascii_lowercase();
+    let p = p.trim_start_matches('/');
+    let rest = p
+        .strip_prefix("update/x64/dlcpacks/")
+        .or_else(|| p.strip_prefix("mods/update/x64/dlcpacks/"))?;
+    let (name, tail) = rest.split_once('/')?;
+    (tail == "dlc.rpf" && !name.is_empty()).then(|| name.to_string())
+}
+
+fn slash(p: &str) -> String {
+    p.replace('\\', "/")
+}
+
+/// The `update\update.rpf` step that only lists the pack in `dlclist.xml`.
+fn only_dlclist(op: &xmldom::Element) -> bool {
+    slash(op.attr("path").unwrap_or_default()).eq_ignore_ascii_case("update/update.rpf")
+        && !op.children.is_empty()
+        && op.children.iter().all(|c| {
+            c.name == "xml"
+                && c.attr("path")
+                    .is_some_and(|p| slash(p).eq_ignore_ascii_case("common/data/dlclist.xml"))
+        })
+}
+
+/// Map-pack claims of OIV packages that only build a dlc pack (A39).
+fn oiv_claims(tree: &ModTree) -> Vec<(String, Claim)> {
+    let mut out = Vec::new();
+    for dir in oiv_dirs(tree) {
+        let rel = format!("{dir}/assembly.xml");
+        let Ok(text) = tree.read_text(&rel, MAX_META) else {
+            continue;
+        };
+        let Ok(doc) = xmldom::parse(text.trim_start_matches('\u{feff}')) else {
+            continue;
+        };
+        let Some(content) = doc.child("content") else {
+            continue;
+        };
+        let base = format!("{dir}/content");
+        let mut entries = Vec::new();
+        let mut name = None;
+        let mut other = Vec::new();
+        let mut dlclist = false;
+        for op in &content.children {
+            if op.name != "archive" {
+                other.push(op.name.clone());
+                continue;
+            }
+            let path = op.attr("path").unwrap_or_default();
+            match dlcpack_name(path) {
+                Some(n) if name.is_none() => {
+                    name = Some(n);
+                    walk_oiv(op, "", &base, &mut entries, &mut other);
+                }
+                _ if only_dlclist(op) => dlclist = true,
+                _ => other.push(path.to_string()),
+            }
+        }
+        let Some(name) = name else {
+            continue;
+        };
+        let mut d = MapDetail {
+            rel: rel.clone(),
+            archives: 1,
+            ..MapDetail::default()
+        };
+        for e in &entries {
+            match ext_of(&e.path).as_str() {
+                "ymap" => d.ymaps += 1,
+                "ytyp" => d.ytyps += 1,
+                "ybn" => d.collisions += 1,
+                "ydr" | "ydd" | "yft" => d.models += 1,
+                "ytd" => d.textures += 1,
+                _ => {}
+            }
+        }
+        if d.ymaps == 0 && d.ytyps == 0 {
+            continue;
+        }
+        let nested: BTreeSet<String> = entries
+            .iter()
+            .filter_map(|e| e.path.rsplit_once('/').map(|(a, _)| a.to_ascii_lowercase()))
+            .filter(|a| a.ends_with(".rpf"))
+            .collect();
+        d.archives += nested.len() as u32;
+        let parse = |inner: &str| {
+            entries
+                .iter()
+                .find(|e| e.path.eq_ignore_ascii_case(inner))
+                .and_then(|e| tree.read_text(&e.source, MAX_META).ok())
+                .and_then(|t| xmldom::parse(t.trim_start_matches('\u{feff}')).ok())
+        };
+        if let Some(setup) = parse("setup2.xml") {
+            d.dlc_name = setup.text_at("nameHash").map(|s| s.trim().to_string());
+            d.device = setup
+                .text_at("deviceName")
+                .map(|s| s.trim().to_ascii_lowercase());
+        }
+        if let Some(c) = parse("content.xml") {
+            let mut refs = BTreeSet::new();
+            if let Some(df) = c.child("dataFiles") {
+                for item in df.children_named("Item") {
+                    if let Some(f) = item.text_at("filename")
+                        && let Some(o) =
+                            crate::handlers::vehicle::other_pack(f, d.device.as_deref())
+                    {
+                        refs.insert(o);
+                    }
+                    if item
+                        .text_at("fileType")
+                        .is_some_and(|t| t.eq_ignore_ascii_case("VEHICLE_METADATA_FILE"))
+                    {
+                        d.vehicles = true;
+                    }
+                }
+            }
+            d.pack_refs = refs.into_iter().collect();
+        }
+        let missing: Vec<&str> = entries
+            .iter()
+            .filter(|e| tree.get(&e.source).is_none())
+            .map(|e| e.source.as_str())
+            .collect();
+        let large: Vec<&str> = entries
+            .iter()
+            .filter(|e| {
+                tree.get(&e.source)
+                    .is_some_and(|f| f.size >= u64::from(crate::rpf::format::SIZE24_MAX))
+            })
+            .map(|e| e.path.as_str())
+            .collect();
+        let mut files: Vec<String> = entries.iter().map(|e| e.source.clone()).collect();
+        files.push(rel.clone());
+        files.sort();
+        files.dedup();
+        let blocker = if !other.is_empty() {
+            Some(Note::new("oiv_other_steps", &[&other.join(", ")]))
+        } else if !missing.is_empty() {
+            Some(Note::new(
+                "oiv_source_missing",
+                &[&short_list(missing.into_iter())],
+            ))
+        } else if !large.is_empty() {
+            Some(Note::new(
+                "oiv_large_resource",
+                &[&short_list(large.into_iter())],
+            ))
+        } else {
+            None
+        };
+        let mut infos = vec![Note::new("oiv_map_built", &[&name])];
+        if dlclist {
+            infos.push(Note::new("oiv_dlclist_skipped", &[&name]));
+        }
+        if d.vehicles {
+            infos.push(Note::new("map_with_vehicles", &[&name]));
+        }
+        let title = d.dlc_name.clone().unwrap_or(name);
+        d.build = entries;
+        let warnings = if d.dlc_name.is_none() || d.device.is_none() {
+            vec![Note::new("setup2_missing", &[&rel])]
+        } else {
+            Vec::new()
+        };
+        let score = if warnings.is_empty() {
+            SCORE_PACK
+        } else {
+            SCORE_INCOMPLETE
+        };
+        out.push((
+            dir.clone(),
+            Claim {
+                handler: "map".into(),
+                kind: PartKind::MapAddon,
+                title,
+                files,
+                ignored: Vec::new(),
+                score,
+                evidence: vec![Note::new(
+                    "map_files_found",
+                    &[&d.ymaps.to_string(), &d.ytyps.to_string()],
+                )],
+                warnings,
+                infos,
+                needs: vec!["lml".into()],
+                question: None,
+                blocker,
+                detail: PartDetail::Map(Box::new(d)),
+            },
+        ));
+    }
+    out
+}
+
+/// `<add source="a\b">x\y</add>` and nested `<archive path="...">` of an
+/// OIV archive step, as paths inside the pack.
+fn walk_oiv(
+    el: &xmldom::Element,
+    prefix: &str,
+    base: &str,
+    out: &mut Vec<BuildEntry>,
+    other: &mut Vec<String>,
+) {
+    for c in &el.children {
+        match c.name.as_str() {
+            "add" => {
+                let Some(src) = c.attr("source") else {
+                    other.push("add".into());
+                    continue;
+                };
+                let dest = slash(c.text.trim());
+                out.push(BuildEntry {
+                    path: format!("{prefix}{}", dest.trim_start_matches('/')),
+                    source: format!("{base}/{}", slash(src).trim_start_matches('/')),
+                });
+            }
+            "archive" => {
+                let p = slash(c.attr("path").unwrap_or_default());
+                walk_oiv(
+                    c,
+                    &format!("{prefix}{}/", p.trim_matches('/')),
+                    base,
+                    out,
+                    other,
+                );
+            }
+            n => other.push(n.to_string()),
+        }
+    }
+}
+
+/// Builds the pack of an OIV map package (A39) into `out`.
+pub fn build_oiv_pack(
+    tree: &ModTree,
+    entries: &[BuildEntry],
+    out: &std::path::Path,
+) -> Result<(), crate::rpf::Error> {
+    let b = builder_for(tree, entries, "")?;
+    let mut f = std::fs::File::create(out)?;
+    b.write(&mut f)?;
+    Ok(())
+}
+
+fn builder_for(
+    tree: &ModTree,
+    entries: &[BuildEntry],
+    prefix: &str,
+) -> Result<crate::rpf::Builder, crate::rpf::Error> {
+    let mut b = crate::rpf::Builder::new();
+    let mut nested: BTreeMap<String, Vec<BuildEntry>> = BTreeMap::new();
+    for e in entries {
+        let Some(inner) = e.path.strip_prefix(prefix) else {
+            continue;
+        };
+        let parts: Vec<&str> = inner.split('/').collect();
+        if let Some(i) = parts[..parts.len() - 1]
+            .iter()
+            .position(|p| p.to_ascii_lowercase().ends_with(".rpf"))
+        {
+            nested
+                .entry(parts[..=i].join("/"))
+                .or_default()
+                .push(e.clone());
+        } else {
+            b.add_file_from_path(inner, tree.path(&e.source))?;
+        }
+    }
+    for (arc, list) in nested {
+        let child = builder_for(tree, &list, &format!("{prefix}{arc}/"))?;
+        b.add_nested(&arc, child)?;
+    }
+    Ok(b)
 }
 
 fn is_pack_file(f: &ModFile) -> bool {

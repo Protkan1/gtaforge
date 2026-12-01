@@ -80,6 +80,8 @@ pub enum PartKind {
     ScriptLibrary,
     /// Add-on map pack (M4): own LML pack, never merged.
     MapAddon,
+    /// Menyoo placement file (`menyooStuff/Spooner/`, A38).
+    MenyooPlacement,
 }
 
 /// One handler's claim on part of a mod.
@@ -118,6 +120,7 @@ pub enum PartDetail {
     Vehicle(Box<crate::handlers::vehicle::VehicleDetail>),
     Script(Box<crate::handlers::script::ScriptDetail>),
     Map(Box<crate::handlers::map::MapDetail>),
+    Placement(Box<crate::handlers::map::PlacementDetail>),
 }
 
 /// A mod type GTAForge can recognise.

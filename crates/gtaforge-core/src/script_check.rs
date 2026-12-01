@@ -31,6 +31,8 @@ const OURS: &[&str] = &[
     "foreign_replace",
     "foreign_files",
     "library_present",
+    "menyoo_missing",
+    "placement_exists",
 ];
 
 fn clear(c: &mut Claim) {
@@ -58,6 +60,20 @@ pub fn annotate(db: &Db, game_root: &Path, batch: &mut [BatchMod]) -> Result<(),
         let mod_name = m.analysis.mod_name.clone();
         for c in &mut m.analysis.claims {
             clear(c);
+            // A38: a Menyoo placement needs Menyoo, and never replaces a
+            // placement file GTAForge did not write.
+            if let PartDetail::Placement(pd) = &c.detail {
+                if c.blocker.is_none() {
+                    if !game_root.join("Menyoo.asi").is_file() {
+                        c.blocker = Some(Note::new("menyoo_missing", &[&pd.target]));
+                    } else if game_root.join(&pd.target).is_file()
+                        && !written.contains_key(&pd.target.to_ascii_lowercase())
+                    {
+                        c.blocker = Some(Note::new("placement_exists", &[&pd.target]));
+                    }
+                }
+                continue;
+            }
             let PartDetail::Script(sd) = &c.detail else {
                 continue;
             };

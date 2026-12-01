@@ -59,7 +59,8 @@ installed without a manual mapping (A30).
 | LSPDFR and its plugins / callouts (`Plugins/LSPDFR/`) | ⏳ | M6.5 | references LSPDFR API → `Plugins/LSPDFR/`; LSPDFR detected, never bundled |
 | LUA scripts (old LUA plugin) | ✅ explained | never (owner, 2026-12-01) | not installed; the report says "LUA desteklenmiyor" |
 | Script data (`.ini`, `.xml` config next to scripts) | ✅ | M3 | with the script |
-| Menyoo / Map Editor `.xml` placements, Menyoo outfits | ⏳ | detected in M4, installed M5+ | detected, "Menyoo içinden yüklenir, şimdilik kurulmaz" |
+| Menyoo `.xml` placements | ✅ | M4 | `SpoonerPlacements` root → `menyooStuff/Spooner/` (A38); loaded once from Menyoo's menu |
+| Map Editor `.xml` maps, Menyoo outfits | ⏳ | M5 | Map Editor folder to be confirmed (A38) | detected, "Menyoo içinden yüklenir, şimdilik kurulmaz" |
 | ASI loaders / Script Hook V itself, ScriptHookVDotNet itself | ✅ | M1 | Dependencies screen, sha256-checked, never from a mod archive |
 
 ## Player (peds, clothes, animations)
@@ -83,7 +84,9 @@ installed without a manual mapping (A30).
 | House / garage mod (script + map) | ⏳ | M4 | M3 handler + map handler, one mod |
 | Loose `.ymap` / `.ytyp` | ⏳ | M4 (after owner test) | A36-style owner test first |
 | Map replacement (game map files, `x64*.rpf`) | ⏳ | detected in M4, installed M5 | refused in M4: "Bu mod oyunun kendi harita dosyalarını değiştiriyor; M5'te desteklenecek" |
+| Map pack inside an `.oiv` (built from loose files) | ✅ | M4 | `assembly.xml` subset (A39) → pack built by GTAForge, own LML folder |
 | Large map port (e.g. GTA IV city) | ⏳ | M4.5 | many packs; converter never run by GTAForge |
+| Placements turned into our own `.ymap` | ⏳ | later | Menyoo / Map Editor `.xml` → a generated map pack, so no trainer is needed to load them (needs binary `.ymap` writing, clean-room) |
 | Spatial overlap of two maps | ⏳ | later | needs binary `.ymap` reading |
 
 ## Misc
