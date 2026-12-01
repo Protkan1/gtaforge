@@ -1,7 +1,7 @@
 import type { InstalledMod } from "@/lib/api";
 
 export type GarageSort = "name" | "date" | "size";
-export type GarageKind = "all" | "vehicle" | "script" | "other" | "disabled";
+export type GarageKind = "all" | "vehicle" | "script" | "map" | "other" | "disabled";
 
 export function titleOf(m: InstalledMod): string {
   return m.displayName ?? m.cleanName;
@@ -10,6 +10,7 @@ export function titleOf(m: InstalledMod): string {
 export function kindOf(m: InstalledMod): Exclude<GarageKind, "all" | "disabled"> {
   if (m.parts.some((p) => p.models.length > 0)) return "vehicle";
   if (m.parts.some((p) => p.kind.startsWith("script"))) return "script";
+  if (m.parts.some((p) => p.kind === "map")) return "map";
   return "other";
 }
 

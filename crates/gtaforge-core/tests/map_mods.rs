@@ -1,0 +1,444 @@
+//! M4: map packs (detection, own LML pack, removal), the A35 exception for
+//! car packs other mods read from, loose map files and Menyoo placements.
+
+use std::path::{Path, PathBuf};
+
+use gtaforge_core::db::Db;
+use gtaforge_core::engine::{self, Handler, PartDetail, PartKind};
+use gtaforge_core::handlers::map::MapHandler;
+use gtaforge_core::handlers::vehicle::VehicleHandler;
+use gtaforge_core::intake::{IntakeLimits, import};
+use gtaforge_core::journal::{Journal, JournalError, Stage};
+use gtaforge_core::mod_install::{self, BatchMod};
+use gtaforge_core::modtree::ModTree;
+use gtaforge_core::rpf::Builder;
+
+fn rsc(version: u32, payload: &[u8]) -> Vec<u8> {
+    let mut v = b"RSC7".to_vec();
+    v.extend_from_slice(&version.to_le_bytes());
+    v.extend_from_slice(&[0; 8]);
+    v.extend_from_slice(payload);
+    v
+}
+
+fn put(root: &Path, rel: &str, data: &[u8]) {
+    let p = root.join(rel);
+    std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+    std::fs::write(p, data).expect("write");
+}
+
+/// A map pack: placements and archetypes in a nested archive; optionally a
+/// car and a path into another pack.
+fn map_pack(name: &str, car: Option<&str>, reads_from: Option<&str>) -> Vec<u8> {
+    let mut items = format!(
+        "<Item><filename>dlc_{name}:/%PLATFORM%/levels/gta5/{name}.rpf</filename><fileType>RPF_FILE</fileType></Item>\
+         <Item><filename>dlc_{name}:/%PLATFORM%/levels/gta5/{name}.ytyp</filename><fileType>DLC_ITYP_REQUEST</fileType></Item>"
+    );
+    if let Some(other) = reads_from {
+        items.push_str(&format!(
+            "<Item><filename>dlc_{other}:/%PLATFORM%/levels/gta5/{other}.ytyp</filename><fileType>DLC_ITYP_REQUEST</fileType></Item>"
+        ));
+    }
+    if car.is_some() {
+        items.push_str(&format!(
+            "<Item><filename>dlc_{name}:/common/data/vehicles.meta</filename><fileType>VEHICLE_METADATA_FILE</fileType></Item>"
+        ));
+    }
+    let mut level = Builder::new();
+    level
+        .add_file(&format!("{name}_place.ymap"), rsc(2, b"placements"))
+        .expect("add");
+    level
+        .add_file(&format!("{name}_hi.ybn"), rsc(43, b"bounds"))
+        .expect("add");
+    level
+        .add_file(&format!("{name}_prop.ydr"), rsc(165, b"model"))
+        .expect("add");
+    let mut b = Builder::new();
+    b.add_file(
+        "setup2.xml",
+        format!("<SSetupData><deviceName>dlc_{name}</deviceName><nameHash>{name}</nameHash></SSetupData>")
+            .into_bytes(),
+    )
+    .expect("add");
+    b.add_file(
+        "content.xml",
+        format!("<CDataFileMgr__ContentsOfDataFileXml><dataFiles>{items}</dataFiles></CDataFileMgr__ContentsOfDataFileXml>")
+            .into_bytes(),
+    )
+    .expect("add");
+    b.add_file(&format!("x64/levels/gta5/{name}.ytyp"), rsc(2, b"arch"))
+        .expect("add");
+    if let Some(model) = car {
+        b.add_file(
+            "common/data/vehicles.meta",
+            format!("<CVehicleModelInfo__InitDataList><InitDatas><Item><modelName>{model}</modelName></Item></InitDatas></CVehicleModelInfo__InitDataList>").into_bytes(),
+        )
+        .expect("add");
+    }
+    b.add_nested(&format!("x64/levels/gta5/{name}.rpf"), level)
+        .expect("nest");
+    b.to_bytes().expect("build")
+}
+
+/// A car pack whose content reads from `reads_from` (A35).
+fn car_pack(model: &str, reads_from: Option<&str>) -> Vec<u8> {
+    let extra = reads_from.map_or(String::new(), |o| {
+        format!("<Item><filename>dlc_{o}:/common/data/handling.meta</filename><fileType>HANDLING_FILE</fileType></Item>")
+    });
+    let mut veh = Builder::new();
+    veh.add_file(&format!("{model}.yft"), rsc(162, model.as_bytes()))
+        .expect("add");
+    veh.add_file(&format!("{model}_hi.yft"), rsc(162, b"hi"))
+        .expect("add");
+    veh.add_file(&format!("{model}.ytd"), rsc(13, b"t"))
+        .expect("add");
+    let mut b = Builder::new();
+    b.add_file("setup2.xml", format!("<SSetupData><deviceName>dlc_{model}</deviceName><nameHash>{model}</nameHash></SSetupData>").into_bytes()).expect("add");
+    b.add_file(
+        "content.xml",
+        format!(
+            "<CDataFileMgr__ContentsOfDataFileXml><dataFiles>\
+             <Item><filename>dlc_{model}:/common/data/vehicles.meta</filename><fileType>VEHICLE_METADATA_FILE</fileType></Item>\
+             <Item><filename>dlc_{model}:/%PLATFORM%/levels/gta5/vehicles/vehicles.rpf</filename><fileType>RPF_FILE</fileType></Item>\
+             {extra}</dataFiles></CDataFileMgr__ContentsOfDataFileXml>"
+        )
+        .into_bytes(),
+    )
+    .expect("add");
+    b.add_file(
+        "common/data/vehicles.meta",
+        format!("<CVehicleModelInfo__InitDataList><InitDatas><Item><modelName>{model}</modelName><txdName>{model}</txdName><handlingId>{model}</handlingId><gameName>{model}</gameName><audioNameHash>{model}</audioNameHash></Item></InitDatas></CVehicleModelInfo__InitDataList>").into_bytes(),
+    )
+    .expect("add");
+    b.add_nested("x64/levels/gta5/vehicles/vehicles.rpf", veh)
+        .expect("nest");
+    b.to_bytes().expect("build")
+}
+
+struct Env {
+    _t: tempfile::TempDir,
+    game: PathBuf,
+    store: PathBuf,
+    work: PathBuf,
+    backups: PathBuf,
+    downloads: PathBuf,
+    db: Db,
+}
+
+fn env() -> Env {
+    let t = tempfile::tempdir().expect("tmp");
+    let root = t.path().to_path_buf();
+    let game = root.join("game");
+    put(&game, "GTA5.exe", b"MZ");
+    put(
+        &game,
+        "lml/mods.xml",
+        b"<ModsManager>\n  <Mods>\n  </Mods>\n  <LoadOrder>\n  </LoadOrder>\n</ModsManager>",
+    );
+    Env {
+        game,
+        store: root.join("store"),
+        work: root.join("work"),
+        backups: root.join("backups"),
+        downloads: root.join("downloads"),
+        db: Db::open_in_memory().expect("db"),
+        _t: t,
+    }
+}
+
+fn analyse(e: &Env, folder: &str) -> BatchMod {
+    let imp = import(&e.downloads.join(folder), &e.store, IntakeLimits::default()).expect("import");
+    let tree = ModTree::from_import(&imp).expect("tree");
+    let v = VehicleHandler::default();
+    let m = MapHandler;
+    let analysis = engine::analyze(&[&v as &dyn Handler, &m], &tree);
+    BatchMod {
+        tree,
+        analysis,
+        mapped: Default::default(),
+    }
+}
+
+fn codes(notes: &[engine::Note]) -> Vec<&str> {
+    notes.iter().map(|n| n.code.as_str()).collect()
+}
+
+#[test]
+fn a_map_pack_is_one_map_claim_even_with_a_car_inside() {
+    let e = env();
+    put(
+        &e.downloads,
+        "Beach Bar/beachbar/dlc.rpf",
+        &map_pack("beachbar", Some("barcar"), Some("mpbeach")),
+    );
+    let m = analyse(&e, "Beach Bar");
+    assert_eq!(m.analysis.claims.len(), 1, "{:#?}", m.analysis.claims);
+    let c = &m.analysis.claims[0];
+    assert_eq!(
+        (c.kind, c.score, c.title.as_str()),
+        (PartKind::MapAddon, 95, "beachbar")
+    );
+    let PartDetail::Map(d) = &c.detail else {
+        panic!("map detail");
+    };
+    assert_eq!((d.ymaps, d.ytyps, d.collisions, d.models), (1, 1, 1, 1));
+    assert_eq!(d.archives, 2);
+    assert!(d.vehicles);
+    assert_eq!(d.device.as_deref(), Some("dlc_beachbar"));
+    assert_eq!(d.pack_refs, ["mpbeach"]);
+    assert!(codes(&c.infos).contains(&"map_with_vehicles"));
+    assert!(
+        m.analysis.unclaimed.is_empty(),
+        "{:?}",
+        m.analysis.unclaimed
+    );
+}
+
+#[test]
+fn a_map_pack_installs_as_its_own_pack_and_is_removed_without_a_trace() {
+    let e = env();
+    put(
+        &e.downloads,
+        "Beach Bar/beachbar/dlc.rpf",
+        &map_pack("beachbar", None, None),
+    );
+    put(&e.downloads, "Car A/cara/dlc.rpf", &car_pack("cara", None));
+    let batch = vec![analyse(&e, "Beach Bar"), analyse(&e, "Car A")];
+    let journal = Journal::new(&e.db, &e.backups);
+    let before: Vec<_> = walk(&e.game);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).expect("prepare");
+    assert_eq!(p.packs, ["gfveh001"], "the car is merged, the map is not");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    let shipped = std::fs::read(e.downloads.join("Beach Bar/beachbar/dlc.rpf")).expect("read");
+    assert_eq!(
+        std::fs::read(e.game.join("lml/gtaforge_beachbar/dlc.rpf")).expect("installed"),
+        shipped,
+        "installed unchanged"
+    );
+    let ix =
+        std::fs::read_to_string(e.game.join("lml/gtaforge_beachbar/install.xml")).expect("xml");
+    assert!(ix.contains("<DlcRpf>dlc.rpf</DlcRpf>"));
+    let list = mod_install::installed(&e.db).expect("list");
+    let map = list.iter().find(|m| m.name == "Beach Bar").expect("map");
+    assert_eq!(map.parts[0].kind, "map");
+    assert_eq!(map.parts[0].folder, "lml/gtaforge_beachbar");
+    assert_eq!(
+        mod_install::own_pack_names(&e.db)
+            .expect("names")
+            .into_iter()
+            .collect::<Vec<_>>(),
+        ["beachbar"]
+    );
+    for m in mod_install::installed(&e.db).expect("list") {
+        let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &m.id).expect("plan");
+        mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    }
+    assert_eq!(walk(&e.game), before, "game folder as before");
+}
+
+#[test]
+fn a_failing_map_install_leaves_the_game_unchanged() {
+    let e = env();
+    put(
+        &e.downloads,
+        "Beach Bar/beachbar/dlc.rpf",
+        &map_pack("beachbar", None, None),
+    );
+    let batch = vec![analyse(&e, "Beach Bar")];
+    let journal = Journal::new(&e.db, &e.backups);
+    let before = walk(&e.game);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).expect("prepare");
+    let fault = |i: usize, s: Stage| {
+        if i == 1 && s == Stage::AfterRename {
+            Err(std::io::Error::other("injected"))
+        } else {
+            Ok(())
+        }
+    };
+    let r = mod_install::commit_install_with(
+        &e.db,
+        |plan| journal.apply_with_faults(&e.game, plan, &fault),
+        p,
+    );
+    assert!(
+        matches!(
+            r,
+            Err(mod_install::InstallError::Journal(JournalError::Io { .. }))
+        ),
+        "{r:?}"
+    );
+    assert_eq!(walk(&e.game), before);
+    assert!(mod_install::installed(&e.db).expect("list").is_empty());
+}
+
+#[test]
+fn a_car_pack_another_mod_reads_from_keeps_its_own_name() {
+    let e = env();
+    put(
+        &e.downloads,
+        "Base Car/basecar/dlc.rpf",
+        &car_pack("basecar", None),
+    );
+    put(
+        &e.downloads,
+        "Kit Car/kitcar/dlc.rpf",
+        &car_pack("kitcar", Some("basecar")),
+    );
+    put(&e.downloads, "Car A/cara/dlc.rpf", &car_pack("cara", None));
+    let batch = vec![
+        analyse(&e, "Base Car"),
+        analyse(&e, "Kit Car"),
+        analyse(&e, "Car A"),
+    ];
+    let journal = Journal::new(&e.db, &e.backups);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    assert_eq!(
+        std::fs::read(e.game.join("lml/gtaforge_basecar/dlc.rpf")).expect("own pack"),
+        std::fs::read(e.downloads.join("Base Car/basecar/dlc.rpf")).expect("shipped"),
+        "base car installed unchanged under its own name"
+    );
+    let list = mod_install::installed(&e.db).expect("list");
+    let kit = list.iter().find(|m| m.name == "Kit Car").expect("kit");
+    assert_eq!(
+        kit.parts[0].pack.as_deref(),
+        Some("gfveh001"),
+        "the reader is merged"
+    );
+    let a = list.iter().find(|m| m.name == "Car A").expect("a");
+    assert_eq!(a.parts[0].pack.as_deref(), Some("gfveh001"));
+}
+
+#[test]
+fn loose_map_files_and_placements_are_explained_not_installed() {
+    let e = env();
+    put(
+        &e.downloads,
+        "Replace/x64i.rpf/levels/gta5/hills/area.ymap",
+        &rsc(2, b"p"),
+    );
+    put(&e.downloads, "Loose/maps/newplace.ymap", &rsc(2, b"p"));
+    put(&e.downloads, "Loose/maps/newplace.ytyp", &rsc(2, b"a"));
+    put(&e.downloads, "Readme Replace/area.ymap", &rsc(2, b"p"));
+    put(
+        &e.downloads,
+        "Readme Replace/readme.txt",
+        b"Open OpenIV, go to x64q.rpf and replace the file.",
+    );
+    put(
+        &e.downloads,
+        "Menyoo/ramp.xml",
+        b"<?xml version=\"1.0\"?><SpoonerPlacements><Placement/></SpoonerPlacements>",
+    );
+    let notes = |f: &str| {
+        let m = analyse(&e, f);
+        assert!(
+            m.analysis.claims.is_empty(),
+            "{f}: {:#?}",
+            m.analysis.claims
+        );
+        m.analysis
+            .infos
+            .iter()
+            .map(|n| n.code.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(notes("Replace"), ["map_replacement"]);
+    assert_eq!(notes("Loose"), ["loose_map_wait"]);
+    assert_eq!(notes("Readme Replace"), ["map_replacement"]);
+    assert_eq!(notes("Menyoo"), ["menyoo_map"]);
+}
+
+#[test]
+fn two_map_packs_with_one_name_and_a_game_pack_name_are_pack_conflicts() {
+    use gtaforge_core::conflicts::{self, ConflictKind, InstalledIndex, PartRef, Resolution};
+    let e = env();
+    put(
+        &e.downloads,
+        "Bar One/beachbar/dlc.rpf",
+        &map_pack("beachbar", None, None),
+    );
+    put(
+        &e.downloads,
+        "Bar Two/beachbar/dlc.rpf",
+        &map_pack("beachbar", None, None),
+    );
+    put(
+        &e.downloads,
+        "Heist/mpheist/dlc.rpf",
+        &map_pack("mpheist", None, None),
+    );
+    let batch = [
+        analyse(&e, "Bar One"),
+        analyse(&e, "Bar Two"),
+        analyse(&e, "Heist"),
+    ];
+    let details: Vec<(String, _)> = batch
+        .iter()
+        .map(|m| {
+            let PartDetail::Map(d) = &m.analysis.claims[0].detail else {
+                panic!("map");
+            };
+            (
+                mod_install::part_key(&m.analysis.mod_id, 0),
+                d.as_pack_detail(),
+            )
+        })
+        .collect();
+    let parts: Vec<PartRef<'_>> = details
+        .iter()
+        .map(|(k, d)| PartRef { key: k, detail: d })
+        .collect();
+    let mut installed = InstalledIndex::default();
+    let game = gtaforge_core::handlers::map::MapDetail {
+        dlc_name: Some("mpheist".into()),
+        ..Default::default()
+    };
+    installed.add("GTA V", &game.as_pack_detail());
+    let found = conflicts::find(&parts, &installed);
+    let packs: Vec<(&str, usize, &Vec<String>)> = found
+        .iter()
+        .filter(|c| c.kind == ConflictKind::PackName)
+        .map(|c| (c.value.as_str(), c.suggestions.len(), &c.installed))
+        .collect();
+    assert_eq!(packs.len(), 2, "{found:#?}");
+    assert_eq!(
+        (packs[0].0, packs[0].1),
+        ("beachbar", 1),
+        "the second one is skipped"
+    );
+    assert_eq!((packs[1].0, packs[1].1), ("mpheist", 1));
+    assert_eq!(packs[1].2, &vec!["GTA V".to_string()]);
+    assert!(
+        found
+            .iter()
+            .flat_map(|c| &c.suggestions)
+            .all(|s| matches!(s, Resolution::Skip { .. }))
+    );
+}
+
+fn walk(root: &Path) -> Vec<(String, Vec<u8>)> {
+    let mut out = Vec::new();
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).expect("dir").flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else {
+                let rel = p
+                    .strip_prefix(root)
+                    .expect("rel")
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.push((rel, std::fs::read(&p).expect("read")));
+            }
+        }
+    }
+    out.sort();
+    out
+}

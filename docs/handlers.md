@@ -89,6 +89,25 @@ Proof from the files (`pe_facts`), never from names alone:
   shared library files are written once and every mod that ships or needs
   them is recorded in `shared_file`; the file goes with its last user.
 
+## Map handler (`handlers/map.rs`, M4)
+
+- A ready `dlc.rpf` with `.ymap` or `.ytyp` files (also in nested archives)
+  is a **map pack** (`PartKind::MapAddon`, `PartDetail::Map`). The vehicle
+  handler leaves such packs alone, even when they also register cars
+  (info `map_with_vehicles`).
+- Facts: `nameHash`, `deviceName`, counts of placements, archetypes,
+  collisions, models, textures, archives, packs it reads from (A35).
+- Install: the pack unchanged as `lml/gtaforge_<name>/` with `<DlcRpf>`,
+  never merged (`mod_install::own_pack`). Its name must be unique: the
+  `packName` conflict covers map packs, packs installed under their own
+  name and the game's own `dlcpacks` folder names (owner "GTA V").
+- Not installed, explained as mod notes: loose map files under a folder
+  named like a game archive, or with a readme naming `x64?.rpf`
+  (`map_replacement`, M5); other loose map files (`loose_map_wait`, after
+  the owner's test); Menyoo / Map Editor placements (`menyoo_map`, A37).
+- A35 exception: a car pack whose name another mod reads from
+  (`dlc_<name>:/`) is installed unchanged under its own name, not merged.
+
 ## Adding a handler (M3+)
 
 1. Implement `Handler` (`id`, `detect`); return claims only for files you

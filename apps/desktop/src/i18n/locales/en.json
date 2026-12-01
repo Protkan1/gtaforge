@@ -63,7 +63,9 @@
     "kept": "The existing {{name}} was kept.",
     "pending_one": "An analysis was left unfinished ({{count}} archive). Continue?",
     "pending_other": "An analysis was left unfinished ({{count}} archives). Continue?",
-    "pendingResume": "Continue"
+    "pendingResume": "Continue",
+    "doneMaps_one": "{{count}} map pack installed",
+    "doneMaps_other": "{{count}} map packs installed"
   },
   "installed": {
     "title": "Garage",
@@ -96,7 +98,8 @@
       "vehicle": "Vehicles",
       "other": "Other",
       "script": "Scripts",
-      "disabled": "Disabled"
+      "disabled": "Disabled",
+      "map": "Maps"
     },
     "sort": "Sort",
     "sorts": {
@@ -470,7 +473,8 @@
       "asi_plugin": "{{a0}} is an ASI plugin",
       "references_shvdn": "{{a0}} was built against ScriptHookVDotNet {{a1}}",
       "source_uses_gta": "{{a0}} is source code using the GTA library",
-      "foreign_replace": "Your choice: the existing files are replaced ({{a0}}); the old ones are backed up."
+      "foreign_replace": "Your choice: the existing files are replaced ({{a0}}); the old ones are backed up.",
+      "map_files_found": "{{a0}} placement (.ymap) and {{a1}} archetype (.ytyp) files found"
     },
     "warning": {
       "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
@@ -501,7 +505,12 @@
       "source_api_unknown": "{{a0}} is source code; it is compiled when the game starts, compatibility is not known before",
       "lua_unsupported": "LUA scripts are not supported: {{a0}}. You can still map them by hand.",
       "foreign_files": "Already in the game (not installed by GTAForge): {{a0}}",
-      "library_present": "{{a0}} is already in the game (not installed by GTAForge); it is used as it is."
+      "library_present": "{{a0}} is already in the game (not installed by GTAForge); it is used as it is.",
+      "map_own_pack": "{{a0}} is installed as its own LML pack under its own name (not merged)",
+      "map_with_vehicles": "{{a0}} also holds cars; the whole pack is installed as shipped",
+      "map_replacement": "This mod changes the game's own map files; supported in M5 ({{a0}})",
+      "loose_map_wait": "Loose map files ({{a0}}): supported once loading them is tested; not installed for now",
+      "menyoo_map": "Loaded from inside Menyoo, not installed for now ({{a0}})"
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -529,7 +538,8 @@
       "shvScript": "a Script Hook V script",
       "asiPlugin": "an ASI plugin",
       "scriptDotNet": "a ScriptHookVDotNet script",
-      "scriptLibrary": "a script library"
+      "scriptLibrary": "a script library",
+      "mapAddon": "a map pack"
     },
     "runtime": {
       "scriptHookV": "Runs on Script Hook V; goes into the game folder.",
@@ -595,7 +605,9 @@
     "mapped_other": "{{count}} files mapped",
     "allResolved": "all resolved",
     "scripts_one": "{{count}} script",
-    "scripts_other": "{{count}} scripts"
+    "scripts_other": "{{count}} scripts",
+    "maps_one": "{{count}} map pack",
+    "maps_other": "{{count}} map packs"
   },
   "shutter": {
     "starting": "Starting the install…",

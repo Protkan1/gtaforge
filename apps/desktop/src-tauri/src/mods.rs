@@ -51,6 +51,8 @@ pub struct ModReport {
     /// Vehicle / script parts of this mod that would be installed.
     pub installable: usize,
     pub installable_scripts: usize,
+    /// Map packs that can be installed (M4).
+    pub installable_maps: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -71,6 +73,8 @@ pub struct BatchReport {
     pub installable: usize,
     /// Number of script parts that would be installed (M3).
     pub installable_scripts: usize,
+    /// Map packs that can be installed (M4).
+    pub installable_maps: usize,
     /// Number of unrecognised files the user mapped to a target.
     pub mapped: usize,
     /// Limit advisor for installed + this batch (`None` without a game).
@@ -94,6 +98,10 @@ pub struct ModsInstallOutcome {
 
 fn installable(a: &Analysis) -> usize {
     ready(a, |d| matches!(d, PartDetail::Vehicle(_)))
+}
+
+fn installable_maps(a: &Analysis) -> usize {
+    ready(a, |d| matches!(d, PartDetail::Map(_)))
 }
 
 fn installable_scripts(a: &Analysis) -> usize {
@@ -151,13 +159,27 @@ fn conflicts_of(state: &AppState, batch: &[BatchMod]) -> CmdResult<Vec<Conflict>
     Ok(found)
 }
 
+/// Owner name of the game's own packs in conflicts (the UI translates it).
+const GAME_OWNER: &str = "GTA V";
+
 type ConflictParts = (
     Vec<(String, gtaforge_core::handlers::vehicle::VehicleDetail)>,
     conflicts::InstalledIndex,
 );
 
 fn conflict_parts(state: &AppState, batch: &[BatchMod]) -> CmdResult<ConflictParts> {
-    let installed = mod_install::installed_index(&lock(&state.db))?;
+    let mut installed = mod_install::installed_index(&lock(&state.db))?;
+    // The game's own packs (M4): a map pack may not take one of their names.
+    let game_root = lock(&state.game).as_ref().map(|g| g.root.clone());
+    if let Some(root) = game_root {
+        for name in gtaforge_core::compat::game_packs(&root) {
+            let d = gtaforge_core::handlers::map::MapDetail {
+                dlc_name: Some(name),
+                ..Default::default()
+            };
+            installed.add(GAME_OWNER, &d.as_pack_detail());
+        }
+    }
     let parts: Vec<(String, _)> = batch
         .iter()
         .flat_map(|m| {
@@ -169,6 +191,10 @@ fn conflict_parts(state: &AppState, batch: &[BatchMod]) -> CmdResult<ConflictPar
                     PartDetail::Vehicle(v) => {
                         Some((mod_install::part_key(&m.analysis.mod_id, i), v.clone()))
                     }
+                    PartDetail::Map(d) => Some((
+                        mod_install::part_key(&m.analysis.mod_id, i),
+                        Box::new(d.as_pack_detail()),
+                    )),
                     PartDetail::None | PartDetail::Script(_) => None,
                 })
         })
@@ -314,6 +340,7 @@ fn report_of(thumbs: &Path, m: &BatchMod) -> ModReport {
         compat: None,
         installable: installable(&m.analysis),
         installable_scripts: installable_scripts(&m.analysis),
+        installable_maps: installable_maps(&m.analysis),
         readmes: m
             .analysis
             .readmes
@@ -588,10 +615,31 @@ fn batch_report(
         None => Vec::new(),
     };
     let issues = gtaforge_core::compat::known_issues();
-    let packs = game
+    // Packs a mod may read from (A35): the game's, packs installed under
+    // their own name, and the batch's packs (a car pack another mod reads
+    // from is not merged, M4 4.9).
+    let mut packs = game
         .as_ref()
         .map(|g| gtaforge_core::compat::game_packs(&g.root))
         .unwrap_or_default();
+    packs.extend(mod_install::own_pack_names(&lock(&state.db)).unwrap_or_default());
+    for m in batch {
+        for c in &m.analysis.claims {
+            let name = match &c.detail {
+                PartDetail::Vehicle(v)
+                    if matches!(
+                        v.source,
+                        gtaforge_core::handlers::vehicle::VehicleSource::Pack { .. }
+                    ) =>
+                {
+                    v.dlc_name.as_ref()
+                }
+                PartDetail::Map(d) => d.dlc_name.as_ref(),
+                _ => None,
+            };
+            packs.extend(name.map(|n| n.to_ascii_lowercase()));
+        }
+    }
     Ok(BatchReport {
         mods: batch
             .iter()
@@ -619,6 +667,7 @@ fn batch_report(
         failures,
         installable: batch.iter().map(|m| installable(&m.analysis)).sum(),
         installable_scripts: batch.iter().map(|m| installable_scripts(&m.analysis)).sum(),
+        installable_maps: batch.iter().map(|m| installable_maps(&m.analysis)).sum(),
         mapped: batch.iter().map(mapped_count).sum(),
         limits_managed,
         limits,

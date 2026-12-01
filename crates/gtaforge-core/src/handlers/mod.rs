@@ -3,6 +3,7 @@
 //! M2 ships the add-on vehicle handler. Later milestones add script, map and
 //! replace handlers (`docs/milestones/M2.md`).
 
+pub mod map;
 pub mod script;
 pub mod vehicle;
 
@@ -25,5 +26,6 @@ pub fn with_answers(answers: &std::collections::BTreeMap<String, String>) -> Vec
     vec![
         Box::new(vehicle::VehicleHandler { choices: variants }),
         Box::new(script::ScriptHandler { choices: scripts }),
+        Box::new(map::MapHandler),
     ]
 }

@@ -559,6 +559,7 @@ mod tests {
                 large_resources: Vec::new(),
                 has_name_text: false,
                 pack_refs: vec!["mpheist".into(), "mpbiker".into()],
+                own_pack: false,
             }));
         let base = evaluate(&a, &[], Some(3889), &[], &Vec::new, &[]);
         let c = with_pack_refs(base.clone(), &a, &|n| n == "mpheist");

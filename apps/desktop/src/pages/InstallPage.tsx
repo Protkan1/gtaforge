@@ -118,6 +118,9 @@ function SummaryBar({
   const scripts = perMod
     ? picked.reduce((n, m) => n + (m.installableScripts ?? 0), 0)
     : report.installableScripts;
+  const maps = perMod
+    ? picked.reduce((n, m) => n + (m.installableMaps ?? 0), 0)
+    : (report.installableMaps ?? 0);
   const files = report.mapped;
   return (
     <div
@@ -128,6 +131,7 @@ function SummaryBar({
         <span className="font-medium">
           {t("summary.cars", { count: cars })}
           {scripts > 0 && ` · ${t("summary.scripts", { count: scripts })}`}
+          {maps > 0 && ` · ${t("summary.maps", { count: maps })}`}
         </span>
         <span className="text-muted-foreground">
           {" · "}
@@ -152,11 +156,14 @@ function SummaryBar({
         <Button variant="ghost" disabled={busy} onClick={onCancel}>
           {t("common.cancel")}
         </Button>
-        <Button disabled={busy || (cars === 0 && scripts === 0 && files === 0)} onClick={onInstall}>
-          {cars > 0 && scripts === 0
+        <Button
+          disabled={busy || (cars === 0 && scripts === 0 && maps === 0 && files === 0)}
+          onClick={onInstall}
+        >
+          {cars > 0 && scripts === 0 && maps === 0
             ? t("install.installCars", { count: cars })
-            : cars + scripts > 0
-              ? t("install.installParts", { count: cars + scripts })
+            : cars + scripts + maps > 0
+              ? t("install.installParts", { count: cars + scripts + maps })
               : files > 0
                 ? t("install.installFiles", { count: files })
                 : t("install.nothing")}
@@ -207,14 +214,21 @@ function InstalledCards({
   const shown = mods.filter((m) => !modBlocked(m));
   const isScript = (m: ModReport) =>
     m.analysis.claims.some((c) => c.detail.type === "script" && c.blocker === null);
-  const scripts = shown.filter(isScript).length;
-  const cars = shown.length - scripts;
-  const title =
-    scripts === 0
-      ? t("install.doneTitle", { count: cars, packs: outcome.packs.length })
-      : cars === 0
-        ? t("install.doneScripts", { count: scripts })
-        : t("install.doneMixed", { cars, packs: outcome.packs.length, scripts });
+  const isMap = (m: ModReport) =>
+    m.analysis.claims.some((c) => c.detail.type === "map" && c.blocker === null);
+  const maps = shown.filter(isMap).length;
+  const scripts = shown.filter((m) => !isMap(m) && isScript(m)).length;
+  const cars = shown.length - scripts - maps;
+  const parts = [
+    cars === 0
+      ? null
+      : scripts === 0
+        ? t("install.doneTitle", { count: cars, packs: outcome.packs.length })
+        : t("install.doneMixed", { cars, packs: outcome.packs.length, scripts }),
+    cars === 0 && scripts > 0 ? t("install.doneScripts", { count: scripts }) : null,
+    maps > 0 ? t("install.doneMaps", { count: maps }) : null,
+  ].filter((p): p is string => p !== null);
+  const title = parts.join(" · ");
   return (
     <section className="mt-4 space-y-4" data-testid="install-done">
       <div className="flex flex-wrap items-baseline justify-between gap-2">

@@ -63,7 +63,9 @@
     "kept": "Mevcut {{name}} korundu.",
     "pending_one": "Yarım kalan bir analiz var ({{count}} arşiv). Devam edilsin mi?",
     "pending_other": "Yarım kalan bir analiz var ({{count}} arşiv). Devam edilsin mi?",
-    "pendingResume": "Devam et"
+    "pendingResume": "Devam et",
+    "doneMaps_one": "{{count}} harita paketi kuruldu",
+    "doneMaps_other": "{{count}} harita paketi kuruldu"
   },
   "installed": {
     "title": "Garaj",
@@ -96,7 +98,8 @@
       "vehicle": "Araçlar",
       "other": "Diğer",
       "script": "Script’ler",
-      "disabled": "Devre dışı"
+      "disabled": "Devre dışı",
+      "map": "Haritalar"
     },
     "sort": "Sırala",
     "sorts": {
@@ -470,7 +473,8 @@
       "asi_plugin": "{{a0}} bir ASI eklentisi",
       "references_shvdn": "{{a0}}, ScriptHookVDotNet {{a1}} ile derlenmiş",
       "source_uses_gta": "{{a0}} GTA kütüphanesini kullanan bir kaynak kod",
-      "foreign_replace": "Senin seçimin: mevcut dosyaların üzerine yazılacak ({{a0}}); eskileri yedeklenir."
+      "foreign_replace": "Senin seçimin: mevcut dosyaların üzerine yazılacak ({{a0}}); eskileri yedeklenir.",
+      "map_files_found": "{{a0}} yerleşim (.ymap), {{a1}} arşetip (.ytyp) dosyası bulundu"
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -501,7 +505,12 @@
       "source_api_unknown": "{{a0}} kaynak kod; oyun açılınca derlenir, uyumu önceden bilinemez",
       "lua_unsupported": "LUA script’leri desteklenmiyor: {{a0}}. İstersen elle eşleyebilirsin.",
       "foreign_files": "Oyunda zaten var (GTAForge kurmadı): {{a0}}",
-      "library_present": "{{a0}} oyunda zaten var (GTAForge kurmadı); olduğu gibi kullanılacak."
+      "library_present": "{{a0}} oyunda zaten var (GTAForge kurmadı); olduğu gibi kullanılacak.",
+      "map_own_pack": "{{a0}} kendi adıyla ayrı bir LML paketi olarak kurulur (birleştirilmez)",
+      "map_with_vehicles": "{{a0}} araç da içeriyor; paketin tamamı olduğu gibi kurulur",
+      "map_replacement": "Bu mod oyunun kendi harita dosyalarını değiştiriyor; M5’te desteklenecek ({{a0}})",
+      "loose_map_wait": "Gevşek harita dosyaları ({{a0}}): nasıl yükleneceği test edilince desteklenecek; şimdilik kurulmaz",
+      "menyoo_map": "Menyoo içinden yüklenir, şimdilik kurulmaz ({{a0}})"
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -529,7 +538,8 @@
       "shvScript": "Script Hook V script’i",
       "asiPlugin": "ASI eklentisi",
       "scriptDotNet": "ScriptHookVDotNet script’i",
-      "scriptLibrary": "Script kütüphanesi"
+      "scriptLibrary": "Script kütüphanesi",
+      "mapAddon": "Harita paketi"
     },
     "runtime": {
       "scriptHookV": "Script Hook V ile çalışır; oyun klasörüne kurulur.",
@@ -595,7 +605,9 @@
     "mapped_other": "{{count}} dosya elle eşlendi",
     "allResolved": "hepsi çözüldü",
     "scripts_one": "{{count}} script",
-    "scripts_other": "{{count}} script"
+    "scripts_other": "{{count}} script",
+    "maps_one": "{{count}} harita paketi",
+    "maps_other": "{{count}} harita paketi"
   },
   "shutter": {
     "starting": "Kurulum başlıyor…",

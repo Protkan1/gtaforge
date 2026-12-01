@@ -268,7 +268,7 @@ fn values(d: &VehicleDetail) -> BTreeSet<(ConflictKind, String)> {
     // Pack names matter only for packs installed as shipped (A19 rule);
     // merged packs get names of their own.
     if let Some(n) = &d.dlc_name
-        && !d.large_resources.is_empty()
+        && (!d.large_resources.is_empty() || d.own_pack)
     {
         out.insert((ConflictKind::PackName, n.to_ascii_lowercase()));
     }
@@ -546,6 +546,7 @@ mod tests {
             large_resources: vec![],
             has_name_text: false,
             pack_refs: Vec::new(),
+            own_pack: false,
         }
     }
 

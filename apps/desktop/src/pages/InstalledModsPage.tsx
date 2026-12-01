@@ -524,7 +524,7 @@ export function InstalledModsPage() {
               }}
               className="h-9 rounded-md bg-card px-2 text-foreground"
             >
-              {(["all", "vehicle", "script", "other", "disabled"] as const).map((k) => (
+              {(["all", "vehicle", "script", "map", "other", "disabled"] as const).map((k) => (
                 <option key={k} value={k}>
                   {t(`installed.kinds.${k}`)}
                 </option>

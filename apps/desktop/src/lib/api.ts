@@ -171,7 +171,7 @@ export interface Note {
 
 export interface Claim {
   handler: string;
-  kind: "vehicleAddon" | "scriptAsi" | "scriptDotNet" | "scriptLibrary";
+  kind: "vehicleAddon" | "scriptAsi" | "scriptDotNet" | "scriptLibrary" | "mapAddon";
   title: string;
   files: string[];
   ignored: { rel: string; reason: Note }[];
@@ -211,6 +211,19 @@ export interface Claim {
         libraries: { name: string; version: number[] }[];
         imports: string[];
         files: { rel: string; target: string }[];
+      }
+    | {
+        type: "map";
+        dlcName: string | null;
+        device: string | null;
+        ymaps: number;
+        ytyps: number;
+        collisions: number;
+        models: number;
+        textures: number;
+        archives: number;
+        vehicles: boolean;
+        packRefs: string[];
       };
 }
 
@@ -257,6 +270,8 @@ export interface ModReport {
   /** Vehicle / script parts of this mod that would be installed. */
   installable?: number;
   installableScripts?: number;
+  /** Map packs that can be installed (M4). */
+  installableMaps?: number;
 }
 
 export interface Compat {
@@ -284,6 +299,7 @@ export interface BatchReport {
   installable: number;
   /** Script parts that would be installed (M3). */
   installableScripts: number;
+  installableMaps?: number;
   /** Unrecognised files the user mapped to a target. */
   mapped: number;
   /** Limit advisor for installed + this batch; null without a game. */
@@ -362,7 +378,7 @@ export interface InstalledMod {
     classes: string[];
     pack: string | null;
     folder: string;
-    /** vehicle, manual, scriptAsi, scriptDotNet, scriptLibrary. */
+    /** vehicle, manual, scriptAsi, scriptDotNet, scriptLibrary, map. */
     kind: string;
     files: string[];
     /** Library parts: other installed mods that use its files. */

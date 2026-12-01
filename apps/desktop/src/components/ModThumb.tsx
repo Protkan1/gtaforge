@@ -1,10 +1,10 @@
-import { FileCode2, Package } from "lucide-react";
+import { FileCode2, Map as MapIcon, Package } from "lucide-react";
 import { Plate } from "@/components/Plate";
 import { Silhouette } from "@/components/Silhouette";
 import { cn } from "@/lib/utils";
 import { shapeOf } from "@/lib/vehicleShape";
 
-export type ModKind = "vehicle" | "script" | "other";
+export type ModKind = "vehicle" | "script" | "map" | "other";
 
 /** Stable hue (0–359) from a model name, so each car keeps its own tone. */
 function hueOf(name: string): number {
@@ -80,6 +80,8 @@ export function ModThumb({
             />
           ) : kind === "script" ? (
             <FileCode2 className="size-8 text-white/60" aria-hidden data-testid="script-icon" />
+          ) : kind === "map" ? (
+            <MapIcon className="size-8 text-white/60" aria-hidden data-testid="map-icon" />
           ) : (
             <Package className="size-8 text-white/60" aria-hidden />
           )}

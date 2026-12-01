@@ -78,6 +78,8 @@ pub enum PartKind {
     ScriptDotNet,
     /// Library shared by SHVDN scripts (`scripts\`), e.g. LemonUI.
     ScriptLibrary,
+    /// Add-on map pack (M4): own LML pack, never merged.
+    MapAddon,
 }
 
 /// One handler's claim on part of a mod.
@@ -115,6 +117,7 @@ pub enum PartDetail {
     None,
     Vehicle(Box<crate::handlers::vehicle::VehicleDetail>),
     Script(Box<crate::handlers::script::ScriptDetail>),
+    Map(Box<crate::handlers::map::MapDetail>),
 }
 
 /// A mod type GTAForge can recognise.

@@ -551,3 +551,20 @@ Owner A/B/C test: `docs/manual-tests/A36-palisade.md`. If C (the same pack
 with only that one name changed to `DOMINATOR_COVER_OFFSET_INFO`) stops the
 crash, the cause is confirmed (status V) and a fix can be proposed (a
 question to the owner first: GTAForge does not change a mod's metas today).
+
+## A37 — How map mods are recognised · O (to confirm with the owner's real mods, M4)
+
+- **Map pack**: a `dlc.rpf` that holds `.ymap` (placements) or `.ytyp`
+  (archetypes). Public guides for add-on maps ship them in a dlc pack with
+  `setup2.xml` / `content.xml` (`DLC_ITYP_REQUEST` for archetypes is named
+  in LML's `install.xml` documentation, `docs/rpf-options.md` src 11). The
+  file types alone decide; `content.xml` file types are not required.
+- **Map replacement (type F)**: loose map files under a folder named like a
+  game archive (`x64i.rpf/…`, `update.rpf/…`), or a readme that names an
+  `x64<letter>.rpf` (or `update.rpf` together with `.ymap`/`.ytyp`). This
+  is a heuristic from how such mods are usually shipped; a mod that slips
+  through is shown as "loose map files" and is not installed either way.
+- **Menyoo / Map Editor placements (type E)**: an `.xml` whose root element
+  is `SpoonerPlacements` (Menyoo) or `Map` (Map Editor). Not confirmed from
+  documentation; the owner's type-E download is the check.
+

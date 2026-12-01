@@ -80,6 +80,10 @@ pub struct VehicleDetail {
     /// paths on another device; names without `dlc_`, lower case; A35).
     #[serde(default)]
     pub pack_refs: Vec<String>,
+    /// Installed as shipped under its own pack name (map packs, A35
+    /// exception); its `dlc_name` must then be unique (conflicts).
+    #[serde(default)]
+    pub own_pack: bool,
 }
 
 /// The add-on vehicle handler. `choices` holds the user's answers to
@@ -163,15 +167,25 @@ impl Handler for VehicleHandler {
         let excluded_by = |rel: &str| excluded.iter().find(|(d, _)| under(rel, d) || d.is_empty());
 
         let mut cands: Vec<Candidate> = Vec::new();
+        let mut map_dirs: Vec<String> = Vec::new();
         for f in &tree.files {
             if excluded_by(&f.rel).is_some() {
                 continue;
             }
             if f.name().eq_ignore_ascii_case("dlc.rpf") && matches!(f.kind, FileKind::Rpf { .. }) {
+                // A pack with map files belongs to the map handler (M4).
+                if crate::handlers::map::is_map_pack(tree, f) {
+                    map_dirs.push(f.dir().to_string());
+                    continue;
+                }
                 cands.push(pack_candidate(tree, f));
             }
         }
-        let pack_dirs: Vec<String> = cands.iter().map(|c| c.root.clone()).collect();
+        let pack_dirs: Vec<String> = cands
+            .iter()
+            .map(|c| c.root.clone())
+            .chain(map_dirs)
+            .collect();
         for c in loose_candidates(tree, &|rel| {
             excluded_by(rel).is_some() || pack_dirs.iter().any(|d| under(rel, d))
         }) {
@@ -290,6 +304,7 @@ fn pack_candidate(tree: &ModTree, f: &ModFile) -> Candidate {
             large_resources: Vec::new(),
             has_name_text: false,
             pack_refs: Vec::new(),
+            own_pack: false,
         },
     };
     if let FileKind::Rpf { encryption } = f.kind
@@ -725,6 +740,7 @@ fn loose_candidates(tree: &ModTree, skip: &dyn Fn(&str) -> bool) -> Vec<Candidat
             large_resources: Vec::new(),
             has_name_text: false,
             pack_refs: Vec::new(),
+            own_pack: false,
         };
         let parse_file = |f: &ModFile, warnings: &mut Vec<Note>| -> Option<Element> {
             let text = tree.read_text(&f.rel, MAX_META).ok()?;

@@ -192,6 +192,7 @@ fn manual_detail() -> VehicleDetail {
         large_resources: Vec::new(),
         has_name_text: false,
         pack_refs: Vec::new(),
+        own_pack: false,
     }
 }
 
@@ -459,6 +460,85 @@ pub fn prepare_install(
 
 /// [`prepare_install`] that reports `(packs built, packs to build)` after
 /// every merged pack (the slow part), for a progress display.
+/// Pack names (lower case) that mods of `batch` or installed mods read
+/// from (`content.xml` paths on another pack's device, A35).
+fn referenced_packs(db: &Db, batch: &[BatchMod]) -> Result<BTreeSet<String>, InstallError> {
+    let mut out = BTreeSet::new();
+    for m in batch {
+        for c in &m.analysis.claims {
+            let refs = match &c.detail {
+                PartDetail::Vehicle(v) => &v.pack_refs,
+                PartDetail::Map(d) => &d.pack_refs,
+                _ => continue,
+            };
+            out.extend(refs.iter().map(|r| r.to_ascii_lowercase()));
+        }
+    }
+    let mut stmt = db.conn.prepare("SELECT detail_json FROM installed_part")?;
+    let rows: Vec<String> = stmt
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for json in rows {
+        if let Ok(d) = serde_json::from_str::<VehicleDetail>(&json) {
+            out.extend(d.pack_refs.iter().map(|r| r.to_ascii_lowercase()));
+        }
+    }
+    Ok(out)
+}
+
+/// Pack names (lower case) of installed packs that keep their own name
+/// (map packs, A19 cars, A35 exception): other mods can read from them.
+pub fn own_pack_names(db: &Db) -> Result<BTreeSet<String>, InstallError> {
+    let mut stmt = db.conn.prepare("SELECT detail_json FROM installed_part")?;
+    let rows: Vec<String> = stmt
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    Ok(rows
+        .iter()
+        .filter_map(|j| serde_json::from_str::<VehicleDetail>(j).ok())
+        .filter(|d| d.own_pack || !d.large_resources.is_empty())
+        .filter_map(|d| d.dlc_name.map(|n| n.to_ascii_lowercase()))
+        .collect())
+}
+
+/// Installs the ready pack `source` unchanged as `lml/gtaforge_<base>/`
+/// (`dlc.rpf` + `install.xml`): map packs (M4), A19 cars, A35 exception.
+fn own_pack(
+    game_root: &Path,
+    work: &Path,
+    folders_used: &mut BTreeSet<String>,
+    base: &str,
+    source: &Path,
+    ops: &mut Vec<Op>,
+    part: &mut PartRow,
+) -> Result<(), InstallError> {
+    let mut folder_name = format!("{FOLDER_PREFIX}{}", safe_folder_name(base));
+    while folders_used.contains(&format!("lml/{folder_name}").to_ascii_lowercase())
+        || game_root.join("lml").join(&folder_name).exists()
+    {
+        folder_name.push('_');
+    }
+    let folder = format!("lml/{folder_name}");
+    folders_used.insert(folder.to_ascii_lowercase());
+    let install = work.join(&folder_name).join("install.xml");
+    fs::create_dir_all(install.parent().unwrap_or(work))?;
+    fs::write(&install, vehicle_pack::lml_install_xml(&folder_name))?;
+    ops.push(Op::Put {
+        rel: format!("{folder}/dlc.rpf"),
+        source: source.to_path_buf(),
+        expected_replace: false,
+    });
+    ops.push(Op::Put {
+        rel: format!("{folder}/install.xml"),
+        source: install,
+        expected_replace: false,
+    });
+    part.files.push(format!("{folder}/dlc.rpf"));
+    part.files.push(format!("{folder}/install.xml"));
+    part.folder = Some(folder);
+    Ok(())
+}
+
 pub fn prepare_install_with(
     db: &Db,
     game_root: &Path,
@@ -500,6 +580,9 @@ pub fn prepare_install_with(
     let mut batch_shared: BTreeSet<String> = BTreeSet::new();
     let libs = library_files(db, game_root, batch)?;
     let mut data_folders: Vec<String> = Vec::new();
+    // A35 exception (M4 4.9): a car pack another mod reads from keeps its
+    // own name in its own folder instead of being merged.
+    let referenced = referenced_packs(db, batch)?;
 
     for m in batch {
         let mut row = ModRow {
@@ -545,6 +628,34 @@ pub fn prepare_install_with(
                 }
                 continue;
             }
+            if let PartDetail::Map(md) = &claim.detail {
+                let (skip, _) = changes_for(&key, resolutions);
+                if skip
+                    || claim.blocker.is_some()
+                    || claim.question.is_some()
+                    || claim.score < CONFIDENT
+                {
+                    skipped.push(format!("{}: {}", m.analysis.mod_name, claim.title));
+                    continue;
+                }
+                // Map packs are installed as shipped, never merged (M4).
+                let mut part = PartRow::new(i, &claim.title, "map");
+                // Pack facts (name, archives, packs it reads) for conflicts,
+                // the limit advisor and A35 later.
+                part.detail = md.as_pack_detail();
+                let base = md.dlc_name.clone().unwrap_or_else(|| claim.title.clone());
+                own_pack(
+                    game_root,
+                    &work,
+                    &mut folders_used,
+                    &base,
+                    &m.tree.path(&md.rel),
+                    &mut ops,
+                    &mut part,
+                )?;
+                row.parts.push(part);
+                continue;
+            }
             let PartDetail::Vehicle(detail) = &claim.detail else {
                 continue;
             };
@@ -557,18 +668,27 @@ pub fn prepare_install_with(
                 skipped.push(format!("{}: {}", m.analysis.mod_name, claim.title));
                 continue;
             }
+            let read_by_others = matches!(detail.source, VehicleSource::Pack { .. })
+                && detail
+                    .dlc_name
+                    .as_ref()
+                    .is_some_and(|n| referenced.contains(&n.to_ascii_lowercase()));
             let mut part = PartRow {
-                detail: (**detail).clone(),
+                detail: VehicleDetail {
+                    own_pack: read_by_others,
+                    ..(**detail).clone()
+                },
                 changes: changes.clone(),
                 ..PartRow::new(i, &claim.title, "vehicle")
             };
-            if detail.large_resources.is_empty() {
+            if detail.large_resources.is_empty() && !read_by_others {
                 let car = load_car(&m.tree, detail, &changes)?;
                 part.car_key = Some(car.key.clone());
                 row.parts.push(part);
                 merged.push((mods.len(), row.parts.len() - 1, car));
             } else {
-                // A19 rule: install as shipped, in a folder of its own.
+                // A19 rule (and A35 exception): install as shipped, in a
+                // folder of its own.
                 let base = detail
                     .dlc_name
                     .clone()
@@ -1024,6 +1144,7 @@ fn plan_script_part(
         PartKind::ScriptDotNet => "scriptDotNet",
         PartKind::ScriptLibrary => "scriptLibrary",
         PartKind::VehicleAddon => "vehicle",
+        PartKind::MapAddon => "map",
     };
     let library = claim.kind == PartKind::ScriptLibrary;
     let replace = claim.evidence.iter().any(|n| n.code == "foreign_replace");
@@ -1389,7 +1510,10 @@ pub fn installed_usage(db: &Db) -> Result<crate::limits::Usage, InstallError> {
             serde_json::from_str(&json).map_err(|e| InstallError::Corrupt(e.to_string()))?;
         u.handling += d.handling_items;
         u.archives += d.archives;
-        u.cars += 1;
+        // Script, map and manual parts carry no models: not cars.
+        if !d.models.is_empty() {
+            u.cars += 1;
+        }
     }
     Ok(u)
 }
@@ -1399,14 +1523,18 @@ pub fn batch_usage(batch: &[BatchMod]) -> crate::limits::Usage {
     let mut u = crate::limits::Usage::default();
     for m in batch {
         for c in &m.analysis.claims {
-            if let PartDetail::Vehicle(d) = &c.detail
-                && c.blocker.is_none()
-                && c.question.is_none()
-                && c.score >= CONFIDENT
-            {
-                u.handling += d.handling_items;
-                u.archives += d.archives;
-                u.cars += 1;
+            if c.blocker.is_some() || c.question.is_some() || c.score < CONFIDENT {
+                continue;
+            }
+            match &c.detail {
+                PartDetail::Vehicle(d) => {
+                    u.handling += d.handling_items;
+                    u.archives += d.archives;
+                    u.cars += 1;
+                }
+                // Map packs only add archives (M4 4.6).
+                PartDetail::Map(d) => u.archives += d.archives,
+                _ => {}
             }
         }
     }

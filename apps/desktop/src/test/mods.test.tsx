@@ -834,6 +834,123 @@ describe("compatibility (M3.5)", () => {
   });
 });
 
+describe("map packs (M4)", () => {
+  it("shows a map pack, counts it and lists the result; replacements are only explained", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const map = {
+      ...first,
+      cleanName: "Beach Bar",
+      installable: 0,
+      installableScripts: 0,
+      installableMaps: 1,
+      analysis: {
+        ...first.analysis,
+        modId: "map1",
+        modName: "Beach Bar.zip",
+        claims: [
+          {
+            handler: "map",
+            kind: "mapAddon" as const,
+            title: "beachbar",
+            files: ["beachbar/dlc.rpf"],
+            ignored: [],
+            score: 95,
+            evidence: [{ code: "map_files_found", args: ["3", "1"] }],
+            warnings: [],
+            infos: [{ code: "map_own_pack", args: ["beachbar"] }],
+            needs: ["lml"],
+            question: null,
+            blocker: null,
+            detail: {
+              type: "map" as const,
+              dlcName: "beachbar",
+              device: "dlc_beachbar",
+              ymaps: 3,
+              ytyps: 1,
+              collisions: 2,
+              models: 4,
+              textures: 2,
+              archives: 2,
+              vehicles: false,
+              packRefs: [],
+            },
+          },
+        ],
+      },
+    };
+    const replace = {
+      ...first,
+      cleanName: "Hills Fix",
+      installable: 0,
+      installableScripts: 0,
+      installableMaps: 0,
+      analysis: {
+        ...first.analysis,
+        modId: "rep1",
+        modName: "Hills Fix.zip",
+        claims: [],
+        unclaimed: ["x64i.rpf/levels/gta5/hills/area.ymap"],
+        infos: [{ code: "map_replacement", args: ["area.ymap"] }],
+      },
+    };
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      installable: 0,
+      installableMaps: 1,
+      mods: [map, replace],
+    });
+    api.modsInstall.mockResolvedValue({ txId: "t", packs: [], skipped: [], kept: [] });
+    renderAt("/");
+    const rows = await screen.findAllByTestId("mod-report");
+    expect(rows[0]).toHaveTextContent("Harita paketi olarak tanındı");
+    const rep = rows[1] as HTMLElement;
+    fireEvent.click(within(rep).getByRole("button", { expanded: false, name: /Hills Fix/ }));
+    expect(rep).toHaveTextContent(
+      "Bu mod oyunun kendi harita dosyalarını değiştiriyor; M5’te desteklenecek (area.ymap)",
+    );
+    expect(screen.getByTestId("summary-bar")).toHaveTextContent("1 harita paketi");
+    fireEvent.click(screen.getByRole("button", { name: "1 parçayı kur" }));
+    const done = await screen.findByTestId("install-done");
+    expect(done).toHaveTextContent("1 harita paketi kuruldu");
+    expect(done).not.toHaveTextContent("araç");
+  });
+
+  it("the Garage has a map filter with a map placeholder", async () => {
+    const map: InstalledMod = {
+      id: "map1",
+      name: "Beach Bar.zip",
+      displayName: null,
+      cleanName: "Beach Bar",
+      thumbnail: null,
+      sizeBytes: 5000,
+      installedAt: 1000,
+      parts: [
+        {
+          title: "beachbar",
+          models: [],
+          renamedFrom: [],
+          classes: [],
+          pack: null,
+          folder: "lml/gtaforge_beachbar",
+          kind: "map",
+          files: ["lml/gtaforge_beachbar/dlc.rpf", "lml/gtaforge_beachbar/install.xml"],
+          sharedUsers: 0,
+        },
+      ],
+    };
+    const other: InstalledMod = { ...map, id: "x", cleanName: "Other", parts: [] };
+    api.modsInstalled.mockResolvedValue([map, other]);
+    renderAt("/installed");
+    await screen.findAllByTestId("installed-mod");
+    fireEvent.change(screen.getByLabelText("Tür"), { target: { value: "map" } });
+    const cards = screen.getAllByTestId("installed-mod");
+    expect(cards).toHaveLength(1);
+    expect(within(cards[0] as HTMLElement).getByTestId("map-icon")).toBeInTheDocument();
+  });
+});
+
 describe("pack references (A35)", () => {
   it("a missing pack is a warning and the mod stays ticked", async () => {
     const first = report.mods[0];
