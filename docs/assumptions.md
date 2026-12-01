@@ -613,6 +613,22 @@ name `dlc_gfveh001` is free. T4 crashes → the five cars together
 (size, file count, `vehicles.rpf` size) → halve. T4 does not crash →
 something else differed when it crashed (gameconfig, other mods, timing).
 
+**Test T4 (owner, 2026-12-01): no crash.** The crashing pack byte for byte,
+all five cars driven, with the same eight cars active as on the evening of
+the crash. So the pack itself is not the cause. What still differs from
+that evening (checked by Claude from the journal and its backups):
+- the gameconfig is the same file (sha256 `3377a7cc…`, `chandlingobject`
+  3000, written by the install that evening and not changed since);
+- the **LML load order** differs: LML puts new folders first, so T4 was
+  loaded before every other mod; that evening the pack sat in the middle
+  (`gtaforge_e50w210`, `gtaforge_gameconfig`, `gtaforge_gfveh001`,
+  `gtaforge_gfveh002`, `gtaforge_gfveh003`, from the `mods.xml` backup);
+- the folder name (`gtaforge_gfveh001_t4`) and stale test entries in
+  `mods.xml`;
+- that evening was the first game start after the install.
+**T5** restores all of that exactly from the backups (folder, `install.xml`,
+pack, `mods.xml` order) without rebuilding anything.
+
 Side note (owner): the car spawns without a number plate, also from its
 own pack (test A): the mod itself, not GTAForge.
 

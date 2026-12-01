@@ -49,4 +49,6 @@ Reading the results:
 - **T3: no crash** (owner). T4 = the crashing pack byte for byte from the
   journal backup, after the owner disabled `avantcps`, `bcps`, `m3g80`,
   `waldlc` in the Garage; installed as `lml\gtaforge_gfveh001_t4\`.
+- **T4: no crash** (owner; all five cars driven). Next T5: the evening's
+  state from the backups (folder name, `install.xml`, LML load order).
 - The car has no number plate in game, also from its own pack: the mod.
