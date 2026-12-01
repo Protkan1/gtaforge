@@ -886,6 +886,21 @@ fn m4_editor_auto() {
         "into scripts/AutoloadMaps, Map Editor in the batch; location {:?}; left unrecognised (no place known): {unclaimed:?}",
         outpost.location
     );
+    let label = |part: &str| {
+        m(part)
+            .compat
+            .as_ref()
+            .map(|c| (c.label, c.default_install))
+    };
+    let known = Some((gtaforge_core::compat::CompatLabel::KnownIssue, false));
+    check!(
+        log,
+        "M4E known issues (A42)",
+        label("MapEditor") == known && label("WorkingBurgerShot") == known,
+        "Map Editor {:?}, Working Burger Shot {:?}: known issue, unticked",
+        label("MapEditor"),
+        label("WorkingBurgerShot")
+    );
     let nativeui = r
         .mods
         .iter()
