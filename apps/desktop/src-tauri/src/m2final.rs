@@ -637,20 +637,28 @@ fn m4_maps_auto() {
         .iter()
         .find(|m| m.analysis.mod_name.contains("Interlagos"))
         .expect("interlagos");
-    let entries = match &interlagos.analysis.claims[0].detail {
-        PartDetail::Map(d) => d.build.len(),
-        _ => 0,
+    let (entries, src_ybn) = match &interlagos.analysis.claims[0].detail {
+        PartDetail::Map(d) => (
+            d.build.len(),
+            d.build.iter().filter(|b| b.path.ends_with(".ybn")).count(),
+        ),
+        _ => (0, 0),
     };
+    let built_ybn = files.keys().filter(|k| k.ends_with(".ybn")).count();
     check!(
         log,
         "M4 Interlagos built",
         files.contains_key("setup2.xml")
             && files.contains_key("content.xml")
             && files.contains_key("common/data/interlagos_gtxd.meta")
-            && inner + 3 == entries,
-        "{} files in interlagos.rpf + setup2, content, gtxd = {} OIV entries",
+            && inner + 3 == entries
+            && built_ybn == src_ybn
+            && src_ybn > 0,
+        "{} files in interlagos.rpf + setup2, content, gtxd = {} OIV entries; collision files {} of {}",
         inner,
-        entries
+        entries,
+        built_ybn,
+        src_ybn
     );
     let ids: BTreeMap<String, String> = mod_install::installed(&lock(&state.db))
         .expect("list")

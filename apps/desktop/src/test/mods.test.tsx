@@ -963,6 +963,103 @@ describe("map packs (M4)", () => {
     expect(row).toHaveTextContent("Menyoo kurulu değil");
   });
 
+  it("the report names every kind of a mod with several parts", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const base = first.analysis.claims[0];
+    if (!base) throw new Error("fixture");
+    const script = {
+      ...base,
+      kind: "scriptDotNet" as const,
+      title: "Doors.dll",
+      detail: {
+        type: "script" as const,
+        runtime: "shvdn3" as const,
+        shvdnVersion: "3.7.0.0",
+        assembly: null,
+        libraries: [],
+        imports: [],
+        files: [{ rel: "scripts/Doors.dll", target: "scripts/Doors.dll" }],
+      },
+    };
+    const map = {
+      ...base,
+      kind: "mapAddon" as const,
+      title: "hood",
+      detail: {
+        type: "map" as const,
+        dlcName: "hood",
+        device: "dlc_hood",
+        ymaps: 1,
+        ytyps: 0,
+        collisions: 1,
+        models: 0,
+        textures: 0,
+        archives: 2,
+        vehicles: false,
+        packRefs: [],
+      },
+    };
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      mods: [{ ...first, analysis: { ...first.analysis, claims: [script, map] } }],
+    });
+    renderAt("/");
+    const row = await screen.findByTestId("mod-report");
+    expect(within(row).getByTestId("confidence")).toHaveTextContent(
+      "ScriptHookVDotNet script’i + Harita paketi olarak tanındı",
+    );
+  });
+
+  it("a script + map mod shows both kinds, sits under both filters, and says so on removal", async () => {
+    const house: InstalledMod = {
+      id: "nfh",
+      name: "New Families Hood.rar",
+      displayName: null,
+      cleanName: "New Families Hood",
+      thumbnail: null,
+      sizeBytes: 5000,
+      installedAt: 1000,
+      parts: [
+        {
+          title: "NewFamiliesHoodEnterableDoors.dll",
+          models: [],
+          renamedFrom: [],
+          classes: [],
+          pack: null,
+          folder: "scripts",
+          kind: "scriptDotNet",
+          files: ["scripts/NewFamiliesHoodEnterableDoors.dll"],
+          sharedUsers: 0,
+        },
+        {
+          title: "newfamilieshood",
+          models: [],
+          renamedFrom: [],
+          classes: [],
+          pack: null,
+          folder: "lml/gtaforge_newfamilieshood",
+          kind: "map",
+          files: ["lml/gtaforge_newfamilieshood/dlc.rpf"],
+          sharedUsers: 0,
+        },
+      ],
+    };
+    api.modsInstalled.mockResolvedValue([house]);
+    renderAt("/installed");
+    await screen.findAllByTestId("installed-mod");
+    for (const k of ["script", "map"]) {
+      fireEvent.change(screen.getByLabelText("Tür"), { target: { value: k } });
+      expect(screen.getAllByTestId("installed-mod")).toHaveLength(1);
+    }
+    fireEvent.click(screen.getByRole("button", { name: /için işlemler/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Kaldır" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Modun tüm parçaları (Script’ler + Haritalar)");
+    expect(dialog).not.toHaveTextContent("araçlar kalır");
+  });
+
   it("the Garage has a map filter with a map placeholder", async () => {
     const map: InstalledMod = {
       id: "map1",

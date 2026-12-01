@@ -22,3 +22,25 @@ nothing left. Not verifiable here: that the game loads them.
 
 Write down any map that does not load, flickers or crashes, and keep the
 archive.
+
+## Results (owner, 2026-12-01) and re-tests
+
+H1 ✓, H2 ✓ (ULTRA), H3 ✓, H5 ✓, H7 ✓ (disable), H8 ✓.
+H4 ? and H6 ✗; fixes: report label for every part, Garage filters by every
+kind, FiveM `.lua` ignored, removal text by kind.
+
+Findings (Claude):
+- H4: the script loaded (ScriptHookVDotNet log: started, no error); its
+  `Settings.ini` turns door markers and blips **off** by default. Its 30
+  doors (constants in the script) are at X -256 to -322, Y -1597 to -1675,
+  Z about 32 (centre about X -283, Y -1635), west of Forum Drive; the rooms
+  are an interior at X 152, Y -1004, Z -99. The map part is small (one
+  3.6 KB `.ymap` and one collision file), so changes are easy to miss.
+- H6: GTAForge's pack matches the package's recipe byte for byte (A39); the
+  missing collision is not explained yet (A40).
+
+| # | Do | Expect |
+|---|---|---|
+| H4b | Game closed: open `<GAME_DIR>\scripts\NewFamiliesHoodEnterableDoors\Settings.ini`, set `EnableDoorBlips=true` and `EnableDoorMarkers=true`. Story Mode, teleport X -283.0, Y -1635.0, Z 32.5 | Door markers and blips around you (30 doors); E at a door → a motel room; E inside → back out. Undo the two lines after the test if you like |
+| H6b | Optional A/B (GTAForge not involved): install `Singleplayer\Interlagos.oiv` the author's way (OpenIV → Package Installer → "mods" folder), Story Mode, teleport X -5984.0, Y 1604.8, Z 64.5 | Collision or not. No collision → the mod itself (A40), we record it; collision → GTAForge's install differs, Claude looks again. Remove it the same way afterwards |
+

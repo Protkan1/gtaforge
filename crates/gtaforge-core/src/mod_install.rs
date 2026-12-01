@@ -655,6 +655,10 @@ pub fn prepare_install_with(
                 } else {
                     let out = work.join(format!("oiv-{}-{i}.rpf", mods.len()));
                     crate::handlers::map::build_oiv_pack(&m.tree, &md.build, &out)?;
+                    // Never install a built pack that does not match the
+                    // package's recipe (owner, M4 H6).
+                    crate::handlers::map::verify_built_pack(&m.tree, &md.build, &out)
+                        .map_err(|e| InstallError::Corrupt(format!("{}: {e}", claim.title)))?;
                     out
                 };
                 own_pack(

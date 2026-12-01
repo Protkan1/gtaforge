@@ -710,3 +710,38 @@ encryption) and installs it like any map pack (own LML folder); files of
 automatically: the built pack holds every listed file at its path (113 for
 Interlagos). Open: that the game loads it (owner test H6).
 
+**Owner test H6 (2026-12-01):** the track is drawn but has **no
+collision** (people and a helicopter fall through). Checked by Claude from
+the journal backup of the installed pack:
+- all 43 `.ybn` files are in `x64/levels/gta5/interlagos.rpf`, byte for
+  byte equal to the package's files (same RSC7 header: version 43, same
+  system / graphics flags), at the paths the recipe gives; that archive is
+  the one `content.xml` registers as `RPF_FILE`; `content.xml` and
+  `setup2.xml` are the package's own, unchanged. The `.ydr` models in the
+  same archive load in game, so the archive itself is read.
+- So GTAForge built exactly what the package describes. What differs from
+  the three maps whose collision works (Burgershot, Chalet, New Families
+  Hood): each of those ships a `_manifest.ymf`; Interlagos has none (its
+  files were exported with Sollumz, a Blender add-on). Whether that is the
+  cause is **not known** (no documentation; A40). The mod page lists small
+  props without collision as a known issue; a community fix titled for
+  "add-on racetrack collisions since b2545" exists but its file and text
+  are gone (gta5-mods, read 2026-12-01).
+- New: every pack GTAForge builds is checked before it is installed
+  (`verify_built_pack`): each listed file present and byte for byte equal,
+  model / collision / placement / texture files inside an archive
+  `content.xml` registers as `RPF_FILE`, every `DLC_ITYP_REQUEST` pointing
+  to a file in the pack; the install stops otherwise. The M4 rehearsal also
+  compares the collision file count (43 of 43).
+
+## A40 — Map collision and `_manifest.ymf` · O (hypothesis, not used)
+
+Observation (M4, 2026-12-01): three add-on maps with working collision
+each ship a `_manifest.ymf` in their pack; the one map without collision
+(Interlagos, built from its OIV package) has none. Nothing documents that
+static collision (`.ybn`) needs the manifest, and the file is a binary
+format GTAForge cannot write. Not used for anything. To be settled by the
+owner's A/B (H6 re-test): the same package installed the author's way. If
+that has no collision either, the mod is the cause and its hash can go into
+the known-issues list (owner-approved).
+

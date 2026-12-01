@@ -132,7 +132,9 @@
     "forgetText": "The stored copy is deleted; the mod cannot be enabled again (drop its archive again).",
     "disabledMsg": "{{name}} disabled.",
     "enabledMsg": "{{name}} enabled.",
-    "enabling": "Enabling {{name}}… Other actions wait until it is done."
+    "enabling": "Enabling {{name}}… Other actions wait until it is done.",
+    "confirmMap": "The map pack (and its Menyoo file, if any) is removed from the game; other mods stay. Done through the journal, can be undone.",
+    "confirmMixed": "Every part of the mod ({{kinds}}) is removed from the game; other mods stay. Done through the journal, can be undone."
   },
   "packs": {
     "title": "Mod Packs",

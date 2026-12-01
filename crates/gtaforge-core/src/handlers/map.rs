@@ -571,6 +571,80 @@ pub fn build_oiv_pack(
     Ok(())
 }
 
+/// Checks a pack GTAForge built (A39) before it is installed: every listed
+/// file is in it, byte for byte, at its path; model, collision, placement
+/// and texture files sit in a nested archive its `content.xml` registers as
+/// `RPF_FILE`; every `DLC_ITYP_REQUEST` points to a file in the pack.
+/// Returns what is wrong, if anything.
+pub fn verify_built_pack(
+    tree: &ModTree,
+    entries: &[BuildEntry],
+    pack: &std::path::Path,
+) -> Result<(), String> {
+    let file = std::fs::File::open(pack).map_err(|e| e.to_string())?;
+    let mut a = Archive::open(file).map_err(|e| e.to_string())?;
+    let mut files = BTreeMap::new();
+    crate::vehicle_pack::read_tree(&mut a, "", &mut files).map_err(|e| e.to_string())?;
+    let lower: BTreeMap<String, &Vec<u8>> = files
+        .iter()
+        .map(|(k, v)| (k.to_ascii_lowercase(), v))
+        .collect();
+    for e in entries {
+        let Some(data) = lower.get(&e.path.to_ascii_lowercase()) else {
+            return Err(format!("missing in the pack: {}", e.path));
+        };
+        let source = std::fs::read(tree.path(&e.source)).map_err(|err| err.to_string())?;
+        if **data != source {
+            return Err(format!("differs from its source: {}", e.path));
+        }
+    }
+    let content = lower
+        .get("content.xml")
+        .ok_or_else(|| "no content.xml".to_string())?;
+    let doc = xmldom::parse(String::from_utf8_lossy(content).trim_start_matches('\u{feff}'))
+        .map_err(|e| format!("content.xml: {e}"))?;
+    let mut rpfs = BTreeSet::new();
+    let mut ityps = Vec::new();
+    if let Some(df) = doc.child("dataFiles") {
+        for item in df.children_named("Item") {
+            let (Some(f), Some(t)) = (item.text_at("filename"), item.text_at("fileType")) else {
+                continue;
+            };
+            let path = slash(f.split_once(":/").map_or(f, |(_, p)| p))
+                .replace("%PLATFORM%", "x64")
+                .to_ascii_lowercase();
+            match t {
+                "RPF_FILE" => {
+                    rpfs.insert(path);
+                }
+                "DLC_ITYP_REQUEST" => ityps.push(path),
+                _ => {}
+            }
+        }
+    }
+    for e in entries {
+        let p = e.path.to_ascii_lowercase();
+        if !["ybn", "ydr", "ydd", "yft", "ytd", "ymap", "ytyp"].contains(&ext_of(&p).as_str()) {
+            continue;
+        }
+        let Some((arc, _)) = p.rsplit_once('/') else {
+            return Err(format!("not in an archive: {}", e.path));
+        };
+        if !arc.ends_with(".rpf") || !rpfs.contains(arc) {
+            return Err(format!(
+                "not in an archive content.xml registers (RPF_FILE): {}",
+                e.path
+            ));
+        }
+    }
+    for i in ityps {
+        if !lower.contains_key(&i) {
+            return Err(format!("DLC_ITYP_REQUEST points to a missing file: {i}"));
+        }
+    }
+    Ok(())
+}
+
 fn builder_for(
     tree: &ModTree,
     entries: &[BuildEntry],

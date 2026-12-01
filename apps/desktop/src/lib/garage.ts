@@ -7,6 +7,15 @@ export function titleOf(m: InstalledMod): string {
   return m.displayName ?? m.cleanName;
 }
 
+/** Every kind a mod has (a house mod is a script and a map). */
+export function kindsOf(m: InstalledMod): Exclude<GarageKind, "all" | "disabled">[] {
+  const out: Exclude<GarageKind, "all" | "disabled">[] = [];
+  if (m.parts.some((p) => p.models.length > 0)) out.push("vehicle");
+  if (m.parts.some((p) => p.kind.startsWith("script"))) out.push("script");
+  if (m.parts.some((p) => p.kind === "map" || p.kind === "menyooPlacement")) out.push("map");
+  return out.length > 0 ? out : ["other"];
+}
+
 export function kindOf(m: InstalledMod): Exclude<GarageKind, "all" | "disabled"> {
   if (m.parts.some((p) => p.models.length > 0)) return "vehicle";
   if (m.parts.some((p) => p.kind.startsWith("script"))) return "script";
@@ -32,7 +41,7 @@ export function garageView(
   const out = mods.filter((m) => {
     if (opts.kind === "disabled") {
       if (!m.disabled) return false;
-    } else if (opts.kind !== "all" && kindOf(m) !== opts.kind) return false;
+    } else if (opts.kind !== "all" && !kindsOf(m).includes(opts.kind)) return false;
     if (words.length === 0) return true;
     const hay = norm(
       [titleOf(m), m.cleanName, m.name, ...m.parts.flatMap((p) => p.models)].join(" "),

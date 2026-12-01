@@ -281,10 +281,18 @@ impl Handler for ScriptHandler {
     }
 
     fn notes(&self, tree: &ModTree) -> Vec<Note> {
+        // FiveM resources (`__resource.lua`, `fxmanifest.lua`, their folder)
+        // are a variant for servers: ignored, not "unsupported LUA".
+        let fivem = crate::handlers::vehicle::variant_roots(tree);
         let lua: Vec<&str> = tree
             .files
             .iter()
             .filter(|f| ext_of(&f.rel) == "lua")
+            .filter(|f| {
+                !fivem
+                    .iter()
+                    .any(|(d, _)| d.is_empty() || f.rel.starts_with(&format!("{d}/")))
+            })
             .map(|f| f.rel.as_str())
             .collect();
         if lua.is_empty() {

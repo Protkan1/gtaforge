@@ -25,7 +25,14 @@ import { Dialog } from "@/components/ui/dialog";
 import { ActionMenu } from "@/components/ui/menu";
 import { api, type InstalledMod, QK } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
-import { type GarageKind, type GarageSort, garageView, kindOf, titleOf } from "@/lib/garage";
+import {
+  type GarageKind,
+  type GarageSort,
+  garageView,
+  kindOf,
+  kindsOf,
+  titleOf,
+} from "@/lib/garage";
 import { useMotionOff } from "@/lib/motion";
 import { useErrorText } from "@/lib/useErrorText";
 import { useNote } from "@/lib/useNote";
@@ -329,7 +336,13 @@ export function InstalledModsPage() {
       return lib.sharedUsers > 0
         ? t("installed.confirmLibraryUsed", { count: lib.sharedUsers })
         : t("installed.confirmLibrary");
-    if (m.parts.some((p) => p.kind.startsWith("script"))) return t("installed.confirmScript");
+    const kinds = kindsOf(m);
+    if (kinds.length > 1)
+      return t("installed.confirmMixed", {
+        kinds: kinds.map((k) => t(`installed.kinds.${k}`)).join(" + "),
+      });
+    if (kinds.includes("script")) return t("installed.confirmScript");
+    if (kinds.includes("map")) return t("installed.confirmMap");
     return t("installed.confirmText");
   };
   const changeImage = (id: string) => {

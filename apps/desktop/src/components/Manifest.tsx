@@ -22,10 +22,14 @@ const LEVEL_STYLE: Record<ConfidenceLevel, string> = {
 const LEVEL_ICON = { high: CircleCheck, medium: CircleHelp, low: OctagonX } as const;
 
 /** "Add-on araç olarak tanındı" etc.; the score itself only on hover. */
-function ConfidenceLabel({ claim }: { claim: Claim }) {
+/** "… olarak tanındı" for every part of the mod (script + map pack, …);
+ * the level is the weakest part's. */
+function ConfidenceLabel({ claims }: { claims: Claim[] }) {
   const { t } = useTranslation();
-  const level = confidenceOf(claim.score);
-  const kind = t(`report.kind.${claimKindKey(claim)}`);
+  const weakest = claims.reduce((a, b) => (b.score < a.score ? b : a));
+  const level = confidenceOf(weakest.score);
+  const kind = [...new Set(claims.map((c) => t(`report.kind.${claimKindKey(c)}`)))].join(" + ");
+  const claim = weakest;
   const Icon = LEVEL_ICON[level];
   return (
     <span
@@ -362,7 +366,7 @@ function ClaimDetails({
     <div className="space-y-2" data-testid="claim">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-medium">{claim.title}</span>
-        <ConfidenceLabel claim={claim} />
+        <ConfidenceLabel claims={[claim]} />
       </div>
       {claim.blocker && (
         <NoteBox level={claim.blocker.code === "foreign_kept" ? "info" : "blocker"}>
@@ -553,7 +557,7 @@ export function ManifestRow({
             <Renamed pairs={models} />
             {mod.compat && <CompatChip compat={mod.compat} />}
             {first ? (
-              <ConfidenceLabel claim={first} />
+              <ConfidenceLabel claims={mod.analysis.claims} />
             ) : (
               <span className="inline-flex items-center gap-1.5 text-sm text-destructive">
                 <OctagonX className="size-4" aria-hidden />

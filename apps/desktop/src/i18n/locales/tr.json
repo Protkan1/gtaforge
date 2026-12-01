@@ -132,7 +132,9 @@
     "forgetText": "Saklanan kopya silinir; mod bir daha etkinleştirilemez (arşivi yeniden bırakman gerekir).",
     "disabledMsg": "{{name}} devre dışı bırakıldı.",
     "enabledMsg": "{{name}} etkinleştirildi.",
-    "enabling": "{{name}} etkinleştiriliyor… Bitene kadar başka işlem yapılamaz."
+    "enabling": "{{name}} etkinleştiriliyor… Bitene kadar başka işlem yapılamaz.",
+    "confirmMap": "Harita paketi (ve varsa Menyoo dosyası) oyundan kaldırılır; diğer modlar etkilenmez. İşlem journal ile yapılır ve geri alınabilir.",
+    "confirmMixed": "Modun tüm parçaları ({{kinds}}) oyundan kaldırılır; diğer modlar etkilenmez. İşlem journal ile yapılır ve geri alınabilir."
   },
   "packs": {
     "title": "Mod Paketleri",

@@ -696,6 +696,7 @@ fn an_oiv_map_package_is_built_into_its_own_pack() {
         <add source="stream\track.ymap">track.ymap</add>
         <add source="stream\track.ytyp">track.ytyp</add>
         <add source="stream\track_0.ydr">track_0.ydr</add>
+        <add source="stream\track_0_col.ybn">track_0_col.ybn</add>
       </archive>
     </archive>
     <archive path="update\update.rpf" createIfNotExist="False" type="RPF7">
@@ -734,6 +735,11 @@ fn an_oiv_map_package_is_built_into_its_own_pack() {
     );
     put(
         &e.downloads,
+        &format!("{base}/content/stream/track_0_col.ybn"),
+        &rsc(43, b"bounds"),
+    );
+    put(
+        &e.downloads,
         "Track/FiveM/track/fxmanifest.lua",
         b"fx_version 'cerulean'",
     );
@@ -759,7 +765,42 @@ fn an_oiv_map_package_is_built_into_its_own_pack() {
     let PartDetail::Map(d) = &c.detail else {
         panic!("map");
     };
-    assert_eq!((d.ymaps, d.ytyps, d.models, d.archives), (1, 1, 1, 2));
+    assert_eq!(
+        (d.ymaps, d.ytyps, d.models, d.collisions, d.archives),
+        (1, 1, 1, 1, 2)
+    );
+    // M4 H6 check: the built pack holds every collision file, byte for byte,
+    // in an archive content.xml registers; a recipe that breaks this fails.
+    std::fs::create_dir_all(&e.work).expect("work");
+    let built = e.work.join("check.rpf");
+    gtaforge_core::handlers::map::build_oiv_pack(&m.tree, &d.build, &built).expect("build");
+    gtaforge_core::handlers::map::verify_built_pack(&m.tree, &d.build, &built).expect("verified");
+    let ybn = |files: &std::collections::BTreeMap<String, Vec<u8>>| {
+        files.keys().filter(|k| k.ends_with(".ybn")).count()
+    };
+    let mut built_files = std::collections::BTreeMap::new();
+    gtaforge_core::vehicle_pack::read_tree(
+        &mut Archive::open(std::fs::File::open(&built).expect("open")).expect("rpf"),
+        "",
+        &mut built_files,
+    )
+    .expect("tree");
+    assert_eq!(
+        ybn(&built_files),
+        d.build.iter().filter(|b| b.path.ends_with(".ybn")).count()
+    );
+    // A collision file outside the registered archive is caught.
+    let mut moved = d.build.clone();
+    moved
+        .iter_mut()
+        .find(|b| b.path.ends_with(".ybn"))
+        .expect("ybn")
+        .path = "x64/levels/gta5/other.rpf/track_0_col.ybn".into();
+    let bad = e.work.join("bad.rpf");
+    gtaforge_core::handlers::map::build_oiv_pack(&m.tree, &moved, &bad).expect("build");
+    let err = gtaforge_core::handlers::map::verify_built_pack(&m.tree, &moved, &bad)
+        .expect_err("unregistered archive");
+    assert!(err.contains("RPF_FILE"), "{err}");
     let journal = Journal::new(&e.db, &e.backups);
     let before = walk(&e.game);
     let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &[m], &[], 10).expect("prepare");
@@ -804,6 +845,7 @@ fn an_oiv_map_package_is_built_into_its_own_pack() {
         "content/stream/track.ymap",
         "content/stream/track.ytyp",
         "content/stream/track_0.ydr",
+        "content/stream/track_0_col.ybn",
     ] {
         let data = std::fs::read(
             e.downloads
@@ -820,4 +862,43 @@ fn an_oiv_map_package_is_built_into_its_own_pack() {
             .map(|b| b.code.as_str()),
         Some("oiv_other_steps")
     );
+}
+
+/// M4 owner finding: a FiveM `__resource.lua` next to a map is a FiveM
+/// copy, not "unsupported LUA" (all handlers, as the app runs them).
+#[test]
+fn fivem_lua_is_not_reported_as_unsupported_lua() {
+    let e = env();
+    put(
+        &e.downloads,
+        "Chalet/GTA5/chalet2/dlc.rpf",
+        &map_pack("chalet2", None, None),
+    );
+    put(
+        &e.downloads,
+        "Chalet/FIVEM/chalet/__resource.lua",
+        b"files {}",
+    );
+    put(
+        &e.downloads,
+        "Lua Mod/scripts/fly.lua",
+        b"function tick() end",
+    );
+    let all = |folder: &str| {
+        let imp =
+            import(&e.downloads.join(folder), &e.store, IntakeLimits::default()).expect("import");
+        let tree = ModTree::from_import(&imp).expect("tree");
+        let hs = gtaforge_core::handlers::with_answers(&std::collections::BTreeMap::new());
+        let refs: Vec<&dyn Handler> = hs.iter().map(AsRef::as_ref).collect();
+        engine::analyze(&refs, &tree)
+    };
+    let chalet = all("Chalet");
+    assert!(
+        chalet.infos.iter().all(|n| n.code != "lua_unsupported"),
+        "{:?}",
+        chalet.infos
+    );
+    assert!(chalet.unclaimed.is_empty(), "{:?}", chalet.unclaimed);
+    let lua = all("Lua Mod");
+    assert!(lua.infos.iter().any(|n| n.code == "lua_unsupported"));
 }
