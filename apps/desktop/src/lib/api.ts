@@ -372,6 +372,8 @@ export interface ModsInstallOutcome {
   skipped: string[];
   /** Parts not installed because the user keeps files already there. */
   kept: string[];
+  /** Settings files that got the user's own values back. */
+  restored?: string[];
 }
 
 export interface InstalledMod {

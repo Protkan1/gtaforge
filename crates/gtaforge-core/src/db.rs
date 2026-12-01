@@ -132,6 +132,14 @@ const MIGRATIONS: &[&str] = &[
         snapshot_json TEXT NOT NULL,
         disabled_at   INTEGER NOT NULL
     );",
+    // v9 (M4 close): the user's own version of a mod's settings file, kept
+    // when GTAForge takes the file out of the game (`kept_settings`).
+    "CREATE TABLE kept_setting (
+        target   TEXT PRIMARY KEY,
+        content  BLOB NOT NULL,
+        mod_name TEXT NOT NULL,
+        saved_at INTEGER NOT NULL
+    );",
 ];
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;

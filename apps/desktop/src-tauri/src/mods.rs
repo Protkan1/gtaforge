@@ -94,6 +94,8 @@ pub struct ModsInstallOutcome {
     pub skipped: Vec<String>,
     /// Parts not installed because the user keeps the files already there.
     pub kept: Vec<String>,
+    /// Settings files that got the user's own values back.
+    pub restored: Vec<String>,
 }
 
 fn installable(a: &Analysis) -> usize {
@@ -1118,6 +1120,7 @@ fn install_mods(
     let packs = prepared.packs.clone();
     let skipped = prepared.skipped.clone();
     let kept = prepared.kept.clone();
+    let restored = prepared.restored.clone();
     let journal = Journal::new(&db, state.paths.backups());
     let t0 = std::time::Instant::now();
     let tx = mod_install::commit_install_with(
@@ -1138,6 +1141,7 @@ fn install_mods(
         packs,
         skipped,
         kept,
+        restored,
     })
 }
 
@@ -1546,6 +1550,8 @@ pub(crate) fn rollback_all_in(
         mod_install::forget_disabled(&db, id, true)?;
     }
     let disabled_n = disabled_ids.len();
+    // A clean state keeps none of the user's old mod settings either.
+    let _ = gtaforge_core::kept_settings::forget_all(&db);
     let orphans: Vec<String> = mod_install::orphan_folders(&db, &game.root)?
         .into_iter()
         .map(|o| o.folder)

@@ -243,6 +243,11 @@ function InstalledCards({
       {scripts > 0 && (
         <p className="text-sm text-muted-foreground">{t("install.testHintScripts")}</p>
       )}
+      {(outcome.restored ?? []).length > 0 && (
+        <p className="text-sm text-muted-foreground" data-testid="restored">
+          {t("install.restored", { files: (outcome.restored ?? []).join(", ") })}
+        </p>
+      )}
       {outcome.kept.map((k) => (
         <p key={k} className="text-sm text-muted-foreground" data-testid="kept">
           {t("install.kept", { name: k.replace(/\.(asi|dll)$/i, "") })}

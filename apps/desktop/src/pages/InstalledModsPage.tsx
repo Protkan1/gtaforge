@@ -308,9 +308,13 @@ export function InstalledModsPage() {
   });
   const enable = useMutation({
     mutationFn: (id: string) => api.modsEnable(id),
-    onSuccess: (_r, id) => {
+    onSuccess: (r, id) => {
       const m = list.data?.find((x) => x.id === id);
-      setMessage(t("installed.enabledMsg", { name: m ? titleOf(m) : id }));
+      const restored = r.restored ?? [];
+      setMessage(
+        t("installed.enabledMsg", { name: m ? titleOf(m) : id }) +
+          (restored.length > 0 ? ` ${t("install.restored", { files: restored.join(", ") })}` : ""),
+      );
       void qc.invalidateQueries({ queryKey: QK.installed });
     },
   });

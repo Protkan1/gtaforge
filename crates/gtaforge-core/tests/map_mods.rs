@@ -942,3 +942,40 @@ fn known_issues_match_map_files_loose_and_inside_packs() {
         "map file inside the pack matched"
     );
 }
+
+/// M4 close: the user's own change to a settings file is not damage; it is
+/// kept when the mod leaves the game and comes back with it.
+#[test]
+fn the_users_own_settings_survive_removal_and_reinstall() {
+    let e = env();
+    put(&e.game, "Menyoo.asi", b"MZ");
+    put(&e.game, "menyooStuff/menyooConfig.ini", b"[settings]");
+    put(&e.downloads, "Ramp/ramp.xml", SPOONER);
+    let mut batch = vec![analyse(&e, "Ramp")];
+    gtaforge_core::script_check::annotate(&e.db, &e.game, &mut batch).expect("annotate");
+    let journal = Journal::new(&e.db, &e.backups);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).expect("prepare");
+    assert!(p.restored.is_empty());
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("install");
+    let target = e.game.join("menyooStuff/Spooner/ramp.xml");
+    // The user saves the placements again in Menyoo.
+    let mine = b"<SpoonerPlacements><Placement><HashName>my_prop</HashName></Placement></SpoonerPlacements>";
+    std::fs::write(&target, mine).expect("edit");
+    let id = mod_install::installed(&e.db).expect("list")[0].id.clone();
+    // Disable: the stored copy stays (M3.5).
+    let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &id)
+        .expect("plan")
+        .keeping_store();
+    assert_eq!(p.kept_settings.len(), 1, "the user's file is kept");
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    assert!(!target.exists());
+    let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).expect("again");
+    assert_eq!(p.restored, ["menyooStuff/Spooner/ramp.xml"]);
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("install again");
+    assert_eq!(std::fs::read(&target).expect("back"), mine);
+    // Kept once: a later removal of an unchanged file keeps nothing.
+    let id = mod_install::installed(&e.db).expect("list")[0].id.clone();
+    let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &id).expect("plan");
+    assert!(p.kept_settings.is_empty(), "{:?}", p.kept_settings.len());
+}

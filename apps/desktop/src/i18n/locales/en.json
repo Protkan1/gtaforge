@@ -65,7 +65,8 @@
     "pending_other": "An analysis was left unfinished ({{count}} archives). Continue?",
     "pendingResume": "Continue",
     "doneMaps_one": "{{count}} map part installed",
-    "doneMaps_other": "{{count}} map parts installed"
+    "doneMaps_other": "{{count}} map parts installed",
+    "restored": "Your own settings were kept: {{files}}"
   },
   "installed": {
     "title": "Garage",

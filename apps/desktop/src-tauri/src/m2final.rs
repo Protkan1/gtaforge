@@ -694,6 +694,23 @@ fn m4_maps_auto() {
             && game_root.join("menyooStuff/Spooner/chalet.xml").is_file(),
         "Chalet pack and its Menyoo file out while disabled, back after enable"
     );
+    // The owner's own change to the script's Settings.ini survives a
+    // disable / enable (M4 close).
+    let ini = game_root.join("scripts/NewFamiliesHoodEnterableDoors/Settings.ini");
+    let edited = std::fs::read_to_string(&ini)
+        .expect("ini")
+        .replace("EnableDoorBlips=false", "EnableDoorBlips=true");
+    std::fs::write(&ini, &edited).expect("edit");
+    crate::mods::disable_mod(&state, &id("New Families"), &|_| {}).expect("disable");
+    let gone = !ini.exists();
+    crate::mods::enable_mod(&state, &id("New Families"), &|_| {}).expect("enable");
+    let back = std::fs::read_to_string(&ini).unwrap_or_default();
+    check!(
+        log,
+        "M4 own settings kept",
+        gone && back.contains("EnableDoorBlips=true") && back.contains("EnableDoorMarkers=false"),
+        "Settings.ini out while disabled; after enable the user's EnableDoorBlips=true is back, other keys as shipped"
+    );
     let all: Vec<String> = ids.values().cloned().collect();
     uninstall_many(&state, &game_root, &all, &|_| {}).expect("remove all");
     let after = snapshot(&game_root);

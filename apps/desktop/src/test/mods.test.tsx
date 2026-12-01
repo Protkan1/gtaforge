@@ -901,7 +901,13 @@ describe("map packs (M4)", () => {
       installableMaps: 1,
       mods: [map, replace],
     });
-    api.modsInstall.mockResolvedValue({ txId: "t", packs: [], skipped: [], kept: [] });
+    api.modsInstall.mockResolvedValue({
+      txId: "t",
+      packs: [],
+      skipped: [],
+      kept: [],
+      restored: ["scripts/Doors/Settings.ini"],
+    });
     renderAt("/");
     const rows = await screen.findAllByTestId("mod-report");
     expect(rows[0]).toHaveTextContent("Harita paketi olarak tanındı");
@@ -914,6 +920,9 @@ describe("map packs (M4)", () => {
     fireEvent.click(screen.getByRole("button", { name: "1 parçayı kur" }));
     const done = await screen.findByTestId("install-done");
     expect(done).toHaveTextContent("1 harita parçası kuruldu");
+    expect(within(done).getByTestId("restored")).toHaveTextContent(
+      "Kendi ayarların korundu: scripts/Doors/Settings.ini",
+    );
     expect(done).not.toHaveTextContent("araç");
   });
 

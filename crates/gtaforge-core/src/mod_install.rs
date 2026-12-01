@@ -266,6 +266,8 @@ pub struct PreparedInstall {
     pub kept: Vec<String>,
     /// Merged packs this batch creates.
     pub packs: Vec<String>,
+    /// Settings files that get the user's kept values back (`kept_settings`).
+    pub restored: Vec<String>,
     mods: Vec<ModRow>,
     work: PathBuf,
     gameconfig: Option<crate::gameconfig::Upkeep>,
@@ -461,6 +463,29 @@ pub fn prepare_install(
 
 /// [`prepare_install`] that reports `(packs built, packs to build)` after
 /// every merged pack (the slow part), for a progress display.
+/// Source of a settings file to install at `dest`: the mod's file, or (when
+/// the user kept their own version) the merge of both (`kept_settings`).
+fn settings_source(
+    db: &Db,
+    work: &Path,
+    source: PathBuf,
+    dest: &str,
+    restored: &mut Vec<String>,
+) -> Result<PathBuf, InstallError> {
+    if !crate::kept_settings::is_settings_file(dest) {
+        return Ok(source);
+    }
+    let Some(user) = crate::kept_settings::kept(db, dest) else {
+        return Ok(source);
+    };
+    let new = fs::read(&source)?;
+    let out = work.join("kept").join(restored.len().to_string());
+    fs::create_dir_all(out.parent().unwrap_or(work))?;
+    fs::write(&out, crate::kept_settings::restored(dest, &new, &user))?;
+    restored.push(dest.to_string());
+    Ok(out)
+}
+
 /// Menyoo's data folder (A38).
 const MENYOO_DATA: &str = "menyooStuff";
 
@@ -587,6 +612,7 @@ pub fn prepare_install_with(
     // A35 exception (M4 4.9): a car pack another mod reads from keeps its
     // own name in its own folder instead of being merged.
     let referenced = referenced_packs(db, batch)?;
+    let mut restored: Vec<String> = Vec::new();
 
     for m in batch {
         let mut row = ModRow {
@@ -626,6 +652,8 @@ pub fn prepare_install_with(
                     &mut row.shared,
                     &libs,
                     &mut data_folders,
+                    &work,
+                    &mut restored,
                 )?;
                 if let Some(part) = part {
                     row.parts.push(part);
@@ -680,9 +708,11 @@ pub fn prepare_install_with(
                 }
                 // A38: Menyoo's placement folder, a data folder of Menyoo.asi.
                 let mut part = PartRow::new(i, &claim.title, "menyooPlacement");
+                let source =
+                    settings_source(db, &work, m.tree.path(&pd.rel), &pd.target, &mut restored)?;
                 ops.push(Op::Put {
                     rel: pd.target.clone(),
-                    source: m.tree.path(&pd.rel),
+                    source,
                     expected_replace: false,
                 });
                 if !data_folders
@@ -880,6 +910,7 @@ pub fn prepare_install_with(
         skipped,
         kept,
         packs: new_packs,
+        restored,
         mods,
         gameconfig: None,
         work,
@@ -916,6 +947,9 @@ pub fn commit_install_with(
     })?;
     let now = now_unix();
     let t = db.conn.unchecked_transaction()?;
+    for rel in &p.restored {
+        crate::kept_settings::forget(&t, rel)?;
+    }
     for pack in &p.packs {
         t.execute(
             "INSERT INTO gf_pack (name, folder) VALUES (?1, ?2)",
@@ -1173,6 +1207,8 @@ fn plan_script_part(
     mod_shared: &mut Vec<String>,
     libs: &BTreeMap<String, String>,
     data_folders: &mut Vec<String>,
+    work: &Path,
+    restored: &mut Vec<String>,
 ) -> Result<Option<PartRow>, InstallError> {
     for f in &sd.data_folders {
         if !data_folders.iter().any(|d| d.eq_ignore_ascii_case(f)) {
@@ -1260,9 +1296,10 @@ fn plan_script_part(
             let sha = crate::hash::sha256_file(&path)?;
             part.replaced.push((dest.clone(), sha));
         }
+        let source = settings_source(db, work, tree.path(&f.rel), &dest, restored)?;
         ops.push(Op::Put {
             rel: dest.clone(),
-            source: tree.path(&f.rel),
+            source,
             expected_replace: exists,
         });
         part.files.push(dest);
@@ -1631,6 +1668,9 @@ pub struct PreparedUninstall {
     work: PathBuf,
     gameconfig: Option<crate::gameconfig::Upkeep>,
     keep_store: bool,
+    /// Settings files the user changed: (game path, content, mod name),
+    /// kept once the removal is committed (`kept_settings`).
+    pub kept_settings: Vec<(String, Vec<u8>, String)>,
 }
 
 impl PreparedUninstall {
@@ -1876,7 +1916,20 @@ pub fn prepare_uninstall_many(
         [one] => one.clone(),
         many => format!("{} mods", many.len()),
     };
+    // The user's own changes to settings files are kept (kept_settings).
+    let kept_settings: Vec<(String, Vec<u8>, String)> = ops
+        .iter()
+        .filter_map(|o| match o {
+            Op::Remove { rel } => Some(rel),
+            _ => None,
+        })
+        .filter_map(|rel| {
+            crate::kept_settings::changed_by_user(db, game_root, rel)
+                .map(|c| (rel.clone(), c, label.clone()))
+        })
+        .collect();
     Ok(PreparedUninstall {
+        kept_settings,
         plan: Plan {
             kind: "uninstall-mod".into(),
             label,
@@ -1915,6 +1968,9 @@ pub fn commit_uninstall_with(
         }
     })?;
     let t = db.conn.unchecked_transaction()?;
+    for (rel, content, name) in &p.kept_settings {
+        crate::kept_settings::save(&t, rel, content, name)?;
+    }
     for id in &p.mod_ids {
         t.execute("DELETE FROM installed_part WHERE mod_id = ?1", params![id])?;
         t.execute("DELETE FROM shared_file WHERE mod_id = ?1", params![id])?;

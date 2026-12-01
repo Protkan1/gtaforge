@@ -65,7 +65,8 @@
     "pending_other": "Yarım kalan bir analiz var ({{count}} arşiv). Devam edilsin mi?",
     "pendingResume": "Devam et",
     "doneMaps_one": "{{count}} harita parçası kuruldu",
-    "doneMaps_other": "{{count}} harita parçası kuruldu"
+    "doneMaps_other": "{{count}} harita parçası kuruldu",
+    "restored": "Kendi ayarların korundu: {{files}}"
   },
   "installed": {
     "title": "Garaj",
