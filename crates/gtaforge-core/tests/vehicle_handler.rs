@@ -385,6 +385,44 @@ fn broken_meta_is_a_warning_not_a_failure() {
     assert!(a.claims[0].score < engine::CONFIDENT);
 }
 
+/// A36: a layout entry named after the car itself but defined nowhere in
+/// the mod (seen in a car that crashed the game a few seconds after spawn).
+#[test]
+fn self_named_layout_entry_that_is_not_defined_is_a_warning() {
+    let t = tempfile::tempdir().expect("tmp");
+    let root = t.path().join("Pal Car");
+    put(&root, "palcar/stream/palcar.yft", &rsc(162, b"m"));
+    put(&root, "palcar/stream/palcar_hi.yft", &rsc(162, b"m"));
+    put(&root, "palcar/stream/palcar.ytd", &rsc(13, b"t"));
+    put(
+        &root,
+        "palcar/data/vehicles.meta",
+        b"<CVehicleModelInfo__InitDataList><InitDatas><Item>          <modelName>palcar</modelName><txdName>palcar</txdName><handlingId>palcar</handlingId>          <gameName>palcar</gameName><audioNameHash>BISON</audioNameHash>          <layout>LAYOUT_PALCAR</layout>          <coverBoundOffsets>palcar_COVER_OFFSET_INFO</coverBoundOffsets>          <explosionInfo>EXPLOSION_INFO_DEFAULT</explosionInfo>          <firstPersonDrivebyData><Item>STD_ISSI_FRONT_LEFT</Item></firstPersonDrivebyData>          </Item></InitDatas></CVehicleModelInfo__InitDataList>",
+    );
+    put(
+        &root,
+        "palcar/data/vehiclelayouts.meta",
+        b"<CVehicleMetadataMgr><VehicleLayoutInfos><Item type=\"CVehicleLayoutInfo\">          <Name>LAYOUT_PALCAR</Name></Item></VehicleLayoutInfos>          <VehicleCoverBoundOffsetInfos><Item type=\"CVehicleCoverBoundOffsetInfo\">          <Name>DOMINATOR_COVER_OFFSET_INFO</Name></Item></VehicleCoverBoundOffsetInfos>          </CVehicleMetadataMgr>",
+    );
+    put(
+        &root,
+        "palcar/data/handling.meta",
+        handling_meta("palcar").as_bytes(),
+    );
+    let a = analyze(&root, &VehicleHandler::default());
+    assert_eq!(a.claims.len(), 1, "{:#?}", a.claims);
+    let undefined: Vec<&gtaforge_core::engine::Note> = a.claims[0]
+        .warnings
+        .iter()
+        .filter(|n| n.code == "layout_ref_undefined")
+        .collect();
+    assert_eq!(undefined.len(), 1, "{:?}", a.claims[0].warnings);
+    assert_eq!(
+        undefined[0].args,
+        ["palcar", "coverBoundOffsets", "palcar_COVER_OFFSET_INFO"]
+    );
+}
+
 #[test]
 fn unrelated_files_stay_unclaimed() {
     let t = tempfile::tempdir().expect("tmp");

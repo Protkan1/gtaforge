@@ -219,6 +219,19 @@ prints the raw size field and first 16 bytes of every resource and flags
 **Second sample, 2026-11-29:** an HD add-on car with a 15.3 MB texture
 dictionary, still below 16 MiB, so no sentinel to study.
 
+**First real sample, 2026-12-01:** an add-on car with three resources of
+16 MiB or more (`.yft` 24 730 614 bytes, `.ytd` 44 934 382, `_hi.yft`
+24 730 614). All three have the size field at `0xFFFFFF`, and their first
+bytes are `52 53 01 37` / `52 53 02 37`, **not** `52 53 43 37` ("RSC7"):
+in a large resource the third byte of the magic is a size byte. S3's
+formula (bytes 7, 14, 5, 2) gives sizes that match the block gaps to the
+next entry (24 730 624 and 44 934 656 bytes of space, i.e. padding of 10
+and 274 bytes, under one 512-byte block). So the reader's formula is
+confirmed on real data; the earlier doubt about byte 2 is answered. The
+owner rule below was applied (the car got its own LML pack, unchanged) and
+the car works in the game (owner, 2026-12-01). Writing such resources
+(merging these cars) stays off until the owner decides.
+
 **Owner rule until A19 is solved:** a car with any resource of 16 MiB or
 more is never merged and GTAForge writes no RPF for it. A ready OPEN
 `dlc.rpf` is installed unchanged as its own LML mod (`<DlcRpf>`, verified
@@ -498,3 +511,43 @@ between folder names and device names of the game's own packs is still
 not confirmed. `setup2.xml` fields are not used. Packs GTAForge merged are
 not counted as present (their device is renamed), so a mod that reads from
 another add-on car's pack is flagged; this matters for M4.
+
+## A36 — A car's self-named layout entry that is defined nowhere · O (owner A/B test, 2026-12-01)
+
+Owner finding (2026-12-01, Legacy 3889): one add-on car (model
+`palisade26`) makes the game drop frames and crash about 5 s after it is
+spawned, twice. The seven other cars installed in the same batch work.
+
+Checked by Claude:
+- **Our packing is not changing the car**: its `.yft` / `_hi.yft` / `.ytd`
+  in GTAForge's merged pack are byte-identical (sha256) to the original
+  `dlc.rpf`; its metas are copied unchanged under `common/data/<model>/`.
+  Its `content.xml` lists `carcols.meta` and `dlctext.meta`, which the
+  original pack does not have (the original would miss them too). The empty
+  tuning archive `<model>_mods.rpf` comes from the original pack.
+- **Nothing in the merged pack clashes with it**: no other car uses its
+  model, texture dictionary, handling or layout names. Three cars of that
+  pack (this one included) ship the same 1.9 MB `vehiclelayouts.meta`
+  (byte-identical full copy); the other two work.
+- **The one anomaly**: its `vehicles.meta` sets `coverBoundOffsets` to
+  `palisade26_COVER_OFFSET_INFO`, a name that its own
+  `vehiclelayouts.meta` does not define (that file holds only the game's
+  names). Every other car names an entry of the game (`DOMINATOR_…`,
+  `AIRTUG_…`, `ORACLE2_…`, `RAPIDGT_…`). Handling values, LOD distances
+  and model sizes look normal next to the others.
+- **No source** says that an undefined cover-offset name crashes the game
+  (searched 2026-12-01); one forum thread links crashes after a spawn to a
+  car's `vehiclelayouts.meta` without a conclusion.
+
+Assumption (to be tested): a layout-type name that carries the car's own
+model name must be defined in the mod's own `vehiclelayouts.meta`; when it
+is not, the game may crash. The vehicle handler now warns about it
+(`layout_ref_undefined`, fields `layout`, `coverBoundOffsets`,
+`POVTuningInfo`, `explosionInfo`, `firstPersonDrivebyData`). Names of the
+game's own entries are never flagged, because they do not contain the
+add-on's model name. The warning does not block and changes nothing.
+
+Owner A/B/C test: `docs/manual-tests/A36-palisade.md`. If C (the same pack
+with only that one name changed to `DOMINATOR_COVER_OFFSET_INFO`) stops the
+crash, the cause is confirmed (status V) and a fix can be proposed (a
+question to the owner first: GTAForge does not change a mod's metas today).

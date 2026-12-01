@@ -386,6 +386,8 @@ fn read_pack<R: Read + Seek>(a: &mut Archive<R>, rel: &str, c: &mut Candidate) {
         warnings.push(Note::new("setup2_missing", &[rel]));
     }
     let own_device = setup_device(a);
+    let mut refs: Vec<SelfRef> = Vec::new();
+    let mut defined: BTreeSet<String> = BTreeSet::new();
     let mut data_files: Vec<(String, String)> = Vec::new();
     if let Some(content) = parse_in(a, "content.xml", &mut warnings) {
         if let Some(df) = content.child("dataFiles") {
@@ -423,6 +425,12 @@ fn read_pack<R: Read + Seek>(a: &mut Archive<R>, rel: &str, c: &mut Candidate) {
             "VEHICLE_METADATA_FILE" => {
                 if let Some(doc) = parse_in(a, path, &mut warnings) {
                     c.detail.models.extend(models_of(&doc));
+                    refs.extend(self_refs(&doc));
+                }
+            }
+            "VEHICLE_LAYOUTS_FILE" => {
+                if let Some(doc) = parse_in(a, path, &mut warnings) {
+                    defined_names(&doc, &mut defined);
                 }
             }
             "HANDLING_FILE" => {
@@ -438,6 +446,7 @@ fn read_pack<R: Read + Seek>(a: &mut Archive<R>, rel: &str, c: &mut Candidate) {
             _ => {}
         }
     }
+    undefined_refs(&refs, &defined, &mut warnings);
     finish(c, &yfts, audio, warnings, SCORE_PACK);
 }
 
@@ -548,6 +557,72 @@ fn finish(
 }
 
 // ------------------------------------------------------------------ meta
+
+/// A name in `vehicles.meta` that carries the car's own model name (so it
+/// is not one of the game's): model, field, name.
+type SelfRef = (String, String, String);
+
+/// Fields of `vehicles.meta` that name entries of `vehiclelayouts.meta`.
+const LAYOUT_FIELDS: [&str; 4] = [
+    "layout",
+    "coverBoundOffsets",
+    "POVTuningInfo",
+    "explosionInfo",
+];
+
+/// References a car makes to layout entries named after itself (A36): the
+/// game's own entries never carry an add-on's model name, so such a name
+/// must be defined in the mod's own `vehiclelayouts.meta`.
+pub fn self_refs(doc: &Element) -> Vec<SelfRef> {
+    let Some(datas) = doc.child("InitDatas") else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for it in datas.children_named("Item") {
+        let Some(model) = it.text_at("modelName").map(str::trim) else {
+            continue;
+        };
+        if model.len() < 3 {
+            continue;
+        }
+        let lower = model.to_ascii_lowercase();
+        let mut push = |field: &str, name: &str| {
+            let name = name.trim();
+            if name.to_ascii_lowercase().contains(&lower) {
+                out.push((model.to_string(), field.to_string(), name.to_string()));
+            }
+        };
+        for field in LAYOUT_FIELDS {
+            if let Some(v) = it.text_at(field) {
+                push(field, v);
+            }
+        }
+        if let Some(fp) = it.child("firstPersonDrivebyData") {
+            for i in fp.children_named("Item") {
+                push("firstPersonDrivebyData", &i.text);
+            }
+        }
+    }
+    out
+}
+
+/// Every `<Name>` defined in a `vehiclelayouts.meta`, lower case.
+pub fn defined_names(doc: &Element, out: &mut BTreeSet<String>) {
+    if doc.name == "Name" && !doc.text.trim().is_empty() {
+        out.insert(doc.text.trim().to_ascii_lowercase());
+    }
+    for c in &doc.children {
+        defined_names(c, out);
+    }
+}
+
+fn undefined_refs(refs: &[SelfRef], defined: &BTreeSet<String>, warnings: &mut Vec<Note>) {
+    for (model, field, name) in refs {
+        if !defined.contains(&name.to_ascii_lowercase()) {
+            warnings.push(Note::new("layout_ref_undefined", &[model, field, name]));
+        }
+    }
+}
 
 fn models_of(doc: &Element) -> Vec<VehicleModel> {
     let Some(datas) = doc.child("InitDatas") else {
@@ -661,9 +736,12 @@ fn loose_candidates(tree: &ModTree, skip: &dyn Fn(&str) -> bool) -> Vec<Candidat
                 }
             }
         };
+        let mut refs: Vec<SelfRef> = Vec::new();
+        let mut defined: BTreeSet<String> = BTreeSet::new();
         for m in &metas {
             if let Some(doc) = parse_file(m, &mut warnings) {
                 detail.models.extend(models_of(&doc));
+                refs.extend(self_refs(&doc));
             }
         }
         let mut yfts = BTreeSet::new();
@@ -675,6 +753,11 @@ fn loose_candidates(tree: &ModTree, skip: &dyn Fn(&str) -> bool) -> Vec<Candidat
                 FileKind::Xml { root } if root.eq_ignore_ascii_case("CHandlingDataMgr") => {
                     if let Some(doc) = parse_file(f, &mut warnings) {
                         detail.handling_items += handling_items(&doc);
+                    }
+                }
+                FileKind::Xml { root } if root.eq_ignore_ascii_case("CVehicleMetadataMgr") => {
+                    if let Some(doc) = parse_file(f, &mut warnings) {
+                        defined_names(&doc, &mut defined);
                     }
                 }
                 FileKind::Xml { root }
@@ -707,6 +790,7 @@ fn loose_candidates(tree: &ModTree, skip: &dyn Fn(&str) -> bool) -> Vec<Candidat
                 detail.has_name_text = true;
             }
         }
+        undefined_refs(&refs, &defined, &mut warnings);
         let mut names: Vec<String> = detail
             .models
             .iter()

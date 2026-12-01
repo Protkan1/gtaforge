@@ -475,6 +475,7 @@
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
       "content_file_missing": "content.xml'de listelenen dosya pakette yok: {{a0}}",
+      "layout_ref_undefined": "{{a0}}: {{a1}} alanı \"{{a2}}\" kaydını istiyor ama bu kayıt modun hiçbir dosyasında tanımlı değil (oyunu çökertebilir, A36)",
       "lod_hi_missing": "{{a0}}: _hi LOD modeli eksik",
       "model_file_missing": "{{a0}}: model dosyası (.yft) eksik",
       "xml_broken": "Bozuk XML: {{a0}}",

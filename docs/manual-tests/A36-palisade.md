@@ -1,0 +1,30 @@
+# A36 — crash after spawning one car: A/B/C test (owner)
+
+Test packs (made by Claude, outside the game folder):
+`<WORK_DIR>\palisade-ab\`
+
+- `a_original\palisade_ab_a\`: the mod's own `dlc.rpf`, unchanged, with
+  an LML `install.xml`.
+- `c_fixed\palisade_ab_c\`: the same pack, with one line of
+  `vehicles.meta` changed: `coverBoundOffsets` `palisade26_COVER_OFFSET_INFO`
+  → `DOMINATOR_COVER_OFFSET_INFO` (every other file is byte-identical).
+
+Game closed for every copy / delete step. Only one copy of the car may be
+loaded at a time.
+
+| # | Do | Expect / write down |
+|---|---|---|
+| P0 | GTAForge → Garage → Palisade → "Geçici olarak devre dışı bırak" | The car leaves GTAForge's pack |
+| P1 (A) | Copy the folder `palisade_ab_a` into `<GAME_DIR>\lml\`; open LML's mod manager once if it does not list new folders by itself; Story Mode; spawn `palisade26`, wait 30 s, drive a bit | Crash or not? |
+| P2 | Game closed: delete `<GAME_DIR>\lml\palisade_ab_a` | |
+| P3 (C) | Copy `palisade_ab_c` into `<GAME_DIR>\lml\`; Story Mode; spawn `palisade26`, wait 30 s, drive a bit | Crash or not? |
+| P4 | Game closed: delete `<GAME_DIR>\lml\palisade_ab_c`; GTAForge → Garage → Palisade → "Etkinleştir" | Back to the state before the test |
+
+Reading the results:
+- A crashes, C does not → the undefined cover name is the cause (A36 → V).
+- A and C both crash → the mod itself, some other reason (model / textures);
+  our merged pack is not the cause.
+- A does not crash → the merged pack is involved: tell Claude, next test
+  moves the car alone into its own GTAForge pack.
+
+(B, the merged pack, is the crash you already saw twice.)

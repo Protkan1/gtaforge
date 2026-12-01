@@ -475,6 +475,7 @@
     "warning": {
       "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
       "content_file_missing": "content.xml lists a file the pack lacks: {{a0}}",
+      "layout_ref_undefined": "{{a0}}: {{a1}} names \"{{a2}}\", which no file of the mod defines (may crash the game, A36)",
       "lod_hi_missing": "{{a0}}: _hi LOD model missing",
       "model_file_missing": "{{a0}}: model file (.yft) missing",
       "xml_broken": "Broken XML: {{a0}}",
