@@ -7,8 +7,9 @@
 //! - Microsoft "PE Format" (headers, section table, import directory,
 //!   CLR runtime header = data directory 14).
 //! - ECMA-335, 6th edition, Partition II §24 (metadata root, streams,
-//!   `#~` table stream, heap index sizes, coded indexes) and §22 (table
-//!   layouts up to `AssemblyRef`, 0x23).
+//!   `#~` table stream, heap index sizes, coded indexes, §24.2.4 `#US`
+//!   heap), §23.2 (compressed blob lengths) and §22 (table layouts up to
+//!   `AssemblyRef`, 0x23).
 
 use std::path::Path;
 
@@ -49,6 +50,12 @@ pub struct DotNetFacts {
     pub assembly: Option<AssemblyName>,
     /// `AssemblyRef` rows.
     pub references: Vec<AssemblyName>,
+    /// String literals of the code (`#US` heap) that look like relative file
+    /// paths (`scripts/MyMod/logo.png`), backslashes turned into `/`, in
+    /// heap order, without duplicates. Used to place data files where the
+    /// script opens them.
+    #[serde(default)]
+    pub paths: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -376,15 +383,17 @@ fn dotnet(img: &Image<'_>) -> Result<Option<DotNetFacts>, PeError> {
     let mut at = root + 16 + vlen + 2;
     let nstreams = b.u16(at)?;
     at += 2;
-    let (mut tables, mut strings) = (None, None);
+    let (mut tables, mut strings, mut user) = (None, None, None);
     for _ in 0..nstreams.min(16) {
         let off = b.u32(at)? as usize;
+        let len = b.u32(at + 4)? as usize;
         let name = b.cstr(at + 8, 32)?;
         at += 8 + (name.len() + 4) / 4 * 4;
         let start = root.checked_add(off).ok_or(PeError::Damaged("stream"))?;
         match name.as_str() {
             "#~" | "#-" => tables = Some(start),
             "#Strings" => strings = Some(start),
+            "#US" => user = Some((start, len)),
             _ => {}
         }
     }
@@ -475,10 +484,102 @@ fn dotnet(img: &Image<'_>) -> Result<Option<DotNetFacts>, PeError> {
             });
         }
     }
+    let paths = match user {
+        Some((start, len)) => user_paths(b, start, len),
+        None => Vec::new(),
+    };
     Ok(Some(DotNetFacts {
         assembly,
         references,
+        paths,
     }))
+}
+
+/// At most this many paths are kept (a trainer has thousands of strings).
+const MAX_PATHS: usize = 512;
+
+/// The `#US` heap: blobs of UTF-16LE text, each led by a compressed length
+/// (II.23.2) and ended by one flag byte. A damaged heap ends the walk; the
+/// paths read so far are kept.
+fn user_paths(b: &Bytes<'_>, start: usize, len: usize) -> Vec<String> {
+    let Some(heap) = b.0.get(start..start.saturating_add(len)) else {
+        return Vec::new();
+    };
+    let mut out: Vec<String> = Vec::new();
+    let mut at = 1; // index 0 is the empty blob
+    while at < heap.len() && out.len() < MAX_PATHS {
+        let first = heap[at];
+        let (size, head) = if first & 0x80 == 0 {
+            (usize::from(first), 1)
+        } else if first & 0xC0 == 0x80 {
+            let Some(&lo) = heap.get(at + 1) else { break };
+            ((usize::from(first & 0x3F) << 8) | usize::from(lo), 2)
+        } else if first & 0xE0 == 0xC0 {
+            let Some(r) = heap.get(at + 1..at + 4) else {
+                break;
+            };
+            (
+                (usize::from(first & 0x1F) << 24)
+                    | (usize::from(r[0]) << 16)
+                    | (usize::from(r[1]) << 8)
+                    | usize::from(r[2]),
+                4,
+            )
+        } else {
+            break;
+        };
+        let Some(blob) = heap.get(at + head..at + head + size) else {
+            break;
+        };
+        at += head + size;
+        if !(3..=1 + 2 * 400).contains(&size) {
+            continue;
+        }
+        let units: Vec<u16> = blob[..size - 1]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| u16::from_le_bytes(*c))
+            .collect();
+        let Ok(text) = String::from_utf16(&units) else {
+            continue;
+        };
+        if let Some(p) = as_path(&text)
+            && !out.iter().any(|o| o.eq_ignore_ascii_case(&p))
+        {
+            out.push(p);
+        }
+    }
+    out
+}
+
+/// A string literal that names a relative file: has a folder and a short
+/// file extension, no spaces at the ends, no drive, no `..`, printable.
+fn as_path(text: &str) -> Option<String> {
+    let s = text.replace('\\', "/");
+    let s = s.strip_prefix("./").unwrap_or(&s);
+    if s.starts_with('/')
+        || s.contains(':')
+        || s.trim() != s
+        || !s.contains('/')
+        || s.chars()
+            .any(|c| c.is_control() || matches!(c, '*' | '?' | '"' | '<' | '>' | '|' | '{' | '}'))
+    {
+        return None;
+    }
+    if s.split('/').any(|p| p.is_empty() || p == "." || p == "..") {
+        return None;
+    }
+    let name = s.rsplit('/').next()?;
+    let (stem, ext) = name.rsplit_once('.')?;
+    if stem.is_empty()
+        || ext.is_empty()
+        || ext.len() > 5
+        || !ext.chars().all(|c| c.is_ascii_alphanumeric())
+    {
+        return None;
+    }
+    Some(s.to_string())
 }
 
 /// Synthetic PE files for tests (never real mods): a native file with
@@ -529,6 +630,33 @@ pub(crate) mod test_files {
 
     /// A .NET assembly called `own` that references `refs`.
     pub(crate) fn dotnet(own: (&str, [u16; 4]), refs: &[(&str, [u16; 4])]) -> Vec<u8> {
+        dotnet_with_literals(own, refs, &[])
+    }
+
+    /// As [`dotnet`], with string literals in the `#US` heap.
+    pub(crate) fn dotnet_with_literals(
+        own: (&str, [u16; 4]),
+        refs: &[(&str, [u16; 4])],
+        literals: &[&str],
+    ) -> Vec<u8> {
+        let mut user = vec![0u8];
+        for l in literals {
+            let units: Vec<u16> = l.encode_utf16().collect();
+            let size = units.len() * 2 + 1;
+            if size < 0x80 {
+                user.push(size as u8);
+            } else {
+                user.push(0x80 | (size >> 8) as u8);
+                user.push(size as u8);
+            }
+            for u in units {
+                user.extend_from_slice(&u.to_le_bytes());
+            }
+            user.push(0);
+        }
+        while !user.len().is_multiple_of(4) {
+            user.push(0);
+        }
         let mut strings = vec![0u8];
         let mut add = |s: &str| {
             let i = strings.len() as u16;
@@ -577,18 +705,23 @@ pub(crate) mod test_files {
         root.extend_from_slice(&[1, 0, 1, 0, 0, 0, 0, 0]);
         root.extend_from_slice(&12u32.to_le_bytes());
         root.extend_from_slice(b"v4.0.30319  ");
-        root.extend_from_slice(&[0, 0, 2, 0]);
-        let headers = 8 + 4 + 8 + 12;
+        root.extend_from_slice(&[0, 0, 3, 0]);
+        let headers = 8 + 4 + 8 + 12 + 8 + 4;
         let t_off = (root.len() + headers) as u32;
         let s_off = t_off + t.len() as u32;
+        let u_off = s_off + strings.len() as u32;
         root.extend_from_slice(&t_off.to_le_bytes());
         root.extend_from_slice(&(t.len() as u32).to_le_bytes());
         root.extend_from_slice(b"#~  ");
         root.extend_from_slice(&s_off.to_le_bytes());
         root.extend_from_slice(&(strings.len() as u32).to_le_bytes());
         root.extend_from_slice(b"#Strings    ");
+        root.extend_from_slice(&u_off.to_le_bytes());
+        root.extend_from_slice(&(user.len() as u32).to_le_bytes());
+        root.extend_from_slice(b"#US ");
         root.extend_from_slice(&t);
         root.extend_from_slice(&strings);
+        root.extend_from_slice(&user);
         let mut s = vec![0u8; 72];
         s[0..4].copy_from_slice(&72u32.to_le_bytes());
         s[8..12].copy_from_slice(&(0x1000u32 + 72).to_le_bytes());
@@ -600,7 +733,7 @@ pub(crate) mod test_files {
 
 #[cfg(test)]
 mod tests {
-    use super::test_files::{dotnet, native, pe_with};
+    use super::test_files::{dotnet, dotnet_with_literals, native, pe_with};
     use super::*;
 
     #[test]
@@ -650,5 +783,37 @@ mod tests {
         assert!(parse(&f).is_err());
         // An RVA outside every section.
         assert!(parse(&pe_with(&[0u8; 16], 0x9000, 0)).is_err());
+    }
+
+    #[test]
+    fn file_paths_in_string_literals_are_read() {
+        let long = format!("scripts/Big/{}.png", "x".repeat(80));
+        let f = parse(&dotnet_with_literals(
+            ("Shop", [2, 0, 0, 0]),
+            &[("ScriptHookVDotNet", [2, 9, 0, 0])],
+            &[
+                "scripts/Shop/Textures/logo.png",
+                r"scripts\Shop\Audio\hi_01.wav",
+                r"SCRIPT\MARKET_CASH_REGISTER",
+                "Press ~INPUT_CONTEXT~ to order.",
+                "../../evil.dll",
+                r"C:\Windows\x.dll",
+                "scripts/shop/textures/LOGO.png",
+                &long,
+            ],
+        ))
+        .expect("parse");
+        let d = f.dotnet.expect("dotnet");
+        assert_eq!(
+            d.paths,
+            [
+                "scripts/Shop/Textures/logo.png".to_string(),
+                "scripts/Shop/Audio/hi_01.wav".to_string(),
+                long
+            ]
+        );
+        // Assemblies without literals have none.
+        let plain = parse(&dotnet(("A", [1, 0, 0, 0]), &[])).expect("parse");
+        assert!(plain.dotnet.expect("dotnet").paths.is_empty());
     }
 }

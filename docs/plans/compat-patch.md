@@ -38,7 +38,10 @@ only; no code yet.
    specification, both public standards):
    - copy the metadata block; append `ScriptHookVDotNet2\0` to the
      `#Strings` heap (re-pad to 4); point the `AssemblyRef` row's Name index
-     at it; nothing else in the tables changes;
+     at it; if that reference's version is below 2.9.0.0 (Map Editor:
+     0.0.0.0), write 2.8.0.0, as SHVDN does for the legacy name (step 0:
+     under the v2 name SHVDN takes the version as is and fails on major 0,
+     A42); nothing else in the tables changes;
    - place the new metadata in a **new read-only section** at the end of the
      image and point the CLI header's MetaData directory at it; IL bodies,
      resources and every other RVA stay where they are;

@@ -403,6 +403,13 @@ impl Handler for ScriptHandler {
             }
             // Data folder next to an SHVDN script inside a `scripts` folder
             // (`scripts/MyMod/…`), when the folder has the script's name.
+            // File paths written in the script's code (`#US` literals).
+            let code_paths: Vec<String> = x
+                .facts
+                .as_ref()
+                .and_then(|f| f.dotnet.as_ref())
+                .map(|d| d.paths.clone())
+                .unwrap_or_default();
             if !native {
                 let sub = if dir.is_empty() {
                     stem.clone()
@@ -414,7 +421,12 @@ impl Handler for ScriptHandler {
                         .to_ascii_lowercase()
                         .starts_with(&format!("{}/", sub.to_ascii_lowercase()))
                 }) {
-                    if !mains.contains(f.rel.as_str()) && !is_note(f) {
+                    // An image there is a screenshot unless the code
+                    // names it (Working Burger Shot draws
+                    // `Textures/shopui_title_burgershot.png`).
+                    if !mains.contains(f.rel.as_str())
+                        && (!is_note(f) || code_names(&code_paths, f.name()).is_some())
+                    {
                         // Keep the folder: `MyMod/Audio/a.wav` next to
                         // `MyMod.dll` goes to `scripts/MyMod/Audio/a.wav`,
                         // where the script looks for it (M4 owner test).
@@ -431,6 +443,35 @@ impl Handler for ScriptHandler {
                             target: format!("{script_dir}/{below}"),
                         });
                     }
+                }
+            }
+            // A file the code opens under `scripts/` that is elsewhere in the
+            // archive (or loose at its root) goes where the code looks for
+            // it, when exactly one file of the archive has that name.
+            for p in &code_paths {
+                if !p.to_ascii_lowercase().starts_with("scripts/")
+                    || crate::policy::rel_path(p).is_err()
+                    || files.iter().any(|f| f.target.eq_ignore_ascii_case(p))
+                {
+                    continue;
+                }
+                let name = p.rsplit('/').next().unwrap_or(p);
+                let found: Vec<&ModFile> = tree
+                    .files
+                    .iter()
+                    .filter(|f| {
+                        f.name().eq_ignore_ascii_case(name)
+                            && !mains.contains(f.rel.as_str())
+                            && !taken.contains(&f.rel)
+                    })
+                    .collect();
+                if let [f] = found[..]
+                    && !files.iter().any(|g| g.rel == f.rel)
+                {
+                    files.push(ScriptFile {
+                        rel: f.rel.clone(),
+                        target: p.clone(),
+                    });
                 }
             }
             let facts = x.facts.clone().unwrap_or_default();
@@ -637,6 +678,16 @@ fn folder_ignores(tree: &ModTree, ignored: &[Ignored], taken: &BTreeSet<String>)
     out
 }
 
+/// The code path (from [`pe_facts::DotNetFacts::paths`]) whose file name is
+/// `name`, if any.
+fn code_names<'a>(paths: &'a [String], name: &str) -> Option<&'a String> {
+    paths.iter().find(|p| {
+        p.rsplit('/')
+            .next()
+            .is_some_and(|n| n.eq_ignore_ascii_case(name))
+    })
+}
+
 fn is_note(f: &ModFile) -> bool {
     f.kind == FileKind::Image
         || crate::modtree::is_document(f.name())
@@ -723,7 +774,7 @@ impl ScriptHandler {
 mod tests {
     use super::*;
     use crate::engine::analyze;
-    use crate::pe_facts::test_files::{dotnet, native};
+    use crate::pe_facts::test_files::{dotnet, dotnet_with_literals, native};
 
     const V3: (&str, [u16; 4]) = ("ScriptHookVDotNet3", [3, 6, 0, 0]);
     const LEMON: (&str, [u16; 4]) = ("LemonUI.SHVDN3", [2, 2, 0, 0]);
@@ -895,6 +946,48 @@ mod tests {
                 "scripts/Shop/Audio/FFD2/hi.wav",
                 "scripts/Shop/Settings.ini"
             ]
+        );
+    }
+
+    /// M4 owner test, compat patch step 0: Working Burger Shot crashed in
+    /// `DrawTexture` because its `Textures/*.png` was taken for a screenshot.
+    /// Paths written in the code decide where data files go.
+    #[test]
+    fn files_named_in_the_code_are_installed_where_the_code_opens_them() {
+        let code = dotnet_with_literals(
+            ("Shop", [2, 0, 0, 0]),
+            &[V3],
+            &[
+                "scripts/Shop/Textures/title.png",
+                "scripts\\Shop\\Audio\\hi_01.wav",
+                "scripts/Shop/Fonts/menu.ttf",
+                "scripts/elsewhere.png",
+            ],
+        );
+        let (_t, t) = tree(&[
+            ("Shop.dll", code),
+            ("Shop/Textures/title.png", b"\x89PNG\r\n".to_vec()),
+            ("Shop/Audio/hi_01.wav", b"RIFF".to_vec()),
+            ("Shop/preview.png", b"\x89PNG\r\n".to_vec()),
+            ("Extras/menu.ttf", b"font".to_vec()),
+            ("screenshot.png", b"\x89PNG\r\n".to_vec()),
+        ]);
+        let a = run(&t, &[]);
+        assert_eq!(
+            targets(&a.claims[0]),
+            [
+                "scripts/Shop.dll",
+                "scripts/Shop/Audio/hi_01.wav",
+                "scripts/Shop/Textures/title.png",
+                "scripts/Shop/Fonts/menu.ttf",
+            ],
+            "an unnamed image stays a screenshot; a named one is data"
+        );
+        let all: Vec<&str> = a.claims[0].files.iter().map(String::as_str).collect();
+        assert!(!all.contains(&"Shop/preview.png"));
+        assert!(
+            !all.contains(&"screenshot.png"),
+            "no file of that name was asked for"
         );
     }
 

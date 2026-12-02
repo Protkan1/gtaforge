@@ -841,8 +841,14 @@ fn m4_editor_auto() {
             && wbs
                 .iter()
                 .any(|t| t == "scripts/WorkingBurgerShot/Settings.ini")
-            && editor.iter().any(|t| t == "scripts/MapEditor/American.xml"),
-        "Working Burger Shot audio and settings under scripts/WorkingBurgerShot/, Map Editor languages under scripts/MapEditor/"
+            && wbs
+                .iter()
+                .any(|t| t == "scripts/WorkingBurgerShot/Textures/shopui_title_burgershot.png")
+            && editor.iter().any(|t| t == "scripts/MapEditor/American.xml")
+            && editor
+                .iter()
+                .any(|t| t == "scripts/MapEditor/crosshair_blue.png"),
+        "Working Burger Shot audio, settings and the texture its code draws under scripts/WorkingBurgerShot/, Map Editor languages and crosshairs under scripts/MapEditor/"
     );
     let mapped = |part: &str| m(part).mapped.clone();
     let wbs_mapped = mapped("WorkingBurgerShot");
@@ -859,8 +865,8 @@ fn m4_editor_auto() {
             && to(&wbs_mapped, "ikpFlac.dll").as_deref() == Some("scripts")
             && to(&wbs_mapped, "irrKlang.NET4.dll").as_deref() == Some("scripts")
             && to(&editor_mapped, "ClearScript.dll").as_deref() == Some("scripts")
-            && to(&editor_mapped, "ObjectList.ini").as_deref() == Some("scripts"),
-        "Working Burger Shot {wbs_mapped:?}; Map Editor {editor_mapped:?}"
+            && editor.iter().any(|t| t == "scripts/ObjectList.ini"),
+        "Working Burger Shot {wbs_mapped:?}; Map Editor {editor_mapped:?}, the lists from the paths in its code"
     );
     let unclaimed: Vec<&String> = r
         .mods
@@ -931,10 +937,12 @@ fn m4_editor_auto() {
         "scripts/WorkingBurgerShot.dll",
         "scripts/WorkingBurgerShot/Settings.ini",
         "scripts/WorkingBurgerShot/Audio/FFD2/FFD2_THANKS_01.wav",
+        "scripts/WorkingBurgerShot/Textures/shopui_title_burgershot.png",
         "scripts/MapEditor.dll",
         "scripts/ClearScript.dll",
         "scripts/ObjectList.ini",
         "scripts/MapEditor/American.xml",
+        "scripts/MapEditor/crosshair.png",
         "scripts/NativeUI.dll",
         "scripts/AutoloadMaps/Highway outpost.xml",
         "lml/gtaforge_burgershot/dlc.rpf",

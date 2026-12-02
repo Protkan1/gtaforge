@@ -852,3 +852,30 @@ and its Dependencies screen reads SHVDN's version from
 `ScriptHookVDotNet.dll` (the loader ASI keeps 3.6.0.0, which made a hand
 install look "too old") and marks an older copy of a library it did not
 install (NativeUI 1.0) as outdated (`fileVersion`).
+
+Compat patch step 0 (`docs/plans/compat-patch.md`, owner test 2026-12-02,
+nightly.211; patched copies installed through the journal, originals kept):
+- **Working Burger Shot: the patch works.** With its reference renamed to
+  `ScriptHookVDotNet2` (2.9.0.0) SHVDN logs "Found 6 script(s) … resolved
+  to API version 2.11.6"; cashier, kitchen NPCs and the map icon appear.
+  This confirms the A42 assumption for this mod. A later crash
+  (`FileNotFoundException` in `DrawTexture`) was GTAForge's: the script
+  draws `scripts/WorkingBurgerShot/Textures/shopui_title_burgershot.png`,
+  and the script handler had taken every image in a script's folder for a
+  screenshot. Fixed in general: string literals of a .NET script that are
+  relative file paths (`#US` heap, `pe_facts`) decide where data files go;
+  an image the code names is data. Map Editor's three `crosshair*.png`
+  were missing for the same reason.
+- **Map Editor: a different error after the patch.** SHVDN logs
+  `KeyNotFoundException` in `RegisterScriptTypesInAssembly`. Cause (SHVDN
+  source, `MakeTargetApisDictPerMajorVerFromAssemblyRefs`): a reference
+  named like an API assembly is used with its own version; Map Editor's
+  is 0.0.0.0, so SHVDN looks up API major 0, which does not exist. For the
+  legacy name SHVDN maps versions below 2.9 to 2.8. The patch therefore
+  also has to write 2.8.0.0 into such a reference (prototype updated).
+  Reflection-only with that copy: all 172 type and 583 member references
+  resolve against the v2 API and NativeUI 1.9 (NativeUI 1.0 → 1.9 is not
+  a problem at this level). Not yet tested in game.
+- Map Editor's default menu key is F7 (`Settings` constructor writes
+  `Keys.F7` into `ActivationKey`; `scripts/MapEditor.xml` does not exist
+  yet, so the default applies).
