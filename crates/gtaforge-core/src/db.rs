@@ -242,6 +242,10 @@ pub mod keys {
     /// Paths of the last analysis that was neither installed nor dropped
     /// (offered again after a restart).
     pub const PENDING_ANALYSIS: &str = "pending_analysis";
+    /// The folder the user chose for backups (absent: AppData default).
+    pub const BACKUP_DIR: &str = "backup_dir";
+    /// A backup move in progress (`backup_location::MoveRecord` as JSON).
+    pub const BACKUP_MOVE: &str = "backup_move";
 }
 
 #[cfg(test)]

@@ -48,6 +48,7 @@ macro_rules! from_coded {
     )*};
 }
 from_coded!(
+    gtaforge_core::backup_location::MoveError,
     gtaforge_core::game::GameError,
     gtaforge_core::journal::JournalError,
     gtaforge_core::mods_folder::ModsFolderError,
@@ -79,6 +80,12 @@ where
     })
     .await
     .map_err(|e| CommandError::new("E_INTERNAL", e))?
+}
+
+/// The folder the journal backs files up into (the user's choice, or the
+/// AppData default).
+pub(crate) fn backups(db: &gtaforge_core::db::Db, state: &AppState) -> PathBuf {
+    gtaforge_core::backup_location::dir(db, &state.paths).unwrap_or_else(|_| state.paths.backups())
 }
 
 pub(crate) fn current_game(state: &AppState) -> CmdResult<GameInstall> {
@@ -269,6 +276,12 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
             &SystemProbes,
             &SystemProbes,
         );
+        let mut checks = checks;
+        if let Ok(info) =
+            gtaforge_core::backup_location::info(&lock(&state.db), &state.paths, &SystemProbes)
+        {
+            checks.push(gtaforge_core::backup_location::doctor_check(&info));
+        }
         Ok(DoctorReport {
             game: Some(game),
             checks,
@@ -291,7 +304,7 @@ pub async fn prepare_mods_folder(app: AppHandle) -> CmdResult<String> {
         ensure_game_closed()?;
         let game = current_game(state)?;
         let db = lock(&state.db);
-        let journal = Journal::new(&db, state.paths.backups());
+        let journal = Journal::new(&db, crate::commands::backups(&db, state));
         Ok(gtaforge_core::mods_folder::prepare_mods_update_rpf(
             &journal, &game.root,
         )?)
@@ -440,7 +453,7 @@ pub async fn deps_confirm_install(app: AppHandle, id: String) -> CmdResult<Insta
                 ensure_game_closed()?;
                 let game = current_game(state)?;
                 let db = lock(&state.db);
-                let journal = Journal::new(&db, state.paths.backups());
+                let journal = Journal::new(&db, crate::commands::backups(&db, state));
                 let tx = install::install(&journal, &db, &game.root, &plan, &preview)?;
                 Ok(InstallOutcome {
                     tx_id: Some(tx),
@@ -473,7 +486,7 @@ pub async fn deps_uninstall(app: AppHandle, id: String) -> CmdResult<String> {
     blocking(app, move |_, state| {
         ensure_game_closed()?;
         let db = lock(&state.db);
-        let journal = Journal::new(&db, state.paths.backups());
+        let journal = Journal::new(&db, crate::commands::backups(&db, state));
         Ok(install::uninstall(&journal, &db, &id, false)?)
     })
     .await
@@ -551,7 +564,8 @@ pub async fn doctor_clean_orphans(app: AppHandle, folders: Vec<String>) -> CmdRe
         let game = current_game(state)?;
         let db = lock(&state.db);
         let plan = gtaforge_core::mod_install::orphan_clean_plan(&db, &game.root, &folders)?;
-        let journal = gtaforge_core::journal::Journal::new(&db, state.paths.backups());
+        let journal =
+            gtaforge_core::journal::Journal::new(&db, crate::commands::backups(&db, state));
         let tx = journal.apply(&game.root, &plan)?;
         tracing::info!(%tx, folders = ?folders, "GTAForge folders cleaned");
         Ok(tx)
@@ -614,7 +628,7 @@ pub(crate) fn set_limits_managed(state: &AppState, managed: bool) -> CmdResult<L
     let db = lock(&state.db);
     let err = |e: gtaforge_core::gameconfig::GameconfigError| CommandError::new(e.code(), e);
     if let Some(game) = &game {
-        let journal = Journal::new(&db, state.paths.backups());
+        let journal = Journal::new(&db, crate::commands::backups(&db, state));
         if managed {
             gtaforge_core::gameconfig::set_managed(&db, true).map_err(err)?;
             let usage = gtaforge_core::mod_install::installed_usage(&db)?;
@@ -672,4 +686,104 @@ pub(crate) fn set_limits_managed(state: &AppState, managed: bool) -> CmdResult<L
         managed: gtaforge_core::gameconfig::managed(&db),
         installed: gtaforge_core::gameconfig::installed(&db).map_err(err)?,
     })
+}
+
+// ---------------------------------------------------------------- backups
+
+/// Where the backups are, their size and the free space on their disk.
+#[tauri::command]
+pub async fn backup_info(app: AppHandle) -> CmdResult<gtaforge_core::backup_location::BackupInfo> {
+    blocking(app, |_, state| {
+        Ok(gtaforge_core::backup_location::info(
+            &lock(&state.db),
+            &state.paths,
+            &SystemProbes,
+        )?)
+    })
+    .await
+}
+
+fn plan_backup_move(
+    state: &AppState,
+    folder: &Path,
+) -> CmdResult<gtaforge_core::backup_location::MovePlan> {
+    let game = lock(&state.game).clone();
+    Ok(gtaforge_core::backup_location::plan_move(
+        &lock(&state.db),
+        &state.paths,
+        folder,
+        game.as_ref().map(|g| g.root.as_path()),
+        &SystemProbes,
+    )?)
+}
+
+/// Lets the user pick a folder and checks a move there (nothing moves yet).
+#[tauri::command]
+pub async fn backup_pick_folder(
+    app: AppHandle,
+    title: String,
+) -> CmdResult<Option<gtaforge_core::backup_location::MovePlan>> {
+    blocking(app, move |app, state| {
+        let Some(picked) = app.dialog().file().set_title(title).blocking_pick_folder() else {
+            return Ok(None);
+        };
+        let path = picked
+            .into_path()
+            .map_err(|e| CommandError::new("E_IO", e))?;
+        plan_backup_move(state, &path).map(Some)
+    })
+    .await
+}
+
+/// Checks a move to a known folder (the Doctor's suggestion).
+#[tauri::command]
+pub async fn backup_plan_move(
+    app: AppHandle,
+    folder: String,
+) -> CmdResult<gtaforge_core::backup_location::MovePlan> {
+    blocking(app, move |_, state| {
+        plan_backup_move(state, Path::new(&folder))
+    })
+    .await
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BackupProgress {
+    done: usize,
+    total: usize,
+}
+
+/// Moves the backups into `folder` (checked again first). The database is
+/// held only for the bookkeeping steps; installing and removing are refused
+/// by the journal while the move is recorded.
+#[tauri::command]
+pub async fn backup_move(
+    app: AppHandle,
+    folder: String,
+) -> CmdResult<gtaforge_core::backup_location::BackupInfo> {
+    use gtaforge_core::backup_location as bl;
+    blocking(app, move |app, state| {
+        let plan = plan_backup_move(state, Path::new(&folder))?;
+        let mut rec = bl::begin(&lock(&state.db), &plan)?;
+        tracing::info!(files = plan.files, bytes = plan.bytes, "moving backups");
+        let copied = bl::copy_all(
+            &rec,
+            &|done, total| {
+                let _ = app.emit("backups://progress", BackupProgress { done, total });
+            },
+            &|_| Ok(()),
+        );
+        let db = lock(&state.db);
+        if let Err(e) = copied {
+            bl::abort(&db, &rec)?;
+            tracing::warn!(error = %e, "backup move failed, nothing changed");
+            return Err(e.into());
+        }
+        bl::switch(&db, &mut rec)?;
+        bl::finish(&db, &rec, &|_| Ok(()))?;
+        tracing::info!("backups moved");
+        Ok(bl::info(&db, &state.paths, &SystemProbes)?)
+    })
+    .await
 }

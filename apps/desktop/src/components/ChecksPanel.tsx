@@ -8,6 +8,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { api, type Check, type OrphanFolder, QK, type Severity } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import { useErrorText } from "@/lib/useErrorText";
+import { BACKUP_CARD_ID } from "@/components/BackupLocationCard";
 
 const ICON: Record<Severity, typeof Info> = {
   ok: CheckCircle2,
@@ -125,6 +126,20 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
             }}
           >
             {t("doctor.fix.acknowledgeBuildChange")}
+          </Button>
+        );
+      case "changeBackupLocation":
+        return (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              document
+                .getElementById(BACKUP_CARD_ID)
+                ?.scrollIntoView({ behavior: "smooth", block: "center" });
+            }}
+          >
+            {t("doctor.fix.changeBackupLocation")}
           </Button>
         );
       case "closeGame":

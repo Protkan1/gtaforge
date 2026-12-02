@@ -49,6 +49,8 @@ pub enum JournalError {
         failed: usize,
         first: String,
     },
+    #[error("the backups are being moved; installing and removing wait until it is done")]
+    BackupsMoving,
     #[error("{0}")]
     Other(String),
 }
@@ -69,6 +71,7 @@ impl JournalError {
             JournalError::Modified(_) => "E_TX_MODIFIED",
             JournalError::BadTx(_) => "E_TX_STATE",
             JournalError::RollbackFailed { .. } => "E_ROLLBACK_FAILED",
+            JournalError::BackupsMoving => "E_BACKUPS_MOVING",
             JournalError::Other(_) => "E_INTERNAL",
         }
     }
@@ -238,6 +241,11 @@ impl<'a> Journal<'a> {
         faults: FaultFn<'_>,
         rollback_on_error: bool,
     ) -> Result<String, JournalError> {
+        // 0. No writes while the backups move to another folder: a backup
+        // made now could land in the folder being emptied.
+        if crate::backup_location::moving(self.db)? {
+            return Err(JournalError::BackupsMoving);
+        }
         // 1. Validate every step before touching anything.
         for f in &plan.data_folders {
             if !crate::policy::data_folder_ok(f) {

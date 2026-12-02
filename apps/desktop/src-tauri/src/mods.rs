@@ -1232,7 +1232,7 @@ fn install_mods(
     let skipped = prepared.skipped.clone();
     let kept = prepared.kept.clone();
     let restored = prepared.restored.clone();
-    let journal = Journal::new(&db, state.paths.backups());
+    let journal = Journal::new(&db, crate::commands::backups(&db, state));
     let t0 = std::time::Instant::now();
     let tx = mod_install::commit_install_with(
         &db,
@@ -1423,7 +1423,7 @@ pub(crate) fn set_setting(
     let plan = gtaforge_core::mod_facts::setting_plan(&game.root, &work, fact, &value)
         .map_err(|e| CommandError::new("E_SETTING", e))?;
     let db = lock(&state.db);
-    let tx = Journal::new(&db, state.paths.backups()).apply(&game.root, &plan)?;
+    let tx = Journal::new(&db, crate::commands::backups(&db, state)).apply(&game.root, &plan)?;
     tracing::info!(%tx, mod_id = %id, %key, %value, "mod setting changed");
     Ok(())
 }
@@ -1512,7 +1512,7 @@ fn remove_mods(
         &db,
         game_root,
         &state.paths.build_dir(),
-        &state.paths.backups(),
+        &crate::commands::backups(&db, state),
         ids,
         &|done, total| {
             send(RemoveProgress {
@@ -1559,7 +1559,7 @@ fn remove_mods(
     });
     let p = p.with_gameconfig(gameconfig);
     let p = if keep_store { p.keeping_store() } else { p };
-    let journal = Journal::new(&db, state.paths.backups());
+    let journal = Journal::new(&db, crate::commands::backups(&db, state));
     let tx = mod_install::commit_uninstall_with(
         &db,
         |plan| {
@@ -1727,7 +1727,7 @@ pub(crate) fn rollback_all_in(
         .collect();
     uninstall_many(state, &game.root, &ids, send)?;
     let db = lock(&state.db);
-    let journal = Journal::new(&db, state.paths.backups());
+    let journal = Journal::new(&db, crate::commands::backups(&db, state));
     let gameconfig =
         gtaforge_core::gameconfig::remove(&db, &journal, &game.root, &state.paths.build_dir())
             .map_err(|e| CommandError::new(e.code(), e))?;

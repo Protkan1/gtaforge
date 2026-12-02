@@ -230,6 +230,13 @@
       },
       "disabledMods": {
         "stored": "{{count}} mod devre dışı; saklanan kopyalar {{size}} yer kaplıyor."
+      },
+      "backups": {
+        "ok": "Yedek diskinde yeterli yer var ({{freeGb}} GB boş; yedekler {{size}}).",
+        "tight": "Yedek diskinde yer az ({{freeGb}} GB boş). Yedekleri başka bir diske taşıyabilirsin.",
+        "low": "Yedek diskinde yer çok az ({{freeGb}} GB boş). Kurulum yedek alamazsa durur; yedekleri başka bir diske taşı.",
+        "suggest": "Yedekler varsayılan konumda ve o diskte yer az ({{freeGb}} GB boş). Önerilen: {{suggestion}}",
+        "unknown": "Yedek diskindeki boş alan okunamadı."
       }
     },
     "fix": {
@@ -238,7 +245,8 @@
       "prepareModsFolder": "mods/update/update.rpf'yi hazırla",
       "acknowledgeBuildChange": "Anladım",
       "cleanEmptyFolders": "Temizle",
-      "removeOrphanFolders": "Kaldır"
+      "removeOrphanFolders": "Kaldır",
+      "changeBackupLocation": "Yedek konumunu değiştir"
     },
     "prepareConfirm": "Orijinal update/update.rpf, mods/update/update.rpf olarak kopyalanacak. Orijinal dosyaya dokunulmaz, işlem geri alınabilir. Devam edilsin mi?",
     "prepareDone": "mods/update/update.rpf hazırlandı.",
@@ -354,6 +362,29 @@
     "manageLimitsHint": "Açıkken GTAForge ilk araç kurulumunda kendi gameconfig’ini kurar ve araç sayısına göre ayarlar. Kapatırsan GTAForge gameconfig’i kaldırılır ve önceki hâl geri gelir.",
     "manageLimitsOff": "GTAForge gameconfig’i kaldırıldı; önceki hâl geri geldi."
   },
+  "backups": {
+    "title": "Yedek konumu",
+    "hint": "GTAForge oyun klasöründe değiştirdiği her dosyanın yedeğini burada tutar; geri alma bunlarla çalışır.",
+    "where": "Klasör",
+    "default": "(varsayılan)",
+    "size": "Boyut",
+    "sizeValue": "{{size}} ({{count}} dosya)",
+    "free": "Diskte boş",
+    "suggestion": "Bu diskte yer az. Daha çok boş yeri olan bir disk var: {{path}}",
+    "useSuggestion": "Oraya taşı",
+    "change": "Konumu değiştir…",
+    "pickTitle": "Yedekler için klasör seç",
+    "interrupted": "Yarım kalmış bir taşıma var; uygulama yeniden açılınca tamamlanır veya geri alınır.",
+    "moved": "Yedekler taşındı: {{path}}",
+    "confirmTitle": "Yedekler taşınsın mı?",
+    "confirmText": "{{count}} dosya ({{size}}) yeni klasöre taşınacak.",
+    "from": "Şu an",
+    "to": "Yeni",
+    "freeThere": "Orada boş",
+    "safety": "Önce kopyalanır ve her dosya doğrulanır, sonra eskiler silinir. Taşıma bitene kadar kurma ve kaldırma kilitlidir. Yarıda kesilirse uygulama bir sonraki açılışta güvenle tamamlar ya da geri alır.",
+    "confirm": "Taşı",
+    "progress": "{{done}} / {{total}} dosya kopyalandı"
+  },
   "about": {
     "title": "Hakkında / Lisanslar",
     "versions": "Sürümler",
@@ -421,7 +452,16 @@
     "E_GAMECONFIG_POOL": "Gameconfig dosyasında chandlingobject bulunamadı.",
     "E_GAMECONFIG_NOT_INSTALLED": "GTAForge gameconfig’i kurulu değil.",
     "E_EXPORT_TOO_LARGE": "Rapor çok büyük.",
-    "E_EXPORT_GAME_DIR": "Rapor oyun klasörüne kaydedilemez; başka bir yer seç."
+    "E_EXPORT_GAME_DIR": "Rapor oyun klasörüne kaydedilemez; başka bir yer seç.",
+    "E_BACKUPS_MOVING": "Yedekler taşınıyor; kurma ve kaldırma taşıma bitince yapılabilir.",
+    "E_BACKUP_NO_FOLDER": "Klasör bulunamadı ({{message}}).",
+    "E_BACKUP_SAME": "Yedekler zaten bu klasörde.",
+    "E_BACKUP_NESTED": "Yeni klasör eski yedek klasörünün içinde olamaz, onu da içeremez.",
+    "E_BACKUP_IN_GAME": "Yedekler oyun klasörüne konamaz.",
+    "E_BACKUP_NOT_EMPTY": "Hedefte boş olmayan bir “GTAForge Backups” klasörü var ({{message}}).",
+    "E_BACKUP_NO_SPACE": "Seçilen diskte yeterli yer yok ({{message}}).",
+    "E_BACKUP_BUSY": "Şu an bir kurulum veya kaldırma sürüyor; bitince tekrar dene.",
+    "E_BACKUP_COPY": "Kopyalama başarısız oldu, hiçbir şey değişmedi; yedekler eski yerinde ({{message}})."
   },
   "report": {
     "score": "Tanıma puanı: {{score}} / 100",

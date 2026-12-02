@@ -78,7 +78,7 @@ fn env(k: &str) -> PathBuf {
 
 fn tx_ids(state: &AppState) -> Vec<(String, String, String)> {
     let db = lock(&state.db);
-    Journal::new(&db, state.paths.backups())
+    Journal::new(&db, crate::commands::backups(&db, state))
         .transactions()
         .expect("tx")
 }
@@ -359,7 +359,7 @@ fn m2_final_auto() {
 /// Undoes one transaction with a journal over the state's database.
 fn revert(state: &AppState, id: &str) -> Result<String, gtaforge_core::journal::JournalError> {
     let db = lock(&state.db);
-    Journal::new(&db, state.paths.backups()).revert(id, false)
+    Journal::new(&db, crate::commands::backups(&db, state)).revert(id, false)
 }
 
 /// M3 rehearsal (Claude, before the owner's test): the four script archives

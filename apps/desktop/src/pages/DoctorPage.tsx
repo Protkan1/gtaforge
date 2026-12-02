@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
+import { BackupLocationCard } from "@/components/BackupLocationCard";
 import { ChecksPanel } from "@/components/ChecksPanel";
 import { DependenciesPanel } from "@/components/DependenciesPanel";
 import { GameCard } from "@/components/GameCard";
@@ -72,6 +73,7 @@ export function DoctorPage() {
           <div className="space-y-4">
             <GameCard />
             <SystemStatusCard />
+            <BackupLocationCard />
           </div>
           <ChecksPanel
             onOpenDependencies={() => {

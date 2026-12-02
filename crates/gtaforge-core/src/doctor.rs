@@ -33,6 +33,8 @@ pub enum Fix {
     CleanEmptyFolders,
     /// Remove GTAForge folders with files that no installed mod owns (journal, undoable).
     RemoveOrphanFolders,
+    /// Choose another folder (disk) for the backups.
+    ChangeBackupLocation,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

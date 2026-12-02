@@ -89,8 +89,17 @@ fn setup_state(app: &tauri::App) -> Result<AppState, Box<dyn std::error::Error>>
     );
 
     let db = Db::open(&paths.database())?;
+    // A backup move cut short is undone or finished first: the journal's
+    // recovery needs the backups where the setting says they are.
+    match gtaforge_core::backup_location::resume(&db) {
+        Ok(None) => {}
+        Ok(Some(r)) => tracing::warn!(?r, "resumed an interrupted backup move"),
+        Err(e) => tracing::error!(error = %e, "backup move recovery failed"),
+    }
+    let backups =
+        gtaforge_core::backup_location::dir(&db, &paths).unwrap_or_else(|_| paths.backups());
     // Roll back anything a previous crash left half-done, before any new work.
-    match Journal::new(&db, paths.backups()).recover() {
+    match Journal::new(&db, backups).recover() {
         Ok(0) => {}
         Ok(n) => tracing::warn!(count = n, "rolled back unfinished transactions"),
         Err(e) => tracing::error!(error = %e, "journal recovery failed"),
@@ -168,6 +177,10 @@ pub fn run() {
             mods::rollback_all,
             commands::doctor_orphans,
             commands::doctor_clean_orphans,
+            commands::backup_info,
+            commands::backup_pick_folder,
+            commands::backup_plan_move,
+            commands::backup_move,
             commands::limits_setting,
             commands::limits_set_managed,
             mods::mods_pick_files,

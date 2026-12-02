@@ -44,6 +44,7 @@ from M0 was removed after M0 (see "History" below).
 | Presentation | `crates/gtaforge-core/src/presentation.rs` | readable names, GXT2 display names (A28), thumbnails with decode limits |
 | Dependencies | `crates/gtaforge-core/src/deps/` | manifest (`data/dependencies.json`), status, safe zip extraction, verified download, journaled install/uninstall (`docs/dependencies.md`) |
 | Doctor | `crates/gtaforge-core/src/doctor.rs` | environment checks with i18n codes and fix actions; build-change tracking |
+| Backup location | `crates/gtaforge-core/src/backup_location.rs` | where the journal backs up (default AppData or the user's folder, `meta.backup_dir`); crash-safe move (copy + verify, switch, delete; `resume` at startup before journal recovery; the journal refuses writes while a move is recorded); free-space check and suggestion (A43) |
 | mods folder | `crates/gtaforge-core/src/mods_folder.rs` | copy `update.rpf` → `mods/update/update.rpf` (OpenIV backend) |
 | Path masking | `crates/gtaforge-core/src/mask.rs` | used by bug reports |
 | Logging | `crates/gtaforge-core/src/logging.rs` | daily rolling files, 14 kept, `GTAFORGE_LOG` filter |

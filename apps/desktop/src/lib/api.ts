@@ -43,7 +43,35 @@ export type Fix =
   | "prepareModsFolder"
   | "acknowledgeBuildChange"
   | "cleanEmptyFolders"
-  | "removeOrphanFolders";
+  | "removeOrphanFolders"
+  | "changeBackupLocation";
+
+/** Where the journal keeps its backups (Doctor, Settings). */
+export interface BackupInfo {
+  path: string;
+  /** The user chose this folder (not the AppData default). */
+  custom: boolean;
+  files: number;
+  bytes: number;
+  free: number | null;
+  /** A folder on a roomier disk when the default disk is tight. */
+  suggestion: string | null;
+  moving: boolean;
+}
+
+/** A checked move of the backups, shown before the user confirms. */
+export interface BackupMovePlan {
+  from: string;
+  to: string;
+  files: number;
+  bytes: number;
+  free: number | null;
+}
+
+export interface BackupProgress {
+  done: number;
+  total: number;
+}
 
 export interface DisabledGameconfig {
   folder: string;
@@ -506,6 +534,16 @@ export const api = {
   modsPickFiles: () => call<string[]>("mods_pick_files"),
   modsPickFolder: () => call<string[]>("mods_pick_folder"),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),
+  backupInfo: () => call<BackupInfo>("backup_info"),
+  backupPickFolder: (title: string) => call<BackupMovePlan | null>("backup_pick_folder", { title }),
+  backupPlanMove: (folder: string) => call<BackupMovePlan>("backup_plan_move", { folder }),
+  backupMove: (folder: string) => call<BackupInfo>("backup_move", { folder }),
+  onBackupProgress: (handler: (p: BackupProgress) => void): Promise<UnlistenFn> =>
+    inTauri()
+      ? listen<BackupProgress>("backups://progress", (ev) => {
+          handler(ev.payload);
+        })
+      : Promise.resolve(() => undefined),
   onModsProgress: (handler: (p: ItemProgress) => void): Promise<UnlistenFn> =>
     inTauri()
       ? listen<ItemProgress>("mods://progress", (ev) => {
@@ -540,6 +578,7 @@ export const QK = {
   deps: ["deps"] as const,
   firstRun: ["firstRun"] as const,
   installed: ["installed"] as const,
+  backups: ["backups"] as const,
 };
 
 export const SYSTEM_INFO_KEY = QK.systemInfo;

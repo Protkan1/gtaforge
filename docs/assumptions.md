@@ -879,3 +879,21 @@ nightly.211; patched copies installed through the journal, originals kept):
 - Map Editor's default menu key is F7 (`Settings` constructor writes
   `Keys.F7` into `ActivationKey`; `scripts/MapEditor.xml` does not exist
   yet, so the default applies).
+
+## A43 — Backup location: thresholds and suggestion · D (owner may change)
+
+Owner request (2026-12-02): backups can move off C:. Decisions made by
+Claude where the request gave no number:
+- The user picks a folder; backups go into `<folder>\GTAForge Backups`,
+  which must not exist or be empty (never mixed with the user's files),
+  must not be inside the game folder, the current backup folder or contain
+  it. Free space needed: the backups' size plus 256 MiB.
+- Doctor line `backups`: warning below 10 GiB free ("tight") and below
+  2 GiB ("low"), the same levels as the game disk check; never an error
+  (an install only stops if a backup cannot be written).
+- Suggestion: only while the default (AppData) location is used, when its
+  disk has less than 10 GiB free and another fixed (not removable) disk has
+  more free space and at least 10 GiB; the roomiest one is offered.
+- A move refuses to start while a journal transaction is pending, and the
+  journal refuses installs, removals and undo while a move is recorded
+  (`E_BACKUPS_MOVING`).
