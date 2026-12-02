@@ -58,6 +58,10 @@ pub struct FactEntry {
     /// Size of the file (only files of this size are hashed).
     pub size: u64,
     pub name: String,
+    /// The author forbids changing the mod's files: GTAForge never offers
+    /// the compatibility patch for it (owner rule, 2026-12-02).
+    #[serde(default)]
+    pub no_patch: bool,
     #[serde(default)]
     pub location: Option<Coords>,
     #[serde(default)]

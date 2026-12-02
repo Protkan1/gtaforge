@@ -78,6 +78,10 @@ pub struct KnownIssue {
     #[serde(default)]
     pub size: Option<u64>,
     pub name: String,
+    /// The author forbids changing the mod's files: GTAForge never offers
+    /// the compatibility patch for it (owner rule, 2026-12-02).
+    #[serde(default)]
+    pub no_patch: bool,
     pub builds: BuildRange,
     pub issue: String,
     pub source: String,
@@ -604,6 +608,7 @@ mod tests {
             sha256: sha.into(),
             size: None,
             name: "Some House".into(),
+            no_patch: false,
             builds: BuildRange {
                 min: Some(3400),
                 max: None,

@@ -913,6 +913,7 @@ fn known_issues_match_map_files_loose_and_inside_packs() {
     let issue = |sha: String, size: u64| KnownIssue {
         sha256: sha,
         size: Some(size),
+        no_patch: false,
         name: "Beach Bar".into(),
         builds: BuildRange {
             min: Some(2545),
