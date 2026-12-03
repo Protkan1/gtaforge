@@ -603,7 +603,10 @@ mod tests {
     /// AppData with three backups (one in a subfolder) and an empty target.
     fn env() -> Env {
         let t = tempfile::tempdir().expect("tmp");
-        let root = t.path().to_path_buf();
+        // Canonical (long-name) form: CI's TEMP can be an 8.3 short path
+        // (`RUNNER~1`) while `plan_move` canonicalizes the target, so a
+        // fake volume mounted at the short form would not match it.
+        let root = canon(t.path());
         let paths = AppPaths::new(root.join("appdata"));
         let b = paths.backups();
         std::fs::create_dir_all(b.join("sub")).expect("mkdir");
