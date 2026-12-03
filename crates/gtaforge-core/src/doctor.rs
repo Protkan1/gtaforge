@@ -35,6 +35,8 @@ pub enum Fix {
     RemoveOrphanFolders,
     /// Choose another folder (disk) for the backups.
     ChangeBackupLocation,
+    /// Move the mod store (A46).
+    ChangeStoreLocation,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

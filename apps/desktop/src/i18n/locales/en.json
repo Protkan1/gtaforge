@@ -66,7 +66,21 @@
     "pendingResume": "Continue",
     "doneMaps_one": "{{count}} map part installed",
     "doneMaps_other": "{{count}} map parts installed",
-    "restored": "Your own settings were kept: {{files}}"
+    "restored": "Your own settings were kept: {{files}}",
+    "large": {
+      "title": "Large mod",
+      "text_one": "Unpacked, this mod will be larger than 2 GB. It is unpacked only after you confirm.",
+      "text_other": "Unpacked, these mods will be larger than 2 GB. They are unpacked only after you confirm.",
+      "parts": "{{count}} parts",
+      "storeFree": "Free on the store's disk",
+      "needed": "Needed (with margin)",
+      "storeDir": "Mod store",
+      "noSpace": "Not enough space on the store's disk. Free some space or move the store to another disk.",
+      "sameDisk": "The mod store is on another disk than the game. On the game's disk, large files are linked into the game instead of copied and take no extra space. Suggested: {{path}}",
+      "moveStore": "Go to store settings",
+      "confirm": "Unpack and analyse",
+      "failed": "Could not read: {{name}}"
+    }
   },
   "installed": {
     "title": "Garage",
@@ -243,6 +257,13 @@
         "low": "The backup disk is very low on space ({{freeGb}} GB free). An install stops if it cannot make a backup; move the backups to another disk.",
         "suggest": "Backups are in the default location and that disk is low on space ({{freeGb}} GB free). Suggested: {{suggestion}}",
         "unknown": "Could not read the free space on the backup disk."
+      },
+      "store": {
+        "ok": "Enough space on the mod store's disk ({{freeGb}} GB free; store {{size}}).",
+        "tight": "The mod store's disk is low on space ({{freeGb}} GB free). You can move the store to another disk.",
+        "low": "The mod store's disk is very low on space ({{freeGb}} GB free). Large mods cannot be unpacked; move the store to another disk.",
+        "suggest": "The mod store is in the default location and that disk is low on space ({{freeGb}} GB free). Suggested: {{suggestion}}",
+        "unknown": "Free space on the mod store's disk could not be read."
       }
     },
     "fix": {
@@ -252,7 +273,8 @@
       "acknowledgeBuildChange": "Got it",
       "cleanEmptyFolders": "Clean up",
       "removeOrphanFolders": "Remove",
-      "changeBackupLocation": "Change backup location"
+      "changeBackupLocation": "Change backup location",
+      "changeStoreLocation": "Change mod store location"
     },
     "prepareConfirm": "The original update/update.rpf will be copied to mods/update/update.rpf. The original is not touched and this can be undone. Continue?",
     "prepareDone": "mods/update/update.rpf prepared.",
@@ -391,6 +413,29 @@
     "confirm": "Move",
     "progress": "{{done}} / {{total}} files copied"
   },
+  "store": {
+    "title": "Mod store location",
+    "hint": "GTAForge keeps a full copy of every mod here; disabling, enabling and rebuilding packs use it. On the game's disk, large files are linked (hard link) instead of copied and take no extra space.",
+    "where": "Folder",
+    "default": "(default)",
+    "size": "Size",
+    "sizeValue": "{{size}} ({{count}} files)",
+    "free": "Free on disk",
+    "suggestion": "This disk is low on space. Another disk has more room: {{path}}",
+    "useSuggestion": "Move there",
+    "change": "Change location…",
+    "pickTitle": "Choose a folder for the mod store",
+    "interrupted": "A move was interrupted; it is finished or undone when the app starts again.",
+    "moved": "Mod store moved: {{path}}",
+    "confirmTitle": "Move the mod store?",
+    "confirmText": "{{count}} files ({{size}}) will move to the new folder.",
+    "from": "Now",
+    "to": "New",
+    "freeThere": "Free there",
+    "safety": "Files are copied and checked first, then the old ones are deleted. Installing, removing and new analyses wait until the move is done. If it is cut short, the app finishes or undoes it safely at the next start.",
+    "confirm": "Move",
+    "progress": "{{done}} / {{total}} files copied"
+  },
   "about": {
     "title": "About / Licenses",
     "versions": "Versions",
@@ -442,7 +487,6 @@
     "E_CANCELLED": "Cancelled.",
     "E_INTAKE_UNSUPPORTED": "Unsupported file (must be zip, 7z, rar or a folder).",
     "E_INTAKE_ENCRYPTED": "The archive is password-protected.",
-    "E_INTAKE_MULTIVOLUME": "Multi-part RAR is not supported.",
     "E_INTAKE_TOO_DEEP": "Archives are nested too deeply.",
     "E_INTAKE_EMPTY": "The archive holds no files.",
     "E_NAME_INVALID": "This name cannot be used: start with a letter, only letters, digits and _, at most 11 characters.",
@@ -467,7 +511,20 @@
     "E_BACKUP_NOT_EMPTY": "There is a non-empty “GTAForge Backups” folder there ({{message}}).",
     "E_BACKUP_NO_SPACE": "Not enough space on the chosen disk ({{message}}).",
     "E_BACKUP_BUSY": "An install or removal is running; try again when it is done.",
-    "E_BACKUP_COPY": "Copying failed and nothing changed; the backups are where they were ({{message}})."
+    "E_BACKUP_COPY": "Copying failed and nothing changed; the backups are where they were ({{message}}).",
+    "E_STORE_NO_FOLDER": "Folder not found ({{message}}).",
+    "E_STORE_SAME": "The mod store is already in this folder.",
+    "E_STORE_NESTED": "The new folder cannot be inside the old store folder or contain it.",
+    "E_STORE_IN_GAME": "The mod store cannot go into the game folder.",
+    "E_STORE_NOT_EMPTY": "The target has a “GTAForge Mods” folder that is not empty ({{message}}).",
+    "E_STORE_NO_SPACE": "Not enough space on the chosen disk ({{message}}).",
+    "E_STORE_MOVING": "The mod store is being moved; installing, removing and analysing wait until it is done.",
+    "E_STORE_BUSY": "A report is open or an analysis or install is running. Install or close the report first, then try again.",
+    "E_STORE_COPY": "Copying failed; nothing changed and the store stays where it was ({{message}}).",
+    "E_STORE_MODIFIED": "GTAForge's stored copy has changed: {{message}}. It was linked to the game's file (hard link), which was probably edited. Nothing changed; remove the mod and add it again.",
+    "E_NO_SPACE": "Not enough disk space; nothing changed ({{message}}).",
+    "E_INTAKE_MISSING_PART": "A part of the multi-part archive is missing or damaged: {{message}}. Put all parts in one folder.",
+    "E_INTAKE_NEEDS_CONFIRM": "This mod is larger than 2 GB and unpacking it was not confirmed. Drop it again and confirm."
   },
   "report": {
     "score": "Recognition score: {{score}} / 100",
@@ -554,7 +611,8 @@
       "foreign_replace": "Your choice: the existing files are replaced ({{a0}}); the old ones are backed up.",
       "map_files_found": "{{a0}} placement (.ymap) and {{a1}} archetype (.ytyp) files found",
       "menyoo_placements": "{{a0}}: {{a1}} placements (Menyoo Spooner file)",
-      "map_editor_objects": "{{a0}}: {{a1}} objects (Map Editor map)"
+      "map_editor_objects": "{{a0}}: {{a1}} objects (Map Editor map)",
+      "pack_encrypted_found": "An encrypted dlc.rpf pack: {{a0}}"
     },
     "warning": {
       "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
@@ -566,7 +624,8 @@
       "no_vehicle_models": "No vehicle model found: {{a0}}",
       "setup2_missing": "setup2.xml missing: {{a0}}",
       "content_missing": "content.xml missing: {{a0}}",
-      "audio_unknown": "{{a0}}: engine sound \"{{a1}}\" is neither in the mod nor a base-game car; the sound may not work"
+      "audio_unknown": "{{a0}}: engine sound \"{{a1}}\" is neither in the mod nor a base-game car; the sound may not work",
+      "pack_unchecked": "The pack is encrypted; GTAForge cannot read it. It is installed unchanged as its own LML pack, but no conflict, limit or map checks were done for it: {{a0}}"
     },
     "blocker": {
       "pack_encrypted": "Pack is encrypted and cannot be installed: {{a0}}",
@@ -695,7 +754,8 @@
     "summary": "{{count}} archives analysed",
     "seconds": "{{s}} s",
     "failed": "{{count}} failed",
-    "report": "Preparing the report…"
+    "report": "Preparing the report…",
+    "bytes": "Unpacking {{name}}: {{done}} / {{total}}"
   },
   "summary": {
     "cars_one": "{{count}} car",

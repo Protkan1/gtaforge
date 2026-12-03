@@ -86,7 +86,7 @@ installed without a manual mapping (A30).
 | Loose `.ymap` / `.ytyp` | ⏳ | M4 (after owner test) | A36-style owner test first |
 | Map replacement (game map files, `x64*.rpf`) | ⏳ | detected in M4, installed M5 | refused in M4: "Bu mod oyunun kendi harita dosyalarını değiştiriyor; M5'te desteklenecek" |
 | Map pack inside an `.oiv` (built from loose files) | ✅ | M4 | `assembly.xml` subset (A39) → pack built by GTAForge, own LML folder |
-| Large map port (e.g. GTA IV city) | ⏳ | M4.5 | many packs; converter never run by GTAForge |
+| Large map port (e.g. GTA IV city) | ⏳ | M4.5 | M4.5a done (size, multi-part, store, links, encrypted packs by layout); replacements in M4.5b after M5; converter never run by GTAForge |
 | Placements turned into our own `.ymap` | ⏳ | later | Menyoo / Map Editor `.xml` → a generated map pack, so no trainer is needed to load them (needs binary `.ymap` writing, clean-room) |
 | Spatial overlap of two maps | ⏳ | later | needs binary `.ymap` reading |
 

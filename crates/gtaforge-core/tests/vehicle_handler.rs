@@ -263,19 +263,16 @@ fn equally_near_variants_make_the_user_choose() {
 }
 
 #[test]
-fn encrypted_pack_is_blocked() {
+fn an_encrypted_pack_is_left_to_the_map_handler() {
+    // A48: GTAForge cannot read it, so it is not a car part; the map handler
+    // installs it unchanged (`tests/map_mods.rs`).
     let t = tempfile::tempdir().expect("tmp");
     let root = t.path().join("Enc");
     let mut pack = dlc_rpf("enc", true);
     pack[12..16].copy_from_slice(&0x0FEF_FFFFu32.to_le_bytes()); // NG tag
     put(&root, "enc/dlc.rpf", &pack);
     let a = analyze(&root, &VehicleHandler::default());
-    assert_eq!(a.claims.len(), 1);
-    assert_eq!(
-        a.claims[0].blocker.as_ref().map(|b| b.code.as_str()),
-        Some("pack_encrypted")
-    );
-    assert!(!a.is_clear());
+    assert!(a.claims.is_empty(), "{:#?}", a.claims);
 }
 
 #[test]

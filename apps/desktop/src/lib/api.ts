@@ -44,10 +44,15 @@ export type Fix =
   | "acknowledgeBuildChange"
   | "cleanEmptyFolders"
   | "removeOrphanFolders"
-  | "changeBackupLocation";
+  | "changeBackupLocation"
+  | "changeStoreLocation";
 
-/** Where the journal keeps its backups (Doctor, Settings). */
+/** The two folders that can move to another disk (A43, A46). */
+export type FolderWhich = "backups" | "store";
+
+/** Where the journal keeps its backups, or the mod store (Doctor, Settings). */
 export interface BackupInfo {
+  which: FolderWhich;
   path: string;
   /** The user chose this folder (not the AppData default). */
   custom: boolean;
@@ -59,8 +64,9 @@ export interface BackupInfo {
   moving: boolean;
 }
 
-/** A checked move of the backups, shown before the user confirms. */
+/** A checked move of the backups (or the store), shown before the user confirms. */
 export interface BackupMovePlan {
+  which: FolderWhich;
   from: string;
   to: string;
   files: number;
@@ -69,8 +75,33 @@ export interface BackupMovePlan {
 }
 
 export interface BackupProgress {
+  which: FolderWhich;
   done: number;
   total: number;
+}
+
+/** One dropped item before analysis (A44, A45). */
+export interface PrecheckItem {
+  /** The path that is read (the first part of a multi-part set). */
+  path: string;
+  name: string;
+  parts: number;
+  packed: number;
+  unpacked: number;
+  needsConfirm: boolean;
+  code: string | null;
+  message: string | null;
+}
+
+/** Sizes and free space before a large analysis (A44, A46). */
+export interface Precheck {
+  items: PrecheckItem[];
+  storeDir: string;
+  storeFree: number | null;
+  needed: number;
+  enoughSpace: boolean;
+  /** A store folder on the game's disk, offered for large mods. */
+  sameDiskSuggestion: string | null;
 }
 
 export interface DisabledGameconfig {
@@ -350,6 +381,9 @@ export interface ItemProgress {
   code: string | null;
   message: string | null;
   report: ModReport | null;
+  /** While unpacking: bytes written and the estimate (A49). */
+  doneBytes?: number | null;
+  totalBytes?: number | null;
 }
 
 export interface BatchReport {
@@ -412,6 +446,8 @@ export interface InstallProgress {
   stage: "building" | "writing";
   done: number;
   total: number;
+  /** done / total are bytes (writing, A49). */
+  bytes?: boolean;
 }
 
 export interface ModsInstallOutcome {
@@ -523,7 +559,9 @@ export const api = {
   depsCancel: (id: string) => call<null>("deps_cancel", { id }),
   depsUninstall: (id: string) => call<string>("deps_uninstall", { id }),
   firstRunCheck: () => call<FirstRun>("first_run_check"),
-  modsAnalyze: (paths: string[]) => call<BatchReport>("mods_analyze", { paths }),
+  modsAnalyze: (paths: string[], confirmed: string[] = []) =>
+    call<BatchReport>("mods_analyze", { paths, confirmed }),
+  modsPrecheck: (paths: string[]) => call<Precheck>("mods_precheck", { paths }),
   modsCancel: () => call<null>("mods_cancel"),
   modsCurrent: () => call<BatchReport | null>("mods_current"),
   modsPending: () => call<string[]>("mods_pending"),
@@ -559,10 +597,13 @@ export const api = {
   modsPickFiles: () => call<string[]>("mods_pick_files"),
   modsPickFolder: () => call<string[]>("mods_pick_folder"),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),
-  backupInfo: () => call<BackupInfo>("backup_info"),
-  backupPickFolder: (title: string) => call<BackupMovePlan | null>("backup_pick_folder", { title }),
-  backupPlanMove: (folder: string) => call<BackupMovePlan>("backup_plan_move", { folder }),
-  backupMove: (folder: string) => call<BackupInfo>("backup_move", { folder }),
+  backupInfo: (which: FolderWhich = "backups") => call<BackupInfo>("backup_info", { which }),
+  backupPickFolder: (title: string, which: FolderWhich = "backups") =>
+    call<BackupMovePlan | null>("backup_pick_folder", { title, which }),
+  backupPlanMove: (folder: string, which: FolderWhich = "backups") =>
+    call<BackupMovePlan>("backup_plan_move", { folder, which }),
+  backupMove: (folder: string, which: FolderWhich = "backups") =>
+    call<BackupInfo>("backup_move", { folder, which }),
   onBackupProgress: (handler: (p: BackupProgress) => void): Promise<UnlistenFn> =>
     inTauri()
       ? listen<BackupProgress>("backups://progress", (ev) => {
@@ -604,6 +645,7 @@ export const QK = {
   firstRun: ["firstRun"] as const,
   installed: ["installed"] as const,
   backups: ["backups"] as const,
+  store: ["store"] as const,
 };
 
 export const SYSTEM_INFO_KEY = QK.systemInfo;

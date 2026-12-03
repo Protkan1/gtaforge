@@ -140,6 +140,14 @@ const MIGRATIONS: &[&str] = &[
         mod_name TEXT NOT NULL,
         saved_at INTEGER NOT NULL
     );",
+    // v10 (M4.5a, A47): store files the journal hard-linked into the game,
+    // with the content they had; checked before the file is used again.
+    "CREATE TABLE store_link (
+        source    TEXT PRIMARY KEY COLLATE NOCASE,
+        sha256    TEXT NOT NULL,
+        size      INTEGER NOT NULL,
+        linked_at INTEGER NOT NULL
+    );",
 ];
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;
@@ -246,6 +254,11 @@ pub mod keys {
     pub const BACKUP_DIR: &str = "backup_dir";
     /// A backup move in progress (`backup_location::MoveRecord` as JSON).
     pub const BACKUP_MOVE: &str = "backup_move";
+    /// The folder the user chose for the mod store (absent: AppData
+    /// default, A46).
+    pub const STORE_DIR: &str = "store_dir";
+    /// A store move in progress (`backup_location::MoveRecord` as JSON).
+    pub const STORE_MOVE: &str = "store_move";
 }
 
 #[cfg(test)]

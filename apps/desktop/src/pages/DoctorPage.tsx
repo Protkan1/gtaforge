@@ -74,6 +74,7 @@ export function DoctorPage() {
             <GameCard />
             <SystemStatusCard />
             <BackupLocationCard />
+            <BackupLocationCard which="store" />
           </div>
           <ChecksPanel
             onOpenDependencies={() => {

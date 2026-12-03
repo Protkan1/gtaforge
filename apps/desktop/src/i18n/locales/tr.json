@@ -66,7 +66,21 @@
     "pendingResume": "Devam et",
     "doneMaps_one": "{{count}} harita parçası kuruldu",
     "doneMaps_other": "{{count}} harita parçası kuruldu",
-    "restored": "Kendi ayarların korundu: {{files}}"
+    "restored": "Kendi ayarların korundu: {{files}}",
+    "large": {
+      "title": "Büyük mod",
+      "text_one": "Bu mod açılınca 2 GB’tan büyük olacak. Açmadan önce onayın gerekiyor.",
+      "text_other": "Bu modlar açılınca 2 GB’tan büyük olacak. Açmadan önce onayın gerekiyor.",
+      "parts": "{{count}} parça",
+      "storeFree": "Mağaza diskinde boş",
+      "needed": "Gereken (pay dahil)",
+      "storeDir": "Mağaza",
+      "noSpace": "Mağaza diskinde yeterli yer yok. Yer aç ya da mağazayı başka bir diske taşı.",
+      "sameDisk": "Mağaza oyunla farklı bir diskte. Oyunun diskine taşırsan büyük dosyalar oyuna kopyalanmaz, bağlanır ve iki kat yer kaplamaz. Öneri: {{path}}",
+      "moveStore": "Mağaza ayarlarına git",
+      "confirm": "Aç ve analiz et",
+      "failed": "Okunamadı: {{name}}"
+    }
   },
   "installed": {
     "title": "Garaj",
@@ -243,6 +257,13 @@
         "low": "Yedek diskinde yer çok az ({{freeGb}} GB boş). Kurulum yedek alamazsa durur; yedekleri başka bir diske taşı.",
         "suggest": "Yedekler varsayılan konumda ve o diskte yer az ({{freeGb}} GB boş). Önerilen: {{suggestion}}",
         "unknown": "Yedek diskindeki boş alan okunamadı."
+      },
+      "store": {
+        "ok": "Mağaza diskinde yeterli yer var ({{freeGb}} GB boş; mağaza {{size}}).",
+        "tight": "Mağaza diskinde yer az ({{freeGb}} GB boş). Mağazayı başka bir diske taşıyabilirsin.",
+        "low": "Mağaza diskinde yer çok az ({{freeGb}} GB boş). Büyük modlar açılamaz; mağazayı başka bir diske taşı.",
+        "suggest": "Mağaza varsayılan konumda ve o diskte yer az ({{freeGb}} GB boş). Önerilen: {{suggestion}}",
+        "unknown": "Mağaza diskindeki boş alan okunamadı."
       }
     },
     "fix": {
@@ -252,7 +273,8 @@
       "acknowledgeBuildChange": "Anladım",
       "cleanEmptyFolders": "Temizle",
       "removeOrphanFolders": "Kaldır",
-      "changeBackupLocation": "Yedek konumunu değiştir"
+      "changeBackupLocation": "Yedek konumunu değiştir",
+      "changeStoreLocation": "Mağaza konumunu değiştir"
     },
     "prepareConfirm": "Orijinal update/update.rpf, mods/update/update.rpf olarak kopyalanacak. Orijinal dosyaya dokunulmaz, işlem geri alınabilir. Devam edilsin mi?",
     "prepareDone": "mods/update/update.rpf hazırlandı.",
@@ -391,6 +413,29 @@
     "confirm": "Taşı",
     "progress": "{{done}} / {{total}} dosya kopyalandı"
   },
+  "store": {
+    "title": "Mağaza konumu",
+    "hint": "GTAForge her modun tam bir kopyasını burada saklar; devre dışı bırakma, yeniden etkinleştirme ve paketlerin yeniden kurulması bunlarla çalışır. Oyunla aynı diskteyse büyük dosyalar kopyalanmaz, bağlanır (hard link) ve iki kat yer kaplamaz.",
+    "where": "Klasör",
+    "default": "(varsayılan)",
+    "size": "Boyut",
+    "sizeValue": "{{size}} ({{count}} dosya)",
+    "free": "Diskte boş",
+    "suggestion": "Bu diskte yer az. Daha çok boş yeri olan bir disk var: {{path}}",
+    "useSuggestion": "Oraya taşı",
+    "change": "Konumu değiştir…",
+    "pickTitle": "Mağaza için klasör seç",
+    "interrupted": "Yarım kalmış bir taşıma var; uygulama yeniden açılınca tamamlanır veya geri alınır.",
+    "moved": "Mağaza taşındı: {{path}}",
+    "confirmTitle": "Mağaza taşınsın mı?",
+    "confirmText": "{{count}} dosya ({{size}}) yeni klasöre taşınacak.",
+    "from": "Şu an",
+    "to": "Yeni",
+    "freeThere": "Orada boş",
+    "safety": "Önce kopyalanır ve her dosya doğrulanır, sonra eskiler silinir. Taşıma bitene kadar kurma, kaldırma ve yeni analiz kilitlidir. Yarıda kesilirse uygulama bir sonraki açılışta güvenle tamamlar ya da geri alır.",
+    "confirm": "Taşı",
+    "progress": "{{done}} / {{total}} dosya kopyalandı"
+  },
   "about": {
     "title": "Hakkında / Lisanslar",
     "versions": "Sürümler",
@@ -442,7 +487,6 @@
     "E_CANCELLED": "İptal edildi.",
     "E_INTAKE_UNSUPPORTED": "Desteklenmeyen dosya (zip, 7z, rar veya klasör olmalı).",
     "E_INTAKE_ENCRYPTED": "Arşiv şifreli.",
-    "E_INTAKE_MULTIVOLUME": "Çok parçalı RAR desteklenmiyor.",
     "E_INTAKE_TOO_DEEP": "Arşivler çok derin iç içe.",
     "E_INTAKE_EMPTY": "Arşivde dosya yok.",
     "E_NAME_INVALID": "Bu ad kullanılamaz: harfle başlamalı, sadece harf, rakam ve _ içermeli, en fazla 11 karakter olmalı.",
@@ -467,7 +511,20 @@
     "E_BACKUP_NOT_EMPTY": "Hedefte boş olmayan bir “GTAForge Backups” klasörü var ({{message}}).",
     "E_BACKUP_NO_SPACE": "Seçilen diskte yeterli yer yok ({{message}}).",
     "E_BACKUP_BUSY": "Şu an bir kurulum veya kaldırma sürüyor; bitince tekrar dene.",
-    "E_BACKUP_COPY": "Kopyalama başarısız oldu, hiçbir şey değişmedi; yedekler eski yerinde ({{message}})."
+    "E_BACKUP_COPY": "Kopyalama başarısız oldu, hiçbir şey değişmedi; yedekler eski yerinde ({{message}}).",
+    "E_STORE_NO_FOLDER": "Klasör bulunamadı ({{message}}).",
+    "E_STORE_SAME": "Mağaza zaten bu klasörde.",
+    "E_STORE_NESTED": "Yeni klasör eski mağaza klasörünün içinde olamaz, onu da içeremez.",
+    "E_STORE_IN_GAME": "Mağaza oyun klasörüne konamaz.",
+    "E_STORE_NOT_EMPTY": "Hedefte boş olmayan bir “GTAForge Mods” klasörü var ({{message}}).",
+    "E_STORE_NO_SPACE": "Seçilen diskte yeterli yer yok ({{message}}).",
+    "E_STORE_MOVING": "Mağaza taşınıyor; kurma, kaldırma ve analiz taşıma bitince yapılabilir.",
+    "E_STORE_BUSY": "Açık bir rapor, süren bir analiz ya da kurulum var. Önce raporu kur ya da kapat, sonra tekrar dene.",
+    "E_STORE_COPY": "Kopyalama başarısız oldu, hiçbir şey değişmedi; mağaza eski yerinde ({{message}}).",
+    "E_STORE_MODIFIED": "GTAForge’un sakladığı kopya değişmiş: {{message}}. Bu dosya oyundakiyle bağlantılıydı (hard link), oyundaki dosya düzenlenmiş olabilir. Hiçbir şey değişmedi; modu kaldırıp yeniden ekle.",
+    "E_NO_SPACE": "Diskte yeterli yer yok; hiçbir şey değişmedi ({{message}}).",
+    "E_INTAKE_MISSING_PART": "Çok parçalı arşivin bir parçası eksik ya da bozuk: {{message}}. Bütün parçaları aynı klasöre koy.",
+    "E_INTAKE_NEEDS_CONFIRM": "Bu mod 2 GB’tan büyük ve açılması onaylanmadı. Yeniden bırakıp onayla."
   },
   "report": {
     "score": "Tanıma puanı: {{score}} / 100",
@@ -554,7 +611,8 @@
       "foreign_replace": "Senin seçimin: mevcut dosyaların üzerine yazılacak ({{a0}}); eskileri yedeklenir.",
       "map_files_found": "{{a0}} yerleşim (.ymap), {{a1}} arşetip (.ytyp) dosyası bulundu",
       "menyoo_placements": "{{a0}}: {{a1}} yerleşim (Menyoo Spooner dosyası)",
-      "map_editor_objects": "{{a0}}: {{a1}} nesne (Map Editor haritası)"
+      "map_editor_objects": "{{a0}}: {{a1}} nesne (Map Editor haritası)",
+      "pack_encrypted_found": "Şifreli bir dlc.rpf paketi: {{a0}}"
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -566,7 +624,8 @@
       "no_vehicle_models": "Araç modeli bulunamadı: {{a0}}",
       "setup2_missing": "setup2.xml eksik: {{a0}}",
       "content_missing": "content.xml eksik: {{a0}}",
-      "audio_unknown": "{{a0}}: motor sesi \"{{a1}}\" ne modda ne oyunda bulunan bir araç adı; ses çalışmayabilir"
+      "audio_unknown": "{{a0}}: motor sesi \"{{a1}}\" ne modda ne oyunda bulunan bir araç adı; ses çalışmayabilir",
+      "pack_unchecked": "Paket şifreli; GTAForge içini okuyamaz. Olduğu gibi kendi LML paketi olarak kurulur, ama çakışma, sınır ve harita kontrolleri bu paket için yapılmadı: {{a0}}"
     },
     "blocker": {
       "pack_encrypted": "Paket şifreli, kurulamaz: {{a0}}",
@@ -695,7 +754,8 @@
     "summary": "{{count}} arşiv analiz edildi",
     "seconds": "{{s}} sn",
     "failed": "{{count}} hatalı",
-    "report": "Rapor hazırlanıyor…"
+    "report": "Rapor hazırlanıyor…",
+    "bytes": "{{name}} açılıyor: {{done}} / {{total}}"
   },
   "summary": {
     "cars_one": "{{count}} araç",

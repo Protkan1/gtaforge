@@ -295,3 +295,235 @@ fn zip_based_documents_are_not_unpacked() {
     r.sort_unstable();
     assert_eq!(r, ["TrainerV.asi", "dev/Lib.2.2.0.nupkg", "readme.docx"]);
 }
+
+// --- M4.5a: multi-part sets (A45), estimates and limits (A44), progress ---
+
+const FIXTURE_DATA_SHA: &str = "d060a877edc4837c1b0a5cd174176fc6332d1b86e486d8bd2b30d13878653b47";
+
+fn rar_fixtures() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/archives/rar-multipart")
+}
+
+/// Copies fixture files into a fresh folder (so tests can leave parts out).
+fn copy_parts(to: &Path, names: &[&str]) {
+    for n in names {
+        std::fs::copy(rar_fixtures().join(n), to.join(n)).expect("copy fixture");
+    }
+}
+
+fn data_sha(imp: &gtaforge_core::intake::Imported) -> String {
+    gtaforge_core::hash::sha256_file(&imp.root.join("data.bin")).expect("hash")
+}
+
+#[test]
+fn a_rar_set_is_read_from_any_part() {
+    let t = tempfile::tempdir().expect("tmp");
+    let d = t.path().join("in");
+    std::fs::create_dir_all(&d).expect("mkdir");
+    copy_parts(&d, &["set.part1.rar", "set.part2.rar", "set.part3.rar"]);
+    let est = gtaforge_core::intake::estimate(&d.join("set.part2.rar")).expect("estimate");
+    assert_eq!(est.parts, 3);
+    assert_eq!(est.name, "set.part1.rar");
+    assert_eq!(est.entries, 2);
+    assert!(est.unpacked >= 100_000 && est.unpacked < 100_200, "{est:?}");
+    assert!(!est.needs_confirmation());
+    let imp = import(
+        &d.join("set.part2.rar"),
+        &t.path().join("st"),
+        IntakeLimits::default(),
+    )
+    .expect("import");
+    assert_eq!(imp.kind, SourceKind::Rar);
+    assert_eq!(rels(&imp), vec!["data.bin", "readme.txt"]);
+    assert_eq!(data_sha(&imp), FIXTURE_DATA_SHA);
+    // Large entries go to disk through the RAR library: same result.
+    let streamed = import(
+        &d.join("set.part1.rar"),
+        &t.path().join("st2"),
+        IntakeLimits {
+            rar_stream_above: 0,
+            ..IntakeLimits::default()
+        },
+    )
+    .expect("streamed");
+    assert_eq!(data_sha(&streamed), FIXTURE_DATA_SHA);
+    assert_eq!(streamed.id, imp.id, "one id for the whole set");
+}
+
+#[test]
+fn old_rar_volume_naming_works() {
+    let t = tempfile::tempdir().expect("tmp");
+    copy_parts(t.path(), &["old.rar", "old.r00", "old.r01"]);
+    let imp = import(
+        &t.path().join("old.r01"),
+        &t.path().join("st"),
+        IntakeLimits::default(),
+    )
+    .expect("import");
+    assert_eq!(data_sha(&imp), FIXTURE_DATA_SHA);
+    assert_eq!(imp.source_name, "old.rar");
+}
+
+#[test]
+fn a_missing_rar_part_is_named() {
+    let t = tempfile::tempdir().expect("tmp");
+    copy_parts(t.path(), &["set.part1.rar", "set.part3.rar"]);
+    let est = gtaforge_core::intake::estimate(&t.path().join("set.part1.rar"));
+    assert!(
+        matches!(&est, Err(IntakeError::MissingPart(n)) if n == "set.part2.rar"),
+        "{est:?}"
+    );
+    let r = import(
+        &t.path().join("set.part3.rar"),
+        &t.path().join("st"),
+        IntakeLimits::default(),
+    );
+    assert!(
+        matches!(&r, Err(IntakeError::MissingPart(n)) if n == "set.part2.rar"),
+        "{r:?}"
+    );
+    assert_eq!(r.err().map(|e| e.code()), Some("E_INTAKE_MISSING_PART"));
+}
+
+/// Splits `data` into `name.001`, `name.002`, … like 7-Zip's split option.
+fn split(dir: &Path, name: &str, data: &[u8], size: usize) -> Vec<std::path::PathBuf> {
+    data.chunks(size)
+        .enumerate()
+        .map(|(i, c)| {
+            let p = dir.join(format!("{name}.{:03}", i + 1));
+            write(&p, c);
+            p
+        })
+        .collect()
+}
+
+fn noise(n: usize) -> Vec<u8> {
+    let mut x: u32 = 7;
+    (0..n)
+        .map(|_| {
+            x = x.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (x >> 16) as u8
+        })
+        .collect()
+}
+
+#[test]
+fn byte_split_7z_and_zip_sets_unpack_and_a_cut_set_is_noticed() {
+    let t = tempfile::tempdir().expect("tmp");
+    let big = noise(50_000);
+    for (ext, bytes) in [
+        (
+            "7z",
+            sevenz_bytes(&[("pack/dlc.rpf", &big), ("readme.txt", b"hi")]),
+        ),
+        (
+            "zip",
+            zip_bytes(&[("pack/dlc.rpf", &big), ("readme.txt", b"hi")]),
+        ),
+    ] {
+        let d = t.path().join(ext);
+        let parts = split(&d, &format!("Map.{ext}"), &bytes, 16_000);
+        assert!(parts.len() >= 3, "{ext}");
+        let est = gtaforge_core::intake::estimate(&parts[1]).expect("estimate");
+        assert_eq!((est.parts, est.entries), (parts.len(), 2), "{ext}");
+        assert_eq!(est.unpacked, 50_002, "{ext}");
+        let imp = import(
+            &parts[1],
+            &t.path().join(format!("st-{ext}")),
+            IntakeLimits::default(),
+        )
+        .expect("import");
+        assert_eq!(rels(&imp), vec!["pack/dlc.rpf", "readme.txt"], "{ext}");
+        assert_eq!(
+            std::fs::read(imp.root.join("pack/dlc.rpf")).expect("read"),
+            big,
+            "{ext}"
+        );
+        // Without the last part the archive is incomplete.
+        std::fs::remove_file(parts.last().expect("last")).expect("rm");
+        let missing = format!("Map.{ext}.{:03}", parts.len());
+        let r = import(
+            &parts[0],
+            &t.path().join(format!("cut-{ext}")),
+            IntakeLimits::default(),
+        );
+        assert!(
+            matches!(&r, Err(IntakeError::MissingPart(n)) if *n == missing),
+            "{ext}: {r:?}"
+        );
+    }
+}
+
+#[test]
+fn the_estimate_counts_listed_content_and_folders() {
+    let t = tempfile::tempdir().expect("tmp");
+    let z = t.path().join("m.zip");
+    write(
+        &z,
+        &zip_bytes(&[("a.bin", &[1u8; 3000]), ("b/c.txt", b"12345")]),
+    );
+    let est = gtaforge_core::intake::estimate(&z).expect("zip");
+    assert_eq!(
+        (est.kind, est.entries, est.unpacked, est.parts),
+        (SourceKind::Zip, 2, 3005, 1)
+    );
+    let f = t.path().join("folder");
+    write(&f.join("x/y.bin"), &[0u8; 10]);
+    write(&f.join("z.txt"), b"abc");
+    let est = gtaforge_core::intake::estimate(&f).expect("folder");
+    assert_eq!(
+        (est.kind, est.entries, est.unpacked),
+        (SourceKind::Folder, 2, 13)
+    );
+}
+
+#[test]
+fn confirmed_limits_follow_the_estimate_and_keep_the_ratio_check() {
+    use gtaforge_core::intake::CONFIRM_ABOVE;
+    let d = IntakeLimits::default();
+    assert_eq!(
+        IntakeLimits::for_estimate(CONFIRM_ABOVE)
+            .archive
+            .max_total_bytes,
+        d.archive.max_total_bytes
+    );
+    let est = 28 << 30;
+    let c = IntakeLimits::for_estimate(est);
+    assert_eq!(c.archive.max_total_bytes, est + d.archive.max_total_bytes);
+    assert_eq!(c.archive.max_file_bytes, c.archive.max_total_bytes);
+    assert_eq!(c.archive.max_ratio, d.archive.max_ratio);
+    assert_eq!(c.archive.max_entries, 200_000);
+    // The ratio check still stops a bomb under confirmed limits.
+    let t = tempfile::tempdir().expect("tmp");
+    let z = t.path().join("bomb.zip");
+    write(&z, &zip_bytes(&[("zeros.bin", &vec![0u8; 4 << 20])]));
+    let r = import(&z, &t.path().join("st"), c);
+    assert!(
+        matches!(r, Err(IntakeError::Archive(ArchiveError::TooLarge(_)))),
+        "{r:?}"
+    );
+}
+
+#[test]
+fn progress_reports_growing_byte_counts() {
+    use std::sync::Mutex;
+    use std::sync::atomic::AtomicBool;
+    let t = tempfile::tempdir().expect("tmp");
+    let z = t.path().join("m.7z");
+    let big = noise(3 << 20);
+    write(&z, &sevenz_bytes(&[("a.bin", &big), ("b.bin", b"tail")]));
+    let seen = Mutex::new(Vec::new());
+    let imp = gtaforge_core::intake::import_with_progress(
+        &z,
+        &t.path().join("st"),
+        IntakeLimits::default(),
+        &AtomicBool::new(false),
+        &|n| seen.lock().expect("lock").push(n),
+    )
+    .expect("import");
+    let seen = seen.into_inner().expect("seen");
+    assert!(seen.len() >= 3, "{seen:?}");
+    assert!(seen.windows(2).all(|w| w[0] <= w[1]), "never goes back");
+    assert_eq!(seen.last().copied(), Some((3 << 20) + 4));
+    assert_eq!(imp.files.len(), 2);
+}

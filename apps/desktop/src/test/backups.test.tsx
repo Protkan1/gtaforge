@@ -15,6 +15,18 @@ const defaultInfo: BackupInfo = {
   free: 3 * GB,
   suggestion: "D:\\GTAForge Backups",
   moving: false,
+  which: "backups",
+};
+
+const storeInfo: BackupInfo = {
+  path: "C:\\Users\\JDoe\\AppData\\Roaming\\app.gtaforge.desktop\\store",
+  custom: false,
+  files: 40,
+  bytes: 5 * GB,
+  free: 9 * GB,
+  suggestion: null,
+  moving: false,
+  which: "store",
 };
 
 const plan: BackupMovePlan = {
@@ -23,6 +35,7 @@ const plan: BackupMovePlan = {
   files: 12,
   bytes: 3 * 1024 * 1024,
   free: 400 * GB,
+  which: "backups",
 };
 
 const api = vi.hoisted(() => ({
@@ -83,16 +96,23 @@ beforeEach(() => {
   });
   api.limitsSetting.mockResolvedValue({ managed: true });
   api.doctorRun.mockResolvedValue({ game: null, checks: [] });
-  api.backupInfo.mockResolvedValue(defaultInfo);
+  api.backupInfo.mockImplementation((which?: string) =>
+    Promise.resolve(which === "store" ? storeInfo : defaultInfo),
+  );
 });
+
+async function backupsCard() {
+  return within(await screen.findByTestId("backups-card"));
+}
 
 describe("backup location", () => {
   it("shows where the backups are, their size and the free space", async () => {
     renderAt("/settings");
-    expect(await screen.findByTestId("backup-path")).toHaveTextContent(defaultInfo.path);
-    expect(screen.getByText("(varsayılan)")).toBeInTheDocument();
-    expect(screen.getByText("3.0 MB (12 dosya)")).toBeInTheDocument();
-    expect(screen.getByText("3.0 GB")).toBeInTheDocument();
+    expect(await screen.findByTestId("backups-path")).toHaveTextContent(defaultInfo.path);
+    const card = await backupsCard();
+    expect(card.getByText("(varsayılan)")).toBeInTheDocument();
+    expect(card.getByText("3.0 MB (12 dosya)")).toBeInTheDocument();
+    expect(card.getByText("3.0 GB")).toBeInTheDocument();
   });
 
   it("suggests a roomier disk and moves there after confirmation", async () => {
@@ -110,7 +130,7 @@ describe("backup location", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Oraya taşı" }));
     await waitFor(() => {
-      expect(api.backupPlanMove).toHaveBeenCalledWith("D:\\GTAForge Backups");
+      expect(api.backupPlanMove).toHaveBeenCalledWith("D:\\GTAForge Backups", "backups");
     });
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/12 dosya \(3\.0 MB\)/)).toBeInTheDocument();
@@ -119,19 +139,23 @@ describe("backup location", () => {
     expect(api.backupMove).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Taşı" }));
     await waitFor(() => {
-      expect(api.backupMove).toHaveBeenCalledWith(plan.to);
+      expect(api.backupMove).toHaveBeenCalledWith(plan.to, "backups");
     });
     expect(await screen.findByText(`Yedekler taşındı: ${plan.to}`)).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByTestId("backup-path")).toHaveTextContent(plan.to);
+    expect(screen.getByTestId("backups-path")).toHaveTextContent(plan.to);
   });
 
   it("a picked folder is checked first; a refusal moves nothing", async () => {
-    api.backupInfo.mockResolvedValue({ ...defaultInfo, suggestion: null, free: 80 * GB });
+    api.backupInfo.mockImplementation((which?: string) =>
+      Promise.resolve(
+        which === "store" ? storeInfo : { ...defaultInfo, suggestion: null, free: 80 * GB },
+      ),
+    );
     api.backupPickFolder.mockRejectedValue({ code: "E_BACKUP_NO_SPACE", message: "E:\\" });
     renderAt("/settings");
-    await screen.findByTestId("backup-path");
-    fireEvent.click(screen.getByRole("button", { name: "Konumu değiştir…" }));
+    await screen.findByTestId("backups-path");
+    fireEvent.click((await backupsCard()).getByRole("button", { name: "Konumu değiştir…" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Seçilen diskte yeterli yer yok");
     expect(api.backupMove).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -140,10 +164,10 @@ describe("backup location", () => {
   it("cancelling the folder picker changes nothing", async () => {
     api.backupPickFolder.mockResolvedValue(null);
     renderAt("/settings");
-    await screen.findByTestId("backup-path");
-    fireEvent.click(screen.getByRole("button", { name: "Konumu değiştir…" }));
+    await screen.findByTestId("backups-path");
+    fireEvent.click((await backupsCard()).getByRole("button", { name: "Konumu değiştir…" }));
     await waitFor(() => {
-      expect(api.backupPickFolder).toHaveBeenCalledWith("Yedekler için klasör seç");
+      expect(api.backupPickFolder).toHaveBeenCalledWith("Yedekler için klasör seç", "backups");
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -165,13 +189,68 @@ describe("backup location", () => {
     expect(await screen.findByText(/Yedek diskinde yer az \(5 GB boş\)/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Yedek konumunu değiştir" })).toBeInTheDocument();
     // The card itself is on the Doctor page too.
-    expect(await screen.findByTestId("backup-path")).toBeInTheDocument();
+    expect(await screen.findByTestId("backups-path")).toBeInTheDocument();
+    expect(await screen.findByTestId("store-path")).toBeInTheDocument();
   });
 
   it("an interrupted move is shown and the change button is locked", async () => {
-    api.backupInfo.mockResolvedValue({ ...defaultInfo, moving: true });
+    api.backupInfo.mockImplementation((which?: string) =>
+      Promise.resolve(which === "store" ? storeInfo : { ...defaultInfo, moving: true }),
+    );
     renderAt("/settings");
     expect(await screen.findByText(/Yarım kalmış bir taşıma var/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Konumu değiştir…" })).toBeDisabled();
+    expect((await backupsCard()).getByRole("button", { name: "Konumu değiştir…" })).toBeDisabled();
+  });
+});
+
+describe("store location", () => {
+  it("shows the mod store and moves it like the backups", async () => {
+    const storePlan: BackupMovePlan = {
+      from: storeInfo.path,
+      to: "D:\\GTAForge Mods",
+      files: 40,
+      bytes: 5 * GB,
+      free: 400 * GB,
+      which: "store",
+    };
+    api.backupPickFolder.mockResolvedValue(storePlan);
+    api.backupMove.mockResolvedValue({ ...storeInfo, path: storePlan.to, custom: true });
+    renderAt("/settings");
+    expect(await screen.findByTestId("store-path")).toHaveTextContent(storeInfo.path);
+    const card = within(screen.getByTestId("store-card"));
+    expect(card.getByText("Mağaza konumu")).toBeInTheDocument();
+    expect(card.getByText("5.0 GB (40 dosya)")).toBeInTheDocument();
+    fireEvent.click(card.getByRole("button", { name: "Konumu değiştir…" }));
+    await waitFor(() => {
+      expect(api.backupPickFolder).toHaveBeenCalledWith("Mağaza için klasör seç", "store");
+    });
+    expect(await screen.findByTestId("store-move-dialog")).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText(/40 dosya \(5\.0 GB\)/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Taşı" }));
+    await waitFor(() => {
+      expect(api.backupMove).toHaveBeenCalledWith(storePlan.to, "store");
+    });
+    expect(await screen.findByText(`Mağaza taşındı: ${storePlan.to}`)).toBeInTheDocument();
+    expect(screen.getByTestId("store-path")).toHaveTextContent(storePlan.to);
+    expect(screen.getByTestId("backups-path")).toHaveTextContent(defaultInfo.path);
+  });
+
+  it("the Doctor offers to move the store when its disk is tight", async () => {
+    api.doctorRun.mockResolvedValue({
+      game: null,
+      checks: [
+        {
+          id: "store",
+          code: "tight",
+          severity: "warning",
+          params: { path: "C:\\S", size: "5 GB", freeGb: "9" },
+          fix: "changeStoreLocation",
+        },
+      ],
+    });
+    renderAt("/doctor");
+    expect(await screen.findByText(/Mağaza diskinde yer az \(9 GB boş\)/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mağaza konumunu değiştir" })).toBeInTheDocument();
   });
 });

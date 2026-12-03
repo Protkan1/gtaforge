@@ -1,7 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import type { BatchReport, InstalledMod, ItemProgress } from "@/lib/api";
+import type { BatchReport, InstalledMod, ItemProgress, Precheck } from "@/lib/api";
 import { makeQueryClient } from "@/lib/queryClient";
 import { routes } from "@/router";
 import { useToasts } from "@/store/toast";
@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   systemInfo: vi.fn(),
   firstRunCheck: vi.fn(),
   modsAnalyze: vi.fn(),
+  modsPrecheck: vi.fn(),
   modsInstall: vi.fn(),
   modsInstalled: vi.fn(),
   modsUninstall: vi.fn(),
@@ -144,10 +145,33 @@ const report: BatchReport = {
   scriptNeeds: [],
 };
 
+const GB = 1024 * 1024 * 1024;
+
+function smallCheck(paths: string[]): Precheck {
+  return {
+    items: paths.map((p) => ({
+      path: p,
+      name: p,
+      parts: 1,
+      packed: 1000,
+      unpacked: 2000,
+      needsConfirm: false,
+      code: null,
+      message: null,
+    })),
+    storeDir: "C:\\Users\\JDoe\\AppData\\Roaming\\app.gtaforge.desktop\\store",
+    storeFree: 50 * GB,
+    needed: 2000,
+    enoughSpace: true,
+    sameDiskSuggestion: null,
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   useToasts.setState({ toasts: [] });
   api.modsCurrent.mockResolvedValue(null);
+  api.modsPrecheck.mockImplementation((paths: string[]) => Promise.resolve(smallCheck(paths)));
   api.modsPending.mockResolvedValue([]);
   api.modsDiscard.mockResolvedValue(null);
   api.limitsSetting.mockResolvedValue({ managed: true, installed: null });
@@ -185,7 +209,7 @@ describe("install screen", () => {
     renderAt("/");
     fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
     await waitFor(() => {
-      expect(api.modsAnalyze).toHaveBeenCalledWith(["C:\\Downloads\\car.rar"]);
+      expect(api.modsAnalyze).toHaveBeenCalledWith(["C:\\Downloads\\car.rar"], []);
     });
     const card = await screen.findByTestId("mod-report");
     // Collapsed row: picture with plate, readable name, plain-language confidence, status.
@@ -1358,7 +1382,7 @@ describe("M3 fixes", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Devam et" }));
     await waitFor(() => {
-      expect(api.modsAnalyze).toHaveBeenCalledWith(["a.zip", "b.zip"]);
+      expect(api.modsAnalyze).toHaveBeenCalledWith(["a.zip", "b.zip"], []);
     });
   });
 
@@ -1986,5 +2010,120 @@ describe("automatic game limits (A32)", () => {
     });
     expect(await screen.findByText(/önceki hâl geri geldi/)).toBeInTheDocument();
     expect(box).not.toBeChecked();
+  });
+});
+
+describe("large mods (M4.5a)", () => {
+  const bigCheck = (over: Partial<Precheck> = {}): Precheck => {
+    const base = smallCheck(["port.part1.rar"]);
+    return {
+      ...base,
+      items: base.items.map((i) => ({
+        ...i,
+        name: "port",
+        parts: 3,
+        unpacked: 5 * GB,
+        needsConfirm: true,
+      })),
+      needed: 6 * GB,
+      ...over,
+    };
+  };
+
+  it("asks before unpacking a mod over 2 GB and passes the confirmation on", async () => {
+    api.modsPickFiles.mockResolvedValue(["port.part1.rar"]);
+    api.modsPrecheck.mockResolvedValue(bigCheck());
+    api.modsAnalyze.mockResolvedValue(report);
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const body = await screen.findByTestId("large-mod-dialog");
+    expect(body).toHaveTextContent("Bu mod açılınca 2 GB’tan büyük olacak");
+    expect(body).toHaveTextContent("5.0 GB");
+    expect(body).toHaveTextContent("3 parça");
+    expect(body).toHaveTextContent("50 GB");
+    expect(api.modsAnalyze).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Aç ve analiz et" }));
+    await waitFor(() => {
+      expect(api.modsAnalyze).toHaveBeenCalledWith(["port.part1.rar"], ["port.part1.rar"]);
+    });
+    expect(screen.queryByTestId("large-mod-dialog")).not.toBeInTheDocument();
+  });
+
+  it("without enough space nothing can be confirmed; cancel analyses nothing", async () => {
+    api.modsPickFiles.mockResolvedValue(["port.part1.rar"]);
+    api.modsPrecheck.mockResolvedValue(bigCheck({ storeFree: GB, enoughSpace: false }));
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    expect(await screen.findByTestId("large-no-space")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Aç ve analiz et" })).toBeDisabled();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Vazgeç" }));
+    await waitFor(() => {
+      expect(screen.queryByTestId("large-mod-dialog")).not.toBeInTheDocument();
+    });
+    expect(api.modsAnalyze).not.toHaveBeenCalled();
+  });
+
+  it("suggests moving the store to the game's disk", async () => {
+    api.modsPickFiles.mockResolvedValue(["port.part1.rar"]);
+    api.modsPrecheck.mockResolvedValue(bigCheck({ sameDiskSuggestion: "D:\\GTAForge Mods" }));
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    expect(await screen.findByTestId("large-same-disk")).toHaveTextContent("D:\\GTAForge Mods");
+    expect(screen.getByRole("link", { name: "Mağaza ayarlarına git" })).toHaveAttribute(
+      "href",
+      "/settings#store-location",
+    );
+  });
+
+  it("a missing part is named before anything is unpacked", async () => {
+    api.modsPickFiles.mockResolvedValue(["port.part1.rar"]);
+    const base = smallCheck(["port.part1.rar"]);
+    api.modsPrecheck.mockResolvedValue({
+      ...base,
+      enoughSpace: false,
+      items: base.items.map((i) => ({
+        ...i,
+        name: "port",
+        code: "E_INTAKE_MISSING_PART",
+        message: "port.part2.rar",
+      })),
+    });
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const body = await screen.findByTestId("large-mod-dialog");
+    expect(within(body).getByText(/Okunamadı: port/)).toHaveAttribute("role", "alert");
+  });
+
+  it("small mods skip the question; a large unpack shows its bytes", async () => {
+    let push: (p: ItemProgress) => void = () => undefined;
+    api.onModsProgress.mockImplementation((h: unknown) => {
+      push = h as (p: ItemProgress) => void;
+      return Promise.resolve(() => undefined);
+    });
+    api.modsPickFiles.mockResolvedValue(["big.7z"]);
+    api.modsAnalyze.mockReturnValue(new Promise<BatchReport>(() => undefined));
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    await waitFor(() => {
+      expect(api.modsAnalyze).toHaveBeenCalledWith(["big.7z"], []);
+    });
+    expect(screen.queryByTestId("large-mod-dialog")).not.toBeInTheDocument();
+    act(() => {
+      push({
+        index: 0,
+        total: 1,
+        path: "big.7z",
+        name: "big.7z",
+        stage: "unpacking",
+        code: null,
+        message: null,
+        report: null,
+        doneBytes: GB,
+        totalBytes: 4 * GB,
+      });
+    });
+    const strip = await screen.findByTestId("analysis-strip");
+    expect(within(strip).getByTestId("strip-bytes")).toHaveTextContent("1.0 GB / 4.0 GB");
+    expect(within(strip).getByTestId("segment-fill")).toHaveStyle({ width: "25%" });
   });
 });

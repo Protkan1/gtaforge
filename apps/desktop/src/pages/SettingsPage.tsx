@@ -59,6 +59,8 @@ export function SettingsPage() {
 
         <BackupLocationCard />
 
+        <BackupLocationCard which="store" />
+
         <Card>
           <CardHeader>
             <CardTitle>{t("settings.motion")}</CardTitle>

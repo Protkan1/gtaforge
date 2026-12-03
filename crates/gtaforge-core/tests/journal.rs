@@ -247,3 +247,166 @@ fn backups_are_content_addressed_and_verified() {
         b"old loader"
     );
 }
+
+// --- M4.5a: hard links from the store (A47), byte progress (A49) ---
+
+fn put(rel: &str, source: PathBuf) -> Op {
+    Op::Put {
+        rel: rel.into(),
+        source,
+        expected_replace: false,
+    }
+}
+
+fn plan_of(ops: Vec<Op>) -> Plan {
+    Plan {
+        kind: "test".into(),
+        label: "links".into(),
+        ops,
+        data_folders: Vec::new(),
+    }
+}
+
+#[test]
+fn large_store_files_are_linked_small_and_settings_files_copied() {
+    let e = env();
+    let store = e.src.join("store");
+    let big = store.join("m1/files/pack/dlc.rpf");
+    let ini = store.join("m1/files/big.ini");
+    let small = store.join("m1/files/small.rpf");
+    std::fs::create_dir_all(big.parent().expect("p")).expect("mkdir");
+    let size = usize::try_from(gtaforge_core::journal::LINK_MIN).expect("size") + 10;
+    std::fs::write(&big, vec![5u8; size]).expect("w");
+    std::fs::write(&ini, vec![b'a'; size]).expect("w");
+    std::fs::write(&small, b"small").expect("w");
+    let plan = plan_of(vec![
+        put("lml/pack/dlc.rpf", big.clone()),
+        put("lml/pack/big.ini", ini.clone()),
+        put("lml/pack/small.rpf", small.clone()),
+    ]);
+    assert_eq!(
+        gtaforge_core::journal::bytes_to_write(&plan, Some(&store)),
+        size as u64 + 5,
+        "the linked file needs no space"
+    );
+    let seen = std::cell::RefCell::new(Vec::new());
+    let j = Journal::new(&e.db, &e.backups).with_links(&store);
+    let tx = j
+        .apply_with_bytes(&e.game, &plan, &|d, t| seen.borrow_mut().push((d, t)))
+        .expect("apply");
+    let seen = seen.into_inner();
+    let total = 2 * size as u64 + 5;
+    assert!(seen.iter().all(|&(_, t)| t == total));
+    assert_eq!(seen.last().map(|s| s.0), Some(total));
+    // A link: writing through the game's name changes the store copy.
+    let mut f = std::fs::OpenOptions::new()
+        .append(true)
+        .open(e.game.join("lml/pack/dlc.rpf"))
+        .expect("open");
+    std::io::Write::write_all(&mut f, b"edited").expect("append");
+    drop(f);
+    assert_eq!(std::fs::metadata(&big).expect("m").len(), size as u64 + 6);
+    // Copies: the store copies are untouched by edits in the game.
+    std::fs::write(e.game.join("lml/pack/big.ini"), b"user edit").expect("w");
+    assert_eq!(std::fs::metadata(&ini).expect("m").len(), size as u64);
+    // Using the linked source again is refused: its content changed.
+    j.revert(&tx, true).expect("revert");
+    let again = j.apply(
+        &e.game,
+        &plan_of(vec![put("lml/pack/dlc.rpf", big.clone())]),
+    );
+    assert!(
+        matches!(&again, Err(JournalError::StoreModified(p)) if p.ends_with("dlc.rpf")),
+        "{again:?}"
+    );
+    assert_eq!(
+        again.err().map(|e| e.code().to_string()).as_deref(),
+        Some("E_STORE_MODIFIED")
+    );
+    assert!(
+        !e.game.join("lml/pack/dlc.rpf").exists(),
+        "nothing installed"
+    );
+}
+
+#[test]
+fn without_links_everything_is_copied_and_verified() {
+    let e = env();
+    let src = e.src.join("store/m/files/x.rpf");
+    std::fs::create_dir_all(src.parent().expect("p")).expect("mkdir");
+    let size = usize::try_from(gtaforge_core::journal::LINK_MIN).expect("size");
+    std::fs::write(&src, vec![9u8; size]).expect("w");
+    let j = Journal::new(&e.db, &e.backups);
+    j.apply(&e.game, &plan_of(vec![put("lml/p/x.rpf", src.clone())]))
+        .expect("apply");
+    std::fs::write(e.game.join("lml/p/x.rpf"), b"changed").expect("w");
+    assert_eq!(
+        std::fs::metadata(&src).expect("m").len(),
+        size as u64,
+        "a copy"
+    );
+}
+
+#[test]
+fn nothing_is_written_while_the_store_moves() {
+    use gtaforge_core::backup_location::{self as bl, Which};
+    let e = env();
+    let paths = gtaforge_core::paths::AppPaths::new(e.src.join("appdata"));
+    std::fs::create_dir_all(paths.mod_store().join("m")).expect("mkdir");
+    std::fs::write(paths.mod_store().join("m/f"), b"x").expect("w");
+    let target = e.src.join("D");
+    std::fs::create_dir_all(&target).expect("mkdir");
+    let plan = bl::plan_move_of(
+        Which::Store,
+        &e.db,
+        &paths,
+        &target,
+        Some(&e.game),
+        &gtaforge_core::doctor::SystemProbes,
+    )
+    .expect("plan");
+    let _rec = bl::begin(&e.db, &plan).expect("begin");
+    let r = Journal::new(&e.db, &e.backups).apply(&e.game, &mixed_plan(&e));
+    assert!(matches!(r, Err(JournalError::StoreMoving)), "{r:?}");
+}
+
+#[test]
+fn a_fault_during_a_linked_install_leaves_game_and_store_unchanged() {
+    for stage in [
+        Stage::AfterBackup,
+        Stage::AfterWriteTmp,
+        Stage::AfterRename,
+        Stage::AfterStep,
+    ] {
+        let e = env();
+        let store = e.src.join("store");
+        let big = store.join("m/files/dlc.rpf");
+        std::fs::create_dir_all(big.parent().expect("p")).expect("mkdir");
+        let size = usize::try_from(gtaforge_core::journal::LINK_MIN).expect("size");
+        std::fs::write(&big, vec![3u8; size]).expect("w");
+        let before = snapshot(&e.game);
+        let plan = plan_of(vec![
+            put("lml/pack/dlc.rpf", big.clone()),
+            put("lml/pack/readme.txt", e.src.join("car.rpf")),
+        ]);
+        for step in 0..2 {
+            let fault = move |i: usize, s: Stage| {
+                if i == step && s == stage {
+                    Err(io::Error::other("injected"))
+                } else {
+                    Ok(())
+                }
+            };
+            let r = Journal::new(&e.db, &e.backups)
+                .with_links(&store)
+                .apply_with_faults(&e.game, &plan, &fault);
+            assert!(r.is_err(), "{stage:?} {step}");
+            assert_eq!(snapshot(&e.game), before, "{stage:?} {step}");
+            assert_eq!(
+                std::fs::read(&big).expect("r"),
+                vec![3u8; size],
+                "store intact"
+            );
+        }
+    }
+}

@@ -36,6 +36,11 @@ impl CommandError {
             message: message.to_string(),
         }
     }
+
+    #[cfg(test)]
+    pub(crate) fn code(&self) -> &str {
+        &self.code
+    }
 }
 
 macro_rules! from_coded {
@@ -86,6 +91,16 @@ where
 /// AppData default).
 pub(crate) fn backups(db: &gtaforge_core::db::Db, state: &AppState) -> PathBuf {
     gtaforge_core::backup_location::dir(db, &state.paths).unwrap_or_else(|_| state.paths.backups())
+}
+
+/// The mod store (the user's choice, or the AppData default; A46).
+pub(crate) fn store(db: &gtaforge_core::db::Db, state: &AppState) -> PathBuf {
+    gtaforge_core::backup_location::dir_of(
+        gtaforge_core::backup_location::Which::Store,
+        db,
+        &state.paths,
+    )
+    .unwrap_or_else(|_| state.paths.mod_store())
 }
 
 pub(crate) fn current_game(state: &AppState) -> CmdResult<GameInstall> {
@@ -277,10 +292,18 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
             &SystemProbes,
         );
         let mut checks = checks;
-        if let Ok(info) =
-            gtaforge_core::backup_location::info(&lock(&state.db), &state.paths, &SystemProbes)
-        {
-            checks.push(gtaforge_core::backup_location::doctor_check(&info));
+        for which in [
+            gtaforge_core::backup_location::Which::Backups,
+            gtaforge_core::backup_location::Which::Store,
+        ] {
+            if let Ok(info) = gtaforge_core::backup_location::info_of(
+                which,
+                &lock(&state.db),
+                &state.paths,
+                &SystemProbes,
+            ) {
+                checks.push(gtaforge_core::backup_location::doctor_check(&info));
+            }
         }
         Ok(DoctorReport {
             game: Some(game),
@@ -688,13 +711,25 @@ pub(crate) fn set_limits_managed(state: &AppState, managed: bool) -> CmdResult<L
     })
 }
 
-// ---------------------------------------------------------------- backups
+// ------------------------------------------------- backups and mod store
 
-/// Where the backups are, their size and the free space on their disk.
+use gtaforge_core::backup_location::Which;
+
+/// A move error with the code of the folder it is about (`E_STORE_*`).
+fn move_err(which: Which) -> impl Fn(gtaforge_core::backup_location::MoveError) -> CommandError {
+    move |e| CommandError::new(e.code_in(which), &e)
+}
+
+/// Where the backups (or the mod store, A46) are, their size and the free
+/// space on their disk.
 #[tauri::command]
-pub async fn backup_info(app: AppHandle) -> CmdResult<gtaforge_core::backup_location::BackupInfo> {
-    blocking(app, |_, state| {
-        Ok(gtaforge_core::backup_location::info(
+pub async fn backup_info(
+    app: AppHandle,
+    which: Option<Which>,
+) -> CmdResult<gtaforge_core::backup_location::BackupInfo> {
+    blocking(app, move |_, state| {
+        Ok(gtaforge_core::backup_location::info_of(
+            which.unwrap_or_default(),
             &lock(&state.db),
             &state.paths,
             &SystemProbes,
@@ -703,18 +738,31 @@ pub async fn backup_info(app: AppHandle) -> CmdResult<gtaforge_core::backup_loca
     .await
 }
 
-fn plan_backup_move(
+pub(crate) fn plan_backup_move(
     state: &AppState,
+    which: Which,
     folder: &Path,
 ) -> CmdResult<gtaforge_core::backup_location::MovePlan> {
+    if which == Which::Store
+        && (state.analysing.load(std::sync::atomic::Ordering::Acquire)
+            || !lock(&state.batch).is_empty())
+    {
+        // The open report's mods live in the store (A46).
+        return Err(CommandError::new(
+            "E_STORE_BUSY",
+            "close the report before moving the mod store",
+        ));
+    }
     let game = lock(&state.game).clone();
-    Ok(gtaforge_core::backup_location::plan_move(
+    gtaforge_core::backup_location::plan_move_of(
+        which,
         &lock(&state.db),
         &state.paths,
         folder,
         game.as_ref().map(|g| g.root.as_path()),
         &SystemProbes,
-    )?)
+    )
+    .map_err(move_err(which))
 }
 
 /// Lets the user pick a folder and checks a move there (nothing moves yet).
@@ -722,6 +770,7 @@ fn plan_backup_move(
 pub async fn backup_pick_folder(
     app: AppHandle,
     title: String,
+    which: Option<Which>,
 ) -> CmdResult<Option<gtaforge_core::backup_location::MovePlan>> {
     blocking(app, move |app, state| {
         let Some(picked) = app.dialog().file().set_title(title).blocking_pick_folder() else {
@@ -730,19 +779,20 @@ pub async fn backup_pick_folder(
         let path = picked
             .into_path()
             .map_err(|e| CommandError::new("E_IO", e))?;
-        plan_backup_move(state, &path).map(Some)
+        plan_backup_move(state, which.unwrap_or_default(), &path).map(Some)
     })
     .await
 }
 
-/// Checks a move to a known folder (the Doctor's suggestion).
+/// Checks a move to a known folder (the Doctor's or the report's suggestion).
 #[tauri::command]
 pub async fn backup_plan_move(
     app: AppHandle,
     folder: String,
+    which: Option<Which>,
 ) -> CmdResult<gtaforge_core::backup_location::MovePlan> {
     blocking(app, move |_, state| {
-        plan_backup_move(state, Path::new(&folder))
+        plan_backup_move(state, which.unwrap_or_default(), Path::new(&folder))
     })
     .await
 }
@@ -750,40 +800,48 @@ pub async fn backup_plan_move(
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct BackupProgress {
+    which: Which,
     done: usize,
     total: usize,
 }
 
-/// Moves the backups into `folder` (checked again first). The database is
-/// held only for the bookkeeping steps; installing and removing are refused
-/// by the journal while the move is recorded.
+/// Moves the backups (or the store) into `folder` (checked again first).
+/// The database is held only for the bookkeeping steps; installing and
+/// removing are refused by the journal while the move is recorded.
 #[tauri::command]
 pub async fn backup_move(
     app: AppHandle,
     folder: String,
+    which: Option<Which>,
 ) -> CmdResult<gtaforge_core::backup_location::BackupInfo> {
     use gtaforge_core::backup_location as bl;
+    let which = which.unwrap_or_default();
     blocking(app, move |app, state| {
-        let plan = plan_backup_move(state, Path::new(&folder))?;
-        let mut rec = bl::begin(&lock(&state.db), &plan)?;
-        tracing::info!(files = plan.files, bytes = plan.bytes, "moving backups");
+        let plan = plan_backup_move(state, which, Path::new(&folder))?;
+        let mut rec = bl::begin(&lock(&state.db), &plan).map_err(move_err(which))?;
+        tracing::info!(
+            ?which,
+            files = plan.files,
+            bytes = plan.bytes,
+            "moving folder"
+        );
         let copied = bl::copy_all(
             &rec,
             &|done, total| {
-                let _ = app.emit("backups://progress", BackupProgress { done, total });
+                let _ = app.emit("backups://progress", BackupProgress { which, done, total });
             },
             &|_| Ok(()),
         );
         let db = lock(&state.db);
         if let Err(e) = copied {
-            bl::abort(&db, &rec)?;
-            tracing::warn!(error = %e, "backup move failed, nothing changed");
-            return Err(e.into());
+            bl::abort(&db, &rec).map_err(move_err(which))?;
+            tracing::warn!(?which, error = %e, "folder move failed, nothing changed");
+            return Err(move_err(which)(e));
         }
-        bl::switch(&db, &mut rec)?;
-        bl::finish(&db, &rec, &|_| Ok(()))?;
-        tracing::info!("backups moved");
-        Ok(bl::info(&db, &state.paths, &SystemProbes)?)
+        bl::switch(&db, &mut rec).map_err(move_err(which))?;
+        bl::finish(&db, &rec, &|_| Ok(())).map_err(move_err(which))?;
+        tracing::info!(?which, "folder moved");
+        Ok(bl::info_of(which, &db, &state.paths, &SystemProbes)?)
     })
     .await
 }

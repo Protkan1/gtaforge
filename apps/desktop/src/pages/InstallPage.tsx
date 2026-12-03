@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { AnalysisStrip } from "@/components/AnalysisStrip";
 import { Dropzone } from "@/components/Dropzone";
+import { LargeModDialog } from "@/components/LargeModDialog";
 import { ManifestRow } from "@/components/Manifest";
 import { ModThumb } from "@/components/ModThumb";
 import { PageHeader } from "@/components/PageHeader";
@@ -25,6 +26,7 @@ import {
   type ItemProgress,
   type ModReport,
   type ModsInstallOutcome,
+  type Precheck,
   QK,
 } from "@/lib/api";
 import { reportHtml, reportJson } from "@/lib/exportReport";
@@ -376,7 +378,8 @@ export function InstallPage() {
   }, []);
 
   const analyze = useMutation({
-    mutationFn: (paths: string[]) => api.modsAnalyze(paths),
+    mutationFn: (a: { paths: string[]; confirmed?: string[] }) =>
+      api.modsAnalyze(a.paths, a.confirmed ?? []),
     onMutate: () => {
       setDone(null);
       setReport(null);
@@ -409,10 +412,29 @@ export function InstallPage() {
       void qc.invalidateQueries({ queryKey: QK.installed });
     },
   });
+  // Sizes first (A44): mods above 2 GB are only unpacked after a yes.
+  const [large, setLarge] = useState<{ paths: string[]; check: Precheck } | null>(null);
+  const precheck = useMutation({
+    mutationFn: (paths: string[]) => api.modsPrecheck(paths),
+    onSuccess: (check, paths) => {
+      if (check.items.some((i) => i.needsConfirm) || !check.enoughSpace) {
+        setLarge({ paths, check });
+      } else {
+        analyze.mutate({ paths });
+      }
+    },
+    // The backend checks again during the analysis; nothing is lost.
+    onError: (_e, paths) => {
+      analyze.mutate({ paths });
+    },
+  });
+  const start = (paths: string[]) => {
+    precheck.mutate(paths);
+  };
   const pick = useMutation({
     mutationFn: (folder: boolean) => (folder ? api.modsPickFolder() : api.modsPickFiles()),
     onSuccess: (paths) => {
-      if (paths.length > 0) analyze.mutate(paths);
+      if (paths.length > 0) start(paths);
     },
   });
   const cancel = useMutation({ mutationFn: () => api.modsCancel() });
@@ -439,12 +461,13 @@ export function InstallPage() {
   });
 
   const failedItems = items.filter((it) => it.stage === "failed");
-  const busy = analyze.isPending || install.isPending || pick.isPending;
+  const busy =
+    analyze.isPending || install.isPending || pick.isPending || precheck.isPending || !!large;
   const busyRef = useRef(busy);
-  const analyzeRef = useRef(analyze.mutate);
+  const analyzeRef = useRef(start);
   useEffect(() => {
     busyRef.current = busy;
-    analyzeRef.current = analyze.mutate;
+    analyzeRef.current = start;
   });
 
   // Files dropped on the window (Tauri gives real paths).
@@ -517,7 +540,7 @@ export function InstallPage() {
                 onClick={() => {
                   const paths = pending;
                   setPending([]);
-                  analyze.mutate(paths);
+                  start(paths);
                 }}
               >
                 {t("install.pendingResume")}
@@ -628,6 +651,18 @@ export function InstallPage() {
           </AnimatePresence>
         </div>
       )}
+
+      <LargeModDialog
+        check={large?.check ?? null}
+        onClose={() => {
+          setLarge(null);
+        }}
+        onConfirm={(confirmed) => {
+          const paths = large?.paths ?? [];
+          setLarge(null);
+          analyze.mutate({ paths, confirmed });
+        }}
+      />
     </>
   );
 }

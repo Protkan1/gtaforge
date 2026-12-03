@@ -8,20 +8,36 @@
 //! - entry count, per-file size, total size and the compression ratio are
 //!   limited, counted on the bytes really written;
 //! - archives inside archives are unpacked too, up to a depth limit;
-//! - encrypted (password) archives and multi-volume RAR sets are refused;
+//! - encrypted (password) archives are refused;
 //! - nothing is ever executed.
+//!
+//! Multi-part sets (`.part1.rar`, `.r00`, `.7z.001`, `.zip.001`) are read
+//! from their first part, whichever part was dropped (A45, [`crate::multipart`]).
+//! [`estimate`] reads an archive's own listing without unpacking, so a large
+//! mod can be confirmed first (A44); [`IntakeLimits::confirmed`] gives the
+//! limits for a confirmed one.
 //!
 //! The result is a staging folder `<staging>/<id>/files/` plus the list of
 //! files in it. A nested archive `a/b.zip` is replaced by a folder `a/b.zip/`
 //! holding its contents. Nothing here touches the game folder.
 
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::deps::archive::{self, ArchiveError, Limits};
+use crate::deps::archive::{ArchiveError, Limits};
 use crate::hash::sha256_file;
+use crate::multipart::{self, PartsReader, Set};
+
+/// Above this estimated unpacked size a mod is only unpacked after the user
+/// confirms (A44).
+pub const CONFIRM_ABOVE: u64 = 2 << 30;
+/// Free space kept on the store's disk on top of the estimate (A44).
+pub const SPACE_MARGIN: u64 = 1 << 30;
+/// RAR entries larger than this are written by the RAR library straight to
+/// disk instead of through memory.
+const RAR_STREAM_ABOVE: u64 = 64 << 20;
 
 /// What a dropped item is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -39,6 +55,9 @@ pub struct IntakeLimits {
     pub archive: Limits,
     /// How many archive levels below the dropped item are unpacked.
     pub max_depth: u32,
+    /// RAR entries larger than this are written by the RAR library straight
+    /// to disk instead of through memory.
+    pub rar_stream_above: u64,
 }
 
 impl Default for IntakeLimits {
@@ -46,6 +65,36 @@ impl Default for IntakeLimits {
         Self {
             archive: Limits::default(),
             max_depth: 3,
+            rar_stream_above: RAR_STREAM_ABOVE,
+        }
+    }
+}
+
+impl IntakeLimits {
+    /// Limits for a mod the user confirmed after seeing its estimated size
+    /// (A44): the estimate plus the default total, for the whole import and
+    /// for one file. The ratio check is unchanged.
+    pub fn confirmed(estimate: u64) -> Self {
+        let d = Self::default();
+        let cap = estimate.saturating_add(d.archive.max_total_bytes);
+        Self {
+            archive: Limits {
+                max_entries: 200_000,
+                max_file_bytes: cap.max(d.archive.max_file_bytes),
+                max_total_bytes: cap,
+                max_ratio: d.archive.max_ratio,
+            },
+            ..d
+        }
+    }
+
+    /// Limits for one item: the default unless it is above
+    /// [`CONFIRM_ABOVE`], then [`IntakeLimits::confirmed`].
+    pub fn for_estimate(unpacked: u64) -> Self {
+        if unpacked > CONFIRM_ABOVE {
+            Self::confirmed(unpacked)
+        } else {
+            Self::default()
         }
     }
 }
@@ -58,8 +107,8 @@ pub enum IntakeError {
     Unsupported(String),
     #[error("archive is password-protected: {0}")]
     Encrypted(String),
-    #[error("multi-part RAR archives are not supported: {0}")]
-    MultiVolume(String),
+    #[error("a part of the multi-part archive is missing or damaged: {0}")]
+    MissingPart(String),
     #[error("cancelled")]
     Cancelled,
     #[error("no files found in {0}")]
@@ -76,7 +125,7 @@ impl IntakeError {
             IntakeError::Archive(e) => e.code(),
             IntakeError::Unsupported(_) => "E_INTAKE_UNSUPPORTED",
             IntakeError::Encrypted(_) => "E_INTAKE_ENCRYPTED",
-            IntakeError::MultiVolume(_) => "E_INTAKE_MULTIVOLUME",
+            IntakeError::MissingPart(_) => "E_INTAKE_MISSING_PART",
             IntakeError::TooDeep(_) => "E_INTAKE_TOO_DEEP",
             IntakeError::Empty(_) => "E_INTAKE_EMPTY",
             IntakeError::Cancelled => "E_CANCELLED",
@@ -151,6 +200,239 @@ fn read_up_to(r: &mut impl Read, buf: &mut [u8]) -> io::Result<usize> {
     Ok(n)
 }
 
+/// What [`estimate`] found out about a dropped item before unpacking it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Estimate {
+    /// The file or folder that will be read (the first part of a set).
+    pub path: PathBuf,
+    pub name: String,
+    pub kind: SourceKind,
+    /// Number of files of a multi-part set (1 otherwise).
+    pub parts: usize,
+    /// Size on disk (all parts).
+    pub packed: u64,
+    /// Size of the listed content. Archives inside the archive count with
+    /// their packed size.
+    pub unpacked: u64,
+    pub entries: usize,
+}
+
+impl Estimate {
+    /// Needs the user's confirmation before unpacking (A44).
+    pub fn needs_confirmation(&self) -> bool {
+        self.unpacked > CONFIRM_ABOVE
+    }
+}
+
+/// A dropped item resolved to what is read: a folder, one archive or a set.
+struct Source {
+    path: PathBuf,
+    name: String,
+    kind: SourceKind,
+    set: Option<Set>,
+}
+
+impl Source {
+    fn resolve(dropped: &Path) -> Result<Self, IntakeError> {
+        let path = multipart::first_part(dropped);
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let meta = fs::symlink_metadata(&path)?;
+        if meta.file_type().is_symlink() {
+            return Err(ArchiveError::Symlink(name).into());
+        }
+        if meta.is_dir() {
+            return Ok(Self {
+                path,
+                name,
+                kind: SourceKind::Folder,
+                set: None,
+            });
+        }
+        let kind = sniff_archive(&path)?.ok_or_else(|| IntakeError::Unsupported(name.clone()))?;
+        let set = multipart::set_of(&path);
+        Ok(Self {
+            path,
+            name,
+            kind,
+            set,
+        })
+    }
+
+    fn parts(&self) -> Vec<PathBuf> {
+        self.set
+            .as_ref()
+            .map_or_else(|| vec![self.path.clone()], |s| s.parts.clone())
+    }
+
+    fn packed(&self) -> io::Result<u64> {
+        self.parts()
+            .iter()
+            .map(|p| fs::metadata(p).map(|m| m.len()))
+            .sum()
+    }
+
+    fn missing(&self) -> IntakeError {
+        IntakeError::MissingPart(
+            self.set
+                .as_ref()
+                .map_or_else(|| self.name.clone(), Set::next_missing),
+        )
+    }
+
+    /// sha256 of the archive (all parts in order) or of the folder listing.
+    fn id(&self) -> Result<String, IntakeError> {
+        if self.kind == SourceKind::Folder {
+            return Ok(folder_id(&self.path)?);
+        }
+        match &self.set {
+            None => Ok(sha256_file(&self.path)?),
+            Some(s) => {
+                use sha2::{Digest, Sha256};
+                let mut h = Sha256::new();
+                let mut buf = vec![0u8; 1 << 20];
+                for p in &s.parts {
+                    let mut f = fs::File::open(p)?;
+                    loop {
+                        let n = f.read(&mut buf)?;
+                        if n == 0 {
+                            break;
+                        }
+                        h.update(&buf[..n]);
+                    }
+                }
+                Ok(crate::hash::hex(&h.finalize()))
+            }
+        }
+    }
+
+    /// A byte-split set as one stream; a 7z set cut short is noticed here.
+    fn split_reader(&self) -> Result<PartsReader, IntakeError> {
+        let mut r = PartsReader::open(&self.parts())?;
+        if self.kind == SourceKind::SevenZip
+            && let Some(need) = multipart::sevenz_needed_len(&mut r)?
+            && need > r.len()
+        {
+            return Err(self.missing());
+        }
+        r.rewind()?;
+        Ok(r)
+    }
+
+    fn is_split(&self) -> bool {
+        self.set.as_ref().is_some_and(|s| !s.is_rar())
+    }
+}
+
+/// Reads the archive's own listing (or walks the folder) without
+/// unpacking anything (A44). Multi-part sets are resolved first (A45).
+pub fn estimate(dropped: &Path) -> Result<Estimate, IntakeError> {
+    let src = Source::resolve(dropped)?;
+    let (unpacked, entries) = match src.kind {
+        SourceKind::Folder => {
+            let mut files = Vec::new();
+            list_files(&src.path, &src.path, &mut files)?;
+            (files.iter().map(|f| f.size).sum(), files.len())
+        }
+        SourceKind::Zip => {
+            if src.is_split() {
+                let r = io::BufReader::new(src.split_reader()?);
+                zip_listing(zip::ZipArchive::new(r).map_err(|_| src.missing())?)?
+            } else {
+                let r = io::BufReader::new(fs::File::open(&src.path)?);
+                zip_listing(
+                    zip::ZipArchive::new(r).map_err(|e| ArchiveError::Invalid(e.to_string()))?,
+                )?
+            }
+        }
+        SourceKind::SevenZip => {
+            let archive = if src.is_split() {
+                let r = io::BufReader::with_capacity(1 << 20, src.split_reader()?);
+                sevenz_rust2::ArchiveReader::new(r, sevenz_rust2::Password::empty())
+                    .map_err(|e| sevenz_error(&e, &src.name))?
+                    .archive()
+                    .clone()
+            } else {
+                let r = io::BufReader::with_capacity(1 << 20, fs::File::open(&src.path)?);
+                sevenz_rust2::ArchiveReader::new(r, sevenz_rust2::Password::empty())
+                    .map_err(|e| sevenz_error(&e, &src.name))?
+                    .archive()
+                    .clone()
+            };
+            let files: Vec<_> = archive.files.iter().filter(|f| !f.is_directory).collect();
+            (
+                files
+                    .iter()
+                    .map(|f| f.size())
+                    .fold(0u64, u64::saturating_add),
+                files.len(),
+            )
+        }
+        SourceKind::Rar => {
+            let invalid = |e: unrar::error::UnrarError| -> IntakeError {
+                if src.set.is_some() {
+                    src.missing()
+                } else {
+                    ArchiveError::Invalid(e.to_string()).into()
+                }
+            };
+            let mut open = unrar::Archive::new(&src.path)
+                .open_for_listing()
+                .map_err(invalid)?;
+            if open.has_encrypted_headers() {
+                return Err(IntakeError::Encrypted(src.name.clone()));
+            }
+            let (mut sum, mut n) = (0u64, 0usize);
+            while let Some(h) = open.read_header().map_err(invalid)? {
+                let e = h.entry();
+                if !e.is_directory() {
+                    sum = sum.saturating_add(e.unpacked_size);
+                    n += 1;
+                }
+                open = h.skip().map_err(invalid)?;
+            }
+            (sum, n)
+        }
+    };
+    Ok(Estimate {
+        parts: src.set.as_ref().map_or(1, |s| s.parts.len()),
+        packed: src.packed()?,
+        path: src.path,
+        name: src.name,
+        kind: src.kind,
+        unpacked,
+        entries,
+    })
+}
+
+/// Content size and file count from a zip's central directory.
+fn zip_listing<R: Read + Seek>(mut zip: zip::ZipArchive<R>) -> Result<(u64, usize), IntakeError> {
+    let mut sum = 0u64;
+    let mut n = 0;
+    for i in 0..zip.len() {
+        let e = zip
+            .by_index_raw(i)
+            .map_err(|e| ArchiveError::Invalid(e.to_string()))?;
+        if !e.is_dir() {
+            sum = sum.saturating_add(e.size());
+            n += 1;
+        }
+    }
+    Ok((sum, n))
+}
+
+fn sevenz_error(e: &sevenz_rust2::Error, name: &str) -> IntakeError {
+    let msg = e.to_string();
+    if msg.to_ascii_lowercase().contains("password") {
+        IntakeError::Encrypted(name.to_string())
+    } else {
+        ArchiveError::Invalid(msg).into()
+    }
+}
+
 /// Imports one dropped folder or archive into `<staging>/<id>/files/`.
 /// An earlier import of the same item is replaced.
 pub fn import(
@@ -170,7 +452,19 @@ pub fn import_cancellable(
     limits: IntakeLimits,
     cancel: &AtomicBool,
 ) -> Result<Imported, IntakeError> {
-    let mut r = import_inner(source, staging, limits, cancel);
+    import_with_progress(source, staging, limits, cancel, &|_| {})
+}
+
+/// [`import_cancellable`] that reports the bytes written so far (about
+/// every MiB; for very large RAR entries a few times per second).
+pub fn import_with_progress(
+    source: &Path,
+    staging: &Path,
+    limits: IntakeLimits,
+    cancel: &AtomicBool,
+    progress: &(dyn Fn(u64) + Sync),
+) -> Result<Imported, IntakeError> {
+    let mut r = import_inner(source, staging, limits, cancel, progress);
     // A transient lock is retried a few times; every attempt starts from a
     // clean staging folder (import_inner removes an existing one).
     for delay in TRANSIENT_RETRY_DELAYS_MS {
@@ -178,57 +472,37 @@ pub fn import_cancellable(
             Err(e) if e.is_transient() && !cancel.load(Ordering::Relaxed) => {
                 tracing::info!(source = %source.display(), error = %e, delay_ms = delay, "transient I/O error, retrying");
                 std::thread::sleep(std::time::Duration::from_millis(delay));
-                r = import_inner(source, staging, limits, cancel);
+                r = import_inner(source, staging, limits, cancel, progress);
             }
             _ => break,
         }
     }
     if let Err(IntakeError::Cancelled) = &r
-        && let Ok(id) = item_id(source)
+        && let Ok(id) = Source::resolve(source).and_then(|s| s.id())
     {
         let _ = fs::remove_dir_all(staging.join(id));
     }
     r
 }
 
-fn item_id(source: &Path) -> Result<String, IntakeError> {
-    Ok(if fs::symlink_metadata(source)?.is_dir() {
-        folder_id(source)?
-    } else {
-        sha256_file(source)?
-    })
-}
-
 fn import_inner(
-    source: &Path,
+    dropped: &Path,
     staging: &Path,
     limits: IntakeLimits,
     cancel: &AtomicBool,
+    progress: &(dyn Fn(u64) + Sync),
 ) -> Result<Imported, IntakeError> {
-    let source_name = source
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let meta = fs::symlink_metadata(source)?;
-    if meta.file_type().is_symlink() {
-        return Err(ArchiveError::Symlink(source_name).into());
-    }
-    let (kind, id) = if meta.is_dir() {
-        (SourceKind::Folder, folder_id(source)?)
-    } else {
-        let kind =
-            sniff_archive(source)?.ok_or_else(|| IntakeError::Unsupported(source_name.clone()))?;
-        (kind, sha256_file(source)?)
-    };
+    let src = Source::resolve(dropped)?;
+    let id = src.id()?;
     let base = staging.join(&id);
     if base.exists() {
         fs::remove_dir_all(&base)?;
     }
     let root = base.join("files");
-    let mut budget = Budget::new(limits.archive, cancel);
-    match kind {
-        SourceKind::Folder => copy_folder(source, &root, &mut budget)?,
-        _ => unpack(kind, source, &root, &mut budget, &source_name)?,
+    let mut budget = Budget::new(limits, cancel, progress);
+    match src.kind {
+        SourceKind::Folder => copy_folder(&src.path, &root, &mut budget)?,
+        _ => unpack(&src, &root, &mut budget)?,
     }
     unpack_nested(&root, &root, &mut budget, limits.max_depth, 1)?;
     let mut files = Vec::new();
@@ -236,12 +510,12 @@ fn import_inner(
     files.sort_by(|a, b| a.rel.cmp(&b.rel));
     if files.is_empty() {
         let _ = fs::remove_dir_all(&base);
-        return Err(IntakeError::Empty(source_name));
+        return Err(IntakeError::Empty(src.name));
     }
     Ok(Imported {
         id,
-        source_name,
-        kind,
+        source_name: src.name,
+        kind: src.kind,
         root,
         files,
     })
@@ -250,18 +524,26 @@ fn import_inner(
 /// Running totals for one import, shared by all nested archives.
 struct Budget<'c> {
     limits: Limits,
+    rar_stream_above: u64,
     entries: usize,
     total: u64,
     cancel: &'c AtomicBool,
+    progress: &'c (dyn Fn(u64) + Sync),
 }
 
 impl<'c> Budget<'c> {
-    fn new(limits: Limits, cancel: &'c AtomicBool) -> Self {
+    fn new(
+        limits: IntakeLimits,
+        cancel: &'c AtomicBool,
+        progress: &'c (dyn Fn(u64) + Sync),
+    ) -> Self {
         Self {
-            limits,
+            limits: limits.archive,
+            rar_stream_above: limits.rar_stream_above,
             entries: 0,
             total: 0,
             cancel,
+            progress,
         }
     }
 
@@ -309,6 +591,7 @@ impl<'c> Budget<'c> {
             }
             w.write_all(&buf[..n])?;
             written += n as u64;
+            (self.progress)(self.total + written);
             if self.cancel.load(Ordering::Relaxed) {
                 drop(w);
                 let _ = fs::remove_file(target);
@@ -338,56 +621,97 @@ fn target_for(dest: &Path, raw: &str) -> Result<(PathBuf, String), IntakeError> 
 /// Windows attribute for reparse points (symlinks, junctions).
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
 
-fn unpack(
-    kind: SourceKind,
-    archive_path: &Path,
-    dest: &Path,
-    budget: &mut Budget,
-    name: &str,
-) -> Result<(), IntakeError> {
+fn unpack(src: &Source, dest: &Path, budget: &mut Budget) -> Result<(), IntakeError> {
     budget.check()?;
     fs::create_dir_all(dest)?;
     let before = budget.total;
-    match kind {
-        SourceKind::Zip => {
-            let limits = Limits {
-                max_entries: budget.limits.max_entries.saturating_sub(budget.entries),
-                max_file_bytes: budget.limits.max_file_bytes,
-                max_total_bytes: budget.limits.max_total_bytes.saturating_sub(budget.total),
-                max_ratio: budget.limits.max_ratio,
-            };
-            let files = archive::extract_zip(archive_path, dest, limits)?;
-            for f in &files {
-                budget.add_entry()?;
-                budget.total += fs::metadata(dest.join(f))?.len();
-            }
+    let name = src.name.as_str();
+    match src.kind {
+        SourceKind::Zip if src.is_split() => {
+            let r = io::BufReader::with_capacity(1 << 20, src.split_reader()?);
+            let zip = zip::ZipArchive::new(r).map_err(|_| src.missing())?;
+            unpack_zip(zip, dest, budget)?;
         }
-        SourceKind::SevenZip => unpack_7z(archive_path, dest, budget, name)?,
-        SourceKind::Rar => unpack_rar(archive_path, dest, budget, name)?,
+        SourceKind::Zip => {
+            let r = io::BufReader::with_capacity(1 << 20, fs::File::open(&src.path)?);
+            let zip = zip::ZipArchive::new(r).map_err(|e| ArchiveError::Invalid(e.to_string()))?;
+            unpack_zip(zip, dest, budget)?;
+        }
+        SourceKind::SevenZip if src.is_split() => {
+            let r = io::BufReader::with_capacity(1 << 20, src.split_reader()?);
+            unpack_7z(r, dest, budget, name)?;
+        }
+        SourceKind::SevenZip => {
+            // Buffered: the LZMA decoder reads the archive in tiny pieces; an
+            // unbuffered File made extraction about 60x slower (measured).
+            let r = io::BufReader::with_capacity(1 << 20, fs::File::open(&src.path)?);
+            unpack_7z(r, dest, budget, name)?;
+        }
+        SourceKind::Rar => unpack_rar(src, dest, budget)?,
         SourceKind::Folder => return Err(IntakeError::Unsupported(name.to_string())),
     }
     // Whole-archive compression ratio (7z/rar are often solid, so a
     // per-entry ratio is not available).
-    let packed = fs::metadata(archive_path)?.len().max(1);
+    let packed = src.packed()?.max(1);
     if (budget.total - before) / packed > budget.limits.max_ratio {
         return Err(ArchiveError::TooLarge(format!("{name}: compression ratio")).into());
     }
     Ok(())
 }
 
-fn unpack_7z(path: &Path, dest: &Path, budget: &mut Budget, name: &str) -> Result<(), IntakeError> {
-    use sevenz_rust2::{ArchiveReader, Password};
-    // Buffered: the LZMA decoder reads the archive in tiny pieces; an
-    // unbuffered File made extraction about 60x slower (measured).
-    let file = io::BufReader::with_capacity(1 << 20, fs::File::open(path)?);
-    let mut reader = ArchiveReader::new(file, Password::empty()).map_err(|e| {
-        let msg = e.to_string();
-        if msg.to_ascii_lowercase().contains("password") {
-            IntakeError::Encrypted(name.to_string())
-        } else {
-            ArchiveError::Invalid(msg).into()
+/// Zip entries through [`Budget::write`] (limits, cancel, progress).
+fn unpack_zip<R: Read + Seek>(
+    mut zip: zip::ZipArchive<R>,
+    dest: &Path,
+    budget: &mut Budget,
+) -> Result<(), IntakeError> {
+    if zip.len() > budget.limits.max_entries.saturating_sub(budget.entries) {
+        return Err(ArchiveError::TooLarge(format!("{} entries", zip.len())).into());
+    }
+    for i in 0..zip.len() {
+        budget.check()?;
+        let mut entry = zip
+            .by_index(i)
+            .map_err(|e| ArchiveError::Invalid(e.to_string()))?;
+        let raw = entry
+            .name()
+            .map(std::borrow::Cow::into_owned)
+            .map_err(|_| ArchiveError::UnsafeName("<non-UTF-8 entry name>".into()))?;
+        if entry.is_symlink() {
+            return Err(ArchiveError::Symlink(raw).into());
         }
-    })?;
+        if entry.is_dir() {
+            if !raw.trim_end_matches('/').is_empty() {
+                let (target, _) = target_for(dest, &raw)?;
+                fs::create_dir_all(target)?;
+            }
+            continue;
+        }
+        // Our own validation, on top of the zip crate's `enclosed_name`.
+        let (target, _) = target_for(dest, &raw)?;
+        if entry.enclosed_name().is_none() {
+            return Err(ArchiveError::UnsafeName(raw).into());
+        }
+        let declared = entry.size();
+        let compressed = entry.compressed_size().max(1);
+        if declared > budget.remaining() || declared / compressed > budget.limits.max_ratio {
+            return Err(ArchiveError::TooLarge(format!("{raw}: {declared} bytes")).into());
+        }
+        budget.add_entry()?;
+        budget.write(&mut entry, &target, &raw)?;
+    }
+    Ok(())
+}
+
+fn unpack_7z<R: Read + Seek>(
+    r: R,
+    dest: &Path,
+    budget: &mut Budget,
+    name: &str,
+) -> Result<(), IntakeError> {
+    use sevenz_rust2::{ArchiveReader, Password};
+    let mut reader =
+        ArchiveReader::new(r, Password::empty()).map_err(|e| sevenz_error(&e, name))?;
     let mut failure: Option<IntakeError> = None;
     let result = reader.for_each_entries(|entry, data| {
         let step = (|| -> Result<(), IntakeError> {
@@ -432,30 +756,23 @@ fn unpack_7z(path: &Path, dest: &Path, budget: &mut Budget, name: &str) -> Resul
     if let Some(e) = failure {
         return Err(e);
     }
-    result.map_err(|e| {
-        let msg = e.to_string();
-        if msg.to_ascii_lowercase().contains("password") {
-            IntakeError::Encrypted(name.to_string())
-        } else {
-            ArchiveError::Invalid(msg).into()
-        }
-    })
+    result.map_err(|e| sevenz_error(&e, name))
 }
 
-fn unpack_rar(
-    path: &Path,
-    dest: &Path,
-    budget: &mut Budget,
-    name: &str,
-) -> Result<(), IntakeError> {
+/// RAR, one file or a multi-volume set (the RAR library opens the next
+/// volume itself and fails when it is missing).
+fn unpack_rar(src: &Source, dest: &Path, budget: &mut Budget) -> Result<(), IntakeError> {
+    let name = src.name.as_str();
     let invalid = |e: unrar::error::UnrarError| -> IntakeError {
-        ArchiveError::Invalid(e.to_string()).into()
+        if src.set.is_some() {
+            src.missing()
+        } else {
+            ArchiveError::Invalid(e.to_string()).into()
+        }
     };
-    let archive = unrar::Archive::new(path);
-    if archive.is_multipart() {
-        return Err(IntakeError::MultiVolume(name.to_string()));
-    }
-    let mut open = archive.open_for_processing().map_err(invalid)?;
+    let mut open = unrar::Archive::new(&src.path)
+        .open_for_processing()
+        .map_err(invalid)?;
     if open.has_encrypted_headers() {
         return Err(IntakeError::Encrypted(name.to_string()));
     }
@@ -473,9 +790,6 @@ fn unpack_rar(
         if entry.is_encrypted() {
             return Err(IntakeError::Encrypted(name.to_string()));
         }
-        if entry.is_split() {
-            return Err(IntakeError::MultiVolume(name.to_string()));
-        }
         if entry.file_attr & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
             return Err(ArchiveError::Symlink(raw).into());
         }
@@ -486,13 +800,45 @@ fn unpack_rar(
             continue;
         }
         budget.add_entry()?;
-        if entry.unpacked_size > budget.remaining() {
-            return Err(
-                ArchiveError::TooLarge(format!("{raw}: {} bytes", entry.unpacked_size)).into(),
-            );
+        let size = entry.unpacked_size;
+        if size > budget.remaining() {
+            return Err(ArchiveError::TooLarge(format!("{raw}: {size} bytes")).into());
         }
-        let (data, next) = header.read().map_err(invalid)?;
-        budget.write(&mut data.as_slice(), &target, &raw)?;
+        if size <= budget.rar_stream_above {
+            let (data, next) = header.read().map_err(invalid)?;
+            budget.write(&mut data.as_slice(), &target, &raw)?;
+            open = next;
+            continue;
+        }
+        // Large entry: the library writes it to disk (never whole in
+        // memory); a watcher reports its growing size.
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let done = AtomicBool::new(false);
+        let base = budget.total;
+        let progress = budget.progress;
+        let next = std::thread::scope(|s| {
+            s.spawn(|| {
+                while !done.load(Ordering::Relaxed) {
+                    if let Ok(m) = fs::metadata(&target) {
+                        progress(base + m.len());
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(250));
+                }
+            });
+            let r = header.extract_to(&target);
+            done.store(true, Ordering::Relaxed);
+            r
+        })
+        .map_err(invalid)?;
+        let written = fs::metadata(&target)?.len();
+        if written != size || written > budget.remaining() {
+            let _ = fs::remove_file(&target);
+            return Err(ArchiveError::TooLarge(format!("{raw}: more data than declared")).into());
+        }
+        budget.total += written;
+        progress(budget.total);
         open = next;
     }
     Ok(())
@@ -572,7 +918,13 @@ fn unpack_nested(
         }
         // The archive's own bytes no longer count once it is unpacked.
         let size = fs::metadata(&path)?.len();
-        unpack(kind, &path, &tmp, budget, &name)?;
+        let nested = Source {
+            path: path.clone(),
+            name: name.clone(),
+            kind,
+            set: None,
+        };
+        unpack(&nested, &tmp, budget)?;
         budget.total = budget.total.saturating_sub(size);
         budget.entries = budget.entries.saturating_sub(1);
         fs::remove_file(&path)?;

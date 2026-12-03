@@ -18,6 +18,7 @@ backups in `<BACKUP_DIR>` (all outside the repo; actual paths are in
 | M2 e2e — install five real cars with the app, play, remove | **passed** 2026-11-29 | [M2-e2e-first.md](M2-e2e-first.md) |
 | T9 — GTAForge gameconfig takes over from the community mod and gives it back | PASSED | [T9-gameconfig.md](T9-gameconfig.md) |
 | M2 final list — 100 cars, conflicts, variants, unknown files, export, undo | pending | [M2-final.md](M2-final.md) |
+| M4.5a — large and multi-part mods, movable store, hard links, LSV water | pending | [M4.5a.md](M4.5a.md) |
 | A19 — resources of 16 MiB or more | open: no sample in this car | [A2-gtaforge-dlcrpf.md](A2-gtaforge-dlcrpf.md) |
 
 ## Follow-ups for M2 (owner's notes)

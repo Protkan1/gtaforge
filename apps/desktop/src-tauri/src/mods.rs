@@ -345,7 +345,7 @@ pub async fn mods_choose_conflict(
 /// Deletes store folders that belong neither to an installed mod nor to
 /// the current batch (left over from earlier, uninstalled analyses).
 fn clean_store(state: &AppState, keep: &[PathBuf]) {
-    let store = state.paths.mod_store();
+    let store = crate::commands::store(&lock(&state.db), state);
     let installed = mod_install::installed_store_dirs(&lock(&state.db)).unwrap_or_default();
     let mut live: Vec<String> = Vec::new();
     if let Ok(entries) = std::fs::read_dir(&store) {
@@ -382,6 +382,8 @@ pub struct InstallProgress {
     pub stage: &'static str,
     pub done: usize,
     pub total: usize,
+    /// `done` / `total` are bytes (writing, A49), not packs.
+    pub bytes: bool,
 }
 
 /// Progress of one dropped item, sent as `mods://progress` while
@@ -398,6 +400,9 @@ pub struct ItemProgress {
     pub code: Option<String>,
     pub message: Option<String>,
     pub report: Option<std::sync::Arc<ModReport>>,
+    /// While unpacking: bytes written so far and the estimate (A49).
+    pub done_bytes: Option<u64>,
+    pub total_bytes: Option<u64>,
 }
 
 /// Makes the mod's thumbnail from its best picture, once.
@@ -488,6 +493,12 @@ fn dedupe_paths(paths: Vec<String>) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
     paths
         .into_iter()
+        // Any part of a multi-part set stands for its first part (A45).
+        .map(|p| {
+            gtaforge_core::multipart::first_part(Path::new(&p))
+                .to_string_lossy()
+                .into_owned()
+        })
         .filter(|p| {
             let key = std::fs::canonicalize(p)
                 .map_or_else(|_| p.to_lowercase(), |c| c.to_string_lossy().to_lowercase());
@@ -500,22 +511,140 @@ fn dedupe_paths(paths: Vec<String>) -> Vec<String> {
 /// Every item reports its own progress (`mods://progress`); a failing item
 /// does not stop the others. Replaces any earlier batch. Nothing is written
 /// to the game. [`mods_cancel`] stops it.
+/// `confirmed`: dropped items above 2 GiB the user agreed to unpack after
+/// [`mods_precheck`] (A44); others that large fail with
+/// `E_INTAKE_NEEDS_CONFIRM`.
 #[tauri::command]
-pub async fn mods_analyze(app: AppHandle, paths: Vec<String>) -> CmdResult<BatchReport> {
+pub async fn mods_analyze(
+    app: AppHandle,
+    paths: Vec<String>,
+    confirmed: Option<Vec<String>>,
+) -> CmdResult<BatchReport> {
     blocking(app, move |app, state| {
-        analyze_paths(state, paths, &|ev| {
+        analyze_paths(state, paths, &confirmed.unwrap_or_default(), &|ev| {
             let _ = app.emit("mods://progress", ev);
         })
     })
     .await
 }
 
+/// One dropped item before analysis (A44, A45).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrecheckItem {
+    /// The path that will be read (the first part of a set).
+    pub path: String,
+    pub name: String,
+    pub parts: usize,
+    pub packed: u64,
+    pub unpacked: u64,
+    pub needs_confirm: bool,
+    pub code: Option<String>,
+    pub message: Option<String>,
+}
+
+/// What [`mods_precheck`] found: sizes, the store's free space and, for a
+/// large mod, whether the store is on another disk than the game (A46).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Precheck {
+    pub items: Vec<PrecheckItem>,
+    pub store_dir: String,
+    pub store_free: Option<u64>,
+    /// Space the confirmed items need in the store (with the margin).
+    pub needed: u64,
+    pub enough_space: bool,
+    /// A `GTAForge Mods` folder on the game's disk, offered when a large
+    /// mod is dropped and the store is elsewhere (hard links need one disk).
+    pub same_disk_suggestion: Option<String>,
+}
+
+/// Reads the dropped items' own listings (nothing is unpacked) so large
+/// mods can be confirmed first (A44).
+#[tauri::command]
+pub async fn mods_precheck(app: AppHandle, paths: Vec<String>) -> CmdResult<Precheck> {
+    blocking(app, move |_, state| Ok(precheck(state, paths))).await
+}
+
+pub(crate) fn precheck(state: &AppState, paths: Vec<String>) -> Precheck {
+    use gtaforge_core::doctor::{DiskProbe, SystemProbes};
+    let items: Vec<PrecheckItem> = dedupe_paths(paths)
+        .into_iter()
+        .map(|p| match intake::estimate(Path::new(&p)) {
+            Ok(e) => PrecheckItem {
+                path: e.path.to_string_lossy().into_owned(),
+                needs_confirm: e.needs_confirmation(),
+                name: e.name,
+                parts: e.parts,
+                packed: e.packed,
+                unpacked: e.unpacked,
+                code: None,
+                message: None,
+            },
+            Err(err) => PrecheckItem {
+                name: Path::new(&p)
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+                path: p,
+                parts: 1,
+                packed: 0,
+                unpacked: 0,
+                needs_confirm: false,
+                code: Some(err.code().to_string()),
+                message: Some(err.to_string()),
+            },
+        })
+        .collect();
+    let store = crate::commands::store(&lock(&state.db), state);
+    let probe = store
+        .ancestors()
+        .find(|p| p.exists())
+        .unwrap_or(&store)
+        .to_path_buf();
+    let store_free = SystemProbes.free_bytes(&probe);
+    let needed = items.iter().map(|i| i.unpacked).sum::<u64>() + intake::SPACE_MARGIN;
+    let large = items.iter().any(|i| i.needs_confirm);
+    let game = lock(&state.game).clone();
+    let same_disk_suggestion = game.filter(|_| large).and_then(|g| {
+        gtaforge_core::backup_location::other_volume_folder(
+            &probe,
+            &g.root,
+            gtaforge_core::backup_location::Which::Store,
+            &SystemProbes,
+        )
+        .map(|p| p.display().to_string())
+    });
+    Precheck {
+        items,
+        store_dir: store.display().to_string(),
+        enough_space: store_free.is_none_or(|f| f >= needed),
+        store_free,
+        needed,
+        same_disk_suggestion,
+    }
+}
+
 /// The work of [`mods_analyze`]; `send` gets every progress event.
 pub(crate) fn analyze_paths(
     state: &AppState,
     paths: Vec<String>,
+    confirmed: &[String],
     send: &(dyn Fn(ItemProgress) + Sync),
 ) -> CmdResult<BatchReport> {
+    if gtaforge_core::backup_location::moving_of(
+        gtaforge_core::backup_location::Which::Store,
+        &lock(&state.db),
+    )? {
+        return Err(CommandError::new(
+            "E_STORE_MOVING",
+            "the mod store is being moved",
+        ));
+    }
+    let confirmed: Vec<String> = dedupe_paths(confirmed.to_vec())
+        .into_iter()
+        .map(|p| p.to_lowercase())
+        .collect();
     {
         use std::sync::atomic::{AtomicUsize, Ordering};
         // One analysis at a time.
@@ -538,7 +667,7 @@ pub(crate) fn analyze_paths(
             gtaforge_core::db::keys::PENDING_ANALYSIS,
             &serde_json::to_string(&paths).unwrap_or_default(),
         );
-        let store = state.paths.mod_store();
+        let store = crate::commands::store(&lock(&state.db), state);
         let thumbs = state.paths.thumbs();
         std::fs::create_dir_all(&store).map_err(|e| CommandError::new("E_IO", e))?;
         state.cancel.store(false, Ordering::Relaxed);
@@ -563,8 +692,24 @@ pub(crate) fn analyze_paths(
                 code,
                 message,
                 report,
+                done_bytes: None,
+                total_bytes: None,
             };
             send(ev);
+        };
+        let emit_bytes = |index: usize, done: u64, total: u64| {
+            send(ItemProgress {
+                index,
+                total: paths.len(),
+                path: paths[index].clone(),
+                name: name_of(&paths[index]),
+                stage: "unpacking",
+                code: None,
+                message: None,
+                report: None,
+                done_bytes: Some(done),
+                total_bytes: Some(total),
+            });
         };
         for i in 0..total {
             emit(i, "queued", None, None, None);
@@ -592,8 +737,7 @@ pub(crate) fn analyze_paths(
                         }
                         let t0 = std::time::Instant::now();
                         emit(i, "unpacking", None, None, None);
-                        let out = intake::import_cancellable(Path::new(p), &store, IntakeLimits::default(), &state.cancel)
-                            .map_err(|e| (e.code().to_string(), e.to_string()))
+                        let out = unpack_checked(state, p, &store, &confirmed, &|done, total| emit_bytes(i, done, total))
                             .and_then(|imp| {
                                 emit(i, "analysing", None, None, None);
                                 ModTree::from_import(&imp).map_err(|e| ("E_IO".to_string(), e.to_string()))
@@ -654,6 +798,51 @@ pub(crate) fn analyze_paths(
         *lock(&state.batch) = batch;
         Ok(report)
     }
+}
+
+/// Estimates, checks size and space, then unpacks one dropped item into the
+/// store (A44); `on_bytes(done, estimate)` at most a few times a second.
+fn unpack_checked(
+    state: &AppState,
+    p: &str,
+    store: &Path,
+    confirmed: &[String],
+    on_bytes: &(dyn Fn(u64, u64) + Sync),
+) -> Result<intake::Imported, (String, String)> {
+    use gtaforge_core::doctor::{DiskProbe, SystemProbes};
+    let coded = |e: intake::IntakeError| (e.code().to_string(), e.to_string());
+    let est = intake::estimate(Path::new(p)).map_err(coded)?;
+    if est.needs_confirmation() && !confirmed.contains(&p.to_lowercase()) {
+        return Err((
+            "E_INTAKE_NEEDS_CONFIRM".into(),
+            format!("{}: {} bytes, not confirmed", est.name, est.unpacked),
+        ));
+    }
+    let need = est.unpacked + intake::SPACE_MARGIN;
+    if let Some(free) = SystemProbes.free_bytes(store)
+        && free < need
+    {
+        return Err((
+            "E_NO_SPACE".into(),
+            format!("{need} bytes needed, {free} free"),
+        ));
+    }
+    let last = std::sync::Mutex::new(None::<std::time::Instant>);
+    let total = est.unpacked;
+    intake::import_with_progress(
+        Path::new(p),
+        store,
+        IntakeLimits::for_estimate(est.unpacked),
+        &state.cancel,
+        &|done| {
+            let mut l = lock(&last);
+            if l.is_none_or(|t| t.elapsed() >= std::time::Duration::from_millis(200)) {
+                *l = Some(std::time::Instant::now());
+                on_bytes(done, total);
+            }
+        },
+    )
+    .map_err(coded)
 }
 
 /// Analyses `tree` with the handlers configured by the mod's stored answers.
@@ -1246,7 +1435,12 @@ fn install_mods(
         .filter_map(|c| c.suggestions.into_iter().next())
         .collect();
     let progress = |stage: &'static str, done: usize, total: usize| {
-        send(InstallProgress { stage, done, total });
+        send(InstallProgress {
+            stage,
+            done,
+            total,
+            bytes: false,
+        });
     };
     let db = lock(&state.db);
     let prepared = mod_install::prepare_install_with(
@@ -1280,13 +1474,39 @@ fn install_mods(
     let skipped = prepared.skipped.clone();
     let kept = prepared.kept.clone();
     let restored = prepared.restored.clone();
-    let journal = Journal::new(&db, crate::commands::backups(&db, state));
+    // Large unchanged files come from the store as hard links when it is on
+    // the game's disk (A47); what is copied must fit there (A49).
+    let store = crate::commands::store(&db, state);
+    let same_disk = gtaforge_core::backup_location::same_volume(
+        &store,
+        &game.root,
+        &gtaforge_core::doctor::SystemProbes,
+    ) == Some(true);
+    let journal = Journal::new(&db, crate::commands::backups(&db, state)).with_links(&store);
     let t0 = std::time::Instant::now();
+    let last = std::sync::Mutex::new(None::<std::time::Instant>);
     let tx = mod_install::commit_install_with(
         &db,
         |plan| {
-            journal.apply_with_progress(&game.root, plan, &|done, total| {
-                progress("writing", done, total)
+            use gtaforge_core::doctor::DiskProbe;
+            gtaforge_core::journal::check_space(
+                plan,
+                same_disk.then_some(store.as_path()),
+                gtaforge_core::doctor::SystemProbes.free_bytes(&game.root),
+            )?;
+            journal.apply_with_bytes(&game.root, plan, &|done, total| {
+                let mut l = lock(&last);
+                if done == total
+                    || l.is_none_or(|t| t.elapsed() >= std::time::Duration::from_millis(150))
+                {
+                    *l = Some(std::time::Instant::now());
+                    send(InstallProgress {
+                        stage: "writing",
+                        done: usize::try_from(done).unwrap_or(usize::MAX),
+                        total: usize::try_from(total).unwrap_or(usize::MAX),
+                        bytes: true,
+                    });
+                }
             })
         },
         prepared,
@@ -1971,7 +2191,66 @@ mod tests {
         b.to_bytes().expect("build")
     }
 
-    /// M3.5: disabling takes a car out of its pack and keeps its stored
+    /// M4.5a: a multi-part set dropped as several files is one item (A45),
+    /// and after the store moved (A46) new imports land in the new folder.
+    #[test]
+    fn a_rar_set_is_one_item_and_imports_follow_the_moved_store() {
+        use super::{lock, precheck};
+        use gtaforge_core::backup_location::{self as bl, Which};
+        let t = tempfile::tempdir().expect("tmp");
+        let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../fixtures/archives/rar-multipart");
+        let drop = t.path().join("drop");
+        std::fs::create_dir_all(&drop).expect("drop");
+        for n in ["set.part1.rar", "set.part2.rar", "set.part3.rar"] {
+            std::fs::copy(fixtures.join(n), drop.join(n)).expect("copy");
+        }
+        let state = AppState::for_test(&t.path().join("app"), None);
+        let all: Vec<String> = ["set.part3.rar", "set.part1.rar", "set.part2.rar"]
+            .iter()
+            .map(|n| drop.join(n).to_string_lossy().into_owned())
+            .collect();
+        let pc = precheck(&state, all.clone());
+        assert_eq!(pc.items.len(), 1, "{pc:?}");
+        let item = &pc.items[0];
+        assert_eq!((item.name.as_str(), item.parts), ("set.part1.rar", 3));
+        assert!(!item.needs_confirm && item.code.is_none());
+        assert!(pc.enough_space);
+        assert!(
+            pc.same_disk_suggestion.is_none(),
+            "small mods get no suggestion"
+        );
+        // Move the (empty) store, then analyse: the import goes there.
+        let target = t.path().join("D");
+        std::fs::create_dir_all(&target).expect("D");
+        {
+            let db = lock(&state.db);
+            std::fs::create_dir_all(state.paths.mod_store()).expect("store");
+            let plan = bl::plan_move_of(
+                Which::Store,
+                &db,
+                &state.paths,
+                &target,
+                None,
+                &gtaforge_core::doctor::SystemProbes,
+            )
+            .expect("plan");
+            bl::move_backups(&db, &plan, &|_, _| {}, &|_| Ok(())).expect("move");
+        }
+        let report = analyze_paths(&state, vec![all[0].clone()], &[], &|_| {}).expect("analysis");
+        assert!(report.failures.is_empty(), "{:?}", report.failures);
+        let root = lock(&state.batch)[0].tree.root.clone();
+        assert!(
+            root.starts_with(target.join(bl::STORE_FOLDER_NAME)),
+            "{}",
+            root.display()
+        );
+        assert!(root.join("data.bin").is_file());
+        // A store move is refused while the report is open.
+        let busy = crate::commands::plan_backup_move(&state, Which::Store, &t.path().join("E"));
+        assert_eq!(busy.err().as_ref().map(|e| e.code()), Some("E_STORE_BUSY"));
+    }
+
     /// copy; enabling puts it back; a reset removes disabled mods too.
     #[test]
     fn disable_enable_and_reset() {
@@ -2001,7 +2280,7 @@ mod tests {
             build: Some(3889),
         };
         let state = AppState::for_test(&t.path().join("app"), Some(game));
-        analyze_paths(&state, paths, &|_| {}).expect("analysis");
+        analyze_paths(&state, paths, &[], &|_| {}).expect("analysis");
         install_batch(&state, &[], &|_| {}).expect("install");
         let installed = || gtaforge_core::mod_install::installed(&lock(&state.db)).expect("list");
         let id = installed()
@@ -2077,7 +2356,7 @@ mod tests {
             build: Some(3889),
         };
         let state = AppState::for_test(&t.path().join("app"), Some(game));
-        analyze_paths(&state, paths, &|_| {}).expect("analysis");
+        analyze_paths(&state, paths, &[], &|_| {}).expect("analysis");
         let out = install_batch(&state, &[], &|_| {}).expect("install");
         assert_eq!(out.packs.len(), 10);
         let events = std::sync::Mutex::new(Vec::new());
@@ -2148,7 +2427,7 @@ mod tests {
         let t0 = std::time::Instant::now();
         std::thread::spawn(move || {
             let events = std::sync::Mutex::new(0usize);
-            let r = analyze_paths(&worker, paths, &|_| {
+            let r = analyze_paths(&worker, paths, &[], &|_| {
                 *events.lock().expect("events") += 1;
             });
             let _ = tx.send((r, *events.lock().expect("events")));

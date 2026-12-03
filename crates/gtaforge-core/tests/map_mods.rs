@@ -1037,3 +1037,40 @@ fn a_map_editor_map_is_installed_into_autoload_maps() {
     mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
     assert_eq!(walk(&e.game), before);
 }
+
+#[test]
+fn an_encrypted_pack_is_installed_unchanged_with_a_warning() {
+    // A48: the content cannot be read (NG); the pack goes in as shipped.
+    let e = env();
+    let mut pack = car_pack("secret", None);
+    pack[12..16].copy_from_slice(&0x0FEF_FFFFu32.to_le_bytes()); // NG tag
+    put(&e.downloads, "Locked/dlcpacks/lockedcity/dlc.rpf", &pack);
+    let m = analyse(&e, "Locked");
+    assert_eq!(m.analysis.claims.len(), 1, "{:#?}", m.analysis.claims);
+    let c = &m.analysis.claims[0];
+    assert_eq!(
+        (c.kind, c.score, c.title.as_str()),
+        (PartKind::MapAddon, 95, "lockedcity")
+    );
+    assert!(c.blocker.is_none());
+    assert_eq!(codes(&c.warnings), ["pack_unchecked"]);
+    let PartDetail::Map(d) = &c.detail else {
+        panic!("map detail");
+    };
+    assert!(d.unchecked);
+    let journal = Journal::new(&e.db, &e.backups);
+    let before = walk(&e.game);
+    let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &[m], &[], 10).expect("prepare");
+    assert!(p.skipped.is_empty(), "{:?}", p.skipped);
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    assert_eq!(
+        std::fs::read(e.game.join("lml/gtaforge_lockedcity/dlc.rpf")).expect("installed"),
+        pack,
+        "installed unchanged"
+    );
+    for m in mod_install::installed(&e.db).expect("list") {
+        let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &m.id).expect("plan");
+        mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    }
+    assert_eq!(walk(&e.game), before);
+}

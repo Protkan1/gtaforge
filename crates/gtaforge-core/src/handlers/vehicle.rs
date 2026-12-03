@@ -180,8 +180,11 @@ impl Handler for VehicleHandler {
                 continue;
             }
             if f.name().eq_ignore_ascii_case("dlc.rpf") && matches!(f.kind, FileKind::Rpf { .. }) {
-                // A pack with map files belongs to the map handler (M4).
-                if crate::handlers::map::is_map_pack(tree, f) {
+                // A pack with map files belongs to the map handler (M4), and
+                // so does a pack GTAForge cannot read (A48).
+                if crate::handlers::map::is_map_pack(tree, f)
+                    || crate::handlers::map::is_unreadable_pack(f)
+                {
                     map_dirs.push(f.dir().to_string());
                     continue;
                 }

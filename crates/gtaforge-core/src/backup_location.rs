@@ -1,6 +1,8 @@
-//! Where the journal keeps its backups, and moving them to another folder
-//! (owner request 2026-12-02: the default is under `%APPDATA%`, usually on
-//! C:, which can be small).
+//! Where the journal keeps its backups and where the mod store is, and
+//! moving either to another folder (owner requests 2026-12-02, A43, and
+//! 2026-12-03, A46: the defaults are under `%APPDATA%`, usually on C:, which
+//! can be small; the store on the game's disk allows hard links, A47).
+//! [`Which`] picks the folder; the functions without `_of` are the backups'.
 //!
 //! A move is crash-safe:
 //! 1. it is recorded in `meta` (phase `copying`) before any file is touched;
@@ -24,8 +26,58 @@ use crate::doctor::{Check, DISK_ERROR_BELOW, DISK_WARN_BELOW, DiskProbe, Fix, Se
 use crate::hash::sha256_file;
 use crate::paths::AppPaths;
 
-/// The folder created inside the one the user picks.
+/// The folder created inside the one the user picks (backups).
 pub const FOLDER_NAME: &str = "GTAForge Backups";
+/// The same for the mod store.
+pub const STORE_FOLDER_NAME: &str = "GTAForge Mods";
+
+/// Which movable folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Which {
+    #[default]
+    Backups,
+    /// GTAForge's full copy of every mod (`AppPaths::mod_store`).
+    Store,
+}
+
+impl Which {
+    pub fn folder_name(self) -> &'static str {
+        match self {
+            Which::Backups => FOLDER_NAME,
+            Which::Store => STORE_FOLDER_NAME,
+        }
+    }
+
+    fn dir_key(self) -> &'static str {
+        match self {
+            Which::Backups => keys::BACKUP_DIR,
+            Which::Store => keys::STORE_DIR,
+        }
+    }
+
+    fn move_key(self) -> &'static str {
+        match self {
+            Which::Backups => keys::BACKUP_MOVE,
+            Which::Store => keys::STORE_MOVE,
+        }
+    }
+
+    fn default_dir(self, paths: &AppPaths) -> PathBuf {
+        match self {
+            Which::Backups => paths.backups(),
+            Which::Store => paths.mod_store(),
+        }
+    }
+
+    /// The Doctor check id.
+    pub fn check_id(self) -> &'static str {
+        match self {
+            Which::Backups => "backups",
+            Which::Store => "store",
+        }
+    }
+}
 /// Free space kept on the new disk on top of the backups' size.
 pub const MARGIN: u64 = 256 * 1024 * 1024;
 
@@ -56,6 +108,25 @@ pub enum MoveError {
 }
 
 impl MoveError {
+    /// The code for a move of `which` (`E_STORE_*` for the store).
+    pub fn code_in(&self, which: Which) -> &'static str {
+        if which == Which::Backups {
+            return self.code();
+        }
+        match self {
+            MoveError::NoFolder(_) => "E_STORE_NO_FOLDER",
+            MoveError::Same(_) => "E_STORE_SAME",
+            MoveError::Nested => "E_STORE_NESTED",
+            MoveError::InGame => "E_STORE_IN_GAME",
+            MoveError::NotEmpty(_) => "E_STORE_NOT_EMPTY",
+            MoveError::NoSpace { .. } => "E_STORE_NO_SPACE",
+            MoveError::AlreadyMoving => "E_STORE_MOVING",
+            MoveError::Busy => "E_STORE_BUSY",
+            MoveError::Copy { .. } => "E_STORE_COPY",
+            MoveError::Db(_) => "E_DB",
+        }
+    }
+
     pub fn code(&self) -> &'static str {
         match self {
             MoveError::NoFolder(_) => "E_BACKUP_NO_FOLDER",
@@ -80,14 +151,24 @@ impl From<rusqlite::Error> for MoveError {
 
 /// The folder the journal backs files up into now.
 pub fn dir(db: &Db, paths: &AppPaths) -> Result<PathBuf, DbError> {
-    Ok(db
-        .get_meta(keys::BACKUP_DIR)?
-        .map_or_else(|| paths.backups(), PathBuf::from))
+    dir_of(Which::Backups, db, paths)
 }
 
-/// A move is recorded (running, or interrupted and not yet resumed).
+/// The folder of `which` now.
+pub fn dir_of(which: Which, db: &Db, paths: &AppPaths) -> Result<PathBuf, DbError> {
+    Ok(db
+        .get_meta(which.dir_key())?
+        .map_or_else(|| which.default_dir(paths), PathBuf::from))
+}
+
+/// A backup move is recorded (running, or interrupted and not yet resumed).
 pub fn moving(db: &Db) -> Result<bool, DbError> {
-    Ok(db.get_meta(keys::BACKUP_MOVE)?.is_some())
+    moving_of(Which::Backups, db)
+}
+
+/// A move of `which` is recorded.
+pub fn moving_of(which: Which, db: &Db) -> Result<bool, DbError> {
+    Ok(db.get_meta(which.move_key())?.is_some())
 }
 
 /// A volume (drive) and its free space.
@@ -131,6 +212,10 @@ fn volume_of<'a>(path: &Path, vols: &'a [Volume]) -> Option<&'a Volume> {
 /// When the backups' disk is tight (below the Doctor's warning level) and
 /// another disk has more room (at least that level), a folder there.
 pub fn suggestion(current: &Path, disks: &dyn VolumeProbe) -> Option<PathBuf> {
+    suggestion_of(Which::Backups, current, disks)
+}
+
+fn suggestion_of(which: Which, current: &Path, disks: &dyn VolumeProbe) -> Option<PathBuf> {
     let free = disks.free_bytes(current)?;
     if free >= DISK_WARN_BELOW {
         return None;
@@ -140,7 +225,30 @@ pub fn suggestion(current: &Path, disks: &dyn VolumeProbe) -> Option<PathBuf> {
     vols.iter()
         .filter(|v| Some(lower(&v.mount)) != own && v.free > free && v.free >= DISK_WARN_BELOW)
         .max_by_key(|v| v.free)
-        .map(|v| v.mount.join(FOLDER_NAME))
+        .map(|v| v.mount.join(which.folder_name()))
+}
+
+/// Whether `a` and `b` are on one volume (`None` when either is unknown).
+pub fn same_volume(a: &Path, b: &Path, disks: &dyn VolumeProbe) -> Option<bool> {
+    let vols = disks.volumes();
+    let va = volume_of(a, &vols)?;
+    let vb = volume_of(b, &vols)?;
+    Some(lower(&va.mount) == lower(&vb.mount))
+}
+
+/// A `which` folder on the volume of `game_root` when `current` is on
+/// another volume (the store next to the game allows hard links, A46/A47).
+pub fn other_volume_folder(
+    current: &Path,
+    game_root: &Path,
+    which: Which,
+    disks: &dyn VolumeProbe,
+) -> Option<PathBuf> {
+    if same_volume(current, game_root, disks)? {
+        return None;
+    }
+    let vols = disks.volumes();
+    volume_of(game_root, &vols).map(|v| v.mount.join(which.folder_name()))
 }
 
 /// Number of files and total size below `dir` (0 if it does not exist).
@@ -179,10 +287,11 @@ fn list(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// What the Doctor and Settings show about the backups.
+/// What the Doctor and Settings show about the backups (or the store).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BackupInfo {
+    pub which: Which,
     pub path: String,
     /// The user chose this folder (not the default in AppData).
     pub custom: bool,
@@ -196,8 +305,17 @@ pub struct BackupInfo {
 }
 
 pub fn info(db: &Db, paths: &AppPaths, disks: &dyn VolumeProbe) -> Result<BackupInfo, DbError> {
-    let path = dir(db, paths)?;
-    let custom = db.get_meta(keys::BACKUP_DIR)?.is_some();
+    info_of(Which::Backups, db, paths, disks)
+}
+
+pub fn info_of(
+    which: Which,
+    db: &Db,
+    paths: &AppPaths,
+    disks: &dyn VolumeProbe,
+) -> Result<BackupInfo, DbError> {
+    let path = dir_of(which, db, paths)?;
+    let custom = db.get_meta(which.dir_key())?.is_some();
     let (files, bytes) = usage(&path);
     // The folder may not exist yet; its disk is what counts.
     let probe = path.ancestors().find(|p| p.exists()).unwrap_or(&path);
@@ -206,9 +324,10 @@ pub fn info(db: &Db, paths: &AppPaths, disks: &dyn VolumeProbe) -> Result<Backup
         suggestion: if custom {
             None
         } else {
-            suggestion(probe, disks).map(|p| p.display().to_string())
+            suggestion_of(which, probe, disks).map(|p| p.display().to_string())
         },
-        moving: moving(db)?,
+        moving: moving_of(which, db)?,
+        which,
         path: path.display().to_string(),
         custom,
         files,
@@ -216,7 +335,7 @@ pub fn info(db: &Db, paths: &AppPaths, disks: &dyn VolumeProbe) -> Result<Backup
     })
 }
 
-/// The Doctor's line about the backups' disk.
+/// The Doctor's line about the backups' (or the store's) disk.
 pub fn doctor_check(i: &BackupInfo) -> Check {
     const GB: u64 = 1024 * 1024 * 1024;
     let (code, severity) = match (i.free, &i.suggestion) {
@@ -236,12 +355,16 @@ pub fn doctor_check(i: &BackupInfo) -> Check {
     if let Some(s) = &i.suggestion {
         params.insert("suggestion", s.clone());
     }
+    let fix = match i.which {
+        Which::Backups => Fix::ChangeBackupLocation,
+        Which::Store => Fix::ChangeStoreLocation,
+    };
     Check {
-        id: "backups",
+        id: i.which.check_id(),
         code,
         severity,
         params,
-        fix: (severity == Severity::Warning).then_some(Fix::ChangeBackupLocation),
+        fix: (severity == Severity::Warning).then_some(fix),
     }
 }
 
@@ -255,6 +378,8 @@ enum Phase {
 /// The `meta` record of a move.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MoveRecord {
+    #[serde(default)]
+    which: Which,
     from: PathBuf,
     to: PathBuf,
     phase: Phase,
@@ -270,6 +395,7 @@ impl MoveRecord {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MovePlan {
+    pub which: Which,
     pub from: String,
     pub to: String,
     pub files: u64,
@@ -304,7 +430,20 @@ pub fn plan_move(
     game_root: Option<&Path>,
     disks: &dyn DiskProbe,
 ) -> Result<MovePlan, MoveError> {
-    if moving(db)? {
+    plan_move_of(Which::Backups, db, paths, chosen, game_root, disks)
+}
+
+/// [`plan_move`] for `which`. Only one move (of either folder) at a time.
+pub fn plan_move_of(
+    which: Which,
+    db: &Db,
+    paths: &AppPaths,
+    chosen: &Path,
+    game_root: Option<&Path>,
+    disks: &dyn DiskProbe,
+) -> Result<MovePlan, MoveError> {
+    let folder = which.folder_name();
+    if moving_of(Which::Backups, db)? || moving_of(Which::Store, db)? {
         return Err(MoveError::AlreadyMoving);
     }
     let pending: i64 =
@@ -317,23 +456,23 @@ pub fn plan_move(
     }
     let named = |p: &Path| {
         p.file_name()
-            .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(FOLDER_NAME))
+            .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(folder))
     };
     let to = if chosen.is_dir() {
         let base = canon(chosen);
         if named(&base) {
             base
         } else {
-            base.join(FOLDER_NAME)
+            base.join(folder)
         }
     } else {
         // A suggestion (`D:\GTAForge Backups`) that does not exist yet.
         match chosen.parent() {
-            Some(parent) if named(chosen) && parent.is_dir() => canon(parent).join(FOLDER_NAME),
+            Some(parent) if named(chosen) && parent.is_dir() => canon(parent).join(folder),
             _ => return Err(MoveError::NoFolder(chosen.display().to_string())),
         }
     };
-    let from = dir(db, paths)?;
+    let from = dir_of(which, db, paths)?;
     let from_c = canon(&from);
     if lower(&to) == lower(&from_c) {
         return Err(MoveError::Same(from.display().to_string()));
@@ -362,6 +501,7 @@ pub fn plan_move(
         });
     }
     Ok(MovePlan {
+        which,
         from: from.display().to_string(),
         to: to.display().to_string(),
         files,
@@ -372,10 +512,11 @@ pub fn plan_move(
 
 /// Step 1: records the move (from here on the journal refuses writes).
 pub fn begin(db: &Db, plan: &MovePlan) -> Result<MoveRecord, MoveError> {
-    if moving(db)? {
+    if moving_of(Which::Backups, db)? || moving_of(Which::Store, db)? {
         return Err(MoveError::AlreadyMoving);
     }
     let rec = MoveRecord {
+        which: plan.which,
         from: PathBuf::from(&plan.from),
         to: PathBuf::from(&plan.to),
         phase: Phase::Copying,
@@ -386,13 +527,17 @@ pub fn begin(db: &Db, plan: &MovePlan) -> Result<MoveRecord, MoveError> {
 
 fn save(db: &Db, rec: &MoveRecord) -> Result<(), DbError> {
     let json = serde_json::to_string(rec).unwrap_or_default();
-    db.set_meta(keys::BACKUP_MOVE, &json)
+    db.set_meta(rec.which.move_key(), &json)
 }
 
-fn load(db: &Db) -> Result<Option<MoveRecord>, DbError> {
+fn load(which: Which, db: &Db) -> Result<Option<MoveRecord>, DbError> {
     Ok(db
-        .get_meta(keys::BACKUP_MOVE)?
-        .and_then(|s| serde_json::from_str(&s).ok()))
+        .get_meta(which.move_key())?
+        .and_then(|s| serde_json::from_str::<MoveRecord>(&s).ok())
+        .map(|mut r| {
+            r.which = which;
+            r
+        }))
 }
 
 /// Points where tests stop a move, as a crash or an I/O error would.
@@ -451,14 +596,35 @@ pub fn copy_all(
 }
 
 /// Step 3: the new folder is now the backups folder (one database
-/// transaction for the setting and the record).
+/// transaction for the setting and the record). For the store the paths
+/// of installed and disabled mods and of hard links (A47) are rewritten in
+/// the same transaction.
 pub fn switch(db: &Db, rec: &mut MoveRecord) -> Result<(), MoveError> {
     rec.phase = Phase::Deleting;
     let json = serde_json::to_string(rec).unwrap_or_default();
     let t = db.conn.unchecked_transaction()?;
+    if rec.which == Which::Store {
+        let from = rec.from.display().to_string();
+        let to = rec.to.display().to_string();
+        for (table, col) in [
+            ("installed_mod", "store_dir"),
+            ("disabled_mod", "store_dir"),
+            ("store_link", "source"),
+        ] {
+            // Only values below `from` (the next character is a separator).
+            t.execute(
+                &format!(
+                    "UPDATE {table} SET {col} = ?2 || substr({col}, length(?1) + 1)
+                     WHERE lower(substr({col}, 1, length(?1))) = lower(?1)
+                       AND substr({col}, length(?1) + 1, 1) IN ('\\', '/')"
+                ),
+                rusqlite::params![from, to],
+            )?;
+        }
+    }
     for (k, v) in [
-        (keys::BACKUP_DIR, rec.to.display().to_string()),
-        (keys::BACKUP_MOVE, json),
+        (rec.which.dir_key(), rec.to.display().to_string()),
+        (rec.which.move_key(), json),
     ] {
         t.execute(
             "INSERT INTO meta (key, value) VALUES (?1, ?2)
@@ -481,7 +647,7 @@ pub fn finish(db: &Db, rec: &MoveRecord, faults: Faults<'_>) -> Result<(), MoveE
         faults(MovePoint::Deleted(i)).map_err(copy_err(&old))?;
     }
     remove_empty_dirs(&rec.from);
-    db.delete_meta(keys::BACKUP_MOVE)?;
+    db.delete_meta(rec.which.move_key())?;
     Ok(())
 }
 
@@ -496,7 +662,7 @@ pub fn abort(db: &Db, rec: &MoveRecord) -> Result<(), MoveError> {
         }
     }
     remove_empty_dirs(&rec.to);
-    db.delete_meta(keys::BACKUP_MOVE)?;
+    db.delete_meta(rec.which.move_key())?;
     Ok(())
 }
 
@@ -544,11 +710,16 @@ pub enum Resumed {
 
 /// Call at startup, before the journal's own recovery.
 pub fn resume(db: &Db) -> Result<Option<Resumed>, MoveError> {
-    let Some(rec) = load(db)? else {
-        if moving(db)? {
+    resume_of(Which::Backups, db)
+}
+
+/// [`resume`] for `which`.
+pub fn resume_of(which: Which, db: &Db) -> Result<Option<Resumed>, MoveError> {
+    let Some(rec) = load(which, db)? else {
+        if moving_of(which, db)? {
             // Unreadable record: nothing was switched without a readable
             // one, so the current folder is complete.
-            db.delete_meta(keys::BACKUP_MOVE)?;
+            db.delete_meta(which.move_key())?;
         }
         return Ok(None);
     };
@@ -852,6 +1023,7 @@ mod tests {
     #[test]
     fn the_doctor_warns_when_the_backup_disk_runs_low() {
         let base = BackupInfo {
+            which: Which::Backups,
             path: "<BACKUP_DIR>".into(),
             custom: true,
             files: 2,
@@ -883,5 +1055,176 @@ mod tests {
         });
         assert_eq!(suggest.code, "suggest");
         assert_eq!(suggest.params["suggestion"], "D:\\GTAForge Backups");
+    }
+
+    #[test]
+    fn the_store_moves_and_the_stored_paths_follow() {
+        let e = env();
+        let store = e.paths.mod_store();
+        let files = store.join("abc").join("files");
+        std::fs::create_dir_all(&files).expect("mkdir");
+        std::fs::write(files.join("dlc.rpf"), b"pack").expect("w");
+        let old_dir = files.display().to_string();
+        e.db.conn
+            .execute_batch(
+                "INSERT INTO tx (id, kind, label, game_root, state, created_at)
+                 VALUES ('t', 'k', 'l', 'g', 'committed', 0);",
+            )
+            .expect("tx");
+        e.db.conn
+            .execute(
+                "INSERT INTO installed_mod (id, name, store_dir, tx_id, installed_at) VALUES ('abc', 'm', ?1, 't', 0)",
+                [&old_dir],
+            )
+            .expect("mod");
+        e.db.conn
+            .execute(
+                "INSERT INTO disabled_mod (id, name, store_dir, snapshot_json, disabled_at) VALUES ('d', 'm', ?1, '{}', 0)",
+                [&old_dir],
+            )
+            .expect("disabled");
+        e.db.conn
+            .execute(
+                "INSERT INTO store_link (source, sha256, size, linked_at) VALUES (?1, 'x', 4, 0)",
+                [files.join("dlc.rpf").display().to_string()],
+            )
+            .expect("link");
+        // A path that only starts with the same letters is not rewritten.
+        let lookalike = format!(r"{}2\other", store.display());
+        e.db.conn
+            .execute(
+                "INSERT INTO installed_mod (id, name, store_dir, tx_id, installed_at) VALUES ('z', 'z', ?1, 't', 0)",
+                [&lookalike],
+            )
+            .expect("lookalike");
+        let plan = plan_move_of(
+            Which::Store,
+            &e.db,
+            &e.paths,
+            &e.root.join("D"),
+            None,
+            &plenty(&e.root),
+        )
+        .expect("plan");
+        assert!(plan.to.ends_with(STORE_FOLDER_NAME));
+        assert_eq!(plan.which, Which::Store);
+        let backups_before = contents(&e.paths.backups());
+        move_backups(&e.db, &plan, &|_, _| {}, &|_| Ok(())).expect("move");
+        let to = PathBuf::from(&plan.to);
+        assert_eq!(dir_of(Which::Store, &e.db, &e.paths).expect("dir"), to);
+        assert_eq!(
+            std::fs::read(to.join("abc/files/dlc.rpf")).expect("r"),
+            b"pack"
+        );
+        assert!(!store.join("abc").exists());
+        let q = |sql: &str| -> String { e.db.conn.query_row(sql, [], |r| r.get(0)).expect("q") };
+        let new_dir = to.join("abc").join("files").display().to_string();
+        assert_eq!(
+            q("SELECT store_dir FROM installed_mod WHERE id = 'abc'"),
+            new_dir
+        );
+        assert_eq!(
+            q("SELECT store_dir FROM disabled_mod WHERE id = 'd'"),
+            new_dir
+        );
+        assert_eq!(
+            q("SELECT source FROM store_link"),
+            to.join("abc")
+                .join("files")
+                .join("dlc.rpf")
+                .display()
+                .to_string()
+        );
+        assert_eq!(
+            q("SELECT store_dir FROM installed_mod WHERE id = 'z'"),
+            lookalike
+        );
+        // The backups did not move.
+        assert_eq!(contents(&e.paths.backups()), backups_before);
+        assert_eq!(dir(&e.db, &e.paths).expect("b"), e.paths.backups());
+        let i = info_of(Which::Store, &e.db, &e.paths, &plenty(&e.root)).expect("info");
+        assert!(i.custom && !i.moving);
+        assert_eq!(doctor_check(&i).id, "store");
+        let err = plan_move_of(Which::Store, &e.db, &e.paths, &to, None, &plenty(&e.root))
+            .expect_err("same");
+        assert_eq!(err.code_in(Which::Store), "E_STORE_SAME");
+    }
+
+    #[test]
+    fn one_move_at_a_time_and_an_interrupted_store_move_is_undone() {
+        let e = env();
+        std::fs::create_dir_all(e.paths.mod_store().join("m")).expect("mkdir");
+        std::fs::write(e.paths.mod_store().join("m/f"), b"x").expect("w");
+        let b = plan_move(&e.db, &e.paths, &e.root.join("D"), None, &plenty(&e.root)).expect("b");
+        let _rec = begin(&e.db, &b).expect("begin");
+        std::fs::create_dir_all(e.root.join("E")).expect("mkdir");
+        let err = plan_move_of(
+            Which::Store,
+            &e.db,
+            &e.paths,
+            &e.root.join("E"),
+            None,
+            &plenty(&e.root),
+        )
+        .expect_err("busy");
+        assert_eq!(err.code_in(Which::Store), "E_STORE_MOVING");
+        assert_eq!(resume(&e.db).expect("resume"), Some(Resumed::Undone));
+        let s = plan_move_of(
+            Which::Store,
+            &e.db,
+            &e.paths,
+            &e.root.join("E"),
+            None,
+            &plenty(&e.root),
+        )
+        .expect("store plan");
+        let rec = begin(&e.db, &s).expect("begin store");
+        let _ = copy_all(&rec, &|_, _| {}, &|p| {
+            if p == MovePoint::Copied(0) {
+                Err(io::Error::other("power cut"))
+            } else {
+                Ok(())
+            }
+        });
+        assert!(moving_of(Which::Store, &e.db).expect("m"));
+        assert_eq!(
+            resume_of(Which::Store, &e.db).expect("r"),
+            Some(Resumed::Undone)
+        );
+        assert_eq!(
+            dir_of(Which::Store, &e.db, &e.paths).expect("d"),
+            e.paths.mod_store()
+        );
+        assert_eq!(
+            std::fs::read(e.paths.mod_store().join("m/f")).expect("r"),
+            b"x"
+        );
+        assert!(!moving_of(Which::Store, &e.db).expect("m"));
+    }
+
+    #[test]
+    fn a_folder_on_the_games_disk_is_offered_only_from_another_disk() {
+        let disks = Disks {
+            vols: vec![
+                Volume {
+                    mount: PathBuf::from("C:\\"),
+                    free: 10 * GB,
+                },
+                Volume {
+                    mount: PathBuf::from("D:\\"),
+                    free: 500 * GB,
+                },
+            ],
+        };
+        let c = Path::new(r"C:\Users\JDoe\AppData\Roaming\GTAForge\mods");
+        let game = Path::new(r"D:\Games\GTA V");
+        assert_eq!(same_volume(c, game, &disks), Some(false));
+        assert_eq!(
+            other_volume_folder(c, game, Which::Store, &disks),
+            Some(PathBuf::from(r"D:\GTAForge Mods"))
+        );
+        let d = Path::new(r"D:\GTAForge Mods");
+        assert_eq!(other_volume_folder(d, game, Which::Store, &disks), None);
+        assert_eq!(same_volume(Path::new(r"X:\a"), game, &disks), None);
     }
 }

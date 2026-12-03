@@ -21,6 +21,9 @@
 //!   the part (OIV packages in general: M6).
 //! - Two packs with one name in different folders (High / Ultra, ...) are
 //!   variants: the shallower one wins, equal depth asks the user.
+//! - A `dlc.rpf` GTAForge cannot read (NG / AES encryption; keys are out of
+//!   scope) is installed unchanged as its own LML pack too, with a warning
+//!   that its content was not checked (A48).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Seek};
@@ -66,6 +69,9 @@ pub struct MapDetail {
     /// file. Empty for a ready `dlc.rpf` (`rel`).
     #[serde(default)]
     pub build: Vec<BuildEntry>,
+    /// The pack is encrypted: nothing inside it was read (A48).
+    #[serde(default)]
+    pub unchecked: bool,
 }
 
 /// One file of a pack GTAForge builds (A39).
@@ -149,6 +155,16 @@ impl Handler for MapHandler {
             if let Some(d) = map_facts(tree, f) {
                 let key = group_key(&d);
                 cands.push((key, f.dir().to_string(), claim_of(f, d)));
+            }
+        }
+        for f in tree
+            .files
+            .iter()
+            .filter(|f| is_unreadable_pack(f) && !skip(&f.rel))
+        {
+            let c = unchecked_claim(tree, f);
+            if let PartDetail::Map(d) = &c.detail {
+                cands.push((group_key(d), f.dir().to_string(), c));
             }
         }
         for (dir, c) in oiv_claims(tree) {
@@ -714,6 +730,49 @@ fn is_pack_file(f: &ModFile) -> bool {
                 encryption: RpfEncryption::Open | RpfEncryption::None
             }
         )
+}
+
+/// A `dlc.rpf` whose content GTAForge cannot read (A48).
+pub fn is_unreadable_pack(f: &ModFile) -> bool {
+    f.name().eq_ignore_ascii_case("dlc.rpf")
+        && matches!(
+            f.kind,
+            FileKind::Rpf {
+                encryption: RpfEncryption::Aes | RpfEncryption::Ng | RpfEncryption::Unknown
+            }
+        )
+}
+
+/// An encrypted pack, installed unchanged with a warning (A48).
+fn unchecked_claim(tree: &ModTree, f: &ModFile) -> Claim {
+    let title = f
+        .dir()
+        .rsplit('/')
+        .next()
+        .filter(|s| !s.is_empty())
+        .unwrap_or(&tree.name)
+        .to_string();
+    let d = MapDetail {
+        rel: f.rel.clone(),
+        archives: 1,
+        unchecked: true,
+        ..MapDetail::default()
+    };
+    Claim {
+        handler: "map".into(),
+        kind: PartKind::MapAddon,
+        title: title.clone(),
+        files: vec![f.rel.clone()],
+        ignored: Vec::new(),
+        score: SCORE_PACK,
+        evidence: vec![Note::new("pack_encrypted_found", &[&f.rel])],
+        warnings: vec![Note::new("pack_unchecked", &[&f.rel])],
+        infos: vec![Note::new("map_own_pack", &[&title])],
+        needs: vec!["lml".into()],
+        question: None,
+        blocker: None,
+        detail: PartDetail::Map(Box::new(d)),
+    }
 }
 
 /// True when `f` is a `dlc.rpf` with map content (the vehicle handler

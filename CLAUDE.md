@@ -185,7 +185,9 @@ builds unsigned installers on `v*` tags and on manual runs.
   labels, tick boxes, re-check of installed mods, disable / enable, pack
   references as a warning (A35); owner tests K1–K7 passed. **M4** (map,
   house, garage, interior mods) approved 2026-12-01, **closed 2026-12-03**
-  (`docs/milestones/M4.md`); M4.5 = GTA IV map port. Crash test A36 closed as not
+  (`docs/milestones/M4.md`). **M4.5a** (large / multi-part mods, movable
+  store, hard links, A44–A49) implemented 2026-12-03, owner tests pending
+  (`docs/milestones/M4.5.md` section 9); M4.5b after M5. Crash test A36 closed as not
   reproducible; its safety rule stays (`docs/manual-tests/A36-palisade.md`). Before every push run
   `sh tools/check-before-push.sh`.
 - Open items for the owner: A18 (compression default), A19 (resources of

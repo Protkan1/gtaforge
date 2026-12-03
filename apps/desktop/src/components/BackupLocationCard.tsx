@@ -1,26 +1,37 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FolderInput, HardDrive } from "lucide-react";
+import { Archive, FolderInput, HardDrive } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
-import { api, QK, type BackupMovePlan, type BackupProgress } from "@/lib/api";
+import { api, QK, type BackupMovePlan, type BackupProgress, type FolderWhich } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import { useErrorText } from "@/lib/useErrorText";
 
 export const BACKUP_CARD_ID = "backup-location";
+/** The mod store's card (A46). */
+export const STORE_CARD_ID = "store-location";
 
 /**
- * Where the backups are, and moving them to another folder (Doctor and
- * Settings). The move copies, verifies, then deletes the old copies; while
- * it runs, installing and removing are refused by the journal.
+ * Where the backups (or the mod store, `which="store"`, A46) are, and
+ * moving them to another folder (Doctor and Settings). The move copies,
+ * verifies, then deletes the old copies; while it runs, installing and
+ * removing are refused by the journal.
  */
-export function BackupLocationCard() {
+export function BackupLocationCard({ which = "backups" }: { which?: FolderWhich }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const qc = useQueryClient();
-  const info = useQuery({ queryKey: QK.backups, queryFn: api.backupInfo, retry: false });
+  // i18n namespace and query key of this folder.
+  const ns = which === "store" ? "store" : "backups";
+  const key = which === "store" ? QK.store : QK.backups;
+  const cardId = which === "store" ? STORE_CARD_ID : BACKUP_CARD_ID;
+  const info = useQuery({
+    queryKey: key,
+    queryFn: () => api.backupInfo(which),
+    retry: false,
+  });
   const [plan, setPlan] = useState<BackupMovePlan | null>(null);
   const [progress, setProgress] = useState<BackupProgress | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -28,22 +39,22 @@ export function BackupLocationCard() {
   const pick = useMutation({
     mutationFn: (suggested?: string) =>
       suggested === undefined
-        ? api.backupPickFolder(t("backups.pickTitle"))
-        : api.backupPlanMove(suggested),
+        ? api.backupPickFolder(t(`${ns}.pickTitle`), which)
+        : api.backupPlanMove(suggested, which),
     onSuccess: (p) => {
       setDone(null);
       setPlan(p);
     },
   });
   const move = useMutation({
-    mutationFn: (to: string) => api.backupMove(to),
+    mutationFn: (to: string) => api.backupMove(to, which),
     onMutate: () => {
       setProgress(null);
     },
     onSuccess: (next) => {
       setPlan(null);
       setDone(next.path);
-      qc.setQueryData(QK.backups, next);
+      qc.setQueryData(key, next);
       void qc.invalidateQueries({ queryKey: QK.doctor });
     },
   });
@@ -52,41 +63,53 @@ export function BackupLocationCard() {
     if (!move.isPending) return;
     let stop: (() => void) | undefined;
     let gone = false;
-    void api.onBackupProgress(setProgress).then((u) => {
-      if (gone) u();
-      else stop = u;
-    });
+    void api
+      .onBackupProgress((p) => {
+        if (p.which === which) setProgress(p);
+      })
+      .then((u) => {
+        if (gone) u();
+        else stop = u;
+      });
     return () => {
       gone = true;
       stop?.();
     };
-  }, [move.isPending]);
+  }, [move.isPending, which]);
+
+  // Opened from a link to this card (`/settings#store-location`).
+  useEffect(() => {
+    if (window.location.hash === `#${cardId}`) {
+      document.getElementById(cardId)?.scrollIntoView({ block: "center" });
+    }
+  }, [cardId]);
 
   const i = info.data;
   const error = info.error ?? pick.error ?? move.error;
+  const Icon = which === "store" ? Archive : HardDrive;
 
   return (
-    <Card id={BACKUP_CARD_ID}>
+    <Card id={cardId} data-testid={`${which}-card`}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <HardDrive className="size-4" aria-hidden />
-          {t("backups.title")}
+          <Icon className="size-4" aria-hidden />
+          {t(`${ns}.title`)}
         </CardTitle>
-        <CardDescription>{t("backups.hint")}</CardDescription>
+        <CardDescription>{t(`${ns}.hint`)}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         {i && (
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-            <dt className="text-muted-foreground">{t("backups.where")}</dt>
-            <dd className="break-all font-mono text-xs" data-testid="backup-path">
+            <dt className="text-muted-foreground">{t(`${ns}.where`)}</dt>
+            <dd className="break-all font-mono text-xs" data-testid={`${which}-path`}>
               {i.path}
               {!i.custom && (
-                <span className="ml-2 font-sans text-muted-foreground">{t("backups.default")}</span>
+                <span className="ml-2 font-sans text-muted-foreground">{t(`${ns}.default`)}</span>
               )}
             </dd>
-            <dt className="text-muted-foreground">{t("backups.size")}</dt>
-            <dd>{t("backups.sizeValue", { size: formatBytes(i.bytes), count: i.files })}</dd>
-            <dt className="text-muted-foreground">{t("backups.free")}</dt>
+            <dt className="text-muted-foreground">{t(`${ns}.size`)}</dt>
+            <dd>{t(`${ns}.sizeValue`, { size: formatBytes(i.bytes), count: i.files })}</dd>
+            <dt className="text-muted-foreground">{t(`${ns}.free`)}</dt>
             <dd>{i.free === null ? "—" : formatBytes(i.free)}</dd>
           </dl>
         )}
@@ -95,7 +118,7 @@ export function BackupLocationCard() {
             className="flex flex-wrap items-center gap-3 rounded-md border border-warning/40 bg-warning/10 p-3 text-warning"
             role="note"
           >
-            <span className="flex-1">{t("backups.suggestion", { path: i.suggestion })}</span>
+            <span className="flex-1">{t(`${ns}.suggestion`, { path: i.suggestion })}</span>
             <Button
               size="sm"
               variant="secondary"
@@ -104,7 +127,7 @@ export function BackupLocationCard() {
                 if (i.suggestion) pick.mutate(i.suggestion);
               }}
             >
-              {t("backups.useSuggestion")}
+              {t(`${ns}.useSuggestion`)}
             </Button>
           </div>
         )}
@@ -116,16 +139,16 @@ export function BackupLocationCard() {
           }}
         >
           <FolderInput aria-hidden />
-          {t("backups.change")}
+          {t(`${ns}.change`)}
         </Button>
         {i?.moving && !move.isPending && (
           <p className="text-warning" role="status">
-            {t("backups.interrupted")}
+            {t(`${ns}.interrupted`)}
           </p>
         )}
         {done && (
           <p className="text-success" role="status">
-            {t("backups.moved", { path: done })}
+            {t(`${ns}.moved`, { path: done })}
           </p>
         )}
         {error && (
@@ -136,7 +159,7 @@ export function BackupLocationCard() {
       </CardContent>
       <Dialog
         open={plan !== null}
-        title={t("backups.confirmTitle")}
+        title={t(`${ns}.confirmTitle`)}
         onClose={() => {
           if (!move.isPending) setPlan(null);
         }}
@@ -157,23 +180,23 @@ export function BackupLocationCard() {
                 if (plan) move.mutate(plan.to);
               }}
             >
-              {move.isPending ? t("common.working") : t("backups.confirm")}
+              {move.isPending ? t("common.working") : t(`${ns}.confirm`)}
             </Button>
           </>
         }
       >
         {plan && (
-          <div className="space-y-2" data-testid="backup-move-dialog">
-            <p>{t("backups.confirmText", { count: plan.files, size: formatBytes(plan.bytes) })}</p>
+          <div className="space-y-2" data-testid={`${which}-move-dialog`}>
+            <p>{t(`${ns}.confirmText`, { count: plan.files, size: formatBytes(plan.bytes) })}</p>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-              <dt className="text-muted-foreground">{t("backups.from")}</dt>
+              <dt className="text-muted-foreground">{t(`${ns}.from`)}</dt>
               <dd className="break-all font-mono text-xs">{plan.from}</dd>
-              <dt className="text-muted-foreground">{t("backups.to")}</dt>
+              <dt className="text-muted-foreground">{t(`${ns}.to`)}</dt>
               <dd className="break-all font-mono text-xs">{plan.to}</dd>
-              <dt className="text-muted-foreground">{t("backups.freeThere")}</dt>
+              <dt className="text-muted-foreground">{t(`${ns}.freeThere`)}</dt>
               <dd>{plan.free === null ? "—" : formatBytes(plan.free)}</dd>
             </dl>
-            <p className="text-muted-foreground">{t("backups.safety")}</p>
+            <p className="text-muted-foreground">{t(`${ns}.safety`)}</p>
             {move.isPending && (
               <div role="status" aria-live="polite" className="space-y-1">
                 <div className="h-1.5 overflow-hidden rounded bg-muted">
@@ -187,7 +210,7 @@ export function BackupLocationCard() {
                   />
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {t("backups.progress", {
+                  {t(`${ns}.progress`, {
                     done: progress?.done ?? 0,
                     total: progress?.total ?? plan.files,
                   })}

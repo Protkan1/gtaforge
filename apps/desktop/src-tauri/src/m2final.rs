@@ -132,7 +132,7 @@ fn m2_final_auto() {
             .iter()
             .map(|p| p.to_string_lossy().into_owned())
             .collect();
-        let r = analyze_paths(&state, paths.clone(), &|_| {}).expect("analysis");
+        let r = analyze_paths(&state, paths.clone(), &[], &|_| {}).expect("analysis");
         let by_name = |r: &crate::mods::BatchReport, part: &str| {
             r.mods
                 .iter()
@@ -253,7 +253,7 @@ fn m2_final_auto() {
             "three new cars recorded"
         );
         // B3 again: the stored answer is used, no question.
-        let again = analyze_paths(&state, vec![paths[0].clone()], &|_| {}).expect("again");
+        let again = analyze_paths(&state, vec![paths[0].clone()], &[], &|_| {}).expect("again");
         check!(
             log,
             "B3 not asked again",
@@ -388,7 +388,7 @@ fn m3_scripts_auto() {
     .iter()
     .map(|f| dl.join(f).to_string_lossy().into_owned())
     .collect();
-    let r = analyze_paths(&state, paths, &|_| {}).expect("analysis");
+    let r = analyze_paths(&state, paths, &[], &|_| {}).expect("analysis");
     for n in &r.script_needs {
         println!(
             "need {} {:?} needed {:?} present {:?}",
@@ -510,7 +510,7 @@ fn m4_maps_auto() {
     .map(|f| dl.join(f).to_string_lossy().into_owned())
     .collect();
     let t0 = std::time::Instant::now();
-    let r = analyze_paths(&state, paths, &|_| {}).expect("analysis");
+    let r = analyze_paths(&state, paths, &[], &|_| {}).expect("analysis");
     let kinds = |part: &str| -> Vec<PartKind> {
         r.mods
             .iter()
@@ -806,7 +806,7 @@ fn m4_editor_auto() {
     .iter()
     .map(|f| dl.join(f).to_string_lossy().into_owned())
     .collect();
-    let r = analyze_paths(&state, paths, &|_| {}).expect("analysis");
+    let r = analyze_paths(&state, paths, &[], &|_| {}).expect("analysis");
     for n in &r.script_needs {
         println!(
             "need {} {:?} needed {:?} present {:?} mods {:?}",

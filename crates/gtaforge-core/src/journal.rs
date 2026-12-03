@@ -13,6 +13,12 @@
 //! order. If the app crashes, [`Journal::recover`] rolls back every
 //! transaction that was not committed. Each step is marked `started` before
 //! any file is touched, so recovery knows which targets may have changed.
+//!
+//! With [`Journal::with_links`] a large file installed unchanged from the
+//! mod store is hard-linked instead of copied when both are on one volume
+//! (A47). Every link is recorded in `store_link`; before a recorded source
+//! is used again its content is compared with the recorded hash, because an
+//! edit of the game file also changes the store copy.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -51,6 +57,14 @@ pub enum JournalError {
     },
     #[error("the backups are being moved; installing and removing wait until it is done")]
     BackupsMoving,
+    #[error("the mod store is being moved; installing and removing wait until it is done")]
+    StoreMoving,
+    #[error(
+        "GTAForge's stored copy {0} changed since it was linked into the game (the game file was probably edited)"
+    )]
+    StoreModified(String),
+    #[error("not enough free space on the game's disk: {need} bytes needed, {free} free")]
+    NoSpace { need: u64, free: u64 },
     #[error("{0}")]
     Other(String),
 }
@@ -72,6 +86,9 @@ impl JournalError {
             JournalError::BadTx(_) => "E_TX_STATE",
             JournalError::RollbackFailed { .. } => "E_ROLLBACK_FAILED",
             JournalError::BackupsMoving => "E_BACKUPS_MOVING",
+            JournalError::StoreMoving => "E_STORE_MOVING",
+            JournalError::StoreModified(_) => "E_STORE_MODIFIED",
+            JournalError::NoSpace { .. } => "E_NO_SPACE",
             JournalError::Other(_) => "E_INTERNAL",
         }
     }
@@ -141,6 +158,92 @@ type FaultFn<'a> = &'a dyn Fn(usize, Stage) -> io::Result<()>;
 pub struct Journal<'a> {
     db: &'a Db,
     backups: PathBuf,
+    /// The mod store, when installs from it may be hard-linked (A47).
+    link_root: Option<PathBuf>,
+}
+
+/// Smallest file that is hard-linked instead of copied (A47).
+pub const LINK_MIN: u64 = 16 << 20;
+/// Text and settings files are always copied, so a user editing one never
+/// changes the store copy (A47).
+const NEVER_LINK: &[&str] = &[
+    "ini", "xml", "meta", "json", "txt", "cfg", "toml", "yaml", "yml", "lua", "log",
+];
+
+/// Whether a `Put` from `source` may be hard-linked when `link_root` is the
+/// store (size and type only; the volume decides when the link is made).
+pub fn may_link(source: &Path, size: u64, link_root: &Path) -> bool {
+    let ext_ok = source
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_none_or(|e| !NEVER_LINK.iter().any(|x| e.eq_ignore_ascii_case(x)));
+    let lower = |p: &Path| p.to_string_lossy().replace('/', "\\").to_ascii_lowercase();
+    let root = lower(link_root);
+    size >= LINK_MIN
+        && ext_ok
+        && lower(source).starts_with(&format!("{}\\", root.trim_end_matches('\\')))
+}
+
+/// Bytes of new files a plan writes (for the free-space check, A49);
+/// files that will be hard-linked count as zero when `links` is the store
+/// on the game's volume.
+pub fn bytes_to_write(plan: &Plan, links: Option<&Path>) -> u64 {
+    plan.ops
+        .iter()
+        .filter_map(|op| match op {
+            Op::Put { source, .. } => std::fs::metadata(source).ok().map(|m| (source, m.len())),
+            _ => None,
+        })
+        .filter(|(src, size)| !links.is_some_and(|root| may_link(src, *size, root)))
+        .map(|(_, size)| size)
+        .sum()
+}
+
+/// Free space kept on the game's disk on top of what an install writes
+/// (A49).
+pub const SPACE_MARGIN: u64 = 1 << 30;
+
+/// Refuses a plan whose new files do not fit on the game's disk (`free`
+/// from the caller's disk probe; `None` skips the check). A49.
+pub fn check_space(
+    plan: &Plan,
+    links: Option<&Path>,
+    free: Option<u64>,
+) -> Result<(), JournalError> {
+    let need = bytes_to_write(plan, links) + SPACE_MARGIN;
+    match free {
+        Some(free) if free < need => Err(JournalError::NoSpace { need, free }),
+        _ => Ok(()),
+    }
+}
+
+/// Bytes of all `Put` sources of a plan (the progress total).
+pub fn bytes_total(plan: &Plan) -> u64 {
+    bytes_to_write(plan, None)
+}
+
+/// Copies `src` to `dst`, hashing what it reads; reports bytes as it goes.
+fn copy_hashing(src: &Path, dst: &Path, on_bytes: &dyn Fn(u64)) -> io::Result<String> {
+    use sha2::{Digest, Sha256};
+    use std::io::{Read, Write};
+    let mut r = std::fs::File::open(src)?;
+    let mut w = io::BufWriter::with_capacity(1 << 20, std::fs::File::create(dst)?);
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let n = r.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+        w.write_all(&buf[..n])?;
+        on_bytes(n as u64);
+    }
+    w.flush()?;
+    w.into_inner()
+        .map_err(io::IntoInnerError::into_error)?
+        .sync_all()?;
+    Ok(crate::hash::hex(&h.finalize()))
 }
 
 struct StepRow {
@@ -179,7 +282,15 @@ impl<'a> Journal<'a> {
         Self {
             db,
             backups: backups_dir.into(),
+            link_root: None,
         }
+    }
+
+    /// Allows hard links for large files installed from `store` (A47).
+    #[must_use]
+    pub fn with_links(mut self, store: impl Into<PathBuf>) -> Self {
+        self.link_root = Some(store.into());
+        self
     }
 
     pub fn backups_dir(&self) -> &Path {
@@ -212,6 +323,23 @@ impl<'a> Journal<'a> {
         )
     }
 
+    /// [`Journal::apply`] that reports `(bytes done, bytes in all)` of the
+    /// files it writes (A49), after every MiB and every step.
+    pub fn apply_with_bytes(
+        &self,
+        game_root: &Path,
+        plan: &Plan,
+        on_bytes: &dyn Fn(u64, u64),
+    ) -> Result<String, JournalError> {
+        let total = bytes_total(plan);
+        let done = std::cell::Cell::new(0u64);
+        let add = |n: u64| {
+            done.set(done.get() + n);
+            on_bytes(done.get().min(total), total);
+        };
+        self.apply_full(game_root, plan, &|_, _| Ok(()), true, &add)
+    }
+
     #[doc(hidden)]
     pub fn apply_with_faults(
         &self,
@@ -241,10 +369,25 @@ impl<'a> Journal<'a> {
         faults: FaultFn<'_>,
         rollback_on_error: bool,
     ) -> Result<String, JournalError> {
+        self.apply_full(game_root, plan, faults, rollback_on_error, &|_| {})
+    }
+
+    fn apply_full(
+        &self,
+        game_root: &Path,
+        plan: &Plan,
+        faults: FaultFn<'_>,
+        rollback_on_error: bool,
+        on_bytes: &dyn Fn(u64),
+    ) -> Result<String, JournalError> {
         // 0. No writes while the backups move to another folder: a backup
-        // made now could land in the folder being emptied.
+        // made now could land in the folder being emptied. Same for the
+        // store, whose files the plan may read or link.
         if crate::backup_location::moving(self.db)? {
             return Err(JournalError::BackupsMoving);
+        }
+        if crate::backup_location::moving_of(crate::backup_location::Which::Store, self.db)? {
+            return Err(JournalError::StoreMoving);
         }
         // 1. Validate every step before touching anything.
         for f in &plan.data_folders {
@@ -334,7 +477,7 @@ impl<'a> Journal<'a> {
         }
 
         for (i, (rel, op)) in validated.iter().enumerate() {
-            if let Err(e) = self.run_step(&id, game_root, i, rel, op, faults) {
+            if let Err(e) = self.run_step(&id, game_root, i, rel, op, faults, on_bytes) {
                 if rollback_on_error {
                     tracing::warn!(tx = %id, step = i, error = %e, "step failed, rolling back");
                     self.rollback(&id, game_root)?;
@@ -351,6 +494,7 @@ impl<'a> Journal<'a> {
         Ok(id)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn run_step(
         &self,
         tx: &str,
@@ -359,6 +503,7 @@ impl<'a> Journal<'a> {
         rel: &RelPath,
         op: &Op,
         faults: FaultFn<'_>,
+        on_bytes: &dyn Fn(u64),
     ) -> Result<(), JournalError> {
         let idx = i64::try_from(i).unwrap_or(i64::MAX);
         let target = root.join(rel.as_str());
@@ -377,13 +522,45 @@ impl<'a> Journal<'a> {
         let new_sha = match op {
             Op::Put { source, .. } => {
                 self.create_parents(tx, root, &target)?;
-                let src_sha = sha256_file(source).map_err(io_err(source))?;
                 let tmp = tmp_path(&target);
-                std::fs::copy(source, &tmp).map_err(io_err(&tmp))?;
-                faults(i, Stage::AfterWriteTmp).map_err(io_err(&target))?;
-                let got = sha256_file(&tmp).map_err(io_err(&tmp))?;
-                if got != src_sha {
-                    return Err(JournalError::Verify(target.display().to_string()));
+                let size = std::fs::metadata(source).map_err(io_err(source))?.len();
+                let recorded = self.link_record(source)?;
+                let linked = self
+                    .link_root
+                    .as_deref()
+                    .is_some_and(|r| may_link(source, size, r))
+                    && {
+                        let _ = std::fs::remove_file(&tmp);
+                        std::fs::hard_link(source, &tmp).is_ok()
+                    };
+                let got = if linked {
+                    // One content under two names: hash it once.
+                    let sha = sha256_file(&tmp).map_err(io_err(&tmp))?;
+                    on_bytes(size);
+                    sha
+                } else {
+                    let src_sha = copy_hashing(source, &tmp, on_bytes).map_err(io_err(&tmp))?;
+                    faults(i, Stage::AfterWriteTmp).map_err(io_err(&target))?;
+                    let got = sha256_file(&tmp).map_err(io_err(&tmp))?;
+                    if got != src_sha {
+                        let _ = std::fs::remove_file(&tmp);
+                        return Err(JournalError::Verify(target.display().to_string()));
+                    }
+                    got
+                };
+                if let Some(want) = recorded
+                    && want != got
+                {
+                    let _ = std::fs::remove_file(&tmp);
+                    return Err(JournalError::StoreModified(source.display().to_string()));
+                }
+                if linked {
+                    faults(i, Stage::AfterWriteTmp).map_err(io_err(&target))?;
+                    self.db.conn.execute(
+                        "INSERT INTO store_link (source, sha256, size, linked_at) VALUES (?1, ?2, ?3, ?4)
+                         ON CONFLICT(source) DO UPDATE SET sha256 = excluded.sha256, size = excluded.size, linked_at = excluded.linked_at",
+                        params![source.display().to_string(), got, i64::try_from(size).unwrap_or(i64::MAX), now_unix()],
+                    )?;
                 }
                 std::fs::rename(&tmp, &target).map_err(io_err(&target))?;
                 faults(i, Stage::AfterRename).map_err(io_err(&target))?;
@@ -414,6 +591,20 @@ impl<'a> Journal<'a> {
         )?;
         faults(i, Stage::AfterStep).map_err(io_err(&target))?;
         Ok(())
+    }
+
+    /// The hash recorded when `source` was hard-linked (A47), if it was.
+    fn link_record(&self, source: &Path) -> Result<Option<String>, JournalError> {
+        use rusqlite::OptionalExtension;
+        Ok(self
+            .db
+            .conn
+            .query_row(
+                "SELECT sha256 FROM store_link WHERE source = ?1",
+                [source.display().to_string()],
+                |r| r.get(0),
+            )
+            .optional()?)
     }
 
     /// Record and create the missing parent folders of `target`, so a

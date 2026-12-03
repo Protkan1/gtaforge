@@ -918,3 +918,79 @@ Claude where the request gave no number:
 - A move refuses to start while a journal transaction is pending, and the
   journal refuses installs, removals and undo while a move is recorded
   (`E_BACKUPS_MOVING`).
+
+## A44 — Large mods: no fixed size limit, confirmation above 2 GiB · D (owner, 2026-12-03)
+
+Owner answer (M4.5 question 2). Before unpacking, intake reads the
+archive's own listing (zip central directory, 7z header, RAR headers; a
+folder is walked) and estimates the unpacked size. Up to 2 GiB nothing
+changes. Above 2 GiB the report shows the size, the free space on the
+store's disk and the space needed, and asks; nothing is unpacked before the
+answer. After a yes the limits of that one import are the estimate plus
+2 GiB (room for archives inside the archive, whose content is not listed),
+for the total and for one file; the entry limit becomes 200 000. The
+zip-bomb protections stay as they are: the compression-ratio check (200)
+and the count of bytes really written, which stops an archive that writes
+more than it declared. Not enough free space (estimate plus 1 GiB) is an
+error, never a question.
+
+## A45 — Multi-part archives · D (owner, 2026-12-03)
+
+Owner answer (M4.5 question 3). Supported: `name.part1.rar` (any number of
+digits), old RAR naming `name.rar` + `name.r00`, `name.r01`, …,
+`name.7z.001` and `name.zip.001` (7-Zip's byte split). The user drops the
+first part; if another part is dropped, GTAForge uses the first part of the
+same set from the same folder, and a set dropped as several files is
+imported once. The other parts are looked for in the same folder only. A
+missing part is an error that names the file that is missing. RAR sets are
+read by the RAR library, which opens the next volume itself; byte-split
+7z / zip sets are read as one stream across the parts. The import id is
+the SHA-256 of all parts in order.
+
+## A46 — Movable mod store · D (owner, 2026-12-03)
+
+Owner answer (M4.5 question 4). The store (GTAForge's full copy of every
+mod, default `%APPDATA%\…\mods`) can be moved from Doctor and Settings like
+the backups (A43), with the same rules: the user picks a folder; the store
+goes into `<folder>\GTAForge Mods`, which must not exist or be empty, must
+not be inside the game folder or the current store. Same crash-safe move
+(copy, compare SHA-256, switch in one database transaction, then delete;
+an interrupted move is undone or finished at startup). The switch also
+rewrites the stored paths of installed and disabled mods. While a move is
+recorded, installs, removals, enable / disable and new analyses are
+refused, and a move is refused while a report is open or an install runs.
+For a mod above 2 GiB whose store is on another disk than the game, the
+report suggests moving the store to the game's disk.
+
+## A47 — Hard links from the store into the game · D (owner, 2026-12-03)
+
+Owner answer (M4.5 question 4). When the store and the game are on the same
+volume, a file the journal installs unchanged from the store is
+hard-linked instead of copied if it is at least 16 MiB and not a text or
+settings file (`.ini`, `.xml`, `.meta`, `.json`, `.txt`, `.cfg`, `.toml`,
+`.yaml`, `.yml`, `.lua`, `.log`), so a user editing a settings file never
+changes the store copy. The journal records each link (source and SHA-256).
+On another volume, or if the link fails, the file is copied as before.
+Because both names share one content, an edit of the game file changes the
+store copy too: before the journal uses a recorded source again (enable,
+reinstall) it compares its SHA-256 with the recorded one; a mismatch stops
+the change (`E_STORE_MODIFIED`) and the user is told which file.
+
+## A48 — Encrypted map packs: installed by folder layout · D (owner, 2026-12-03), V (in-game test)
+
+Owner answer (M4.5 question 5). A `dlc.rpf` GTAForge cannot read (NG
+encryption; keys are out of scope) is still an add-on pack when it sits in
+the usual layout (`dlcpacks/<name>/dlc.rpf`, `<name>/dlc.rpf`, or alone):
+nothing else in the mod claims it, it is installed unchanged as its own LML
+pack (`<DlcRpf>`), and the report says that its content could not be
+checked (no conflict, limit or map checks for it). To be verified in game:
+LML loads an NG-encrypted add-on `dlc.rpf` from `lml\<pack>\`.
+
+## A49 — Progress and free space · D (Claude, M4.5a; owner may change)
+
+Unpacking and installing report bytes done of bytes in all, not only steps.
+The journal hashes each source once while copying and checks the copy
+against it (one read of the source instead of two). Before an install the
+space the copies need (linked files count as zero) plus 1 GiB must be free
+on the game's disk, else the install stops before any change
+(`E_NO_SPACE`).

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import type { ItemProgress } from "@/lib/api";
+import { formatBytes } from "@/lib/format";
 import { useMotionOff } from "@/lib/motion";
 import { useFloating } from "@/lib/placement";
 import { useErrorText } from "@/lib/useErrorText";
@@ -22,12 +23,22 @@ const SEGMENT: Record<Stage, string> = {
   cancelled: "bg-muted-foreground/40",
 };
 
+/** Bytes unpacked so far of an item, when the backend reports them (A49). */
+function unpackRatio(item: ItemProgress): number | null {
+  if (item.stage !== "unpacking" || !item.totalBytes || item.doneBytes == null) return null;
+  return Math.min(1, item.doneBytes / item.totalBytes);
+}
+
 /** One archive: a street lamp that lights up when its analysis is done. */
 function Segment({ item }: { item: ItemProgress }) {
   const { t } = useTranslation();
   const off = useMotionOff();
   const working = item.stage === "unpacking" || item.stage === "analysing";
-  const label = `${item.name} · ${t(`install.stage.${item.stage}`)}`;
+  const ratio = unpackRatio(item);
+  const label =
+    ratio !== null
+      ? `${item.name} · ${t(`install.stage.${item.stage}`)} · ${formatBytes(item.doneBytes ?? 0)} / ${formatBytes(item.totalBytes ?? 0)}`
+      : `${item.name} · ${t(`install.stage.${item.stage}`)}`;
   const anchor = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLSpanElement>(null);
   const [hover, setHover] = useState(false);
@@ -68,6 +79,14 @@ function Segment({ item }: { item: ItemProgress }) {
             : { duration: 0.35, times: [0, 0.35, 0.55, 1] }
         }
       />
+      {ratio !== null && (
+        <div
+          aria-hidden
+          data-testid="segment-fill"
+          className="absolute inset-y-0 left-0 rounded-full bg-primary"
+          style={{ width: `${String(Math.round(ratio * 100))}%` }}
+        />
+      )}
       {item.stage === "done" && (
         // sodium glow
         <motion.div
@@ -132,6 +151,10 @@ export function AnalysisStrip({
   }, [running, off, swept]);
 
   const total = items[0]?.total ?? items.length;
+  // The largest item still unpacking, shown by name with its bytes (A49).
+  const big = items
+    .filter((i) => unpackRatio(i) !== null && (i.totalBytes ?? 0) >= 256 * 1024 * 1024)
+    .sort((a, b) => (b.totalBytes ?? 0) - (a.totalBytes ?? 0))[0];
   const finished = items.filter((i) => FINISHED.includes(i.stage)).length;
   const failed = items.filter((i) => i.stage === "failed").length;
   const seconds =
@@ -162,6 +185,18 @@ export function AnalysisStrip({
                 <Segment key={it.index} item={it} />
               ))}
             </div>
+            {big && (
+              <p
+                className="shrink-0 text-xs text-muted-foreground tabular-nums"
+                data-testid="strip-bytes"
+              >
+                {t("strip.bytes", {
+                  name: big.name,
+                  done: formatBytes(big.doneBytes ?? 0),
+                  total: formatBytes(big.totalBytes ?? 0),
+                })}
+              </p>
+            )}
             <Button size="sm" variant="ghost" disabled={!running || cancelling} onClick={onCancel}>
               <X aria-hidden />
               {t("install.cancel")}
