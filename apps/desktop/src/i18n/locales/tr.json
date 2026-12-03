@@ -124,6 +124,9 @@
     "menuKey": "Menü tuşu",
     "disabledBadge": "Devre dışı",
     "riskBadge": "⚠ Bu oyun sürümünde riskli",
+    "patchedBadge": "✓ Uyumluluk yaması ile çalışıyor",
+    "patchedHint": "Bu modun eski bir SHVDN v2 başvurusu oyundaki kopyada düzeltildi. GTAForge'daki asıl dosya değişmedi; modu kaldırınca ya da yamasız yeniden kurunca orijinal geri gelir.",
+    "patchedFile": "(uyumluluk yaması uygulandı)",
     "disable": "Geçici olarak devre dışı bırak",
     "enable": "Etkinleştir",
     "forget": "Kalıcı olarak sil",
@@ -510,6 +513,27 @@
       "vanilla": "(oyunun kendi aracı)",
       "installed": "(kurulu: {{mods}})"
     },
+    "compatPatch": {
+      "title": "Uyumluluk yaması: {{file}}",
+      "text": "{{file}} eski ScriptHookVDotNet v2 adını kullanıyor; oyundaki SHVDN nightly bunu yüklemiyor. Yama, oyun klasörüne kurulacak kopyada yalnızca bu başvurunun adını ScriptHookVDotNet2 yapar (sürüm {{from}} → {{to}}). Başka hiçbir şey değişmez; GTAForge'daki asıl dosya aynen kalır ve modu kaldırınca ya da “Hayır” seçip yeniden kurunca orijinal geri gelir. Bu, yazarın dosyasında yapılan bir değişikliktir: modun sayfası değiştirmeyi yasaklıyorsa uygulama.",
+      "no": "Hayır, orijinal kalsın",
+      "yes": "Evet, yamayı uygula",
+      "chosen": "Seçildi: kurulumda yamalı kopya yazılacak.",
+      "notChosen": "Varsayılan: orijinal dosya kurulur.",
+      "refused": {
+        "notDotNet": ".NET derlemesi değil",
+        "nothingToDo": "eski başvuru yok",
+        "signed": "dijital imzalı",
+        "strongName": "güçlü adla imzalı",
+        "mixed": "içinde yerel kod var",
+        "uncompressed": "alışılmadık meta veri biçimi",
+        "heapLimit": "meta veri sınırına çok yakın",
+        "trailingData": "dosyanın sonunda ek veri var",
+        "noRoom": "başlıkta yer yok",
+        "damaged": "dosya okunamadı",
+        "verify": "yama sonrası kontrol tutmadı"
+      }
+    },
     "question": {
       "choose_variant": "Bu modda birbirine eşit birden fazla varyant var. Hangisi kurulsun?",
       "afterAnalysis": "Seçim, analiz bitince yapılabilir.",
@@ -565,6 +589,8 @@
       "lua_unsupported": "LUA script’leri desteklenmiyor: {{a0}}. İstersen elle eşleyebilirsin.",
       "foreign_files": "Oyunda zaten var (GTAForge kurmadı): {{a0}}",
       "library_present": "{{a0}} oyunda zaten var (GTAForge kurmadı); olduğu gibi kullanılacak.",
+      "compat_patch_refused": "{{a0}} için uyumluluk yaması uygulanamaz ({{a1}}); dosya olduğu gibi kurulur.",
+      "compat_patch_forbidden": "{{a0}}: yazarı dosyalarının değiştirilmesine izin vermiyor; uyumluluk yaması önerilmez.",
       "map_own_pack": "{{a0}} kendi adıyla ayrı bir LML paketi olarak kurulur (birleştirilmez)",
       "map_with_vehicles": "{{a0}} araç da içeriyor; paketin tamamı olduğu gibi kurulur",
       "map_replacement": "Bu mod oyunun kendi harita dosyalarını değiştiriyor; M5’te desteklenecek ({{a0}})",
@@ -629,7 +655,8 @@
       "unknown": "Uyumluluk bilinmiyor",
       "needsNewer": "⚠ Daha yeni bir sürüm gerektiriyor",
       "knownIssue": "⚠ Bu sürümle sorun çıkardığı biliniyor",
-      "missingPack": "⚠ Gereken bir DLC paketi oyununda bulunamadı"
+      "missingPack": "⚠ Gereken bir DLC paketi oyununda bulunamadı",
+      "patched": "✓ Uyumluluk yaması ile çalışıyor"
     },
     "compatReason": {
       "unknown_build": "Oyun sürümü bilinmiyor.",
@@ -638,13 +665,15 @@
       "runtime_open": "{{a0}} eksik veya uymuyor (yukarıdaki kutuya bak).",
       "needs_newer_runtime": "{{a0}} için GTAForge’un bildiğinden yeni bir sürüm gerekiyor (en az {{a1}}).",
       "known_issue": "Bilinen sorun: {{a0}} (kaynak: {{a1}}).",
+      "compat_patched": "Bilinen sorun ({{a0}}) uyumluluk yamasıyla çözülüyor.",
       "pack_missing": "Bu mod {{a0}} paketini istiyor, oyununda bulunamadı (yine de kurabilirsin).",
       "pack_refs_present": "İstediği paketler oyununda var: {{a0}}."
     },
     "compatHint": {
       "readme_build": "Yazar build {{a0}} diyor (sadece bilgi).",
       "readme_enhanced": "Yazar Enhanced’dan bahsediyor (sadece bilgi).",
-      "readme_legacy": "Yazar Legacy’den bahsediyor (sadece bilgi)."
+      "readme_legacy": "Yazar Legacy’den bahsediyor (sadece bilgi).",
+      "known_issue_note": "Not: {{a0}}."
     },
     "location": "Konum: {{coords}}",
     "setting": "Bilmen gereken ayar: {{key}} = {{value}} (öneri: {{suggested}}) — {{about}}. Kurduktan sonra Garaj'dan tek tıkla değiştirebilirsin."

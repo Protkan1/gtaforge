@@ -42,9 +42,16 @@ const OURS: &[&str] = &[
     "placement_exists",
     "mapeditor_missing",
     "library_newer_in_batch",
+    "compat_patch_offered",
+    "compat_patch_on",
+    "compat_patch_refused",
+    "compat_patch_forbidden",
 ];
 
 fn clear(c: &mut Claim) {
+    if let PartDetail::Script(sd) = &mut c.detail {
+        sd.compat_patch.clear();
+    }
     c.evidence.retain(|n| !OURS.contains(&n.code.as_str()));
     c.infos.retain(|n| !OURS.contains(&n.code.as_str()));
     if c.blocker
@@ -215,6 +222,9 @@ pub fn annotate(db: &Db, game_root: &Path, batch: &mut [BatchMod]) -> Result<(),
             }
         }
     }
+    compat_patches(game_root, batch, &|db_id| {
+        crate::answers::load(db, db_id).unwrap_or_default()
+    });
     for (mi, ci, note) in older {
         if let Some(c) = batch
             .get_mut(mi)
@@ -224,6 +234,56 @@ pub fn annotate(db: &Db, game_root: &Path, batch: &mut [BatchMod]) -> Result<(),
         }
     }
     Ok(())
+}
+
+/// A42: the compatibility patch of legacy SHVDN v2 script DLLs, offered
+/// only on the SHVDN 3.7 nightly layout (`compat_patch`). Never a blocking
+/// question: the part installs either way (the original by default).
+fn compat_patches(
+    game_root: &Path,
+    batch: &mut [BatchMod],
+    answers: &dyn Fn(&str) -> std::collections::BTreeMap<String, String>,
+) {
+    if !crate::compat_patch::nightly_layout(game_root) {
+        return;
+    }
+    for m in batch.iter_mut() {
+        let given = answers(&m.analysis.mod_id);
+        for c in &mut m.analysis.claims {
+            if c.kind != PartKind::ScriptDotNet || c.blocker.is_some() {
+                continue;
+            }
+            let PartDetail::Script(sd) = &mut c.detail else {
+                continue;
+            };
+            let found: Vec<crate::compat_patch::CompatPatch> = sd
+                .files
+                .iter()
+                .filter(|f| f.rel.to_ascii_lowercase().ends_with(".dll"))
+                .filter_map(|f| {
+                    crate::compat_patch::offer(
+                        &m.tree,
+                        &f.rel,
+                        &f.target,
+                        &given,
+                        &crate::compat_patch::forbidden,
+                    )
+                })
+                .collect();
+            // Off / On are shown as the choice itself; a refused or
+            // forbidden patch is an info note.
+            for p in found.iter().filter(|p| {
+                matches!(
+                    p.state,
+                    crate::compat_patch::PatchState::Refused
+                        | crate::compat_patch::PatchState::Forbidden
+                )
+            }) {
+                c.infos.push(crate::compat_patch::note(p));
+            }
+            sd.compat_patch = found;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -609,5 +669,157 @@ mod tests {
             e.game.join("scripts/LemonUI.SHVDN3.dll").is_file(),
             "the newer mod still uses it"
         );
+    }
+
+    fn nightly(e: &Env) {
+        put(
+            &e.game,
+            "ScriptHookVDotNet.dll",
+            &dotnet(("ScriptHookVDotNet", [3, 7, 0, 0]), &[]),
+        );
+        put(
+            &e.game,
+            "ScriptHookVDotNet2.dll",
+            &dotnet(("ScriptHookVDotNet2", [2, 11, 6, 0]), &[]),
+        );
+    }
+
+    fn legacy(e: &Env, name: &str) -> BatchMod {
+        batch_mod(
+            e,
+            name,
+            &[(
+                "scripts/Shop.dll",
+                dotnet(
+                    ("Shop", [1, 0, 0, 0]),
+                    &[("ScriptHookVDotNet", [0, 0, 0, 0])],
+                ),
+            )],
+        )
+    }
+
+    fn patches(m: &BatchMod) -> Vec<crate::compat_patch::CompatPatch> {
+        m.analysis
+            .claims
+            .iter()
+            .filter_map(|c| match &c.detail {
+                PartDetail::Script(sd) => Some(sd.compat_patch.clone()),
+                _ => None,
+            })
+            .flatten()
+            .collect()
+    }
+
+    fn reference(path: &Path) -> Vec<(String, [u16; 4])> {
+        crate::pe_facts::read(path)
+            .expect("pe")
+            .dotnet
+            .expect("dotnet")
+            .references
+            .into_iter()
+            .map(|r| (r.name, r.version))
+            .collect()
+    }
+
+    #[test]
+    fn the_compat_patch_is_offered_only_on_the_nightly_layout() {
+        use crate::compat_patch::PatchState;
+        let e = env();
+        let mut batch = vec![legacy(&e, "shop")];
+        annotate(&e.db, &e.game, &mut batch).expect("annotate");
+        assert!(patches(&batch[0]).is_empty(), "no nightly: nothing offered");
+        nightly(&e);
+        annotate(&e.db, &e.game, &mut batch).expect("annotate");
+        let p = patches(&batch[0]);
+        assert_eq!(p.len(), 1);
+        assert_eq!(p[0].state, PatchState::Off);
+        let c = &batch[0].analysis.claims[0];
+        assert!(c.question.is_none(), "never a blocking question");
+        // Running it again does not repeat it.
+        annotate(&e.db, &e.game, &mut batch).expect("annotate");
+        assert_eq!(patches(&batch[0]).len(), 1);
+    }
+
+    #[test]
+    fn a_refused_dll_gets_a_note_and_still_installs() {
+        let e = env();
+        nightly(&e);
+        let mut batch = vec![legacy(&e, "shop")];
+        // Signed: refused, with a note; the part still installs.
+        let mut signed = dotnet(
+            ("Shop", [1, 0, 0, 0]),
+            &[("ScriptHookVDotNet", [0, 0, 0, 0])],
+        );
+        signed[0x200 + 16] = 1 | 8;
+        batch.push(batch_mod(&e, "signed", &[("scripts/Signed.dll", signed)]));
+        annotate(&e.db, &e.game, &mut batch).expect("annotate");
+        let c = &batch[1].analysis.claims[0];
+        assert!(c.infos.iter().any(|n| n.code == "compat_patch_refused"
+            && n.args == ["Signed.dll", "strongName"]));
+        assert!(c.blocker.is_none());
+    }
+
+    #[test]
+    fn the_patched_copy_is_installed_and_the_store_keeps_the_original() {
+        let e = env();
+        nightly(&e);
+        // Default: the original goes in.
+        install(&e, vec![legacy(&e, "shop")]).expect("install");
+        let dll = e.game.join("scripts/Shop.dll");
+        assert_eq!(reference(&dll)[0].0, "ScriptHookVDotNet");
+        remove(&e, &["shop"]);
+        // Yes: the patched copy goes in, recorded for the Garage.
+        let key = crate::compat_patch::answer_key("scripts/Shop.dll");
+        crate::answers::save(&e.db, "shop", &key, Some("yes")).expect("answer");
+        let m = legacy(&e, "shop");
+        let store_sha = crate::hash::sha256_file(&m.tree.path("scripts/Shop.dll")).expect("h");
+        install(&e, vec![m]).expect("install");
+        assert_eq!(
+            reference(&dll),
+            [("ScriptHookVDotNet2".to_string(), [2, 8, 0, 0])]
+        );
+        assert_eq!(
+            crate::hash::sha256_file(&e.t.path().join("store/shop/scripts/Shop.dll")).expect("h"),
+            store_sha,
+            "the stored copy is the original"
+        );
+        let parts = &crate::mod_install::installed(&e.db).expect("list")[0].parts;
+        assert_eq!(parts[0].compat_patched, ["scripts/Shop.dll"]);
+        assert_eq!(parts[0].patched_originals, [store_sha]);
+        remove(&e, &["shop"]);
+        assert!(!dll.exists());
+    }
+
+    #[test]
+    fn a_failed_patched_install_leaves_the_game_unchanged() {
+        use crate::journal::Stage;
+        let e = env();
+        nightly(&e);
+        let key = crate::compat_patch::answer_key("scripts/Shop.dll");
+        crate::answers::save(&e.db, "shop", &key, Some("yes")).expect("answer");
+        for stage in [Stage::AfterWriteTmp, Stage::AfterRename, Stage::AfterStep] {
+            let mut batch = vec![legacy(&e, "shop")];
+            annotate(&e.db, &e.game, &mut batch).expect("annotate");
+            let work = e.t.path().join("work");
+            let p = mod_install::prepare_install(&e.db, &e.game, &work, &batch, &[], 10)
+                .expect("prepare");
+            let j = Journal::new(&e.db, e.t.path().join("backups"));
+            let r = mod_install::commit_install_with(
+                &e.db,
+                |plan| {
+                    j.apply_with_faults(&e.game, plan, &|_, s| {
+                        if s == stage {
+                            Err(std::io::Error::other("injected"))
+                        } else {
+                            Ok(())
+                        }
+                    })
+                },
+                p,
+            );
+            assert!(r.is_err(), "{stage:?}");
+            assert!(!e.game.join("scripts/Shop.dll").exists(), "{stage:?}");
+            assert!(crate::mod_install::installed(&e.db).expect("l").is_empty());
+        }
     }
 }

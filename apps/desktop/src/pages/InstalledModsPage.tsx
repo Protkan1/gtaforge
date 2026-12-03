@@ -139,6 +139,11 @@ function DetailsPanel({
                   {p.files.map((f) => (
                     <li key={f} className="font-mono text-xs break-all">
                       {f.replace(/\//g, "\\")}
+                      {p.compatPatched?.includes(f) && (
+                        <span className="ml-2 font-sans text-success" data-testid="patched-file">
+                          {t("installed.patchedFile")}
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -419,6 +424,15 @@ export function InstalledModsPage() {
             {m.disabled && (
               <p className="text-xs font-medium text-muted-foreground" data-testid="disabled-badge">
                 {t("installed.disabledBadge")}
+              </p>
+            )}
+            {m.parts.some((p) => (p.compatPatched ?? []).length > 0) && (
+              <p
+                className="text-xs font-medium text-success"
+                title={t("installed.patchedHint")}
+                data-testid="patched-badge"
+              >
+                {t("installed.patchedBadge")}
               </p>
             )}
             {m.risk && (

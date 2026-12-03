@@ -14,10 +14,12 @@
 pub mod answers;
 pub mod backup_location;
 pub mod compat;
+pub mod compat_patch;
 pub mod conflicts;
 pub mod db;
 pub mod deps;
 pub mod doctor;
+pub mod dotnet_patch;
 pub mod engine;
 pub mod game;
 pub mod gameconfig;

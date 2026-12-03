@@ -34,6 +34,9 @@ pub enum CompatLabel {
     /// Reads from a DLC pack the game does not seem to have (A35): a
     /// warning, never a blocker.
     MissingPack,
+    /// A known issue that the compatibility patch fixes, and the patch is
+    /// chosen or installed (A42).
+    Patched,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -82,6 +85,13 @@ pub struct KnownIssue {
     /// the compatibility patch for it (owner rule, 2026-12-02).
     #[serde(default)]
     pub no_patch: bool,
+    /// The compatibility patch fixes this issue (owner test, A42): with the
+    /// patch chosen or installed the label is [`CompatLabel::Patched`].
+    #[serde(default)]
+    pub patch_fixes: bool,
+    /// What still differs with the fix (shown as a hint).
+    #[serde(default)]
+    pub note: Option<String>,
     pub builds: BuildRange,
     pub issue: String,
     pub source: String,
@@ -293,6 +303,10 @@ pub fn evaluate(
             .find(|i| mine.iter().any(|h| h.eq_ignore_ascii_case(&i.sha256)))
         {
             reasons.push(Note::new("known_issue", &[&hit.issue, &hit.source]));
+            let mut hints = hints;
+            if let Some(n) = &hit.note {
+                hints.push(Note::new("known_issue_note", &[n]));
+            }
             return Compat {
                 label: CompatLabel::KnownIssue,
                 reasons,
@@ -353,6 +367,44 @@ pub fn evaluate(
         hints,
         default_install: true,
     }
+}
+
+/// A42: a known-issue label whose issue the compatibility patch fixes
+/// becomes [`CompatLabel::Patched`] when the file it matched is patched;
+/// `patched` are the sha256 of the originals of patched files (chosen in
+/// the report, or installed). Otherwise `c` is unchanged.
+pub fn with_compat_patch(
+    mut c: Compat,
+    issues: &[KnownIssue],
+    build: Option<u32>,
+    patched: &[String],
+) -> Compat {
+    let Some(build) = build else {
+        return c;
+    };
+    if c.label != CompatLabel::KnownIssue {
+        return c;
+    }
+    let hit = issues.iter().find(|i| {
+        i.builds.contains(build)
+            && c.reasons
+                .iter()
+                .any(|n| n.code == "known_issue" && n.args.first() == Some(&i.issue))
+            && patched.iter().any(|h| h.eq_ignore_ascii_case(&i.sha256))
+    });
+    let Some(hit) = hit else {
+        return c;
+    };
+    if !hit.patch_fixes {
+        return c;
+    }
+    c.label = CompatLabel::Patched;
+    c.default_install = true;
+    c.reasons = vec![Note::new("compat_patched", &[&hit.issue])];
+    if let Some(n) = &hit.note {
+        c.hints.push(Note::new("known_issue_note", &[n]));
+    }
+    c
 }
 
 /// Adds the pack-reference signal (A35) to `c`: every vehicle part's
@@ -437,7 +489,11 @@ pub fn known_issue_for(
     Some(Compat {
         label: CompatLabel::KnownIssue,
         reasons: vec![Note::new("known_issue", &[&hit.issue, &hit.source])],
-        hints: Vec::new(),
+        hints: hit
+            .note
+            .iter()
+            .map(|n| Note::new("known_issue_note", &[n]))
+            .collect(),
         default_install: false,
     })
 }
@@ -561,6 +617,7 @@ mod tests {
                 imports: Vec::new(),
                 files: Vec::new(),
                 data_folders: Vec::new(),
+                compat_patch: Vec::new(),
             }))
         } else {
             PartDetail::None
@@ -609,6 +666,8 @@ mod tests {
             size: None,
             name: "Some House".into(),
             no_patch: false,
+            patch_fixes: false,
+            note: None,
             builds: BuildRange {
                 min: Some(3400),
                 max: None,
@@ -669,6 +728,35 @@ mod tests {
             &[],
         );
         assert_eq!(unknown.label, CompatLabel::Unknown);
+    }
+
+    #[test]
+    fn a_patched_known_issue_is_labelled_as_working_with_the_patch() {
+        let sha = "a".repeat(64);
+        let mut fixed = issue(&sha);
+        fixed.patch_fixes = true;
+        fixed.note = Some("cashiers inside".into());
+        let issues = vec![fixed.clone()];
+        let mine = || vec![sha.clone()];
+        let c = evaluate(&analysis(false), &[], Some(3889), &issues, &mine, &[]);
+        assert_eq!(c.label, CompatLabel::KnownIssue);
+        assert_eq!(c.hints[0].code, "known_issue_note");
+        // Not patched: unchanged.
+        let same = with_compat_patch(c.clone(), &issues, Some(3889), &[]);
+        assert_eq!(same, c);
+        let p = with_compat_patch(c.clone(), &issues, Some(3889), &[sha.to_uppercase()]);
+        assert_eq!((p.label, p.default_install), (CompatLabel::Patched, true));
+        assert_eq!(p.reasons[0].code, "compat_patched");
+        assert!(p.hints.iter().any(|n| n.args == ["cashiers inside"]));
+        // An issue the patch does not fix keeps its warning.
+        let mut other = fixed;
+        other.patch_fixes = false;
+        let o = [other];
+        let c = evaluate(&analysis(false), &[], Some(3889), &o, &mine, &[]);
+        assert_eq!(
+            with_compat_patch(c, &o, Some(3889), std::slice::from_ref(&sha)).label,
+            CompatLabel::KnownIssue
+        );
     }
 
     #[test]

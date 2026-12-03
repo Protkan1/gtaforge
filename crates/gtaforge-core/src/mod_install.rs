@@ -1050,6 +1050,12 @@ pub struct InstalledPart {
     pub files: Vec<String>,
     /// For a library part: how many other installed mods use its files.
     pub shared_users: u32,
+    /// Files installed with the compatibility patch (A42).
+    #[serde(default)]
+    pub compat_patched: Vec<String>,
+    /// sha256 of their originals (GTAForge's stored copies).
+    #[serde(default)]
+    pub patched_originals: Vec<String>,
 }
 
 fn load_parts(db: &Db, mod_id: &str) -> Result<Vec<PartRow>, InstallError> {
@@ -1349,7 +1355,26 @@ fn plan_script_part(
             let sha = crate::hash::sha256_file(&path)?;
             part.replaced.push((dest.clone(), sha));
         }
-        let source = settings_source(db, work, tree.path(&f.rel), &dest, restored)?;
+        let patched = sd
+            .compat_patch
+            .iter()
+            .find(|p| p.rel == f.rel && p.state == crate::compat_patch::PatchState::On);
+        let source = match patched {
+            // A42: the patched copy goes in; the store keeps the original.
+            Some(p) => {
+                let name = dest.rsplit('/').next().unwrap_or(&dest);
+                let out = work.join("compat").join(&tree.id).join(name);
+                crate::compat_patch::write_patched(tree, &f.rel, &out)
+                    .map_err(InstallError::Corrupt)?;
+                part.changes.push(AppliedChange {
+                    kind: crate::compat_patch::CHANGE.into(),
+                    from: dest.clone(),
+                    to: p.sha256.clone(),
+                });
+                out
+            }
+            None => settings_source(db, work, tree.path(&f.rel), &dest, restored)?,
+        };
         ops.push(Op::Put {
             rel: dest.clone(),
             source,
@@ -1435,6 +1460,18 @@ pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
                 } else {
                     p.files
                 },
+                compat_patched: p
+                    .changes
+                    .iter()
+                    .filter(|c| c.kind == crate::compat_patch::CHANGE)
+                    .map(|c| c.from.clone())
+                    .collect(),
+                patched_originals: p
+                    .changes
+                    .iter()
+                    .filter(|c| c.kind == crate::compat_patch::CHANGE)
+                    .map(|c| c.to.clone())
+                    .collect(),
                 kind: p.kind,
             })
             .collect();

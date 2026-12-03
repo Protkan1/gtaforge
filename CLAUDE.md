@@ -38,6 +38,8 @@ fixtures/                synthetic test data only
   - `doctor` — environment checks
   - `mods_folder` — prepares `mods/update/update.rpf`
   - `backup_location` — where backups live, safe move to another disk
+  - `dotnet_patch`, `compat_patch` — compatibility patch of legacy SHVDN
+    v2 scripts (A42), installed copy only
   - `mask` — hides personal paths
   - `logging`, `paths`
 - **The journal is the only code path that writes into the game folder.** Every

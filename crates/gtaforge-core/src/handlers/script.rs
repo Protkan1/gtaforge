@@ -69,6 +69,10 @@ pub struct ScriptDetail {
     /// `menyooStuff`), written and removed with it.
     #[serde(default)]
     pub data_folders: Vec<String>,
+    /// Legacy SHVDN v2 DLLs of this part and their compatibility patch
+    /// (A42); filled by `script_check::annotate`.
+    #[serde(default)]
+    pub compat_patch: Vec<crate::compat_patch::CompatPatch>,
 }
 
 /// Script Hook V and SHVDN assembly names.
@@ -536,6 +540,7 @@ impl Handler for ScriptHandler {
                     imports: facts.imports.clone(),
                     files,
                     data_folders,
+                    compat_patch: Vec::new(),
                 })),
             });
         }

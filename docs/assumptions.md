@@ -819,7 +819,7 @@ Script runtimes on the test machine were fine (ScriptHookVDotNet2.dll
 2.11.6 present; New Families Hood ran).
 
 
-## A42 — Legacy v2 scripts and the SHVDN 3.7 nightly · O (SHVDN, not GTAForge; owner decides)
+## A42 — Legacy v2 scripts and the SHVDN 3.7 nightly · D (compatibility patch, owner approved 2026-12-03)
 
 Owner test (2026-12-01, Legacy 3889, SHVDN 3.7.0-nightly.206): after the
 NativeUI fix, `NativeUI.dll` 1.9 loads (API v2 resolved to 2.11.6) and New
@@ -879,6 +879,27 @@ nightly.211; patched copies installed through the journal, originals kept):
 - Map Editor's default menu key is F7 (`Settings` constructor writes
   `Keys.F7` into `ActivationKey`; `scripts/MapEditor.xml` does not exist
   yet, so the default applies).
+
+Step 0, second round (owner test 2026-12-03, nightly.211): Map Editor
+(2.8.0.0 copy) loads and works, Highway outpost (Map Editor map) loads,
+Working Burger Shot works. One remaining effect: its cashiers are seen
+from outside and vanish once the player is inside; the menu works without
+them. `ScriptHookVDotNet.log` shows no exception (6 scripts started), so
+this is taken to be the mod's own behaviour with the interior (not
+proven); it is a `note` on its known-issue entry. Nothing GTAForge-related
+was found (all files the code names are installed).
+
+Decision (owner, 2026-12-03): the compatibility patch is a GTAForge
+feature (`dotnet_patch`, `compat_patch`; rules in
+`docs/plans/compat-patch.md`). Offered only on the nightly layout, never a
+blocking question, default "no", refused for signed / mixed-mode / unusual
+files, never offered for `noPatch` entries, the result re-read and compared
+before use, installed through the journal, the store keeps the original.
+The Rust rewrite gives the same bytes as the two copies tested in game.
+Known-issue entries the patch fixes have `patchFixes`; with the patch
+chosen or installed their label is "works with the compatibility patch"
+and the Garage / Doctor risk warning is gone; without it the warning
+stays.
 
 ## A43 — Backup location: thresholds and suggestion · D (owner may change)
 

@@ -169,6 +169,16 @@ impl Image<'_> {
 
 /// Parses PE bytes.
 pub fn parse(data: &[u8]) -> Result<PeFacts, PeError> {
+    let (img, pe64) = image(data)?;
+    Ok(PeFacts {
+        pe64,
+        imports: imports(&img)?,
+        dotnet: dotnet(&img)?,
+    })
+}
+
+/// Headers and section table of a PE image; `true` for PE32+.
+fn image(data: &[u8]) -> Result<(Image<'_>, bool), PeError> {
     let b = Bytes(data);
     if data.get(..2) != Some(b"MZ".as_slice()) {
         return Err(PeError::NotPe);
@@ -198,17 +208,15 @@ pub fn parse(data: &[u8]) -> Result<PeFacts, PeError> {
             raw: b.u32(s + 20)?,
         });
     }
-    let img = Image {
-        b,
-        sections,
-        dirs,
-        dir_count,
-    };
-    Ok(PeFacts {
+    Ok((
+        Image {
+            b,
+            sections,
+            dirs,
+            dir_count,
+        },
         pe64,
-        imports: imports(&img)?,
-        dotnet: dotnet(&img)?,
-    })
+    ))
 }
 
 /// Import directory (data directory 1): 20-byte descriptors, the name RVA at
@@ -362,16 +370,52 @@ fn layout(table: usize) -> &'static [Col] {
     }
 }
 
-/// CLR runtime header (data directory 14) → metadata root → `#~`/`#-` and
-/// `#Strings` → `Assembly` and `AssemblyRef` rows.
-fn dotnet(img: &Image<'_>) -> Result<Option<DotNetFacts>, PeError> {
+/// One metadata stream: name, offset from the metadata root, size.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Stream {
+    pub name: String,
+    pub offset: usize,
+    pub size: usize,
+}
+
+/// Where the parts of a .NET image's metadata are (file offsets), for
+/// reading facts and for the compatibility patch (`dotnet_patch`).
+#[derive(Debug, Clone)]
+pub(crate) struct MetaLayout {
+    /// The CLI header (data directory 14).
+    pub cli: usize,
+    /// The metadata root (`BSJB`).
+    pub root: usize,
+    /// Bytes of the root header before the stream headers (signature to
+    /// stream count).
+    pub header_len: usize,
+    pub streams: Vec<Stream>,
+    /// `#~` (true) or uncompressed `#-` tables.
+    pub compressed: bool,
+    pub tables: usize,
+    pub strings: usize,
+    pub user: Option<(usize, usize)>,
+    pub str_size: usize,
+    /// First `Assembly` row, if any.
+    pub assembly: Option<usize>,
+    pub assembly_name_col: usize,
+    /// First `AssemblyRef` row, row size, row count, Name column offset.
+    pub assembly_ref: usize,
+    pub assembly_ref_row: usize,
+    pub assembly_ref_rows: usize,
+    pub assembly_ref_name_col: usize,
+}
+
+/// CLR runtime header (data directory 14) → metadata root → streams →
+/// table positions up to `AssemblyRef`. `None` for a native image.
+fn meta_layout(img: &Image<'_>) -> Result<Option<MetaLayout>, PeError> {
     let (cor, _) = img.dir(14)?;
     if cor == 0 {
         return Ok(None);
     }
     let b = &img.b;
-    let cor = img.offset(cor)?;
-    let meta_rva = b.u32(cor + 8)?;
+    let cli = img.offset(cor)?;
+    let meta_rva = b.u32(cli + 8)?;
     let root = img.offset(meta_rva)?;
     if b.u32(root)? != 0x424A_5342 {
         return Err(PeError::Damaged("metadata signature"));
@@ -380,22 +424,33 @@ fn dotnet(img: &Image<'_>) -> Result<Option<DotNetFacts>, PeError> {
     if vlen > 256 {
         return Err(PeError::Damaged("metadata version"));
     }
+    let header_len = 16 + vlen + 4;
     let mut at = root + 16 + vlen + 2;
     let nstreams = b.u16(at)?;
     at += 2;
-    let (mut tables, mut strings, mut user) = (None, None, None);
+    let mut streams = Vec::new();
+    let (mut tables, mut strings, mut user, mut compressed) = (None, None, None, true);
     for _ in 0..nstreams.min(16) {
         let off = b.u32(at)? as usize;
-        let len = b.u32(at + 4)? as usize;
+        let size = b.u32(at + 4)? as usize;
         let name = b.cstr(at + 8, 32)?;
         at += 8 + (name.len() + 4) / 4 * 4;
         let start = root.checked_add(off).ok_or(PeError::Damaged("stream"))?;
         match name.as_str() {
-            "#~" | "#-" => tables = Some(start),
+            "#~" => tables = Some(start),
+            "#-" => {
+                tables = Some(start);
+                compressed = false;
+            }
             "#Strings" => strings = Some(start),
-            "#US" => user = Some((start, len)),
+            "#US" => user = Some((start, size)),
             _ => {}
         }
+        streams.push(Stream {
+            name,
+            offset: off,
+            size,
+        });
     }
     let (Some(t), Some(strings)) = (tables, strings) else {
         return Err(PeError::Damaged("metadata streams"));
@@ -409,6 +464,10 @@ fn dotnet(img: &Image<'_>) -> Result<Option<DotNetFacts>, PeError> {
             *r = b.u32(at)?;
             at += 4;
         }
+    }
+    // An extra 4-byte field follows the row counts when bit 0x40 is set.
+    if heap & 0x40 != 0 {
+        at += 4;
     }
     let str_size = if heap & 1 != 0 { 4 } else { 2 };
     let guid_size = if heap & 2 != 0 { 4 } else { 2 };
@@ -450,41 +509,72 @@ fn dotnet(img: &Image<'_>) -> Result<Option<DotNetFacts>, PeError> {
             .checked_add(row * rows[n] as usize)
             .ok_or(PeError::Damaged("table size"))?;
     }
+    // Column offset inside a row.
+    let col_at =
+        |table: usize, col: usize| -> usize { layout(table)[..col].iter().map(|&c| size(c)).sum() };
+    let has = |t: usize| valid & (1 << t) != 0;
+    Ok(Some(MetaLayout {
+        cli,
+        root,
+        header_len,
+        streams,
+        compressed,
+        tables: t,
+        strings,
+        user,
+        str_size,
+        assembly: (has(ASSEMBLY) && rows[ASSEMBLY] > 0).then_some(start[ASSEMBLY]),
+        assembly_name_col: col_at(ASSEMBLY, 7),
+        assembly_ref: start[ASSEMBLY_REF],
+        assembly_ref_row: layout(ASSEMBLY_REF).iter().map(|&c| size(c)).sum(),
+        assembly_ref_rows: if has(ASSEMBLY_REF) {
+            rows[ASSEMBLY_REF] as usize
+        } else {
+            0
+        },
+        assembly_ref_name_col: col_at(ASSEMBLY_REF, 6),
+    }))
+}
+
+/// The layout of a .NET image's metadata (`None` for a native image).
+pub(crate) fn layout_of(data: &[u8]) -> Result<Option<MetaLayout>, PeError> {
+    let (img, _) = image(data)?;
+    meta_layout(&img)
+}
+
+/// `Assembly` and `AssemblyRef` rows and code string literals.
+fn dotnet(img: &Image<'_>) -> Result<Option<DotNetFacts>, PeError> {
+    let Some(m) = meta_layout(img)? else {
+        return Ok(None);
+    };
+    let b = &img.b;
     let read_str = |at: usize| -> Result<String, PeError> {
-        let idx = if str_size == 4 {
+        let idx = if m.str_size == 4 {
             b.u32(at)? as usize
         } else {
             usize::from(b.u16(at)?)
         };
-        b.cstr(strings + idx, 1024)
+        b.cstr(m.strings + idx, 1024)
     };
-    // Column offset inside a row.
-    let col_at =
-        |table: usize, col: usize| -> usize { layout(table)[..col].iter().map(|&c| size(c)).sum() };
     let version = |at: usize| -> Result<[u16; 4], PeError> {
         Ok([b.u16(at)?, b.u16(at + 2)?, b.u16(at + 4)?, b.u16(at + 6)?])
     };
-    let assembly = if valid & (1 << ASSEMBLY) != 0 && rows[ASSEMBLY] > 0 {
-        let r = start[ASSEMBLY];
-        Some(AssemblyName {
+    let assembly = match m.assembly {
+        Some(r) => Some(AssemblyName {
             version: version(r + 4)?,
-            name: read_str(r + col_at(ASSEMBLY, 7))?,
-        })
-    } else {
-        None
+            name: read_str(r + m.assembly_name_col)?,
+        }),
+        None => None,
     };
     let mut references = Vec::new();
-    if valid & (1 << ASSEMBLY_REF) != 0 {
-        let row: usize = layout(ASSEMBLY_REF).iter().map(|&c| size(c)).sum();
-        for i in 0..(rows[ASSEMBLY_REF] as usize).min(4096) {
-            let r = start[ASSEMBLY_REF] + i * row;
-            references.push(AssemblyName {
-                version: version(r)?,
-                name: read_str(r + col_at(ASSEMBLY_REF, 6))?,
-            });
-        }
+    for i in 0..m.assembly_ref_rows.min(4096) {
+        let r = m.assembly_ref + i * m.assembly_ref_row;
+        references.push(AssemblyName {
+            version: version(r)?,
+            name: read_str(r + m.assembly_ref_name_col)?,
+        });
     }
-    let paths = match user {
+    let paths = match m.user {
         Some((start, len)) => user_paths(b, start, len),
         None => Vec::new(),
     };
@@ -590,23 +680,45 @@ pub(crate) mod test_files {
 
     /// A minimal PE32+ with one section at RVA 0x1000 / file 0x200.
     pub(crate) fn pe_with(section: &[u8], import_rva: u32, cor_rva: u32) -> Vec<u8> {
+        pe_with_opts(section, import_rva, cor_rva, true, 0x200)
+    }
+
+    /// As [`pe_with`]: PE32 or PE32+, and the `SizeOfHeaders` to declare
+    /// (the section's data stays at file offset 0x200).
+    pub(crate) fn pe_with_opts(
+        section: &[u8],
+        import_rva: u32,
+        cor_rva: u32,
+        pe64: bool,
+        size_of_headers: u32,
+    ) -> Vec<u8> {
         let mut f = vec![0u8; 0x200];
         f[..2].copy_from_slice(b"MZ");
         f[0x3C..0x40].copy_from_slice(&0x40u32.to_le_bytes());
-        f[0x40..0x44].copy_from_slice(b"PE  ");
+        f[0x40..0x44].copy_from_slice(b"PE\0\0");
         let coff = 0x44;
-        f[coff..coff + 2].copy_from_slice(&0x8664u16.to_le_bytes());
+        let opt_size: u16 = if pe64 { 240 } else { 224 };
+        f[coff..coff + 2].copy_from_slice(&(if pe64 { 0x8664u16 } else { 0x14Cu16 }).to_le_bytes());
         f[coff + 2..coff + 4].copy_from_slice(&1u16.to_le_bytes());
-        f[coff + 16..coff + 18].copy_from_slice(&240u16.to_le_bytes());
+        f[coff + 16..coff + 18].copy_from_slice(&opt_size.to_le_bytes());
         let opt = coff + 20;
-        f[opt..opt + 2].copy_from_slice(&0x20Bu16.to_le_bytes());
-        f[opt + 108..opt + 112].copy_from_slice(&16u32.to_le_bytes());
-        let dirs = opt + 112;
+        f[opt..opt + 2].copy_from_slice(&(if pe64 { 0x20Bu16 } else { 0x10Bu16 }).to_le_bytes());
+        f[opt + 32..opt + 36].copy_from_slice(&0x1000u32.to_le_bytes());
+        f[opt + 36..opt + 40].copy_from_slice(&0x200u32.to_le_bytes());
+        let len = section.len() as u32;
+        let image = 0x1000 + len.div_ceil(0x1000) * 0x1000;
+        f[opt + 56..opt + 60].copy_from_slice(&image.to_le_bytes());
+        f[opt + 60..opt + 64].copy_from_slice(&size_of_headers.to_le_bytes());
+        let (count_at, dirs) = if pe64 {
+            (opt + 108, opt + 112)
+        } else {
+            (opt + 92, opt + 96)
+        };
+        f[count_at..count_at + 4].copy_from_slice(&16u32.to_le_bytes());
         f[dirs + 8..dirs + 12].copy_from_slice(&import_rva.to_le_bytes());
         f[dirs + 14 * 8..dirs + 14 * 8 + 4].copy_from_slice(&cor_rva.to_le_bytes());
-        let sec = opt + 240;
+        let sec = opt + usize::from(opt_size);
         f[sec..sec + 5].copy_from_slice(b".data");
-        let len = section.len() as u32;
         f[sec + 8..sec + 12].copy_from_slice(&len.to_le_bytes());
         f[sec + 12..sec + 16].copy_from_slice(&0x1000u32.to_le_bytes());
         f[sec + 16..sec + 20].copy_from_slice(&len.to_le_bytes());
@@ -635,6 +747,16 @@ pub(crate) mod test_files {
 
     /// As [`dotnet`], with string literals in the `#US` heap.
     pub(crate) fn dotnet_with_literals(
+        own: (&str, [u16; 4]),
+        refs: &[(&str, [u16; 4])],
+        literals: &[&str],
+    ) -> Vec<u8> {
+        pe_with(&dotnet_section(own, refs, literals), 0, 0x1000)
+    }
+
+    /// The section of [`dotnet_with_literals`]: CLI header at its start
+    /// (RVA 0x1000), then the metadata.
+    pub(crate) fn dotnet_section(
         own: (&str, [u16; 4]),
         refs: &[(&str, [u16; 4])],
         literals: &[&str],
@@ -726,8 +848,10 @@ pub(crate) mod test_files {
         s[0..4].copy_from_slice(&72u32.to_le_bytes());
         s[8..12].copy_from_slice(&(0x1000u32 + 72).to_le_bytes());
         s[12..16].copy_from_slice(&(root.len() as u32).to_le_bytes());
+        // Flags: IL only.
+        s[16..20].copy_from_slice(&1u32.to_le_bytes());
         s.extend_from_slice(&root);
-        pe_with(&s, 0, 0x1000)
+        s
     }
 }
 

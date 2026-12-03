@@ -246,6 +246,8 @@ export interface Claim {
         libraries: { name: string; version: number[] }[];
         imports: string[];
         files: { rel: string; target: string }[];
+        /** Legacy SHVDN v2 DLLs and their compatibility patch (A42). */
+        compatPatch?: CompatPatch[];
       }
     | {
         type: "map";
@@ -268,6 +270,20 @@ export interface Claim {
         tool?: string;
       };
 }
+
+/** A42: one legacy SHVDN v2 DLL; `off` (default) / `on` are the user's choice. */
+export interface CompatPatch {
+  rel: string;
+  target: string;
+  sha256: string;
+  fromVersion: string;
+  toVersion: string;
+  state: "off" | "on" | "refused" | "forbidden";
+  refusal?: string | null;
+}
+
+/** Answer key of a file's compatibility patch choice. */
+export const compatPatchKey = (target: string) => `compat_patch:${target.toLowerCase()}`;
 
 export type ScriptRuntime = "scriptHookV" | "asiLoader" | "shvdn3" | "shvdn2" | "shvdnSource";
 
@@ -319,7 +335,7 @@ export interface ModReport {
 }
 
 export interface Compat {
-  label: "compatible" | "unknown" | "needsNewer" | "knownIssue" | "missingPack";
+  label: "compatible" | "unknown" | "needsNewer" | "knownIssue" | "missingPack" | "patched";
   reasons: Note[];
   hints: Note[];
   defaultInstall: boolean;
@@ -429,6 +445,9 @@ export interface InstalledMod {
     files: string[];
     /** Library parts: other installed mods that use its files. */
     sharedUsers: number;
+    /** Files installed with the compatibility patch (A42). */
+    compatPatched?: string[];
+    patchedOriginals?: string[];
   }[];
   /** The key that opens a script's menu, when its .ini says so. */
   menuKey?: string | null;

@@ -655,6 +655,88 @@ describe("install screen", () => {
     expect(screen.getByRole("button", { name: "Kurulacak bir şey yok" })).toBeDisabled();
   });
 
+  it("offers the compatibility patch with No as the default and sends Yes", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const patchClaim = (state: "off" | "on") => ({
+      handler: "script",
+      kind: "scriptDotNet" as const,
+      title: "Shop.dll",
+      files: ["scripts/Shop.dll"],
+      ignored: [],
+      score: 95,
+      evidence: [],
+      warnings: [],
+      infos: [],
+      needs: ["shvdn"],
+      question: null,
+      blocker: null,
+      detail: {
+        type: "script" as const,
+        runtime: "shvdn2" as const,
+        shvdnVersion: null,
+        assembly: null,
+        libraries: [],
+        imports: [],
+        files: [{ rel: "scripts/Shop.dll", target: "scripts/Shop.dll" }],
+        compatPatch: [
+          {
+            rel: "scripts/Shop.dll",
+            target: "scripts/Shop.dll",
+            sha256: "a".repeat(64),
+            fromVersion: "0.0.0.0",
+            toVersion: "2.8.0.0",
+            state,
+          },
+        ],
+      },
+    });
+    const withState = (state: "off" | "on"): BatchReport => ({
+      ...report,
+      conflicts: [],
+      installable: 0,
+      installableScripts: 1,
+      mods: [
+        {
+          ...first,
+          cleanName: "Shop",
+          analysis: { ...first.analysis, modId: "shop", claims: [patchClaim(state)] },
+          compat: {
+            label: state === "on" ? "patched" : "knownIssue",
+            reasons: [],
+            hints: [],
+            defaultInstall: state === "on",
+          },
+        },
+      ],
+    });
+    api.modsPickFiles.mockResolvedValue(["shop.zip"]);
+    api.modsAnalyze.mockResolvedValue(withState("off"));
+    api.modsAnswer.mockResolvedValue(withState("on"));
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const row = await screen.findByTestId("mod-report");
+    expect(within(row).getByTestId("compat")).toHaveTextContent("Bu sürümle sorun");
+    fireEvent.click(within(row).getByRole("button", { expanded: false, name: /Shop/ }));
+    const box = within(row).getByTestId("compat-patch");
+    expect(box).toHaveTextContent("Uyumluluk yaması: Shop.dll");
+    expect(box).toHaveTextContent("0.0.0.0 → 2.8.0.0");
+    expect(box).toHaveTextContent("GTAForge'daki asıl dosya aynen kalır");
+    expect(box).toHaveTextContent("Varsayılan: orijinal dosya kurulur.");
+    expect(within(box).getByRole("button", { name: "Hayır, orijinal kalsın" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(within(box).getByRole("button", { name: "Evet, yamayı uygula" }));
+    await waitFor(() => {
+      expect(api.modsAnswer).toHaveBeenCalledWith("shop", "compat_patch:scripts/shop.dll", "yes");
+    });
+    expect(
+      await within(row).findByText("Seçildi: kurulumda yamalı kopya yazılacak."),
+    ).toBeInTheDocument();
+    expect(within(row).getByTestId("compat")).toHaveTextContent("Uyumluluk yaması ile çalışıyor");
+  });
+
   it("maps unrecognised files by hand on the mapping screen", async () => {
     const first = report.mods[0];
     if (!first) throw new Error("fixture");
@@ -1400,6 +1482,42 @@ describe("installed screen", () => {
         sharedUsers: 0,
       },
     ],
+  });
+
+  it("marks a mod installed with the compatibility patch", async () => {
+    const patched: InstalledMod = {
+      ...car(300),
+      id: "p1",
+      name: "MapEditor.zip",
+      cleanName: "MapEditor",
+      risk: null,
+      parts: [
+        {
+          title: "MapEditor.dll",
+          models: [],
+          renamedFrom: [],
+          classes: [],
+          pack: null,
+          folder: "scripts",
+          kind: "scriptDotNet",
+          files: ["scripts/MapEditor.dll"],
+          sharedUsers: 0,
+          compatPatched: ["scripts/MapEditor.dll"],
+          patchedOriginals: ["a".repeat(64)],
+        },
+      ],
+    };
+    api.modsInstalled.mockResolvedValue([car(1), patched]);
+    renderAt("/installed");
+    const cards = await screen.findAllByTestId("installed-mod");
+    const card = cards.find((c) => c.textContent.includes("MapEditor"));
+    if (!card) throw new Error("card");
+    expect(within(card).getByTestId("patched-badge")).toHaveTextContent(
+      "Uyumluluk yaması ile çalışıyor",
+    );
+    expect(within(card).queryByTestId("risk-badge")).not.toBeInTheDocument();
+    const other = cards.find((c) => c.textContent.includes("bcps01"));
+    expect(other && within(other).queryByTestId("patched-badge")).toBeNull();
   });
 
   it("searches, filters and sorts the garage", async () => {

@@ -1,4 +1,24 @@
-# Plan — "Uyumluluk yaması" for legacy SHVDN v2 scripts (proposal, waiting for the owner)
+# Plan — "Uyumluluk yaması" for legacy SHVDN v2 scripts
+
+**Status (2026-12-03):** step 0 passed in game (A42); the owner approved
+the feature. Steps 1–3 are implemented (`crates/gtaforge-core/src/
+dotnet_patch.rs`, `compat_patch.rs`, `script_check.rs`, `mod_install.rs`;
+UI in `Manifest.tsx` and the Garage). Differences from the plan below: the
+choice is not a blocking question but a Yes / No box under the script part
+("Hayır" is the default and needs no click; the part installs either way);
+refused and forbidden files get an info note. Known-issue entries fixed by
+the patch carry `patchFixes` (label `patched`).
+
+## Sources (clean room, public specifications only)
+
+| Source | URL | Accessed | Used for |
+|---|---|---|---|
+| ECMA-335, 6th edition (June 2012), Partition II §24.2.1–24.2.6, §22.5, §25.3.3 | https://www.ecma-international.org/publications-and-standards/standards/ecma-335/ | 2026-12-02 | metadata root and stream headers, `#~` header and heap-size flags, `#Strings`, `AssemblyRef` row layout, CLI header flags and strong-name signature directory |
+| Microsoft, "PE Format" | https://learn.microsoft.com/en-us/windows/win32/debug/pe-format | 2026-12-02 | optional header fields (`SizeOfImage`, `SizeOfHeaders`, `SizeOfInitializedData`, alignments, checksum), section table, data directories 4 / 6 / 14, debug directory entries |
+
+SHVDN's `ScriptDomain.cs` (zlib licence) was read to understand how it
+resolves references; no code was taken from it or from any .NET metadata
+library.
 
 Owner request (2026-12-02): offer to rewrite, in the user's installed copy
 only, the assembly reference `ScriptHookVDotNet` of old v2 script DLLs to

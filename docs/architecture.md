@@ -45,6 +45,7 @@ from M0 was removed after M0 (see "History" below).
 | Dependencies | `crates/gtaforge-core/src/deps/` | manifest (`data/dependencies.json`), status, safe zip extraction, verified download, journaled install/uninstall (`docs/dependencies.md`) |
 | Doctor | `crates/gtaforge-core/src/doctor.rs` | environment checks with i18n codes and fix actions; build-change tracking |
 | Backup location | `crates/gtaforge-core/src/backup_location.rs` | where the journal backs up (default AppData or the user's folder, `meta.backup_dir`); crash-safe move (copy + verify, switch, delete; `resume` at startup before journal recovery; the journal refuses writes while a move is recorded); free-space check and suggestion (A43) |
+| Compatibility patch | `crates/gtaforge-core/src/dotnet_patch.rs`, `compat_patch.rs` | A42: renames the legacy `ScriptHookVDotNet` reference of SHVDN v2 script DLLs to `ScriptHookVDotNet2` (2.8.0.0 below 2.9) in the installed copy only; offered on the SHVDN 3.7 nightly layout, default no, refusals (signed, mixed-mode, heap limit…), re-read check, `noPatch` data; installed through the journal |
 | mods folder | `crates/gtaforge-core/src/mods_folder.rs` | copy `update.rpf` → `mods/update/update.rpf` (OpenIV backend) |
 | Path masking | `crates/gtaforge-core/src/mask.rs` | used by bug reports |
 | Logging | `crates/gtaforge-core/src/logging.rs` | daily rolling files, 14 kept, `GTAFORGE_LOG` filter |

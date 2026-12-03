@@ -741,6 +741,13 @@ fn batch_report(
                     &|| gtaforge_core::compat::tree_hashes_sized(&m.tree, &issue_sizes),
                     &texts,
                 );
+                // A42: a known issue the chosen compatibility patch fixes.
+                let c = gtaforge_core::compat::with_compat_patch(
+                    c,
+                    &issues,
+                    game.as_ref().and_then(|g| g.build),
+                    &chosen_patches(&m.analysis),
+                );
                 // A35: a pack the game lacks is a warning only.
                 r.compat = Some(gtaforge_core::compat::with_pack_refs(
                     c,
@@ -760,6 +767,21 @@ fn batch_report(
         limits,
         script_needs,
     })
+}
+
+/// sha256 of the originals of the files whose compatibility patch is
+/// chosen (A42).
+fn chosen_patches(a: &engine::Analysis) -> Vec<String> {
+    a.claims
+        .iter()
+        .filter_map(|c| match &c.detail {
+            PartDetail::Script(sd) => Some(sd.compat_patch.iter()),
+            _ => None,
+        })
+        .flatten()
+        .filter(|p| p.state == gtaforge_core::compat_patch::PatchState::On)
+        .map(|p| p.sha256.clone())
+        .collect()
 }
 
 /// Mapped (not skipped) unrecognised files of one mod.
@@ -876,6 +898,22 @@ pub(crate) fn answer(
         c.question
             .as_ref()
             .is_some_and(|q| q.key == key && q.options.iter().any(|o| o.id == value))
+            // A42: the compatibility patch choice of an offered file.
+            || match &c.detail {
+                PartDetail::Script(sd) => {
+                    [gtaforge_core::compat_patch::YES, gtaforge_core::compat_patch::NO]
+                        .contains(&value.as_str())
+                        && sd.compat_patch.iter().any(|p| {
+                            p.key() == key
+                                && matches!(
+                                    p.state,
+                                    gtaforge_core::compat_patch::PatchState::Off
+                                        | gtaforge_core::compat_patch::PatchState::On
+                                )
+                        })
+                }
+                _ => false,
+            }
     });
     if !valid {
         return Err(CommandError::new(
@@ -1059,6 +1097,12 @@ pub(crate) fn installed_risks(
     let mut deps = None;
     for m in list {
         let scripts = m.parts.iter().any(|p| p.kind.starts_with("script"));
+        // A42: installed with the compatibility patch.
+        let patched: Vec<String> = m
+            .parts
+            .iter()
+            .flat_map(|p| p.patched_originals.iter().cloned())
+            .collect();
         if !scripts && issues.is_empty() {
             continue;
         }
@@ -1076,7 +1120,10 @@ pub(crate) fn installed_risks(
                     compat::tree_hashes_sized(&tree, sz)
                 })
             {
-                out.insert(m.id, c);
+                let c = compat::with_compat_patch(c, &issues, game.build, &patched);
+                if c.label == CompatLabel::KnownIssue {
+                    out.insert(m.id, c);
+                }
             }
             continue;
         }
@@ -1091,7 +1138,7 @@ pub(crate) fn installed_risks(
             game.build,
             &game.root,
         );
-        let mut c = compat::evaluate(
+        let c = compat::evaluate(
             &analysis,
             &needs,
             game.build,
@@ -1099,6 +1146,7 @@ pub(crate) fn installed_risks(
             &|| compat::tree_hashes_sized(&tree, &compat::sizes_of(issues.iter().map(|i| i.size))),
             &[],
         );
+        let mut c = compat::with_compat_patch(c, &issues, game.build, &patched);
         let broken: Vec<&gtaforge_core::script_needs::ScriptNeed> = needs
             .iter()
             .filter(|n| {

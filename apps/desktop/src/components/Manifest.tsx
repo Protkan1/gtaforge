@@ -7,7 +7,7 @@ import { Renamed } from "@/components/Renamed";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { NoteBox } from "@/components/ui/note";
-import type { Claim, Compat, Conflict, ModReport } from "@/lib/api";
+import { compatPatchKey, type Claim, type Compat, type Conflict, type ModReport } from "@/lib/api";
 import { confidenceOf, type ConfidenceLevel } from "@/lib/confidence";
 import { claimKindKey, conflictsFor, modBlocked, modWarnings, vehicleModels } from "@/lib/report";
 import { useErrorText } from "@/lib/useErrorText";
@@ -376,6 +376,7 @@ function ClaimDetails({
       )}
       {claim.detail.type === "script" && <ScriptFiles claim={claim} />}
       <QuestionBox claim={claim} onAnswer={onAnswer} busy={busy} />
+      <CompatPatchBox claim={claim} onAnswer={onAnswer} busy={busy} />
       {claim.warnings.map((n, i) => (
         <NoteBox key={`w${String(i)}`} level="warning">
           {note("warning", n)}
@@ -406,6 +407,71 @@ function ClaimDetails({
       </details>
     </div>
   );
+}
+
+/**
+ * A42: the compatibility patch of a legacy SHVDN v2 DLL. Not a blocking
+ * question: "Hayır" (the original) is the default and needs no click.
+ */
+function CompatPatchBox({
+  claim,
+  onAnswer,
+  busy,
+}: {
+  claim: Claim;
+  onAnswer: AnswerFn | undefined;
+  busy: boolean;
+}) {
+  const { t } = useTranslation();
+  if (claim.detail.type !== "script") return null;
+  const offered = (claim.detail.compatPatch ?? []).filter(
+    (p) => p.state === "off" || p.state === "on",
+  );
+  return offered.map((p) => {
+    const file = p.target.split("/").pop() ?? p.target;
+    const on = p.state === "on";
+    return (
+      <NoteBox key={p.rel} level="info">
+        <div data-testid="compat-patch">
+          <p className="font-medium">{t("report.compatPatch.title", { file })}</p>
+          <p className="mt-1">
+            {t("report.compatPatch.text", { file, from: p.fromVersion, to: p.toVersion })}
+          </p>
+          <div
+            className="mt-2 flex flex-wrap gap-2"
+            role="group"
+            aria-label={t("report.compatPatch.title", { file })}
+          >
+            <Button
+              size="sm"
+              variant={on ? "secondary" : "default"}
+              aria-pressed={!on}
+              disabled={!onAnswer || busy}
+              onClick={() => {
+                if (on) onAnswer?.(compatPatchKey(p.target), "no");
+              }}
+            >
+              {t("report.compatPatch.no")}
+            </Button>
+            <Button
+              size="sm"
+              variant={on ? "default" : "secondary"}
+              aria-pressed={on}
+              disabled={!onAnswer || busy}
+              onClick={() => {
+                if (!on) onAnswer?.(compatPatchKey(p.target), "yes");
+              }}
+            >
+              {t("report.compatPatch.yes")}
+            </Button>
+          </div>
+          <p className="mt-1 text-xs" role="status">
+            {on ? t("report.compatPatch.chosen") : t("report.compatPatch.notChosen")}
+          </p>
+        </div>
+      </NoteBox>
+    );
+  });
 }
 
 /** Where each file of a script goes, what it runs on and needs. */
@@ -451,7 +517,7 @@ function CompatChip({ compat }: { compat: Compat }) {
   const { t } = useTranslation();
   const note = useNote();
   const style =
-    compat.label === "compatible"
+    compat.label === "compatible" || compat.label === "patched"
       ? "text-success"
       : compat.label === "unknown"
         ? "text-muted-foreground"

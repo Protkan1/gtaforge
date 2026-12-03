@@ -914,6 +914,8 @@ fn known_issues_match_map_files_loose_and_inside_packs() {
         sha256: sha,
         size: Some(size),
         no_patch: false,
+        patch_fixes: false,
+        note: None,
         name: "Beach Bar".into(),
         builds: BuildRange {
             min: Some(2545),

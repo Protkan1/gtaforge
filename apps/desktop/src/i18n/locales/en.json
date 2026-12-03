@@ -124,6 +124,9 @@
     "menuKey": "Menu key",
     "disabledBadge": "Disabled",
     "riskBadge": "⚠ Risky on this game version",
+    "patchedBadge": "✓ Works with the compatibility patch",
+    "patchedHint": "An old SHVDN v2 reference of this mod was fixed in the game copy. The original in GTAForge is unchanged; removing the mod or reinstalling it without the patch brings the original back.",
+    "patchedFile": "(compatibility patch applied)",
     "disable": "Disable for a while",
     "enable": "Enable",
     "forget": "Delete for good",
@@ -510,6 +513,27 @@
       "vanilla": "(base-game vehicle)",
       "installed": "(installed: {{mods}})"
     },
+    "compatPatch": {
+      "title": "Compatibility patch: {{file}}",
+      "text": "{{file}} uses the old ScriptHookVDotNet v2 name; the SHVDN nightly in your game does not load it. The patch renames only this reference to ScriptHookVDotNet2 in the copy installed into the game folder (version {{from}} → {{to}}). Nothing else changes; the original in GTAForge stays as it is, and removing the mod or choosing “No” and reinstalling brings it back. This is a change to the author's file: do not apply it if the mod's page forbids changes.",
+      "no": "No, keep the original",
+      "yes": "Yes, apply the patch",
+      "chosen": "Chosen: the patched copy will be installed.",
+      "notChosen": "Default: the original file is installed.",
+      "refused": {
+        "notDotNet": "not a .NET assembly",
+        "nothingToDo": "no legacy reference",
+        "signed": "digitally signed",
+        "strongName": "strong-name signed",
+        "mixed": "contains native code",
+        "uncompressed": "unusual metadata format",
+        "heapLimit": "too close to a metadata limit",
+        "trailingData": "extra data at the end of the file",
+        "noRoom": "no room in the headers",
+        "damaged": "the file could not be read",
+        "verify": "the check after patching failed"
+      }
+    },
     "question": {
       "choose_variant": "This mod has several equal variants. Which one should be installed?",
       "afterAnalysis": "You can choose once the analysis is finished.",
@@ -565,6 +589,8 @@
       "lua_unsupported": "LUA scripts are not supported: {{a0}}. You can still map them by hand.",
       "foreign_files": "Already in the game (not installed by GTAForge): {{a0}}",
       "library_present": "{{a0}} is already in the game (not installed by GTAForge); it is used as it is.",
+      "compat_patch_refused": "The compatibility patch cannot be applied to {{a0}} ({{a1}}); the file is installed as it is.",
+      "compat_patch_forbidden": "{{a0}}: the author does not allow changes to their files; the compatibility patch is not offered.",
       "map_own_pack": "{{a0}} is installed as its own LML pack under its own name (not merged)",
       "map_with_vehicles": "{{a0}} also holds cars; the whole pack is installed as shipped",
       "map_replacement": "This mod changes the game's own map files; supported in M5 ({{a0}})",
@@ -629,7 +655,8 @@
       "unknown": "Compatibility unknown",
       "needsNewer": "⚠ Needs a newer version",
       "knownIssue": "⚠ Known to cause problems on this version",
-      "missingPack": "⚠ A DLC pack it needs was not found in your game"
+      "missingPack": "⚠ A DLC pack it needs was not found in your game",
+      "patched": "✓ Works with the compatibility patch"
     },
     "compatReason": {
       "unknown_build": "The game version is not known.",
@@ -638,13 +665,15 @@
       "runtime_open": "{{a0}} is missing or does not fit (see the box above).",
       "needs_newer_runtime": "Needs a newer {{a0}} than GTAForge knows (at least {{a1}}).",
       "known_issue": "Known issue: {{a0}} (source: {{a1}}).",
+      "compat_patched": "The known issue ({{a0}}) is fixed by the compatibility patch.",
       "pack_missing": "This mod wants the {{a0}} pack; it was not found in your game (you can still install it).",
       "pack_refs_present": "The packs it wants are in your game: {{a0}}."
     },
     "compatHint": {
       "readme_build": "The author mentions build {{a0}} (information only).",
       "readme_enhanced": "The author mentions Enhanced (information only).",
-      "readme_legacy": "The author mentions Legacy (information only)."
+      "readme_legacy": "The author mentions Legacy (information only).",
+      "known_issue_note": "Note: {{a0}}."
     },
     "location": "Location: {{coords}}",
     "setting": "Setting to know: {{key}} = {{value}} (suggested: {{suggested}}) — {{about}}. After installing you can change it in the Garage with one click."
