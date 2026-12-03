@@ -1326,7 +1326,9 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
                     gtaforge_core::handlers::script::menu_key(r, &files)
                 });
                 let (location, settings) = installed_extras(state, &m.id, root.as_deref());
+                let version = library_version(state, &m);
                 InstalledView {
+                    version,
                     clean_name: presentation::clean_name(&m.name),
                     thumbnail: presentation::thumbnail_url(&thumbs, &m.id),
                     menu_key,
@@ -1340,6 +1342,7 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
             .chain(disabled.into_iter().map(|d| {
                 let (location, _) = installed_extras(state, &d.snapshot.id, None);
                 InstalledView {
+                    version: library_version(state, &d.snapshot),
                     clean_name: presentation::clean_name(&d.snapshot.name),
                     thumbnail: presentation::thumbnail_url(&thumbs, &d.snapshot.id),
                     menu_key: None,
@@ -1349,6 +1352,8 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
                     settings: Vec::new(),
                     installed: InstalledMod {
                         size_bytes: d.stored_bytes,
+                        needed_by: Vec::new(),
+                        used_by: Vec::new(),
                         ..d.snapshot
                     },
                 }
@@ -1401,6 +1406,25 @@ pub struct InstalledView {
     pub location: Option<gtaforge_core::mod_facts::Location>,
     /// Settings the user should know about, with the game's values.
     pub settings: Vec<SettingView>,
+    /// A library mod's version (shown instead of its archive name).
+    pub version: Option<String>,
+}
+
+/// The version of a library-only mod, from its stored copy (M4 close).
+fn library_version(state: &AppState, m: &InstalledMod) -> Option<String> {
+    if !m.parts.iter().all(|p| p.kind == "scriptLibrary") {
+        return None;
+    }
+    let target = m
+        .parts
+        .iter()
+        .flat_map(|p| p.files.iter())
+        .find(|f| f.to_ascii_lowercase().ends_with(".dll"))?;
+    let (name, store) = mod_install::store_of(&lock(&state.db), &m.id)
+        .ok()
+        .flatten()?;
+    let tree = ModTree::from_dir(&m.id, &name, &store).ok()?;
+    presentation::library_version(&tree, target, &gtaforge_core::game::PeVersionReader)
 }
 
 /// Location and settings of an installed or disabled mod, from its stored

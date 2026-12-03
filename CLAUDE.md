@@ -157,7 +157,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | `docs/spec-original.md` | The owner's original spec (Turkish). Later decisions in `docs/` replace parts of it (no C# sidecar / CodeWalker, no `dlclist.xml` / `update.rpf` editing, LML backend). Milestone mapping: `docs/milestones/M2.md` |
 | `docs/milestones/M2.md` | Approved M2 plan, later milestones, spec check |
 | `docs/roadmap.md` | Every GTA V mod type: supported now?, milestone, detection and target |
-| `docs/milestones/M4.md` | M4 plan: map, house, garage, interior mods (approved 2026-12-01) |
+| `docs/milestones/M4.md` | M4: map, house, garage, interior mods (approved 2026-12-01, closed 2026-12-03) |
 | `docs/handlers.md` | Detection engine, claims, answers, vehicle handler, how to add a handler |
 | `docs/compatibility.md` | Game build ↔ mod compatibility (M3.5, done) |
 
@@ -184,7 +184,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 - **M3.5 (compatibility) done** (2026-11-30, `docs/milestones/M3.5.md`):
   labels, tick boxes, re-check of installed mods, disable / enable, pack
   references as a warning (A35); owner tests K1–K7 passed. **M4** (map,
-  house, garage, interior mods) approved 2026-12-01, in progress
+  house, garage, interior mods) approved 2026-12-01, **closed 2026-12-03**
   (`docs/milestones/M4.md`); M4.5 = GTA IV map port. Crash test A36 closed as not
   reproducible; its safety rule stays (`docs/manual-tests/A36-palisade.md`). Before every push run
   `sh tools/check-before-push.sh`.

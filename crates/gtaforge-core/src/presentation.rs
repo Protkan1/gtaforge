@@ -425,3 +425,62 @@ mod tests {
         );
     }
 }
+
+/// The version of a library mod (M4 close: the Garage shows it instead of
+/// an archive name like "Release"): the FileVersion of the library's file
+/// in the stored copy (`target`'s file name), else its assembly version.
+/// A trailing `.0` is dropped (`1.9.1.0` → `1.9.1`).
+pub fn library_version(
+    tree: &ModTree,
+    target: &str,
+    versions: &dyn crate::game::VersionReader,
+) -> Option<String> {
+    let name = target.rsplit('/').next().unwrap_or(target);
+    let f = tree.files.iter().find(|f| {
+        f.rel
+            .rsplit('/')
+            .next()
+            .is_some_and(|n| n.eq_ignore_ascii_case(name))
+    })?;
+    let path = tree.path(&f.rel);
+    let v = match versions.file_version(&path).ok().flatten() {
+        Some(v) => [v.major, v.minor, v.build, v.revision],
+        None => crate::pe_facts::read(&path).ok()?.dotnet?.assembly?.version,
+    };
+    let mut parts: Vec<String> = v.iter().map(u16::to_string).collect();
+    while parts.len() > 2 && parts.last().is_some_and(|p| p == "0") {
+        parts.pop();
+    }
+    Some(parts.join("."))
+}
+
+#[cfg(test)]
+mod library_version_tests {
+    use super::*;
+    use crate::game::{FakeVersionReader, FileVersion};
+
+    #[test]
+    fn the_file_version_wins_and_trailing_zeros_go() {
+        let t = tempfile::tempdir().expect("t");
+        let root = t.path().join("Release");
+        std::fs::create_dir_all(root.join("bin")).expect("mkdir");
+        std::fs::write(
+            root.join("bin/NativeUI.dll"),
+            crate::pe_facts::test_files::dotnet(("NativeUI", [1, 9, 0, 0]), &[]),
+        )
+        .expect("w");
+        let tree = ModTree::from_dir("r", "Release", &root).expect("tree");
+        let file = FakeVersionReader::default().with("NativeUI.dll", FileVersion::new(1, 9, 1, 0));
+        assert_eq!(
+            library_version(&tree, "scripts/NativeUI.dll", &file).as_deref(),
+            Some("1.9.1")
+        );
+        // No version resource: the assembly version.
+        let none = FakeVersionReader::default();
+        assert_eq!(
+            library_version(&tree, "scripts/NativeUI.dll", &none).as_deref(),
+            Some("1.9")
+        );
+        assert_eq!(library_version(&tree, "scripts/Other.dll", &none), None);
+    }
+}

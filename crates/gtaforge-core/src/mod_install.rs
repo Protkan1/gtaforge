@@ -1028,6 +1028,60 @@ pub struct InstalledMod {
     pub size_bytes: u64,
     pub installed_at: i64,
     pub parts: Vec<InstalledPart>,
+    /// Installed mods that stop working without this one (a Map Editor /
+    /// Menyoo placement needs that tool): ids, for a warning before
+    /// removing or disabling it (M4 close).
+    #[serde(default)]
+    pub needed_by: Vec<String>,
+    /// Installed mods that use this library; the file stays for them.
+    #[serde(default)]
+    pub used_by: Vec<String>,
+}
+
+/// The tool a placement part needs: `(part kind, the tool's file)`.
+const PLACEMENT_TOOLS: &[(&str, &str)] = &[
+    ("mapEditorPlacement", "scripts/mapeditor.dll"),
+    ("menyooPlacement", "menyoo.asi"),
+];
+
+/// Fills `needed_by` and `used_by` of every mod of `list` (installed mods).
+fn link_dependents(db: &Db, list: &mut [InstalledMod]) -> Result<(), InstallError> {
+    for (kind, tool) in PLACEMENT_TOOLS {
+        let Some(provider) = list.iter().position(|m| {
+            m.parts.iter().any(|p| {
+                p.kind != "scriptLibrary" && p.files.iter().any(|f| f.eq_ignore_ascii_case(tool))
+            })
+        }) else {
+            continue;
+        };
+        let users: Vec<String> = list
+            .iter()
+            .filter(|m| m.parts.iter().any(|p| p.kind == *kind))
+            .map(|m| m.id.clone())
+            .collect();
+        for u in users {
+            if u != list[provider].id && !list[provider].needed_by.contains(&u) {
+                list[provider].needed_by.push(u);
+            }
+        }
+    }
+    for m in list.iter_mut() {
+        let Some(lib) = m.parts.iter().find(|p| p.kind == "scriptLibrary") else {
+            continue;
+        };
+        let mut stmt = db
+            .conn
+            .prepare("SELECT DISTINCT mod_id FROM shared_file WHERE rel = ?1 AND mod_id <> ?2 ORDER BY mod_id")?;
+        for rel in &lib.files {
+            for u in stmt.query_map(params![rel, m.id], |r| r.get::<_, String>(0))? {
+                let u = u?;
+                if !m.used_by.contains(&u) {
+                    m.used_by.push(u);
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -1482,8 +1536,11 @@ pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
             size_bytes: size_bytes.max(0) as u64,
             installed_at,
             parts,
+            needed_by: Vec::new(),
+            used_by: Vec::new(),
         });
     }
+    link_dependents(db, &mut out)?;
     Ok(out)
 }
 

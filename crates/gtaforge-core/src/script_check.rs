@@ -822,4 +822,45 @@ mod tests {
             assert!(crate::mod_install::installed(&e.db).expect("l").is_empty());
         }
     }
+
+    #[test]
+    fn mods_that_need_another_are_listed_on_it() {
+        let e = env();
+        // Map Editor, then a map that needs it.
+        install(
+            &e,
+            vec![batch_mod(
+                &e,
+                "editor",
+                &[(
+                    "scripts/MapEditor.dll",
+                    dotnet(("MapEditor", [1, 0, 0, 0]), &[V3]),
+                )],
+            )],
+        )
+        .expect("editor");
+        let xml = b"<?xml version=\"1.0\"?><Map><Objects><MapObject><Type>Prop</Type><Position><X>1</X><Y>2</Y><Z>3</Z></Position></MapObject></Objects></Map>";
+        install(
+            &e,
+            vec![batch_mod(
+                &e,
+                "outpost",
+                &[("Highway outpost.xml", xml.to_vec())],
+            )],
+        )
+        .expect("map");
+        // A library and a script that uses it.
+        install(&e, vec![lemon(&e, "ui", [2, 2, 0, 0])]).expect("ui");
+        install(&e, vec![script_mod(&e, "menu", "Menu")]).expect("menu");
+        let list = mod_install::installed(&e.db).expect("list");
+        let get = |id: &str| list.iter().find(|m| m.id == id).expect(id);
+        assert_eq!(get("editor").needed_by, ["outpost"]);
+        assert!(get("outpost").needed_by.is_empty());
+        assert_eq!(get("ui").used_by, ["menu"]);
+        assert!(get("menu").needed_by.is_empty() && get("menu").used_by.is_empty());
+        // Gone with the map.
+        remove(&e, &["outpost"]);
+        let list = mod_install::installed(&e.db).expect("list");
+        assert!(list.iter().all(|m| m.needed_by.is_empty()));
+    }
 }

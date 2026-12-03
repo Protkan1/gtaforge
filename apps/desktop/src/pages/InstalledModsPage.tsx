@@ -363,6 +363,29 @@ export function InstalledModsPage() {
     setting.isPending;
   const enabling = enable.isPending ? list.data?.find((x) => x.id === enable.variables) : undefined;
   /** What removing this mod does, in words that fit its kind. */
+  /** Names of installed mods by id (for the dependents warning). */
+  const names = (ids: string[] | undefined) =>
+    (ids ?? [])
+      .map((id) => {
+        const d = list.data?.find((x) => x.id === id);
+        return d ? titleOf(d) : id;
+      })
+      .join(", ");
+  /** M4 close: mods that stop working without `m`, or that keep its library file. */
+  const dependents = (m: InstalledMod) => (
+    <>
+      {(m.neededBy ?? []).length > 0 && (
+        <p className="mt-2 text-sm font-medium text-warning" role="note" data-testid="needed-by">
+          {t("installed.neededBy", { names: names(m.neededBy) })}
+        </p>
+      )}
+      {(m.usedBy ?? []).length > 0 && (
+        <p className="mt-2 text-sm text-muted-foreground" data-testid="used-by">
+          {t("installed.usedBy", { names: names(m.usedBy) })}
+        </p>
+      )}
+    </>
+  );
   const confirmText = (m: InstalledMod) => {
     const lib = m.parts.find((p) => p.kind === "scriptLibrary");
     if (lib)
@@ -416,8 +439,10 @@ export function InstalledModsPage() {
         >
           <div className="min-w-0 space-y-0.5">
             <p className="font-car truncate text-[15px]">{titleOf(m)}</p>
-            {m.displayName && (
-              <p className="truncate text-xs text-muted-foreground">{m.cleanName}</p>
+            {(m.displayName ?? m.version) && (
+              <p className="truncate text-xs text-muted-foreground" data-testid="subtitle">
+                {m.version ? t("installed.version", { version: m.version }) : m.cleanName}
+              </p>
             )}
             <Renamed pairs={renamedOf(m)} />
             <p className="text-xs text-muted-foreground tabular-nums">{meta.join(" · ")}</p>
@@ -742,6 +767,7 @@ export function InstalledModsPage() {
         }
       >
         <p className="text-sm">{confirm ? confirmText(confirm) : ""}</p>
+        {confirm && dependents(confirm)}
       </Dialog>
       <Dialog
         open={askDisable !== null && !disable.isPending}
@@ -770,6 +796,7 @@ export function InstalledModsPage() {
         }
       >
         <p className="text-sm">{t("installed.disableText")}</p>
+        {askDisable && dependents(askDisable)}
       </Dialog>
       <Dialog
         open={askForget !== null}

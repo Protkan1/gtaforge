@@ -18,7 +18,7 @@ installed without a manual mapping (A30).
 | Add-on car, ready `dlc.rpf` | ✅ | M2 | `setup2.xml` + `content.xml` + `vehicles.meta` → merged LML pack `gfvehNNN` |
 | Add-on car, loose files (`stream/` + `data/`, also FiveM-style folders) | ✅ | M2 | `.yft`/`.ytd` + metas → merged pack (built with RPF-a) |
 | Add-on car with 16 MiB+ resources | ✅ | M2 (A19) | own LML pack, unchanged |
-| Add-on car another mod reads from (A35 exception) | ⏳ | M4 | not merged, own LML pack with its own name |
+| Add-on car another mod reads from (A35 exception) | ✅ | M4 | not merged, own LML pack with its own name |
 | Replace car (`.yft`/`.ytd` with a game model's name) | ⏳ | M5 | name equals a base model → LML `FileReplacement` |
 | Vehicle tuning parts / mod kits for a game car | ⏳ | M5 | replace of the car's `_mods` archive / carcols → LML |
 | Wheels / rims packs | ⏳ | M5 | `vehshare` / wheel `.ytd`/`.ydr` replace → LML |
@@ -80,9 +80,9 @@ installed without a manual mapping (A30).
 
 | Type | (a) | (b) | (c) |
 |---|---|---|---|
-| Add-on map / props pack (`dlc.rpf`) | ⏳ | M4 | map content in `content.xml` → own LML pack, never merged |
-| MLO interior add-on | ⏳ | M4 | as above (interior files) |
-| House / garage mod (script + map) | ⏳ | M4 | M3 handler + map handler, one mod |
+| Add-on map / props pack (`dlc.rpf`) | ✅ | M4 | map content in `content.xml` → own LML pack, never merged |
+| MLO interior add-on | ✅ | M4 | as above (interior files) |
+| House / garage mod (script + map) | ✅ | M4 | M3 handler + map handler, one mod |
 | Loose `.ymap` / `.ytyp` | ⏳ | M4 (after owner test) | A36-style owner test first |
 | Map replacement (game map files, `x64*.rpf`) | ⏳ | detected in M4, installed M5 | refused in M4: "Bu mod oyunun kendi harita dosyalarını değiştiriyor; M5'te desteklenecek" |
 | Map pack inside an `.oiv` (built from loose files) | ✅ | M4 | `assembly.xml` subset (A39) → pack built by GTAForge, own LML folder |

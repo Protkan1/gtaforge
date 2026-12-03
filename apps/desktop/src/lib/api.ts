@@ -449,6 +449,12 @@ export interface InstalledMod {
     compatPatched?: string[];
     patchedOriginals?: string[];
   }[];
+  /** A library mod's version, shown instead of its archive name. */
+  version?: string | null;
+  /** Installed mods that stop working without this one (ids). */
+  neededBy?: string[];
+  /** Installed mods that use this library; the file stays for them (ids). */
+  usedBy?: string[];
   /** The key that opens a script's menu, when its .ini says so. */
   menuKey?: string | null;
   /** Disabled for a while (M3.5): out of the game, stored copy kept. */

@@ -1484,6 +1484,63 @@ describe("installed screen", () => {
     ],
   });
 
+  it("warns before removing or disabling a mod others need", async () => {
+    const editor: InstalledMod = {
+      ...car(400),
+      id: "editor",
+      name: "MapEditor.zip",
+      cleanName: "MapEditor",
+      neededBy: ["outpost"],
+    };
+    const outpost: InstalledMod = {
+      ...car(401),
+      id: "outpost",
+      name: "Highway outpost.zip",
+      cleanName: "Highway outpost",
+    };
+    const lib: InstalledMod = {
+      ...car(402),
+      id: "lib",
+      name: "Release.zip",
+      cleanName: "Release",
+      displayName: "NativeUI",
+      version: "1.9.1",
+      usedBy: ["editor"],
+    };
+    api.modsInstalled.mockResolvedValue([editor, outpost, lib]);
+    renderAt("/installed");
+    const cards = await screen.findAllByTestId("installed-mod");
+    const card = (name: string) => {
+      const c = cards.find((x) => x.textContent.includes(name));
+      if (!c) throw new Error(name);
+      return c;
+    };
+    // The library card shows its version, not the archive name.
+    expect(within(card("NativeUI")).getByTestId("subtitle")).toHaveTextContent("sürüm 1.9.1");
+    expect(card("NativeUI")).not.toHaveTextContent("Release");
+    // Remove: a warning, not a block.
+    fireEvent.click(within(card("MapEditor")).getByRole("button", { name: /için işlemler/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Kaldır" }));
+    let dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByTestId("needed-by")).toHaveTextContent(
+      "Şu modlar buna bağlı: Highway outpost. Bu mod olmadan çalışmazlar.",
+    );
+    expect(within(dialog).getByRole("button", { name: "Kaldır" })).toBeEnabled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
+    // Disable: the same warning.
+    fireEvent.click(within(card("MapEditor")).getByRole("button", { name: /için işlemler/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Geçici olarak devre dışı bırak" }));
+    dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByTestId("needed-by")).toHaveTextContent("Highway outpost");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
+    // A library names its users; nothing for a mod nobody needs.
+    fireEvent.click(within(card("NativeUI")).getByRole("button", { name: /için işlemler/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Kaldır" }));
+    dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByTestId("used-by")).toHaveTextContent("MapEditor");
+    expect(within(dialog).queryByTestId("needed-by")).not.toBeInTheDocument();
+  });
+
   it("marks a mod installed with the compatibility patch", async () => {
     const patched: InstalledMod = {
       ...car(300),
