@@ -37,6 +37,15 @@ cargo test --workspace
 cd apps/desktop; npm run typecheck; npm run lint; npm run format:check; npm test
 ```
 
+## Disk use of `target/`
+
+Debug builds keep line tables only for our crates and no debug info for
+dependencies (`[profile.dev]` in `Cargo.toml`; behaviour is unchanged).
+`target/` still grows with every toolchain update, dependency change and
+test binary. Run `cargo clean` now and then (for example after a Rust
+update, or when `target/` passes about 20 GB); the next build takes longer
+once.
+
 ## Known issue: apostrophe in the checkout path
 
 `tauri-winres` writes the icon path into `resource.rc` with `'` escaped as `\'`,

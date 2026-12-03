@@ -18,6 +18,15 @@ all = { level = "warn", priority = -1 }
 dbg_macro = "warn"
 unwrap_used = "warn"
 
+# Smaller debug builds (the target folder had reached 60 GB): line tables
+# for our crates (backtraces keep file:line), none for dependencies. Code
+# generation is unchanged, so behaviour is the same.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = 0
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
