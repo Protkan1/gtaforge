@@ -64,6 +64,19 @@ and RC.EXE cannot open that path. If the repo is in a folder such as
   Restart the terminal afterwards. Bundles then end up in
   `C:\src\gtaforge-target\release\bundle\`.
 
+## Dev server lock (Vite 8)
+
+`npm run dev` (and so `npx tauri dev`) runs `vite --bypass-lock`. Vite 8
+writes a lock with its PID to `node_modules/.vite/lock/` and refuses a
+second dev server while that PID is alive. When the dev server is killed
+hard (closing `tauri dev` on Windows), the lock stays; once Windows reuses
+the PID for a system process whose start time cannot be read (seen with
+`TiWorker`), Vite cannot tell it is stale and refuses to start ("Found
+another Vite dev process"). The lock adds nothing here: `strictPort: true`
+on port 1420 (`vite.config.ts`) already refuses a second server ("Port 1420
+is already in use"). If an old Vite ever shows the message, deleting the
+files in `node_modules/.vite/lock/` is safe when nothing listens on 1420.
+
 ## Useful env vars
 
 | Var | Effect |
