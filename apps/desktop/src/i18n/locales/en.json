@@ -40,6 +40,7 @@
     "toInstalled": "Go to the garage",
     "stage": {
       "queued": "queued",
+      "reading": "reading",
       "unpacking": "unpacking",
       "analysing": "analysing",
       "done": "done",
@@ -755,7 +756,8 @@
     "seconds": "{{s}} s",
     "failed": "{{count}} failed",
     "report": "Preparing the report…",
-    "bytes": "Unpacking {{name}}: {{done}} / {{total}}"
+    "bytes": "Unpacking {{name}}: {{done}} / {{total}} · {{percent}}%",
+    "bytesReading": "Reading {{name}}: {{done}} / {{total}} · {{percent}}%"
   },
   "summary": {
     "cars_one": "{{count}} car",

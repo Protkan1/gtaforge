@@ -5,7 +5,7 @@ use std::io::{Cursor, Write};
 use std::path::Path;
 
 use gtaforge_core::deps::archive::{ArchiveError, Limits};
-use gtaforge_core::intake::{IntakeError, IntakeLimits, SourceKind, import, sniff_archive};
+use gtaforge_core::intake::{IntakeError, IntakeLimits, Phase, SourceKind, import, sniff_archive};
 
 fn zip_bytes(entries: &[(&str, &[u8])]) -> Vec<u8> {
     let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
@@ -518,7 +518,11 @@ fn progress_reports_growing_byte_counts() {
         &t.path().join("st"),
         IntakeLimits::default(),
         &AtomicBool::new(false),
-        &|n| seen.lock().expect("lock").push(n),
+        &|ph, n| {
+            if ph == Phase::Unpacking {
+                seen.lock().expect("lock").push(n);
+            }
+        },
     )
     .expect("import");
     let seen = seen.into_inner().expect("seen");
@@ -542,11 +546,64 @@ fn a_solid_bomb_is_refused_from_its_listing_before_writing() {
         &t.path().join("st"),
         IntakeLimits::for_estimate(est.unpacked),
         &AtomicBool::new(false),
-        &|n| *written.lock().expect("lock") = n,
+        &|ph, n| {
+            if ph == Phase::Unpacking {
+                *written.lock().expect("lock") = n;
+            }
+        },
     );
     assert!(
         matches!(&r, Err(IntakeError::Archive(ArchiveError::TooLarge(m))) if m.contains("ratio")),
         "{r:?}"
     );
     assert_eq!(*written.lock().expect("lock"), 0, "nothing was unpacked");
+}
+
+/// Owner's machine: a real large RAR set (`GTAFORGE_BIG_RAR`, the M4.5a
+/// test archive) reports progress from the start and at least every 2 s
+/// (owner re-test 2026-12-04: the bar stood still for 30 s, because the id
+/// read had no progress and unrar sets a file to its full size first).
+#[test]
+#[ignore = "needs a large real archive"]
+fn real_large_rar_progress_is_steady() {
+    use std::sync::Mutex;
+    use std::sync::atomic::AtomicBool;
+    let p = std::path::PathBuf::from(std::env::var("GTAFORGE_BIG_RAR").expect("env"));
+    let est = gtaforge_core::intake::estimate(&p).expect("estimate");
+    let t = tempfile::tempdir_in(p.parent().expect("dir")).expect("tmp");
+    let t0 = std::time::Instant::now();
+    let seen = Mutex::new(Vec::new());
+    gtaforge_core::intake::import_with_progress(
+        &p,
+        t.path(),
+        IntakeLimits::for_estimate(est.unpacked),
+        &AtomicBool::new(false),
+        &|ph, n| {
+            let mut v = seen.lock().expect("lock");
+            if v.last()
+                .is_none_or(|l: &(u128, Phase, u64)| t0.elapsed().as_millis() - l.0 >= 1000)
+            {
+                v.push((t0.elapsed().as_millis(), ph, n));
+            }
+        },
+    )
+    .expect("import");
+    let seen = seen.into_inner().expect("seen");
+    for (ms, ph, n) in &seen {
+        println!("{ms:>6} ms {ph:?} {:>6} MiB", n >> 20);
+    }
+    assert!(seen.first().is_some_and(|f| f.0 < 2000), "late start");
+    assert!(
+        seen.iter()
+            .any(|e| e.1 == Phase::Unpacking && e.2 > 0 && e.2 < est.unpacked),
+        "no unpacking progress"
+    );
+    // Something is reported at least every 2 s, and it never goes back
+    // within a phase.
+    assert!(seen.windows(2).all(|w| w[1].0 - w[0].0 <= 2000), "gap");
+    assert!(
+        seen.windows(2)
+            .all(|w| w[0].1 != w[1].1 || w[0].2 <= w[1].2),
+        "back"
+    );
 }

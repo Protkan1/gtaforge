@@ -16,6 +16,7 @@ const FINISHED: readonly Stage[] = ["done", "failed", "cancelled"];
 
 const SEGMENT: Record<Stage, string> = {
   queued: "bg-border",
+  reading: "bg-primary/35",
   unpacking: "bg-primary/35",
   analysing: "bg-primary/35",
   done: "bg-primary",
@@ -23,17 +24,20 @@ const SEGMENT: Record<Stage, string> = {
   cancelled: "bg-muted-foreground/40",
 };
 
-/** Bytes unpacked so far of an item, when the backend reports them (A49). */
+/** How far an item is while it is read and unpacked, when the backend
+ * reports bytes (A49): both phases as one ratio. */
 function unpackRatio(item: ItemProgress): number | null {
-  if (item.stage !== "unpacking" || !item.totalBytes || item.doneBytes == null) return null;
-  return Math.min(1, item.doneBytes / item.totalBytes);
+  if (item.stage !== "reading" && item.stage !== "unpacking") return null;
+  if (!item.totalBytes || item.doneBytes == null) return null;
+  return Math.min(1, Math.max(0, item.ratio ?? item.doneBytes / item.totalBytes));
 }
 
 /** One archive: a street lamp that lights up when its analysis is done. */
 function Segment({ item }: { item: ItemProgress }) {
   const { t } = useTranslation();
   const off = useMotionOff();
-  const working = item.stage === "unpacking" || item.stage === "analysing";
+  const working =
+    item.stage === "reading" || item.stage === "unpacking" || item.stage === "analysing";
   const ratio = unpackRatio(item);
   const label =
     ratio !== null
@@ -190,10 +194,11 @@ export function AnalysisStrip({
                 className="shrink-0 text-xs text-muted-foreground tabular-nums"
                 data-testid="strip-bytes"
               >
-                {t("strip.bytes", {
+                {t(big.stage === "reading" ? "strip.bytesReading" : "strip.bytes", {
                   name: big.name,
                   done: formatBytes(big.doneBytes ?? 0),
                   total: formatBytes(big.totalBytes ?? 0),
+                  percent: Math.round((unpackRatio(big) ?? 0) * 100),
                 })}
               </p>
             )}

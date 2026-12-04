@@ -27,7 +27,6 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::deps::archive::{ArchiveError, Limits};
-use crate::hash::sha256_file;
 use crate::multipart::{self, PartsReader, Set};
 
 /// Above this estimated unpacked size a mod is only unpacked after the user
@@ -284,29 +283,36 @@ impl Source {
     }
 
     /// sha256 of the archive (all parts in order) or of the folder listing.
-    fn id(&self) -> Result<String, IntakeError> {
+    /// The content id: the sha256 of the archive (of all parts in order),
+    /// read once with progress ([`Phase::Reading`]) and cancel.
+    fn id_with(
+        &self,
+        progress: &(dyn Fn(Phase, u64) + Sync),
+        cancel: &AtomicBool,
+    ) -> Result<String, IntakeError> {
+        use sha2::{Digest, Sha256};
         if self.kind == SourceKind::Folder {
             return Ok(folder_id(&self.path)?);
         }
-        match &self.set {
-            None => Ok(sha256_file(&self.path)?),
-            Some(s) => {
-                use sha2::{Digest, Sha256};
-                let mut h = Sha256::new();
-                let mut buf = vec![0u8; 1 << 20];
-                for p in &s.parts {
-                    let mut f = fs::File::open(p)?;
-                    loop {
-                        let n = f.read(&mut buf)?;
-                        if n == 0 {
-                            break;
-                        }
-                        h.update(&buf[..n]);
-                    }
+        let mut h = Sha256::new();
+        let mut buf = vec![0u8; 1 << 20];
+        let mut done = 0u64;
+        for p in self.parts() {
+            let mut f = fs::File::open(&p)?;
+            loop {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err(IntakeError::Cancelled);
                 }
-                Ok(crate::hash::hex(&h.finalize()))
+                let n = f.read(&mut buf)?;
+                if n == 0 {
+                    break;
+                }
+                h.update(&buf[..n]);
+                done += n as u64;
+                progress(Phase::Reading, done);
             }
         }
+        Ok(crate::hash::hex(&h.finalize()))
     }
 
     /// A byte-split set as one stream; a 7z set cut short is noticed here.
@@ -457,19 +463,32 @@ pub fn import_cancellable(
     limits: IntakeLimits,
     cancel: &AtomicBool,
 ) -> Result<Imported, IntakeError> {
-    import_with_progress(source, staging, limits, cancel, &|_| {})
+    import_with_progress(source, staging, limits, cancel, &|_, _| {})
 }
 
-/// [`import_cancellable`] that reports the bytes written so far (about
-/// every MiB; for very large RAR entries a few times per second).
+/// What an import is doing when it reports bytes (A49).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Phase {
+    /// Reading the archive once for its id: bytes of the packed size.
+    Reading,
+    /// Unpacking: bytes written, of the unpacked size.
+    Unpacking,
+}
+
+/// [`import_cancellable`] that reports its progress: first the archive
+/// read for its id ([`Phase::Reading`], about every MiB), then the bytes
+/// written ([`Phase::Unpacking`], about every MiB; for very large RAR
+/// entries a few times per second).
 pub fn import_with_progress(
     source: &Path,
     staging: &Path,
     limits: IntakeLimits,
     cancel: &AtomicBool,
-    progress: &(dyn Fn(u64) + Sync),
+    progress: &(dyn Fn(Phase, u64) + Sync),
 ) -> Result<Imported, IntakeError> {
-    let mut r = import_inner(source, staging, limits, cancel, progress);
+    // The id is read once, not again for a retry or the cleanup.
+    let id = std::sync::OnceLock::new();
+    let mut r = import_inner(source, staging, limits, cancel, progress, &id);
     // A transient lock is retried a few times; every attempt starts from a
     // clean staging folder (import_inner removes an existing one).
     for delay in TRANSIENT_RETRY_DELAYS_MS {
@@ -477,13 +496,13 @@ pub fn import_with_progress(
             Err(e) if e.is_transient() && !cancel.load(Ordering::Relaxed) => {
                 tracing::info!(source = %source.display(), error = %e, delay_ms = delay, "transient I/O error, retrying");
                 std::thread::sleep(std::time::Duration::from_millis(delay));
-                r = import_inner(source, staging, limits, cancel, progress);
+                r = import_inner(source, staging, limits, cancel, progress, &id);
             }
             _ => break,
         }
     }
     if let Err(IntakeError::Cancelled) = &r
-        && let Ok(id) = Source::resolve(source).and_then(|s| s.id())
+        && let Some(id) = id.get()
     {
         let _ = fs::remove_dir_all(staging.join(id));
     }
@@ -495,10 +514,18 @@ fn import_inner(
     staging: &Path,
     limits: IntakeLimits,
     cancel: &AtomicBool,
-    progress: &(dyn Fn(u64) + Sync),
+    progress: &(dyn Fn(Phase, u64) + Sync),
+    id_once: &std::sync::OnceLock<String>,
 ) -> Result<Imported, IntakeError> {
     let src = Source::resolve(dropped)?;
-    let id = src.id()?;
+    let id = match id_once.get() {
+        Some(id) => id.clone(),
+        None => {
+            let id = src.id_with(progress, cancel)?;
+            let _ = id_once.set(id.clone());
+            id
+        }
+    };
     let base = staging.join(&id);
     if base.exists() {
         fs::remove_dir_all(&base)?;
@@ -533,14 +560,14 @@ struct Budget<'c> {
     entries: usize,
     total: u64,
     cancel: &'c AtomicBool,
-    progress: &'c (dyn Fn(u64) + Sync),
+    progress: &'c (dyn Fn(Phase, u64) + Sync),
 }
 
 impl<'c> Budget<'c> {
     fn new(
         limits: IntakeLimits,
         cancel: &'c AtomicBool,
-        progress: &'c (dyn Fn(u64) + Sync),
+        progress: &'c (dyn Fn(Phase, u64) + Sync),
     ) -> Self {
         Self {
             limits: limits.archive,
@@ -596,7 +623,7 @@ impl<'c> Budget<'c> {
             }
             w.write_all(&buf[..n])?;
             written += n as u64;
-            (self.progress)(self.total + written);
+            (self.progress)(Phase::Unpacking, self.total + written);
             if self.cancel.load(Ordering::Relaxed) {
                 drop(w);
                 let _ = fs::remove_file(target);
@@ -825,7 +852,10 @@ fn unpack_rar(src: &Source, dest: &Path, budget: &mut Budget) -> Result<(), Inta
             continue;
         }
         // Large entry: the library writes it to disk (never whole in
-        // memory); a watcher reports its growing size.
+        // memory). It sets the file to its full size first, so the file's
+        // size says nothing; a watcher reports the bytes this process has
+        // written since (other workers' writes may count too: an estimate,
+        // capped at the entry's size, corrected when the entry is done).
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent)?;
         }
@@ -834,9 +864,10 @@ fn unpack_rar(src: &Source, dest: &Path, budget: &mut Budget) -> Result<(), Inta
         let progress = budget.progress;
         let next = std::thread::scope(|s| {
             s.spawn(|| {
+                let start = process_written();
                 while !done.load(Ordering::Relaxed) {
-                    if let Ok(m) = fs::metadata(&target) {
-                        progress(base + m.len());
+                    if let (Some(a), Some(b)) = (start, process_written()) {
+                        progress(Phase::Unpacking, base + b.saturating_sub(a).min(size));
                     }
                     std::thread::sleep(std::time::Duration::from_millis(250));
                 }
@@ -852,7 +883,7 @@ fn unpack_rar(src: &Source, dest: &Path, budget: &mut Budget) -> Result<(), Inta
             return Err(ArchiveError::TooLarge(format!("{raw}: more data than declared")).into());
         }
         budget.total += written;
-        progress(budget.total);
+        progress(Phase::Unpacking, budget.total);
         open = next;
     }
     Ok(())
@@ -982,4 +1013,16 @@ fn folder_id(dir: &Path) -> io::Result<String> {
         h.update(f.size.to_le_bytes());
     }
     Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// Bytes this process has written to disk so far (OS I/O counters).
+fn process_written() -> Option<u64> {
+    let pid = sysinfo::get_current_pid().ok()?;
+    let mut sys = sysinfo::System::new();
+    sys.refresh_processes_specifics(
+        sysinfo::ProcessesToUpdate::Some(&[pid]),
+        false,
+        sysinfo::ProcessRefreshKind::nothing().with_disk_usage(),
+    );
+    sys.process(pid).map(|p| p.disk_usage().total_written_bytes)
 }

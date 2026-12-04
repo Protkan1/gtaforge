@@ -395,14 +395,19 @@ pub struct ItemProgress {
     pub total: usize,
     pub path: String,
     pub name: String,
-    /// `queued`, `unpacking`, `analysing`, `done`, `failed`, `cancelled`.
+    /// `queued`, `reading`, `unpacking`, `analysing`, `done`, `failed`,
+    /// `cancelled`.
     pub stage: &'static str,
     pub code: Option<String>,
     pub message: Option<String>,
     pub report: Option<std::sync::Arc<ModReport>>,
-    /// While unpacking: bytes written so far and the estimate (A49).
+    /// While reading: bytes read of the archive's size; while unpacking:
+    /// bytes written of the estimate (A49).
     pub done_bytes: Option<u64>,
     pub total_bytes: Option<u64>,
+    /// Both phases together, 0..1: reading and unpacking weighted by their
+    /// byte counts, so one bar moves steadily.
+    pub ratio: Option<f64>,
 }
 
 /// Makes the mod's thumbnail from its best picture, once.
@@ -694,21 +699,23 @@ pub(crate) fn analyze_paths(
                 report,
                 done_bytes: None,
                 total_bytes: None,
+                ratio: None,
             };
             send(ev);
         };
-        let emit_bytes = |index: usize, done: u64, total: u64| {
+        let emit_bytes = |index: usize, b: Bytes| {
             send(ItemProgress {
                 index,
                 total: paths.len(),
                 path: paths[index].clone(),
                 name: name_of(&paths[index]),
-                stage: "unpacking",
+                stage: b.stage,
                 code: None,
                 message: None,
                 report: None,
-                done_bytes: Some(done),
-                total_bytes: Some(total),
+                done_bytes: Some(b.done),
+                total_bytes: Some(b.total),
+                ratio: Some(b.ratio),
             });
         };
         for i in 0..total {
@@ -737,7 +744,7 @@ pub(crate) fn analyze_paths(
                         }
                         let t0 = std::time::Instant::now();
                         emit(i, "unpacking", None, None, None);
-                        let out = unpack_checked(state, p, &store, &confirmed, &|done, total| emit_bytes(i, done, total))
+                        let out = unpack_checked(state, p, &store, &confirmed, &|b| emit_bytes(i, b))
                             .and_then(|imp| {
                                 emit(i, "analysing", None, None, None);
                                 ModTree::from_import(&imp).map_err(|e| ("E_IO".to_string(), e.to_string()))
@@ -807,7 +814,7 @@ fn unpack_checked(
     p: &str,
     store: &Path,
     confirmed: &[String],
-    on_bytes: &(dyn Fn(u64, u64) + Sync),
+    on_bytes: &(dyn Fn(Bytes) + Sync),
 ) -> Result<intake::Imported, (String, String)> {
     use gtaforge_core::doctor::{DiskProbe, SystemProbes};
     let coded = |e: intake::IntakeError| (e.code().to_string(), e.to_string());
@@ -827,22 +834,52 @@ fn unpack_checked(
             format!("{need} bytes needed, {free} free"),
         ));
     }
-    let last = std::sync::Mutex::new(None::<std::time::Instant>);
-    let total = est.unpacked;
+    let last = std::sync::Mutex::new(None::<(std::time::Instant, intake::Phase)>);
     intake::import_with_progress(
         Path::new(p),
         store,
         IntakeLimits::for_estimate(est.unpacked),
         &state.cancel,
-        &|done| {
+        &|phase, done| {
             let mut l = lock(&last);
-            if l.is_none_or(|t| t.elapsed() >= std::time::Duration::from_millis(200)) {
-                *l = Some(std::time::Instant::now());
-                on_bytes(done, total);
+            // At most 5 events a second, but a new phase is shown at once.
+            if l.is_none_or(|(t, ph)| {
+                ph != phase || t.elapsed() >= std::time::Duration::from_millis(200)
+            }) {
+                *l = Some((std::time::Instant::now(), phase));
+                on_bytes(Bytes::of(phase, done, est.packed, est.unpacked));
             }
         },
     )
     .map_err(coded)
+}
+
+/// One byte-progress event of an import (A49).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Bytes {
+    pub stage: &'static str,
+    pub done: u64,
+    pub total: u64,
+    pub ratio: f64,
+}
+
+impl Bytes {
+    /// `done` bytes of `phase`; the ratio counts reading the archive
+    /// (`packed`) and writing its content (`unpacked`) as one job.
+    pub(crate) fn of(phase: intake::Phase, done: u64, packed: u64, unpacked: u64) -> Self {
+        let all = (packed + unpacked).max(1) as f64;
+        let (stage, total, before) = match phase {
+            intake::Phase::Reading => ("reading", packed, 0),
+            intake::Phase::Unpacking => ("unpacking", unpacked, packed),
+        };
+        let done = done.min(total);
+        Self {
+            stage,
+            done,
+            total,
+            ratio: ((before + done) as f64 / all).min(1.0),
+        }
+    }
 }
 
 /// Analyses `tree` with the handlers configured by the mod's stored answers.
@@ -2193,6 +2230,70 @@ mod tests {
 
     /// M4.5a: a multi-part set dropped as several files is one item (A45),
     /// and after the store moved (A46) new imports land in the new folder.
+    #[test]
+    fn byte_progress_covers_reading_and_unpacking_in_one_steady_ratio() {
+        use super::Bytes;
+        use gtaforge_core::intake::Phase;
+        // The two phases meet without a jump.
+        let end_of_reading = Bytes::of(Phase::Reading, 300, 300, 700);
+        let start_of_unpacking = Bytes::of(Phase::Unpacking, 0, 300, 700);
+        assert!((end_of_reading.ratio - 0.3).abs() < 1e-9);
+        assert!((start_of_unpacking.ratio - end_of_reading.ratio).abs() < 1e-9);
+        assert!((Bytes::of(Phase::Unpacking, 700, 300, 700).ratio - 1.0).abs() < 1e-9);
+        assert_eq!(
+            Bytes::of(Phase::Unpacking, 900, 300, 700).done,
+            700,
+            "capped"
+        );
+
+        // Owner re-test 2026-12-04: the strip stood still while the archive
+        // was read for its id. A real analysis sends reading events first,
+        // then unpacking events, with a ratio that never goes back.
+        let t = tempfile::tempdir().expect("tmp");
+        let z = t.path().join("big.zip");
+        {
+            use std::io::Write;
+            let mut w = zip::ZipWriter::new(std::fs::File::create(&z).expect("zip"));
+            let opts = zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Stored);
+            w.start_file("noise.bin", opts).expect("entry");
+            let mut x = 0x9e37_79b9_u32;
+            let noise: Vec<u8> = (0..(6 << 20))
+                .map(|_| {
+                    x ^= x << 13;
+                    x ^= x >> 17;
+                    x ^= x << 5;
+                    x.to_le_bytes()[0]
+                })
+                .collect();
+            w.write_all(&noise).expect("write");
+            w.finish().expect("finish");
+        }
+        let state = AppState::for_test(&t.path().join("app"), None);
+        let seen = std::sync::Mutex::new(Vec::new());
+        analyze_paths(&state, vec![z.to_string_lossy().into_owned()], &[], &|p| {
+            if let Some(r) = p.ratio {
+                super::lock(&seen).push((p.stage, r, p.done_bytes, p.total_bytes));
+            }
+        })
+        .expect("analysis");
+        let seen = seen.into_inner().expect("seen");
+        let first_unpacking = seen.iter().position(|e| e.0 == "unpacking");
+        assert!(seen.first().is_some_and(|e| e.0 == "reading"), "{seen:?}");
+        assert!(first_unpacking.is_some(), "{seen:?}");
+        assert!(
+            seen[first_unpacking.unwrap_or(0)..]
+                .iter()
+                .all(|e| e.0 == "unpacking"),
+            "{seen:?}"
+        );
+        assert!(seen.windows(2).all(|w| w[0].1 <= w[1].1), "{seen:?}");
+        assert!(
+            seen.iter()
+                .all(|e| (0.0..=1.0).contains(&e.1) && e.2.is_some() && e.3.is_some())
+        );
+    }
+
     #[test]
     fn a_rar_set_is_one_item_and_imports_follow_the_moved_store() {
         use super::{lock, precheck};

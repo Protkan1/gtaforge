@@ -377,13 +377,16 @@ export interface ItemProgress {
   total: number;
   path: string;
   name: string;
-  stage: "queued" | "unpacking" | "analysing" | "done" | "failed" | "cancelled";
+  stage: "queued" | "reading" | "unpacking" | "analysing" | "done" | "failed" | "cancelled";
   code: string | null;
   message: string | null;
   report: ModReport | null;
-  /** While unpacking: bytes written and the estimate (A49). */
+  /** While reading: bytes read of the archive; while unpacking: bytes
+   * written of the estimate (A49). */
   doneBytes?: number | null;
   totalBytes?: number | null;
+  /** Reading and unpacking together, 0..1, for one steady bar. */
+  ratio?: number | null;
 }
 
 export interface BatchReport {

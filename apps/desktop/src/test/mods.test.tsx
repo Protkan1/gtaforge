@@ -2127,3 +2127,64 @@ describe("large mods (M4.5a)", () => {
     expect(within(strip).getByTestId("segment-fill")).toHaveStyle({ width: "25%" });
   });
 });
+
+describe("byte progress of one large archive (owner re-test 2026-12-04)", () => {
+  it("moves while the archive is read and while it is unpacked, never back", async () => {
+    let push: (p: ItemProgress) => void = () => undefined;
+    api.onModsProgress.mockImplementation((h: unknown) => {
+      push = h as (p: ItemProgress) => void;
+      return Promise.resolve(() => undefined);
+    });
+    api.modsPickFiles.mockResolvedValue(["big.part1.rar"]);
+    api.modsAnalyze.mockReturnValue(new Promise<BatchReport>(() => undefined));
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    await waitFor(() => {
+      expect(api.modsAnalyze).toHaveBeenCalled();
+    });
+    const packed = 2.5 * GB;
+    const unpacked = 2.5 * GB;
+    const ev = (stage: ItemProgress["stage"], done: number, total: number, ratio: number) => ({
+      index: 0,
+      total: 1,
+      path: "big.part1.rar",
+      name: "big.part1.rar",
+      stage,
+      code: null,
+      message: null,
+      report: null,
+      doneBytes: done,
+      totalBytes: total,
+      ratio,
+    });
+    const widths: number[] = [];
+    const width = () =>
+      Number.parseFloat(
+        within(screen.getByTestId("analysis-strip")).getByTestId("segment-fill").style.width,
+      );
+    act(() => {
+      push(ev("reading", 0.5 * GB, packed, 0.1));
+    });
+    const strip = await screen.findByTestId("analysis-strip");
+    expect(within(strip).getByTestId("strip-bytes")).toHaveTextContent(
+      "big.part1.rar okunuyor: 512 MB / 2.5 GB · %10",
+    );
+    widths.push(width());
+    act(() => {
+      push(ev("reading", 2.5 * GB, packed, 0.5));
+    });
+    widths.push(width());
+    act(() => {
+      push(ev("unpacking", 1.25 * GB, unpacked, 0.75));
+    });
+    expect(within(strip).getByTestId("strip-bytes")).toHaveTextContent(
+      "big.part1.rar açılıyor: 1.3 GB / 2.5 GB · %75",
+    );
+    widths.push(width());
+    expect(widths).toEqual([10, 50, 75]);
+    expect(within(strip).getByLabelText(/okunuyor|açılıyor/)).toHaveAttribute(
+      "data-stage",
+      "unpacking",
+    );
+  });
+});

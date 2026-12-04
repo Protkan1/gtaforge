@@ -24,6 +24,7 @@ tracing = "0.1.44"
 
 [dev-dependencies]
 tempfile = "3.27.0"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
 [build-dependencies]
 tauri-build = { version = "2.7.6", features = [] }

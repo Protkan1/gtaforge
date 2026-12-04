@@ -27,6 +27,11 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = 0
 
+# sha256 of large mods (ids, journal checks) ran at about 85 MB/s without
+# optimisation; same results, only faster in dev builds.
+[profile.dev.package.sha2]
+opt-level = 3
+
 [profile.release]
 lto = "thin"
 codegen-units = 1

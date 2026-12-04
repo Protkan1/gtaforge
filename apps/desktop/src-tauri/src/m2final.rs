@@ -1088,33 +1088,50 @@ fn m45a_auto() {
     );
 
     // L5: confirmed analysis with byte progress.
-    let seen: Mutex<Vec<(u64, u64)>> = Mutex::new(Vec::new());
+    // (ms since start, stage, overall ratio)
+    let seen: Mutex<Vec<(u128, &'static str, f64)>> = Mutex::new(Vec::new());
     let t0 = std::time::Instant::now();
     let r = analyze_paths(&state, vec![s(&part(2))], &[s(&part(1))], &|p| {
-        if let (Some(d), Some(t)) = (p.done_bytes, p.total_bytes) {
-            lock(&seen).push((d, t));
+        if let Some(ratio) = p.ratio {
+            lock(&seen).push((t0.elapsed().as_millis(), p.stage, ratio));
         }
     })
     .expect("analysis");
     let secs = t0.elapsed().as_secs_f64();
     let seen = seen.into_inner().expect("seen");
-    let rising = seen.windows(2).all(|w| w[0].0 <= w[1].0);
+    let rising = seen.windows(2).all(|w| w[0].2 <= w[1].2);
+    // Owner re-test 2026-12-04: the bar must move from the start and never
+    // stand still for long (it stood for 30 s while the id was read).
+    let gap = seen
+        .windows(2)
+        .map(|w| w[1].0 - w[0].0)
+        .max()
+        .unwrap_or(u128::MAX);
+    let first = seen.first().map_or(u128::MAX, |e| e.0);
+    let reading = seen.iter().filter(|e| e.1 == "reading").count();
+    let unpacking = seen.iter().filter(|e| e.1 == "unpacking").count();
     let m = r.mods.first();
     check!(
         log,
         "L5 confirmed analysis",
         r.failures.is_empty()
             && r.installable_maps == 1
-            && seen.len() >= 3
+            && reading >= 3
+            && unpacking >= 3
             && rising
+            && first < 2000
+            && gap < 2000
             && m.is_some_and(|m| m
                 .analysis
                 .unclaimed
                 .iter()
                 .any(|u| u.ends_with("filler.bin"))),
-        "{:.1}s; {} byte events, rising {}, last {:?}; maps {}, unrecognised {:?}",
+        "{:.1}s; {} reading + {} unpacking events, first after {} ms, longest gap {} ms, ratio rising {}, last {:?}; maps {}, unrecognised {:?}",
         secs,
-        seen.len(),
+        reading,
+        unpacking,
+        first,
+        gap,
         rising,
         seen.last(),
         r.installable_maps,

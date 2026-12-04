@@ -1000,3 +1000,11 @@ against it (one read of the source instead of two). Before an install the
 space the copies need (linked files count as zero) plus 1 GiB must be free
 on the game's disk, else the install stops before any change
 (`E_NO_SPACE`).
+
+Added 2026-12-04 (owner's test: the bar stood still for 30 s). An import
+reports two phases: reading the archive once for its id (bytes of the
+archive) and unpacking (bytes written). The UI shows them as one bar
+weighted by bytes. For RAR entries above 64 MiB the library preallocates
+the file, so the bytes written are taken from the process's own I/O
+counters, capped at the entry's size; with several archives unpacking at
+once this is an estimate, corrected when the entry is done.

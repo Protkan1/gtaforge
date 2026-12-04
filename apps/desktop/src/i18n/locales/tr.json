@@ -40,6 +40,7 @@
     "toInstalled": "Garaja git",
     "stage": {
       "queued": "sırada",
+      "reading": "okunuyor",
       "unpacking": "açılıyor",
       "analysing": "analiz ediliyor",
       "done": "bitti",
@@ -755,7 +756,8 @@
     "seconds": "{{s}} sn",
     "failed": "{{count}} hatalı",
     "report": "Rapor hazırlanıyor…",
-    "bytes": "{{name}} açılıyor: {{done}} / {{total}}"
+    "bytes": "{{name}} açılıyor: {{done}} / {{total}} · %{{percent}}",
+    "bytesReading": "{{name}} okunuyor: {{done}} / {{total}} · %{{percent}}"
   },
   "summary": {
     "cars_one": "{{count}} araç",
