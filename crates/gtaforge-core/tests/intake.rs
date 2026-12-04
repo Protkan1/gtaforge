@@ -527,3 +527,26 @@ fn progress_reports_growing_byte_counts() {
     assert_eq!(seen.last().copied(), Some((3 << 20) + 4));
     assert_eq!(imp.files.len(), 2);
 }
+
+#[test]
+fn a_solid_bomb_is_refused_from_its_listing_before_writing() {
+    use std::sync::Mutex;
+    use std::sync::atomic::AtomicBool;
+    let t = tempfile::tempdir().expect("tmp");
+    let z = t.path().join("bomb.7z");
+    write(&z, &sevenz_bytes(&[("zeros.bin", &vec![0u8; 8 << 20])]));
+    let est = gtaforge_core::intake::estimate(&z).expect("estimate");
+    let written = Mutex::new(0u64);
+    let r = gtaforge_core::intake::import_with_progress(
+        &z,
+        &t.path().join("st"),
+        IntakeLimits::for_estimate(est.unpacked),
+        &AtomicBool::new(false),
+        &|n| *written.lock().expect("lock") = n,
+    );
+    assert!(
+        matches!(&r, Err(IntakeError::Archive(ArchiveError::TooLarge(m))) if m.contains("ratio")),
+        "{r:?}"
+    );
+    assert_eq!(*written.lock().expect("lock"), 0, "nothing was unpacked");
+}

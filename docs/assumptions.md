@@ -934,6 +934,12 @@ and the count of bytes really written, which stops an archive that writes
 more than it declared. Not enough free space (estimate plus 1 GiB) is an
 error, never a question.
 
+Added 2026-12-04 (Claude, M4.5a test L9): 7z and RAR have no per-entry
+ratio (often solid), so their whole-archive ratio was only checked after
+unpacking; a 3 GiB RAR of zeros was written in full before the refusal.
+Now the listed size against the packed size is checked first, and nothing
+is written; the check after unpacking stays for listings that lie.
+
 ## A45 — Multi-part archives · D (owner, 2026-12-03)
 
 Owner answer (M4.5 question 3). Supported: `name.part1.rar` (any number of

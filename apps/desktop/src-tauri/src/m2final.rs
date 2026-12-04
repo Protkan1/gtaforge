@@ -975,3 +975,280 @@ fn m4_editor_auto() {
     check!(log, "M4E removed", diff.is_empty(), "differences: {diff:?}");
     std::fs::write(state_dir.join("m4e-auto.txt"), log.join("\n")).expect("log");
 }
+
+/// M4.5a technical tests (owner request 2026-12-04): L3–L9 on a small game
+/// copy with a store on the same disk, through the same code the commands
+/// use. `<work>` holds `big/big.part1..3.rar` (random data plus an add-on
+/// map pack) and `bomb/bomb.rar`, `bomb/bomb.zip` (a 3 GiB file of zeros):
+///
+/// ```text
+/// GTAFORGE_M45_GAME=<game copy> GTAFORGE_M45_STATE=<scratch app dir>
+/// GTAFORGE_M45_WORK=<WORK_DIR>/m45
+/// cargo test -p gtaforge-desktop m45a_auto -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "owner's machine only: needs the generated archives and a game copy"]
+fn m45a_auto() {
+    use gtaforge_core::db::keys;
+    use std::sync::Mutex;
+    let game_root = env("GTAFORGE_M45_GAME");
+    let state_dir = env("GTAFORGE_M45_STATE");
+    let work = env("GTAFORGE_M45_WORK");
+    let game = inspect(&game_root, &PeVersionReader, InstallSource::Manual).expect("game");
+    let state = AppState::for_run(&state_dir, Some(game));
+    let mut log: Vec<String> = Vec::new();
+    let before = snapshot(&game_root);
+    let s = |p: &Path| p.to_string_lossy().into_owned();
+    let big = work.join("big");
+    let part = |n: u32| big.join(format!("big.part{n}.rar"));
+
+    // L3: any part stands for the set; it is large and needs confirmation.
+    let c = crate::mods::precheck(&state, vec![s(&part(2))]);
+    let item = &c.items[0];
+    check!(
+        log,
+        "L3 precheck",
+        c.items.len() == 1
+            && item.parts == 3
+            && item.needs_confirm
+            && item.path.to_lowercase().ends_with("big.part1.rar")
+            && item.code.is_none()
+            && c.enough_space
+            && c.same_disk_suggestion.is_none(),
+        "dropped part 2 -> {} ({} parts), {:.2} GiB unpacked, confirm {}, store {} free {:.0} GiB, same-disk suggestion {:?}",
+        item.name,
+        item.parts,
+        item.unpacked as f64 / f64::from(1 << 30),
+        item.needs_confirm,
+        c.store_dir,
+        c.store_free.unwrap_or(0) as f64 / f64::from(1 << 30),
+        c.same_disk_suggestion
+    );
+
+    // L4: a set with a part missing (hard links, nothing copied).
+    let cut = work.join("cut");
+    let _ = std::fs::remove_dir_all(&cut);
+    std::fs::create_dir_all(&cut).expect("cut dir");
+    for n in [1, 3] {
+        std::fs::hard_link(part(n), cut.join(format!("big.part{n}.rar"))).expect("link");
+    }
+    let c = crate::mods::precheck(&state, vec![s(&cut.join("big.part1.rar"))]);
+    let item = &c.items[0];
+    check!(
+        log,
+        "L4 middle part missing",
+        item.code.as_deref() == Some("E_INTAKE_MISSING_PART")
+            && item
+                .message
+                .as_deref()
+                .unwrap_or("")
+                .contains("big.part2.rar"),
+        "{:?}: {:?}",
+        item.code,
+        item.message
+    );
+    std::fs::remove_file(cut.join("big.part3.rar")).expect("rm");
+    std::fs::hard_link(part(2), cut.join("big.part2.rar")).expect("link");
+    let r = analyze_paths(
+        &state,
+        vec![s(&cut.join("big.part1.rar"))],
+        &[s(&cut.join("big.part1.rar"))],
+        &|_| {},
+    )
+    .expect("analysis");
+    let f = r.failures.first();
+    check!(
+        log,
+        "L4 last part missing",
+        r.mods.is_empty() && f.is_some_and(|f| f.code == "E_INTAKE_MISSING_PART"),
+        "{:?}",
+        f.map(|f| (&f.code, &f.message))
+    );
+    let _ = std::fs::remove_dir_all(&cut);
+
+    // L8: with the store on another disk the game's disk is offered.
+    let other = std::env::temp_dir().join("gtaforge-m45-store");
+    lock(&state.db)
+        .set_meta(keys::STORE_DIR, &s(&other))
+        .expect("meta");
+    let c = crate::mods::precheck(&state, vec![s(&part(1))]);
+    lock(&state.db).delete_meta(keys::STORE_DIR).expect("meta");
+    let game_drive = s(&game_root)[..2].to_uppercase();
+    check!(
+        log,
+        "L8 same-disk suggestion",
+        c.same_disk_suggestion
+            .as_deref()
+            .is_some_and(
+                |p| p.to_uppercase().starts_with(&game_drive) && p.ends_with("GTAForge Mods")
+            ),
+        "store on {} -> suggestion {:?}",
+        &s(&other)[..2],
+        c.same_disk_suggestion
+    );
+
+    // L5: confirmed analysis with byte progress.
+    let seen: Mutex<Vec<(u64, u64)>> = Mutex::new(Vec::new());
+    let t0 = std::time::Instant::now();
+    let r = analyze_paths(&state, vec![s(&part(2))], &[s(&part(1))], &|p| {
+        if let (Some(d), Some(t)) = (p.done_bytes, p.total_bytes) {
+            lock(&seen).push((d, t));
+        }
+    })
+    .expect("analysis");
+    let secs = t0.elapsed().as_secs_f64();
+    let seen = seen.into_inner().expect("seen");
+    let rising = seen.windows(2).all(|w| w[0].0 <= w[1].0);
+    let m = r.mods.first();
+    check!(
+        log,
+        "L5 confirmed analysis",
+        r.failures.is_empty()
+            && r.installable_maps == 1
+            && seen.len() >= 3
+            && rising
+            && m.is_some_and(|m| m
+                .analysis
+                .unclaimed
+                .iter()
+                .any(|u| u.ends_with("filler.bin"))),
+        "{:.1}s; {} byte events, rising {}, last {:?}; maps {}, unrecognised {:?}",
+        secs,
+        seen.len(),
+        rising,
+        seen.last(),
+        r.installable_maps,
+        m.map(|m| &m.analysis.unclaimed)
+    );
+
+    // L6: install; the pack is a hard link to the store copy.
+    let installed: Mutex<Vec<(usize, usize, bool)>> = Mutex::new(Vec::new());
+    install_batch(&state, &[], &|p| {
+        lock(&installed).push((p.done, p.total, p.bytes))
+    })
+    .expect("install");
+    let installed = installed.into_inner().expect("progress");
+    let pack = std::fs::read_dir(game_root.join("lml"))
+        .expect("lml")
+        .flatten()
+        .map(|e| e.path().join("dlc.rpf"))
+        .find(|p| p.is_file() && s(p).to_lowercase().contains("libstate"))
+        .expect("installed pack");
+    let fsutil = |p: &Path| -> Vec<String> {
+        let out = std::process::Command::new("fsutil")
+            .args(["hardlink", "list"])
+            .arg(p)
+            .output()
+            .expect("fsutil");
+        String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .map(|l| l.trim().to_string())
+            .filter(|l| !l.is_empty())
+            .collect()
+    };
+    let links = fsutil(&pack);
+    let store = crate::commands::store(&lock(&state.db), &state);
+    let store_tail = s(&store)[2..].to_lowercase();
+    check!(
+        log,
+        "L6 hard link",
+        links.len() == 2
+            && links
+                .iter()
+                .any(|l| l.to_lowercase().starts_with(&store_tail))
+            && installed.iter().any(|p| p.2),
+        "fsutil lists {} names for the installed pack (one in the store: {}); byte progress events {}",
+        links.len(),
+        links
+            .iter()
+            .any(|l| l.to_lowercase().starts_with(&store_tail)),
+        installed.iter().filter(|p| p.2).count()
+    );
+
+    // L7: a changed store copy stops enable; restored, enable works.
+    let id = mod_install::installed(&lock(&state.db))
+        .expect("list")
+        .into_iter()
+        .find(|m| m.name.to_lowercase().contains("big"))
+        .map(|m| m.id)
+        .expect("mod id");
+    crate::mods::disable_mod(&state, &id, &|_| {}).expect("disable");
+    let stored = links
+        .iter()
+        .find(|l| l.to_lowercase().starts_with(&store_tail))
+        .map(|l| PathBuf::from(format!("{}{}", &s(&store)[..2], l)))
+        .expect("store copy");
+    let len = std::fs::metadata(&stored).expect("meta").len();
+    {
+        use std::io::Write;
+        let mut f = std::fs::OpenOptions::new()
+            .append(true)
+            .open(&stored)
+            .expect("open");
+        f.write_all(b"x").expect("append");
+    }
+    let err = crate::mods::enable_mod(&state, &id, &|_| {}).err();
+    let still_out = !pack.exists();
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&stored)
+        .expect("open")
+        .set_len(len)
+        .expect("restore");
+    let back = crate::mods::enable_mod(&state, &id, &|_| {});
+    let relinked = fsutil(&pack).len() == 2;
+    check!(
+        log,
+        "L7 changed store copy",
+        err.as_ref().is_some_and(|e| e.code() == "E_STORE_MODIFIED")
+            && still_out
+            && back.is_ok()
+            && relinked,
+        "enable after the change: {:?}; pack stayed out {}; after restoring the copy enable {} and linked again {}",
+        err.as_ref().map(|e| e.code()),
+        still_out,
+        if back.is_ok() { "ok" } else { "failed" },
+        relinked
+    );
+
+    // Remove everything: the game copy is as before.
+    let all: Vec<String> = mod_install::installed(&lock(&state.db))
+        .expect("list")
+        .into_iter()
+        .map(|m| m.id)
+        .collect();
+    uninstall_many(&state, &game_root, &all, &|_| {}).expect("remove all");
+    let after = snapshot(&game_root);
+    let diff: Vec<&String> = before
+        .keys()
+        .chain(after.keys())
+        .filter(|k| before.get(*k) != after.get(*k))
+        .filter(|k| k.as_str() != "scripts/")
+        .collect();
+    check!(
+        log,
+        "L6/L7 removed",
+        diff.is_empty(),
+        "differences: {diff:?}"
+    );
+
+    // L9: archives of zeros are refused (ratio), nothing is kept.
+    for name in ["bomb.rar", "bomb.zip"] {
+        let p = work.join("bomb").join(name);
+        let c = crate::mods::precheck(&state, vec![s(&p)]);
+        let t0 = std::time::Instant::now();
+        let r = analyze_paths(&state, vec![s(&p)], &[s(&p)], &|_| {}).expect("analysis");
+        let f = r.failures.first();
+        check!(
+            log,
+            &format!("L9 {name}"),
+            r.mods.is_empty() && f.is_some_and(|f| f.code == "E_ARCHIVE_LIMITS"),
+            "{:.2} GiB declared (confirm {}); refused in {:.1}s: {:?}",
+            c.items[0].unpacked as f64 / f64::from(1 << 30),
+            c.items[0].needs_confirm,
+            t0.elapsed().as_secs_f64(),
+            f.map(|f| (&f.code, &f.message))
+        );
+    }
+    std::fs::write(state_dir.join("m45a-auto.txt"), log.join("\n")).expect("log");
+}

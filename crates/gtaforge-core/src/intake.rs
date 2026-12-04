@@ -331,7 +331,21 @@ impl Source {
 /// unpacking anything (A44). Multi-part sets are resolved first (A45).
 pub fn estimate(dropped: &Path) -> Result<Estimate, IntakeError> {
     let src = Source::resolve(dropped)?;
-    let (unpacked, entries) = match src.kind {
+    let (unpacked, entries) = listing(&src)?;
+    Ok(Estimate {
+        parts: src.set.as_ref().map_or(1, |s| s.parts.len()),
+        packed: src.packed()?,
+        path: src.path,
+        name: src.name,
+        kind: src.kind,
+        unpacked,
+        entries,
+    })
+}
+
+/// Content size and file count as the source lists them (nothing unpacked).
+fn listing(src: &Source) -> Result<(u64, usize), IntakeError> {
+    Ok(match src.kind {
         SourceKind::Folder => {
             let mut files = Vec::new();
             list_files(&src.path, &src.path, &mut files)?;
@@ -396,15 +410,6 @@ pub fn estimate(dropped: &Path) -> Result<Estimate, IntakeError> {
             }
             (sum, n)
         }
-    };
-    Ok(Estimate {
-        parts: src.set.as_ref().map_or(1, |s| s.parts.len()),
-        packed: src.packed()?,
-        path: src.path,
-        name: src.name,
-        kind: src.kind,
-        unpacked,
-        entries,
     })
 }
 
@@ -626,6 +631,15 @@ fn unpack(src: &Source, dest: &Path, budget: &mut Budget) -> Result<(), IntakeEr
     fs::create_dir_all(dest)?;
     let before = budget.total;
     let name = src.name.as_str();
+    // 7z and rar are often solid, so there is no per-entry ratio; their
+    // listing gives the whole-archive ratio before anything is written.
+    // The check after unpacking stays for listings that lie.
+    if matches!(src.kind, SourceKind::Rar | SourceKind::SevenZip) {
+        let (listed, _) = listing(src)?;
+        if listed / src.packed()?.max(1) > budget.limits.max_ratio {
+            return Err(ArchiveError::TooLarge(format!("{name}: compression ratio")).into());
+        }
+    }
     match src.kind {
         SourceKind::Zip if src.is_split() => {
             let r = io::BufReader::with_capacity(1 << 20, src.split_reader()?);
