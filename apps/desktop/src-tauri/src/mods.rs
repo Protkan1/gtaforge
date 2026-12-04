@@ -2324,6 +2324,15 @@ mod tests {
         // Move the (empty) store, then analyse: the import goes there.
         let target = t.path().join("D");
         std::fs::create_dir_all(&target).expect("D");
+        // The move stores the folder's long form; CI's TEMP is an 8.3 short
+        // path (`RUNNER~1`), so compare against the long form too.
+        let target = {
+            let c = std::fs::canonicalize(&target).expect("canon");
+            let s = c.to_string_lossy().into_owned();
+            s.strip_prefix(r"\\?\")
+                .filter(|r| r.as_bytes().get(1) == Some(&b':'))
+                .map_or(c.clone(), std::path::PathBuf::from)
+        };
         {
             let db = lock(&state.db);
             std::fs::create_dir_all(state.paths.mod_store()).expect("store");
