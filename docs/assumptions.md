@@ -1074,3 +1074,21 @@ online (one vehicle [Replace], one handling mod, The Division MPX
 [Replace], one ped replace); the owner downloads them to
 `<WORK_DIR>\m5\`. The list and the R1–R4 steps are in
 `docs/manual-tests/M5-R.md`.
+
+## A58 — Replace winner set by LML's load order · D (owner, 2026-12-05), V (R1–R4)
+
+Verified (`docs/manual-tests/M5-R.md`):
+- a `<FileReplacement>` with only `<FilePath>` replaces the game file of that
+  name in whichever archive the game uses (base or a newer patchday copy);
+- when two LML mods replace the same file, **the one later in
+  `lml\mods.xml` `<LoadOrder>` wins**; LML keeps an order edited while the
+  game is closed.
+
+Owner decision: GTAForge decides the winner (A52) by managing the order of
+its own packs in `<LoadOrder>`: the winner of each replaced game file is
+placed after the losers. Both mods keep their files installed; switching the
+winner changes only the order. `mods.xml` is written through the journal
+(backup, temp file, rename, hash check), only while the game is closed; the
+`<Mods>` entries and the order of folders GTAForge did not install are left
+as they are. This replaces the A52 wording "only the winner's file is
+listed".

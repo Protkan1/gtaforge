@@ -66,13 +66,26 @@ down what the log says and stop; Claude finds the correct form.
 Finally delete `r1`, `r2`, `r3b`, `r4` from `lml\` (and their lines from
 `mods.xml` if LML added any), start once: everything vanilla.
 
-## Results
+## How it was run (2026-12-05)
 
-(to be filled in by the owner)
+The owner asked Claude to prepare the folders. Claude made four LML folders
+by hand (outside GTAForge): `zz_m5_r1` (Pony2 + MPX, name only), `zz_m5_r2`
+(SWAT, name only), `zz_m5_r3a` (the mod's `handling.meta`) and `zz_m5_r3b`
+(the same file with the Adder's `fInitialDriveMaxFlatVel` 350 -> 20), all
+with `<FilePath>replace/<file></FilePath>` (name only) or, for
+`handling.meta`, `<GamePath>update:/common/data/handling.meta</GamePath>`.
+They were added to `lml\mods.xml` (`<Mods>` and `<LoadOrder>`) after a
+backup of that file. R4 was folded into R3 (both use the whole
+`handling.meta`), so two game sessions were enough. Afterwards the folders
+were removed and `mods.xml` restored byte for byte.
+
+## Results
 
 | # | Result |
 |---|---|
-| R1 | |
-| R2 | |
-| R3 | |
-| R4 | |
+| R1 | PASS. Pony2 (in the base archive) shows the Surfer3 model. MPX (SMG Mk II): hard to see in game (Menyoo's livery), but LML's log registers all five files as the replacement of `w_sb_smgmk2*` right after the game mounts the newest copy's `weapons.rpf` (a later update pack, not `patchday8ng`) |
+| R2 | PASS. The SWAT ped (base archive plus a newer patchday copy) is the new model, nothing mixed. **A name-only replacement hits whichever copy the game uses** (LML registers it as the streaming file of that name, whatever archive it is in) |
+| R3 | **The mod later in `<LoadOrder>` wins.** Run 1 (r3a, r3b): Adder very slow (r3b); LML logs a warning that the game path is already in the list and that it overwrites it from the later mod. Run 2 (r3b, r3a): Adder normal (r3a). Order changed by editing `mods.xml` while the game was closed; LML kept the order |
+| R4 | PASS. The whole 2019 `handling.meta` via `update:/common/data/handling.meta` is used as the base handling file; a 2021 DLC car (Jester Classic) spawns and drives normally, because DLC packs mount their own handling files afterwards |
+
+Not seen: a crash, a missing model, an LML error.
