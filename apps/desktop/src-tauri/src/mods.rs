@@ -162,6 +162,10 @@ pub struct BatchReport {
     pub limits_managed: bool,
     /// What the script mods of the batch need, against the game (M3 3.3).
     pub script_needs: Vec<gtaforge_core::script_needs::ScriptNeed>,
+    /// Replacements of base-game models that can be installed (M5a).
+    pub installable_replaces: usize,
+    /// Game files the batch replaces that another mod replaces too (M5a).
+    pub replace_conflicts: Vec<gtaforge_core::replace_install::ReplaceConflict>,
 }
 
 #[derive(Debug, Serialize)]
@@ -184,6 +188,43 @@ fn installable_maps(a: &Analysis) -> usize {
     ready(a, |d| {
         matches!(d, PartDetail::Map(_) | PartDetail::Placement(_))
     })
+}
+
+fn installable_replaces(a: &Analysis) -> usize {
+    ready(a, |d| matches!(d, PartDetail::Replace(_)))
+}
+
+/// Replace conflicts of the batch (M5a): with installed replacements and
+/// within the batch.
+fn replace_conflicts_of(
+    state: &AppState,
+    batch: &[BatchMod],
+) -> CmdResult<Vec<gtaforge_core::replace_install::ReplaceConflict>> {
+    use gtaforge_core::replace_install as ri;
+    let installed = ri::installed_replaces(&lock(&state.db))?;
+    let new: Vec<ri::NewReplace<'_>> = batch
+        .iter()
+        .flat_map(|m| {
+            m.analysis
+                .claims
+                .iter()
+                .enumerate()
+                .filter_map(move |(i, c)| match &c.detail {
+                    PartDetail::Replace(d)
+                        if c.blocker.is_none() && c.question.is_none() && !d.files.is_empty() =>
+                    {
+                        Some(ri::NewReplace {
+                            mod_id: &m.analysis.mod_id,
+                            mod_name: &m.analysis.mod_name,
+                            part_index: i,
+                            detail: d,
+                        })
+                    }
+                    _ => None,
+                })
+        })
+        .collect();
+    Ok(ri::conflicts(&installed, &new))
 }
 
 fn installable_scripts(a: &Analysis) -> usize {
@@ -277,7 +318,10 @@ fn conflict_parts(state: &AppState, batch: &[BatchMod]) -> CmdResult<ConflictPar
                         mod_install::part_key(&m.analysis.mod_id, i),
                         Box::new(d.as_pack_detail()),
                     )),
-                    PartDetail::None | PartDetail::Script(_) | PartDetail::Placement(_) => None,
+                    PartDetail::None
+                    | PartDetail::Script(_)
+                    | PartDetail::Placement(_)
+                    | PartDetail::Replace(_) => None,
                 })
         })
         .map(|(k, v)| (k, *v))
@@ -901,6 +945,7 @@ fn batch_report(
     // inside it deadlocks (M2-final A1).
     let game = lock(&state.game).clone();
     let conflicts = conflicts_of(state, batch)?;
+    let replace_conflicts = replace_conflicts_of(state, batch)?;
     let limits_managed = game
         .as_ref()
         .is_some_and(|g| crate::commands::limits_can_manage(state, g));
@@ -992,6 +1037,11 @@ fn batch_report(
         limits_managed,
         limits,
         script_needs,
+        installable_replaces: batch
+            .iter()
+            .map(|m| installable_replaces(&m.analysis))
+            .sum(),
+        replace_conflicts,
     })
 }
 
@@ -1137,6 +1187,16 @@ pub(crate) fn answer(
                                         | gtaforge_core::compat_patch::PatchState::On
                                 )
                         })
+                }
+                // M5a: keep the installed version of a replaced model, or not.
+                PartDetail::Replace(d) => {
+                    ["keep", "new"].contains(&value.as_str())
+                        && key
+                            == format!(
+                                "{}{}",
+                                gtaforge_core::answers::VARIANT,
+                                gtaforge_core::handlers::replace::winner_key(&d.model)
+                            )
                 }
                 _ => false,
             }
@@ -1755,6 +1815,47 @@ pub(crate) fn set_setting(
     let tx = Journal::new(&db, crate::commands::backups(&db, state)).apply(&game.root, &plan)?;
     tracing::info!(%tx, mod_id = %id, %key, %value, "mod setting changed");
     Ok(())
+}
+
+/// Installed replacements of base-game models, grouped by model; the last
+/// part of each is the one the game uses (M5a).
+#[tauri::command]
+pub async fn mods_replaced(
+    app: AppHandle,
+) -> CmdResult<Vec<gtaforge_core::replace_install::ReplacedModel>> {
+    blocking(app, move |_, state| {
+        Ok(gtaforge_core::replace_install::replaced_models(&lock(
+            &state.db,
+        ))?)
+    })
+    .await
+}
+
+/// Makes one installed replacement the one the game uses (M5a): it moves
+/// to the end of LML's load order, through the journal.
+#[tauri::command]
+pub async fn mods_replace_winner(app: AppHandle, mod_id: String, part: usize) -> CmdResult<()> {
+    blocking(app, move |_, state| {
+        ensure_game_closed()?;
+        let game = current_game(state)?;
+        let work = state.paths.build_dir().join("replace-order");
+        let db = lock(&state.db);
+        let Some(p) = gtaforge_core::replace_install::prepare_set_winner(
+            &db, &game.root, &work, &mod_id, part,
+        )?
+        else {
+            return Ok(());
+        };
+        let journal = Journal::new(&db, crate::commands::backups(&db, state));
+        gtaforge_core::replace_install::commit_set_winner(
+            &db,
+            |plan| journal.apply(&game.root, plan),
+            p,
+        )?;
+        tracing::info!(%mod_id, part, "replace winner set");
+        Ok(())
+    })
+    .await
 }
 
 /// Lets the user pick their own picture for a mod (analysed or installed);

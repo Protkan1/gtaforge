@@ -1,9 +1,10 @@
 //! Mod-type handlers for the detection engine (`crate::engine`).
 //!
-//! M2 ships the add-on vehicle handler. Later milestones add script, map and
-//! replace handlers (`docs/milestones/M2.md`).
+//! Add-on vehicles (M2), scripts (M3), maps (M4), replacements of
+//! base-game vehicles, weapons and peds (M5a).
 
 pub mod map;
+pub mod replace;
 pub mod script;
 pub mod vehicle;
 
@@ -28,6 +29,13 @@ pub fn with_answers(answers: &std::collections::BTreeMap<String, String>) -> Vec
             choices: variants.clone(),
         }),
         Box::new(script::ScriptHandler { choices: scripts }),
+        Box::new(replace::ReplaceHandler {
+            choices: variants
+                .iter()
+                .filter(|(k, _)| k.starts_with(replace::ANSWER_PREFIX))
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+        }),
         Box::new(map::MapHandler { choices: variants }),
     ]
 }

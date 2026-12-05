@@ -148,6 +148,18 @@ const MIGRATIONS: &[&str] = &[
         size      INTEGER NOT NULL,
         linked_at INTEGER NOT NULL
     );",
+    // v11 (M5a): replacements of base-game models. One LML folder per part;
+    // the highest priority is last in LML's load order and wins (A58).
+    "CREATE TABLE replace_part (
+        mod_id       TEXT NOT NULL REFERENCES installed_mod(id) ON DELETE CASCADE,
+        part_index   INTEGER NOT NULL,
+        category     TEXT NOT NULL,
+        model        TEXT NOT NULL,
+        folder       TEXT NOT NULL,
+        targets_json TEXT NOT NULL,
+        priority     INTEGER NOT NULL,
+        PRIMARY KEY (mod_id, part_index)
+    );",
 ];
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;

@@ -115,7 +115,8 @@
       "other": "Diğer",
       "script": "Script’ler",
       "disabled": "Devre dışı",
-      "map": "Haritalar"
+      "map": "Haritalar",
+      "replace": "Değiştirmeler"
     },
     "sort": "Sırala",
     "sorts": {
@@ -538,7 +539,8 @@
       "other_platform": "başka bir platform için ({{a0}})",
       "debug_symbols": "hata ayıklama dosyası",
       "developer_docs": "geliştirici belgesi",
-      "developer_package": "geliştirici paketi"
+      "developer_package": "geliştirici paketi",
+      "variant_other_copy": "başka bir kopya ({{a0}})"
     },
     "unclaimed": "Tanınmayan {{count}} dosya kurulmayacak:",
     "nothingRecognised": "Bu modda kurulabilecek bir şey tanınmadı.",
@@ -598,7 +600,8 @@
     "question": {
       "choose_variant": "Bu modda birbirine eşit birden fazla varyant var. Hangisi kurulsun?",
       "afterAnalysis": "Seçim, analiz bitince yapılabilir.",
-      "foreign_files": "Bu modun dosyaları oyunda zaten var ve onları GTAForge kurmadı (örneğin elle kurulmuş). Ne yapılsın?"
+      "foreign_files": "Bu modun dosyaları oyunda zaten var ve onları GTAForge kurmadı (örneğin elle kurulmuş). Ne yapılsın?",
+      "choose_replace_copy": "Bu modelin dosyaları birden fazla klasörde var. Hangisi kurulsun?"
     },
     "evidence": {
       "dlc_rpf_found": "dlc.rpf bulundu: {{a0}}",
@@ -613,7 +616,8 @@
       "map_files_found": "{{a0}} yerleşim (.ymap), {{a1}} arşetip (.ytyp) dosyası bulundu",
       "menyoo_placements": "{{a0}}: {{a1}} yerleşim (Menyoo Spooner dosyası)",
       "map_editor_objects": "{{a0}}: {{a1}} nesne (Map Editor haritası)",
-      "pack_encrypted_found": "Şifreli bir dlc.rpf paketi: {{a0}}"
+      "pack_encrypted_found": "Şifreli bir dlc.rpf paketi: {{a0}}",
+      "replace_name": "Oyundaki {{a0}} modelinin dosya adı: {{a1}}"
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -666,7 +670,8 @@
       "map_editor_map": "Map Editor haritası ({{a0}}): kurulum yeri doğrulanınca desteklenecek, şimdilik kurulmaz",
       "map_editor_autoload": "scripts\\AutoloadMaps klasörüne kurulur; Map Editor oyun açılınca kendisi yükler.",
       "facts_files": "Yazarın talimatına göre yerleştirilir: {{a0}}",
-      "library_newer_in_batch": "{{a0}}: bu modun getirdiği {{a1}} yerine partideki daha yeni {{a2}} kurulur"
+      "library_newer_in_batch": "{{a0}}: bu modun getirdiği {{a1}} yerine partideki daha yeni {{a2}} kurulur",
+      "ped_components_unsupported": "Karakter parça dosyaları ({{a0}}) henüz desteklenmiyor: adlarından oyundaki hangi karakterin dosyası olduğu anlaşılamıyor."
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -697,7 +702,8 @@
       "scriptLibrary": "Script kütüphanesi",
       "mapAddon": "Harita paketi",
       "menyooPlacement": "Menyoo yerleşimi",
-      "mapEditorPlacement": "Map Editor haritası"
+      "mapEditorPlacement": "Map Editor haritası",
+      "replace": "Değiştirme (replace)"
     },
     "runtime": {
       "scriptHookV": "Script Hook V ile çalışır; oyun klasörüne kurulur.",
@@ -772,7 +778,9 @@
     "scripts_one": "{{count}} script",
     "scripts_other": "{{count}} script",
     "maps_one": "{{count}} harita parçası",
-    "maps_other": "{{count}} harita parçası"
+    "maps_other": "{{count}} harita parçası",
+    "replaces_one": "{{count}} değiştirme",
+    "replaces_other": "{{count}} değiştirme"
   },
   "shutter": {
     "starting": "Kurulum başlıyor…",
@@ -871,5 +879,24 @@
   "settingAbout": {
     "doorBlips": "kapıları haritada işaretler",
     "doorMarkers": "kapıların önünde işaret gösterir"
+  },
+  "replace": {
+    "conflictsTitle": "Aynı oyun dosyasını değiştiren modlar",
+    "conflictsText": "Oyun yalnızca birini kullanabilir. GTAForge, LML yükleme sırasında seçtiğin modu en sona koyar.",
+    "useNew": "Yeni modu kullan",
+    "keepInstalled": "Kuruluyu koru",
+    "installedBy": "Kurulu: {{mods}}",
+    "newBy": "Bu toplu kurulumda: {{mods}}",
+    "files": "Dosyalar: {{files}}",
+    "category": {
+      "vehicle": "Araç",
+      "weapon": "Silah",
+      "ped": "Karakter"
+    },
+    "replacedTitle": "Değiştirilen oyun dosyaları",
+    "replacedText": "Bu modlar oyundaki bir aracın, silahın veya karakterin yerine geçer. Birden çok mod aynı modeli değiştiriyorsa oyun en son sıradakini kullanır.",
+    "winner": "Oyunda kullanılan",
+    "makeWinner": "Kazanan yap",
+    "winnerSet": "{{model}} için artık {{name}} kullanılıyor."
   }
 }

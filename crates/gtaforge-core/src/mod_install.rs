@@ -225,6 +225,16 @@ struct PartRow {
     /// Files this part replaced that GTAForge did not write: (rel, sha256
     /// of the original, kept in the journal backups).
     replaced: Vec<(String, String)>,
+    /// Replace part (M5a): category, model, game files, priority.
+    replace: Option<ReplaceRow>,
+}
+
+#[derive(Debug, Clone)]
+struct ReplaceRow {
+    category: String,
+    model: String,
+    targets: Vec<String>,
+    priority: i64,
 }
 
 impl PartRow {
@@ -240,6 +250,7 @@ impl PartRow {
             files: Vec::new(),
             kind: kind.to_string(),
             replaced: Vec::new(),
+            replace: None,
         }
     }
 }
@@ -616,6 +627,9 @@ pub fn prepare_install_with(
     // own name in its own folder instead of being merged.
     let referenced = referenced_packs(db, batch)?;
     let mut restored: Vec<String> = Vec::new();
+    // Replace parts (M5a): (mod index, part row index, detail), for
+    // priorities and the load order once the batch is known.
+    let mut replaces: Vec<(usize, usize, &crate::handlers::replace::ReplaceDetail)> = Vec::new();
 
     for m in batch {
         let mut row = ModRow {
@@ -743,6 +757,55 @@ pub fn prepare_install_with(
                     .into(),
                 );
                 row.parts.push(part);
+                continue;
+            }
+            if let PartDetail::Replace(rd) = &claim.detail {
+                let (skip, _) = changes_for(&key, resolutions);
+                if skip
+                    || claim.blocker.is_some()
+                    || claim.question.is_some()
+                    || claim.score < CONFIDENT
+                    || rd.files.is_empty()
+                {
+                    skipped.push(format!("{}: {}", m.analysis.mod_name, claim.title));
+                    continue;
+                }
+                let name = crate::replace_install::folder_name(&rd.model, &folders_used, game_root);
+                let folder = format!("lml/{name}");
+                folders_used.insert(folder.to_ascii_lowercase());
+                let mut part = PartRow::new(i, &claim.title, "replace");
+                let mut targets = Vec::new();
+                for f in &rd.files {
+                    let rel = format!("{folder}/replace/{}", f.target);
+                    ops.push(Op::Put {
+                        rel: rel.clone(),
+                        source: m.tree.path(&f.rel),
+                        expected_replace: false,
+                    });
+                    part.files.push(rel);
+                    targets.push(f.target.clone());
+                }
+                let install = work.join(&name).join("install.xml");
+                fs::create_dir_all(install.parent().unwrap_or(&work))?;
+                fs::write(
+                    &install,
+                    crate::replace_install::install_xml(&rd.model, &targets),
+                )?;
+                ops.push(Op::Put {
+                    rel: format!("{folder}/install.xml"),
+                    source: install,
+                    expected_replace: false,
+                });
+                part.files.push(format!("{folder}/install.xml"));
+                part.folder = Some(folder);
+                part.replace = Some(ReplaceRow {
+                    category: rd.category.as_str().into(),
+                    model: rd.model.clone(),
+                    targets,
+                    priority: 0,
+                });
+                row.parts.push(part);
+                replaces.push((mods.len(), row.parts.len() - 1, rd));
                 continue;
             }
             let PartDetail::Vehicle(detail) = &claim.detail else {
@@ -913,6 +976,9 @@ pub fn prepare_install_with(
         }
         new_packs.push(pack);
     }
+    if !replaces.is_empty() {
+        replace_order(db, game_root, &work, &mut mods, &replaces, &mut ops)?;
+    }
     mods.retain(|m| !m.parts.is_empty() || !m.shared.is_empty());
     if ops.is_empty() {
         let _ = fs::remove_dir_all(&work);
@@ -934,6 +1000,61 @@ pub fn prepare_install_with(
         gameconfig: None,
         work,
     })
+}
+
+/// Gives the batch's replace parts their priorities and adds the step that
+/// puts every GTAForge replace folder at the end of LML's load order, the
+/// winner last (A58).
+fn replace_order(
+    db: &Db,
+    game_root: &Path,
+    work: &Path,
+    mods: &mut [ModRow],
+    replaces: &[(usize, usize, &crate::handlers::replace::ReplaceDetail)],
+    ops: &mut Vec<Op>,
+) -> Result<(), InstallError> {
+    use crate::replace_install as ri;
+    let installed = ri::installed_replaces(db)?;
+    let new: Vec<ri::NewReplace<'_>> = replaces
+        .iter()
+        .map(|(mi, pi, d)| ri::NewReplace {
+            mod_id: &mods[*mi].id,
+            mod_name: &mods[*mi].name,
+            part_index: mods[*mi].parts[*pi].index,
+            detail: d,
+        })
+        .collect();
+    let prios = ri::priorities(&installed, &new);
+    let mut entries: Vec<ri::OrderEntry> = installed
+        .iter()
+        .map(|r| ri::OrderEntry {
+            folder: r.lml_name().to_string(),
+            name: ri::order_name(&r.model, &r.mod_name),
+            priority: r.priority,
+        })
+        .collect();
+    for ((mi, pi, d), prio) in replaces.iter().zip(prios) {
+        let m = &mut mods[*mi];
+        let label = m.display_name.clone().unwrap_or_else(|| m.name.clone());
+        let part = &mut m.parts[*pi];
+        if let Some(r) = part.replace.as_mut() {
+            r.priority = prio;
+        }
+        entries.push(ri::OrderEntry {
+            folder: part
+                .folder
+                .as_deref()
+                .unwrap_or_default()
+                .trim_start_matches("lml/")
+                .to_string(),
+            name: ri::order_name(&d.model, &label),
+            priority: prio,
+        });
+    }
+    if let Some(op) = ri::mods_xml_op(game_root, &work.join("replace-order"), &entries)? {
+        ops.push(op);
+    }
+    Ok(())
 }
 
 fn loose_install_xml(name: &str) -> String {
@@ -999,6 +1120,21 @@ pub fn commit_install_with(
                     serde_json::to_string(&part.replaced).map_err(|e| InstallError::Corrupt(e.to_string()))?,
                 ],
             )?;
+            if let Some(r) = &part.replace {
+                t.execute(
+                    "INSERT INTO replace_part (mod_id, part_index, category, model, folder, targets_json, priority)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                    params![
+                        m.id,
+                        part.index as i64,
+                        r.category,
+                        r.model,
+                        part.folder.as_deref().unwrap_or_default(),
+                        serde_json::to_string(&r.targets).map_err(|e| InstallError::Corrupt(e.to_string()))?,
+                        r.priority,
+                    ],
+                )?;
+            }
         }
         for rel in &m.shared {
             t.execute(
@@ -1146,6 +1282,7 @@ fn load_parts(db: &Db, mod_id: &str) -> Result<Vec<PartRow>, InstallError> {
             files: serde_json::from_str(&files).map_err(bad)?,
             kind,
             replaced: serde_json::from_str(&replaced).map_err(bad)?,
+            replace: None,
         });
     }
     Ok(out)
@@ -1340,6 +1477,7 @@ fn plan_script_part(
         PartKind::MapAddon => "map",
         PartKind::MenyooPlacement => "menyooPlacement",
         PartKind::MapEditorPlacement => "mapEditorPlacement",
+        PartKind::Replace => "replace",
     };
     let library = claim.kind == PartKind::ScriptLibrary;
     let replace = claim.evidence.iter().any(|n| n.code == "foreign_replace");
@@ -2119,6 +2257,7 @@ pub fn commit_uninstall_with(
         crate::kept_settings::save(&t, rel, content, name)?;
     }
     for id in &p.mod_ids {
+        t.execute("DELETE FROM replace_part WHERE mod_id = ?1", params![id])?;
         t.execute("DELETE FROM installed_part WHERE mod_id = ?1", params![id])?;
         t.execute("DELETE FROM shared_file WHERE mod_id = ?1", params![id])?;
         t.execute("DELETE FROM installed_mod WHERE id = ?1", params![id])?;

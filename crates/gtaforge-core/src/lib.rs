@@ -41,6 +41,7 @@ pub mod paths;
 pub mod pe_facts;
 pub mod policy;
 pub mod presentation;
+pub mod replace_install;
 pub mod script_check;
 pub mod script_needs;
 pub mod vanilla;

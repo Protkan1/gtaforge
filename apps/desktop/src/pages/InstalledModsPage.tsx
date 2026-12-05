@@ -19,6 +19,7 @@ import { ModThumb } from "@/components/ModThumb";
 import { PageHeader } from "@/components/PageHeader";
 import { RemovalOverlay } from "@/components/RemovalOverlay";
 import { Renamed } from "@/components/Renamed";
+import { ReplacedFiles } from "@/components/ReplacedFiles";
 import { Plate } from "@/components/Plate";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -828,6 +829,7 @@ export function InstalledModsPage() {
       >
         <p className="text-sm">{t("installed.forgetText")}</p>
       </Dialog>
+      <ReplacedFiles />
     </>
   );
 }

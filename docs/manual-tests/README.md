@@ -56,3 +56,4 @@ backups in `<BACKUP_DIR>` (all outside the repo; actual paths are in
   archives. Merging does not raise the car-count limit (T8: 500 crashed both
   ways); that limit comes from a gameconfig pool (being identified).
 | M5 R1–R4 — LML replacements by hand (name only, patchday copy, data file, two mods) | PASS 2026-12-05 | [M5-R.md](M5-R.md) |
+| M5a — replace mods (vehicle, weapon, ped), conflicts, winner, removal | open | [M5a.md](M5a.md) |

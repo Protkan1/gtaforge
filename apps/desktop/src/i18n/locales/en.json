@@ -115,7 +115,8 @@
       "other": "Other",
       "script": "Scripts",
       "disabled": "Disabled",
-      "map": "Maps"
+      "map": "Maps",
+      "replace": "Replacements"
     },
     "sort": "Sort",
     "sorts": {
@@ -538,7 +539,8 @@
       "other_platform": "for another platform ({{a0}})",
       "debug_symbols": "debug symbols",
       "developer_docs": "developer documentation",
-      "developer_package": "developer package"
+      "developer_package": "developer package",
+      "variant_other_copy": "another copy ({{a0}})"
     },
     "unclaimed": "{{count}} unrecognised files will not be installed:",
     "nothingRecognised": "Nothing installable was recognised in this mod.",
@@ -598,7 +600,8 @@
     "question": {
       "choose_variant": "This mod has several equal variants. Which one should be installed?",
       "afterAnalysis": "You can choose once the analysis is finished.",
-      "foreign_files": "Files of this mod are already in the game and GTAForge did not install them (installed by hand, for example). What should happen?"
+      "foreign_files": "Files of this mod are already in the game and GTAForge did not install them (installed by hand, for example). What should happen?",
+      "choose_replace_copy": "This model's files are in more than one folder. Which one should be installed?"
     },
     "evidence": {
       "dlc_rpf_found": "dlc.rpf found: {{a0}}",
@@ -613,7 +616,8 @@
       "map_files_found": "{{a0}} placement (.ymap) and {{a1}} archetype (.ytyp) files found",
       "menyoo_placements": "{{a0}}: {{a1}} placements (Menyoo Spooner file)",
       "map_editor_objects": "{{a0}}: {{a1}} objects (Map Editor map)",
-      "pack_encrypted_found": "An encrypted dlc.rpf pack: {{a0}}"
+      "pack_encrypted_found": "An encrypted dlc.rpf pack: {{a0}}",
+      "replace_name": "File name of the game's {{a0}} model: {{a1}}"
     },
     "warning": {
       "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
@@ -666,7 +670,8 @@
       "map_editor_map": "Map Editor map ({{a0}}): supported once its folder is confirmed; not installed for now",
       "map_editor_autoload": "Installed into scripts\\AutoloadMaps; Map Editor loads it when the game starts.",
       "facts_files": "Placed as the author says: {{a0}}",
-      "library_newer_in_batch": "{{a0}}: the newer {{a2}} in this batch is installed instead of this mod's {{a1}}"
+      "library_newer_in_batch": "{{a0}}: the newer {{a2}} in this batch is installed instead of this mod's {{a1}}",
+      "ped_components_unsupported": "Character component files ({{a0}}) are not supported yet: their names do not say which character of the game they belong to."
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -697,7 +702,8 @@
       "scriptLibrary": "a script library",
       "mapAddon": "a map pack",
       "menyooPlacement": "a Menyoo placement file",
-      "mapEditorPlacement": "a Map Editor map"
+      "mapEditorPlacement": "a Map Editor map",
+      "replace": "Replacement"
     },
     "runtime": {
       "scriptHookV": "Runs on Script Hook V; goes into the game folder.",
@@ -772,7 +778,9 @@
     "scripts_one": "{{count}} script",
     "scripts_other": "{{count}} scripts",
     "maps_one": "{{count}} map part",
-    "maps_other": "{{count}} map parts"
+    "maps_other": "{{count}} map parts",
+    "replaces_one": "{{count}} replacement",
+    "replaces_other": "{{count}} replacements"
   },
   "shutter": {
     "starting": "Starting the install…",
@@ -871,5 +879,24 @@
   "settingAbout": {
     "doorBlips": "marks the doors on the map",
     "doorMarkers": "shows a marker at the doors"
+  },
+  "replace": {
+    "conflictsTitle": "Mods that replace the same game file",
+    "conflictsText": "The game can use only one. GTAForge puts the mod you choose last in LML's load order.",
+    "useNew": "Use the new mod",
+    "keepInstalled": "Keep the installed one",
+    "installedBy": "Installed: {{mods}}",
+    "newBy": "In this batch: {{mods}}",
+    "files": "Files: {{files}}",
+    "category": {
+      "vehicle": "Vehicle",
+      "weapon": "Weapon",
+      "ped": "Character"
+    },
+    "replacedTitle": "Replaced game files",
+    "replacedText": "These mods take the place of a vehicle, weapon or character of the game. When several mods replace the same model, the game uses the last one in the order.",
+    "winner": "Used in the game",
+    "makeWinner": "Make winner",
+    "winnerSet": "{{name}} is now used for {{model}}."
   }
 }

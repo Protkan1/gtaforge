@@ -73,6 +73,99 @@ fn block_start(t: &str) -> Option<&str> {
     (tail.trim() == ">").then_some(name)
 }
 
+/// A new `lml/mods.xml` when LML has not written one yet (the layout of the
+/// files LML wrote on the test machine).
+pub const EMPTY_MODS_XML: &str = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<ModsManager>\r\n  <Mods>\r\n  </Mods>\r\n  <LoadOrder>\r\n  </LoadOrder>\r\n</ModsManager>\r\n";
+
+/// Puts `order` (folder, display name) at the end of `<LoadOrder>`, in that
+/// order, so the last one wins a game file several of them replace (A58,
+/// verified in R3: the mod later in the load order wins). Folders in
+/// `order` without a `<Mod folder>` block get one (enabled). Every other
+/// line is kept as it was; other mods keep their order.
+pub fn order_mods_xml(xml: &str, order: &[(String, String)]) -> String {
+    let nl = if xml.contains("\r\n") { "\r\n" } else { "\n" };
+    let ours = |name: &str| order.iter().any(|(f, _)| f.eq_ignore_ascii_case(name));
+    let mut out = String::with_capacity(xml.len() + order.len() * 64);
+    let mut present: Vec<String> = Vec::new();
+    for line in xml.split_inclusive('\n') {
+        let t = line.trim();
+        if let Some(name) = block_start(t) {
+            present.push(name.to_ascii_lowercase());
+        }
+        let drop = t
+            .strip_prefix("<Mod>")
+            .and_then(|x| x.strip_suffix("</Mod>"))
+            .is_some_and(ours);
+        if !drop {
+            out.push_str(line);
+        }
+    }
+    let blocks: String = order
+        .iter()
+        .filter(|(f, _)| !present.contains(&f.to_ascii_lowercase()))
+        .map(|(f, n)| {
+            format!(
+                "    <Mod folder=\"{f}\">{nl}      <Name>{}</Name>{nl}      <Enabled>true</Enabled>{nl}      <Overwrite>false</Overwrite>{nl}      <DisabledGroups />{nl}    </Mod>{nl}",
+                escape(n)
+            )
+        })
+        .collect();
+    if !blocks.is_empty() {
+        out = insert_before_line(&out, "</Mods>", &blocks).unwrap_or_else(|| {
+            let wrapped = format!("  <Mods>{nl}{blocks}  </Mods>{nl}");
+            insert_before_line(&out, "</ModsManager>", &wrapped).unwrap_or_else(|| out.clone())
+        });
+    }
+    let lines: String = order
+        .iter()
+        .map(|(f, _)| format!("    <Mod>{f}</Mod>{nl}"))
+        .collect();
+    if !lines.is_empty() {
+        out = insert_before_line(&out, "</LoadOrder>", &lines).unwrap_or_else(|| {
+            let wrapped = format!("  <LoadOrder>{nl}{lines}  </LoadOrder>{nl}");
+            insert_before_line(&out, "</ModsManager>", &wrapped).unwrap_or_else(|| out.clone())
+        });
+    }
+    out
+}
+
+/// Inserts `text` before the first line whose trimmed content is `tag`.
+fn insert_before_line(xml: &str, tag: &str, text: &str) -> Option<String> {
+    let mut pos = 0;
+    for line in xml.split_inclusive('\n') {
+        if line.trim() == tag {
+            return Some(format!("{}{text}{}", &xml[..pos], &xml[pos..]));
+        }
+        pos += line.len();
+    }
+    None
+}
+
+fn escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+/// Folder names in `<LoadOrder>`, first to last.
+pub fn load_order(xml: &str) -> Vec<String> {
+    let Some(start) = xml.find("<LoadOrder>") else {
+        return Vec::new();
+    };
+    let end = xml[start..]
+        .find("</LoadOrder>")
+        .map_or(xml.len(), |e| start + e);
+    xml[start..end]
+        .lines()
+        .filter_map(|l| {
+            l.trim()
+                .strip_prefix("<Mod>")
+                .and_then(|x| x.strip_suffix("</Mod>"))
+                .map(str::to_string)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -122,5 +215,34 @@ mod tests {
         );
         let broken = "<Mods>\n<Mod folder=\"x\">\n<Name>x</Name>\n";
         assert_eq!(prune_mods_xml(broken, |_| false).xml, broken);
+    }
+
+    #[test]
+    fn order_moves_our_packs_to_the_end_in_order_and_adds_missing_blocks() {
+        let order = vec![
+            ("gameconfig".to_string(), "x".to_string()),
+            ("new".to_string(), "New <pack>".to_string()),
+        ];
+        let out = order_mods_xml(SAMPLE, &order);
+        assert_eq!(load_order(&out), ["old", "gameconfig", "new"]);
+        assert!(out.contains("<Mod folder=\"new\">"));
+        assert!(out.contains("<Name>New &lt;pack&gt;</Name>"));
+        assert_eq!(out.matches("<Mod folder=\"gameconfig\">").count(), 1);
+        assert!(out.starts_with('\u{feff}'), "BOM kept");
+        // Swapping two of ours changes only their order.
+        let swapped = vec![order[1].clone(), order[0].clone()];
+        let out2 = order_mods_xml(&out, &swapped);
+        assert_eq!(load_order(&out2), ["old", "new", "gameconfig"]);
+        assert_eq!(out2.matches("<Mod folder=").count(), 3);
+        // Nothing to order: unchanged.
+        assert_eq!(order_mods_xml(SAMPLE, &[]), SAMPLE);
+    }
+
+    #[test]
+    fn order_builds_a_new_file_and_keeps_crlf() {
+        let out = order_mods_xml(EMPTY_MODS_XML, &[("a".into(), "A".into())]);
+        assert_eq!(load_order(&out), ["a"]);
+        assert!(!out.replace("\r\n", "").contains('\n'), "only CRLF");
+        assert!(out.contains("<Mod folder=\"a\">"));
     }
 }

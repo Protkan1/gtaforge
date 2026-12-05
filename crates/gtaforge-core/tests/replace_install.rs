@@ -1,0 +1,243 @@
+//! Replace mods (M5a) into a fake game folder: one LML folder per model,
+//! the winner last in `lml/mods.xml` `<LoadOrder>` (A58), removal, "make
+//! winner", and a failing write.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use gtaforge_core::db::Db;
+use gtaforge_core::engine::{self, Handler};
+use gtaforge_core::intake::{IntakeLimits, import};
+use gtaforge_core::journal::{Journal, JournalError, Stage};
+use gtaforge_core::lml::load_order;
+use gtaforge_core::mod_install::{self, BatchMod};
+use gtaforge_core::modtree::ModTree;
+use gtaforge_core::replace_install;
+
+fn put(root: &Path, rel: &str, data: &[u8]) {
+    let p = root.join(rel);
+    std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+    std::fs::write(p, data).expect("write");
+}
+
+const MODS_XML: &str = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<ModsManager>\r\n  <Mods>\r\n    <Mod folder=\"other\">\r\n      <Name>Other</Name>\r\n      <Enabled>true</Enabled>\r\n    </Mod>\r\n  </Mods>\r\n  <LoadOrder>\r\n    <Mod>other</Mod>\r\n  </LoadOrder>\r\n</ModsManager>\r\n";
+
+struct Env {
+    _t: tempfile::TempDir,
+    game: PathBuf,
+    store: PathBuf,
+    work: PathBuf,
+    backups: PathBuf,
+    downloads: PathBuf,
+    db: Db,
+}
+
+fn env() -> Env {
+    let t = tempfile::tempdir().expect("tmp");
+    let root = t.path().to_path_buf();
+    let game = root.join("game");
+    put(&game, "GTA5.exe", b"MZ");
+    put(&game, "lml/mods.xml", MODS_XML.as_bytes());
+    Env {
+        game,
+        store: root.join("store"),
+        work: root.join("work"),
+        backups: root.join("backups"),
+        downloads: root.join("downloads"),
+        db: Db::open_in_memory().expect("db"),
+        _t: t,
+    }
+}
+
+fn analyse(e: &Env, folder: &str, answers: &BTreeMap<String, String>) -> BatchMod {
+    let imp = import(&e.downloads.join(folder), &e.store, IntakeLimits::default()).expect("import");
+    let tree = ModTree::from_import(&imp).expect("tree");
+    let hs = gtaforge_core::handlers::with_answers(answers);
+    let refs: Vec<&dyn Handler> = hs.iter().map(AsRef::as_ref).collect();
+    BatchMod {
+        analysis: engine::analyze(&refs, &tree),
+        tree,
+        mapped: Default::default(),
+    }
+}
+
+/// A resource file (RSC7 header) with `payload`.
+fn rsc(version: u32, payload: &[u8]) -> Vec<u8> {
+    let mut v = b"RSC7".to_vec();
+    v.extend_from_slice(&version.to_le_bytes());
+    v.extend_from_slice(&[0; 8]);
+    v.extend_from_slice(payload);
+    v
+}
+
+fn adder_mod(e: &Env, name: &str, body: &[u8]) {
+    put(&e.downloads, &format!("{name}/adder.yft"), &rsc(162, body));
+    put(&e.downloads, &format!("{name}/adder.ytd"), &rsc(13, b"tex"));
+}
+
+fn mods_xml(e: &Env) -> String {
+    std::fs::read_to_string(e.game.join("lml/mods.xml")).expect("mods.xml")
+}
+
+fn install(e: &Env, batch: &[BatchMod]) {
+    let journal = Journal::new(&e.db, &e.backups);
+    let p = mod_install::prepare_install(&e.db, &e.game, &e.work, batch, &[], 10).expect("prepare");
+    assert!(p.skipped.is_empty(), "{:?}", p.skipped);
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+}
+
+fn id_of(e: &Env, name: &str) -> String {
+    mod_install::installed(&e.db)
+        .expect("list")
+        .into_iter()
+        .find(|m| m.name == name)
+        .expect("installed")
+        .id
+}
+
+#[test]
+fn replace_mods_get_their_own_folder_and_the_newest_wins() {
+    let e = env();
+    adder_mod(&e, "Adder A", b"model a");
+    adder_mod(&e, "Adder B", b"model b, longer");
+    let none = BTreeMap::new();
+
+    install(&e, &[analyse(&e, "Adder A", &none)]);
+    let a = e.game.join("lml/gtaforge_rep_adder");
+    assert_eq!(
+        std::fs::read(a.join("replace/adder.yft")).expect("yft"),
+        rsc(162, b"model a")
+    );
+    let ix = std::fs::read_to_string(a.join("install.xml")).expect("install.xml");
+    assert!(ix.contains("<FilePath>replace/adder.yft</FilePath>"));
+    assert!(ix.contains("<FilePath>replace/adder.ytd</FilePath>"));
+    assert_eq!(load_order(&mods_xml(&e)), ["other", "gtaforge_rep_adder"]);
+    assert!(mods_xml(&e).contains("<Mod folder=\"gtaforge_rep_adder\">"));
+    assert!(
+        !mods_xml(&e).replace("\r\n", "").contains('\n'),
+        "CRLF kept"
+    );
+
+    // A second mod for the same car: its own folder, last in the order.
+    install(&e, &[analyse(&e, "Adder B", &none)]);
+    assert_eq!(
+        load_order(&mods_xml(&e)),
+        ["other", "gtaforge_rep_adder", "gtaforge_rep_adder_"]
+    );
+    let models = replace_install::replaced_models(&e.db).expect("models");
+    assert_eq!(models.len(), 1);
+    let names: Vec<&str> = models[0]
+        .parts
+        .iter()
+        .map(|p| p.mod_name.as_str())
+        .collect();
+    assert_eq!(names, ["Adder A", "Adder B"], "winner last");
+
+    // Make A the winner: only the order changes.
+    let a_id = id_of(&e, "Adder A");
+    let journal = Journal::new(&e.db, &e.backups);
+    let p = replace_install::prepare_set_winner(&e.db, &e.game, &e.work, &a_id, 0)
+        .expect("plan")
+        .expect("not winning yet");
+    replace_install::commit_set_winner(&e.db, |plan| journal.apply(&e.game, plan), p)
+        .expect("winner");
+    assert_eq!(
+        load_order(&mods_xml(&e)),
+        ["other", "gtaforge_rep_adder_", "gtaforge_rep_adder"]
+    );
+    assert!(
+        replace_install::prepare_set_winner(&e.db, &e.game, &e.work, &a_id, 0)
+            .expect("plan")
+            .is_none(),
+        "already the winner"
+    );
+
+    // Removing the winner: its folder and entries go, B is used again.
+    let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &a_id).expect("plan");
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    assert!(!a.exists());
+    assert_eq!(load_order(&mods_xml(&e)), ["other", "gtaforge_rep_adder_"]);
+    assert!(!mods_xml(&e).contains("\"gtaforge_rep_adder\""));
+    let models = replace_install::replaced_models(&e.db).expect("models");
+    assert_eq!(models[0].parts.len(), 1);
+}
+
+#[test]
+fn keeping_the_installed_version_puts_the_new_mod_first() {
+    let e = env();
+    adder_mod(&e, "Adder A", b"model a");
+    adder_mod(&e, "Adder B", b"model b, longer");
+    install(&e, &[analyse(&e, "Adder A", &BTreeMap::new())]);
+
+    let keep: BTreeMap<String, String> = [(
+        "variant:replace:adder:winner".to_string(),
+        "keep".to_string(),
+    )]
+    .into();
+    let b = analyse(&e, "Adder B", &keep);
+    let installed = replace_install::installed_replaces(&e.db).expect("installed");
+    let gtaforge_core::engine::PartDetail::Replace(d) = &b.analysis.claims[0].detail else {
+        panic!("replace claim expected: {:?}", b.analysis.claims);
+    };
+    assert!(d.keep_installed);
+    let new = [replace_install::NewReplace {
+        mod_id: &b.analysis.mod_id,
+        mod_name: &b.analysis.mod_name,
+        part_index: 0,
+        detail: d,
+    }];
+    let c = replace_install::conflicts(&installed, &new);
+    assert_eq!(c.len(), 1);
+    assert!(c[0].keep_installed);
+
+    install(&e, &[b]);
+    assert_eq!(
+        load_order(&mods_xml(&e)),
+        ["other", "gtaforge_rep_adder_", "gtaforge_rep_adder"],
+        "the installed A stays last and wins"
+    );
+}
+
+#[test]
+fn a_failing_replace_install_changes_nothing() {
+    let e = env();
+    adder_mod(&e, "Adder A", b"model a");
+    let batch = vec![analyse(&e, "Adder A", &BTreeMap::new())];
+    let journal = Journal::new(&e.db, &e.backups);
+    let before = mods_xml(&e);
+    // Ops: two files, install.xml, mods.xml; fail on the last one.
+    for (step, stage) in [(1usize, Stage::AfterWriteTmp), (3, Stage::AfterRename)] {
+        let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10)
+            .expect("prepare");
+        let fault = move |i: usize, s: Stage| {
+            if i == step && s == stage {
+                Err(std::io::Error::other("injected"))
+            } else {
+                Ok(())
+            }
+        };
+        let r = mod_install::commit_install_with(
+            &e.db,
+            |plan| journal.apply_with_faults(&e.game, plan, &fault),
+            p,
+        );
+        assert!(
+            matches!(
+                r,
+                Err(mod_install::InstallError::Journal(JournalError::Io { .. }))
+            ),
+            "{r:?}"
+        );
+        assert!(
+            !e.game
+                .join("lml/gtaforge_rep_adder/replace/adder.yft")
+                .exists()
+        );
+        assert_eq!(mods_xml(&e), before, "mods.xml restored");
+        assert!(
+            replace_install::installed_replaces(&e.db)
+                .expect("db")
+                .is_empty()
+        );
+    }
+}

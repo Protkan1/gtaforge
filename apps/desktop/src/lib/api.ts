@@ -405,6 +405,48 @@ export interface BatchReport {
   limitsManaged: boolean;
   /** What the script mods need, against the game (M3 3.3). */
   scriptNeeds: ScriptNeed[];
+  /** Replacements of base-game models that can be installed (M5a). */
+  installableReplaces?: number;
+  /** Game files the batch replaces that another mod replaces too (M5a). */
+  replaceConflicts?: ReplaceConflict[];
+}
+
+export type ReplaceCategory = "vehicle" | "weapon" | "ped";
+
+export interface ConflictPart {
+  modId: string;
+  modName: string;
+  partIndex: number;
+}
+
+/** A base-game model the batch replaces that another mod replaces too. */
+export interface ReplaceConflict {
+  model: string;
+  category: ReplaceCategory;
+  files: string[];
+  newParts: ConflictPart[];
+  installed: ConflictPart[];
+  /** Answer key for "keep installed" (`keep`) or "use the new one" (`new`). */
+  answerKey: string;
+  keepInstalled: boolean;
+}
+
+export interface InstalledReplace {
+  modId: string;
+  modName: string;
+  partIndex: number;
+  category: ReplaceCategory;
+  model: string;
+  folder: string;
+  targets: string[];
+  priority: number;
+}
+
+/** A replaced model; the last part is the one the game uses. */
+export interface ReplacedModel {
+  model: string;
+  category: ReplaceCategory;
+  parts: InstalledReplace[];
 }
 
 export interface ScriptNeed {
@@ -577,6 +619,9 @@ export const api = {
   modsInstall: (exclude: string[] = []) => call<ModsInstallOutcome>("mods_install", { exclude }),
   modsInstalled: () => call<InstalledMod[]>("mods_installed"),
   modsUninstall: (id: string) => call<string>("mods_uninstall", { id }),
+  modsReplaced: () => call<ReplacedModel[]>("mods_replaced"),
+  modsReplaceWinner: (modId: string, part: number) =>
+    call<null>("mods_replace_winner", { modId, part }),
   modsSetImage: (id: string) => call<string | null>("mods_set_image", { id }),
   doctorOrphans: () => call<OrphanFolder[]>("doctor_orphans"),
   doctorCleanOrphans: (folders: string[]) => call<string>("doctor_clean_orphans", { folders }),
@@ -647,6 +692,8 @@ export const QK = {
   deps: ["deps"] as const,
   firstRun: ["firstRun"] as const,
   installed: ["installed"] as const,
+  /** Under `installed`: refreshed with the Garage list (M5a). */
+  replaced: ["installed", "replaced"] as const,
   backups: ["backups"] as const,
   store: ["store"] as const,
 };

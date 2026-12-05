@@ -19,7 +19,7 @@ installed without a manual mapping (A30).
 | Add-on car, loose files (`stream/` + `data/`, also FiveM-style folders) | ✅ | M2 | `.yft`/`.ytd` + metas → merged pack (built with RPF-a) |
 | Add-on car with 16 MiB+ resources | ✅ | M2 (A19) | own LML pack, unchanged |
 | Add-on car another mod reads from (A35 exception) | ✅ | M4 | not merged, own LML pack with its own name |
-| Replace car (`.yft`/`.ytd` with a game model's name) | ⏳ | M5 | name equals a base model → LML `FileReplacement` |
+| Replace car (`.yft`/`.ytd` with a game model's name) | ✅ | M5a | name equals a base model → LML `FileReplacement` |
 | Vehicle tuning parts / mod kits for a game car | ⏳ | M5 | replace of the car's `_mods` archive / carcols → LML |
 | Wheels / rims packs | ⏳ | M5 | `vehshare` / wheel `.ytd`/`.ydr` replace → LML |
 | Handling-only mods (`handling.meta` edits) | ⏳ | M5 | a lone `handling.meta` for game cars → LML data replace |
@@ -33,7 +33,7 @@ installed without a manual mapping (A30).
 | Type | (a) | (b) | (c) |
 |---|---|---|---|
 | Livery for an add-on car | ⏳ | M5 | `.ytd` / `_sign_*` textures of an installed add-on → rebuild its pack |
-| Livery / paint for a game car (texture replace) | ⏳ | M5 | `.ytd` with a game model's name → LML `FileReplacement` |
+| Livery / paint for a game car (texture replace) | ✅ | M5a | `.ytd` with a game model's name → LML `FileReplacement` |
 | Livery that adds new paint colours (`carcols.meta`) | ⏳ | M5 | carcols data → LML data file |
 
 ## Weapons
@@ -41,7 +41,7 @@ installed without a manual mapping (A30).
 | Type | (a) | (b) | (c) |
 |---|---|---|---|
 | Add-on weapon (`weapons.meta`, `weaponarchetypes.meta`, `.ydr`) | ⏳ | M6 | weapon metas in a dlc pack or loose → own LML pack |
-| Weapon replace (model / texture) | ⏳ | M5 | game weapon file names (`w_*.ydr`/`.ytd`) → LML `FileReplacement` |
+| Weapon replace (model / texture) | ✅ | M5a | game weapon file names (`w_*.ydr`/`.ytd`) → LML `FileReplacement` |
 | Weapon components / attachments | ⏳ | M6 | `weaponcomponents.meta` → with the add-on weapon |
 | Weapon sounds | ⏳ | M5 | game audio names → LML `FileReplacement` |
 | Weapon behaviour (`weapons.meta` edits for game weapons) | ⏳ | M5 | data replace → LML |
@@ -69,7 +69,7 @@ installed without a manual mapping (A30).
 | Type | (a) | (b) | (c) |
 |---|---|---|---|
 | Add-on ped (`peds.meta`, `.ydd`/`.ytd`/`.yft`) | ⏳ | M6 | ped metas in a dlc pack or loose → own LML pack |
-| Ped replace (game ped name, e.g. `player_zero`) | ⏳ | M5 | game ped file names → LML `FileReplacement` |
+| Ped replace (game ped name, e.g. `player_zero`) | ✅ | M5a | game ped file names → LML `FileReplacement` |
 | Clothes for freemode / story characters (add-on clothing packs) | ⏳ | M6 | `.ymt` + component files in a dlc pack → own LML pack |
 | Clothes replace (texture / model) | ⏳ | M5 | game component names → LML `FileReplacement` |
 | EUP-style uniform packs | ⏳ | M6 | add-on clothing + its menu script; menu through M3 |

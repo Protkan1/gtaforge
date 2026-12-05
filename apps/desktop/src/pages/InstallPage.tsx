@@ -11,6 +11,7 @@ import { ManifestRow } from "@/components/Manifest";
 import { ModThumb } from "@/components/ModThumb";
 import { PageHeader } from "@/components/PageHeader";
 import { Renamed } from "@/components/Renamed";
+import { ReplaceConflicts } from "@/components/ReplaceConflicts";
 import { ScriptNeeds } from "@/components/ScriptNeeds";
 import { Shutter } from "@/components/Shutter";
 import { Button } from "@/components/ui/button";
@@ -123,6 +124,7 @@ function SummaryBar({
   const maps = perMod
     ? picked.reduce((n, m) => n + (m.installableMaps ?? 0), 0)
     : (report.installableMaps ?? 0);
+  const replaces = report.installableReplaces ?? 0;
   const files = report.mapped;
   return (
     <div
@@ -134,6 +136,7 @@ function SummaryBar({
           {t("summary.cars", { count: cars })}
           {scripts > 0 && ` · ${t("summary.scripts", { count: scripts })}`}
           {maps > 0 && ` · ${t("summary.maps", { count: maps })}`}
+          {replaces > 0 && ` · ${t("summary.replaces", { count: replaces })}`}
         </span>
         <span className="text-muted-foreground">
           {" · "}
@@ -622,6 +625,17 @@ export function InstallPage() {
           />
           {report.limits && <LimitNotes advice={report.limits} managed={report.limitsManaged} />}
           <ScriptNeeds needs={report.scriptNeeds} />
+          <ReplaceConflicts
+            conflicts={report.replaceConflicts ?? []}
+            busy={answer.isPending}
+            onChoose={(c, value) => {
+              void (async () => {
+                for (const p of c.newParts) {
+                  await answer.mutateAsync({ modId: p.modId, key: c.answerKey, value });
+                }
+              })().catch(() => undefined);
+            }}
+          />
           <ul className="space-y-2">
             {report.mods.map((m, i) => (
               <ManifestRow

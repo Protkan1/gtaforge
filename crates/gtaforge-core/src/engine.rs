@@ -84,6 +84,9 @@ pub enum PartKind {
     MenyooPlacement,
     /// Map Editor map (`scripts/AutoloadMaps/`, A38).
     MapEditorPlacement,
+    /// Replacement of a base-game vehicle, weapon or ped (M5a, LML
+    /// `<FileReplacement>`).
+    Replace,
 }
 
 /// One handler's claim on part of a mod.
@@ -123,6 +126,7 @@ pub enum PartDetail {
     Script(Box<crate::handlers::script::ScriptDetail>),
     Map(Box<crate::handlers::map::MapDetail>),
     Placement(Box<crate::handlers::map::PlacementDetail>),
+    Replace(Box<crate::handlers::replace::ReplaceDetail>),
 }
 
 /// A mod type GTAForge can recognise.

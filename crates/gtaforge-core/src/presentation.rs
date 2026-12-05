@@ -155,7 +155,8 @@ fn car_name(tree: &ModTree, analysis: &Analysis) -> Option<String> {
         PartDetail::None
         | PartDetail::Script(_)
         | PartDetail::Map(_)
-        | PartDetail::Placement(_) => None,
+        | PartDetail::Placement(_)
+        | PartDetail::Replace(_) => None,
     })?;
     let m = v.models.first()?;
     let texts = parse_gxt2(&gxt2_of(tree, &v.source)?).ok()?;

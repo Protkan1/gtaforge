@@ -117,6 +117,35 @@ Proof from the files (`pe_facts`), never from names alone:
 - A35 exception: a car pack whose name another mod reads from
   (`dlc_<name>:/`) is installed unchanged under its own name, not merged.
 
+## Replace handler (`handlers/replace.rs`, M5a)
+
+Claims loose resources (RSC7 header) whose **file name** is the name of a
+base-game model on the name lists (`data/vanilla-*.json`, `crate::vanilla`),
+or that name with a known suffix: vehicles `<m>.yft/.ytd`, `<m>_hi.yft`,
+`<m>+hi.ytd`; weapons `<m>.ydr/.ytd`, `<m>_hi.ydr`, attachments
+`<m>_<part>.ydr/.ytd`; peds `<m>.yft/.ydd/.ytd/.ymt`, props `<m>_p.ydd/.ytd`.
+One claim per (category, model), score 90, evidence `replace_name`, needs
+LML. Vehicle files are left to the vehicle handler when the mod also has an
+add-on car (its `[Replace]` folder is the other variant). When the same game
+file is in several folders, the folder with most of the model's files wins;
+a tie asks `choose_replace_copy` (answer `variant:replace:<model>`), the
+other copies are ignored (`variant_other_copy`). Ped component files
+(`jbib_000_u.ydd` in a folder named like a ped) are not claimed: the mod
+note `ped_components_unsupported` says so.
+
+Install (`replace_install.rs`, `mod_install`): one LML folder per part,
+`lml/gtaforge_rep_<model>`, files in `replace/<game file>`, a name-only
+`<FileReplacement>` per file (verified A58). Each part gets a priority
+(`replace_part`, DB v11); GTAForge's replace folders are kept at the end of
+`<LoadOrder>` in `lml/mods.xml` in ascending priority, so the highest wins
+(A58: the later mod wins). A new part gets the next priority (it wins) unless
+the user answers "keep the installed one" (`variant:replace:<model>:winner`
+= `keep`): then it goes below the lowest installed part it conflicts with.
+Within one batch the later mod wins. The Garage section "Değiştirilen oyun
+dosyaları" shows every replaced model and "Kazanan yap", which gives a part
+the top priority and rewrites `mods.xml` through the journal. Removing a mod
+prunes its entries; the next one in the order is used again.
+
 ## Adding a handler (M3+)
 
 1. Implement `Handler` (`id`, `detect`); return claims only for files you
