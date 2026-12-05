@@ -1008,3 +1008,69 @@ weighted by bytes. For RAR entries above 64 MiB the library preallocates
 the file, so the bytes written are taken from the process's own I/O
 counters, capped at the entry's size; with several archives unpacking at
 once this is an estimate, corrected when the entry is done.
+
+## A50 — Replace mods go only through LML · D (owner, 2026-12-05)
+
+Owner answer (M5 question 1). Every replacement of a game file is an LML
+`<FileReplacement>` in the mod's own `lml\<pack>\install.xml`. GTAForge
+never copies archives into OpenIV's `mods\` folder and never edits an
+original file or archive. A mod that can only work by editing inside an
+original archive (a step LML cannot express) is refused with a clear
+message.
+
+## A51 — Name lists for vehicles, weapons and peds · D (owner, 2026-12-05)
+
+Owner answer (M5 question 2). Replace mods are recognised by lists of the
+base game's names (vehicles exist: `data/vanilla-vehicles.json`; weapons and
+peds are added), names only, from public references, sources listed in
+`docs/licenses.md`. No game file, model or texture goes into the repo.
+Texture targets come only from the mod's own text or are mapped by hand
+(A30); never guessed.
+
+## A52 — Two mods replacing the same game file · D (owner, 2026-12-05)
+
+Owner answer (M5 question 3). GTAForge picks one winner per game file; it
+never leaves this to LML's load order. Default: the mod installed last
+wins; the report shows the conflict before install and lets the user
+choose. The losing mod keeps its file in the store, marked inactive. When
+the winner is disabled or removed, the loser's file becomes active again
+(both `install.xml` files rewritten in one journal transaction).
+
+## A53 — Whole data files made for another build · D (owner, 2026-12-05)
+
+Owner answer (M5 question 4). A whole data file (for example
+`handling.meta`) that may be made for an older build is installed with a
+warning, not refused. When the mod allows it, entry-level changes are
+preferred over replacing the whole file.
+
+## A54 — ReShade and ENB · D (owner, 2026-12-05)
+
+Owner answer (M5 question 5).
+- GTAForge never ships or downloads ReShade or ENB binaries.
+- It detects whether they are installed. If not, the Dependencies screen
+  shows a button that only opens the official download page in the
+  browser (no download by GTAForge).
+- GTAForge installs presets (through the journal).
+- A proxy-DLL clash in the game root (`d3d11.dll`, `dxgi.dll`,
+  `dinput8.dll`, `version.dll`, …) is a blocker in the report, except the
+  known ENB + ReShade chain.
+
+## A55 — "Online için tüm modları kapat" · D (owner, 2026-12-05)
+
+Owner answer (M5 question 6). The Garage gets one action that disables
+every mod GTAForge installed (including root DLLs it installed), and one
+that enables them again (the same set). LML and ScriptHookV, which
+GTAForge does not install, stay; the UI says so.
+
+## A56 — M5 order · D (owner, 2026-12-05)
+
+Owner answer (M5 question 7). The owner's in-game tests R1–R4 come before
+any M5 code. Then M5a → M5b → M5c → M5d; M4.5b after M5d.
+
+## A57 — M5 test mods · D (owner, 2026-12-05)
+
+Owner answer (M5 question 8). Claude picks small test mods that are still
+online (one vehicle [Replace], one handling mod, The Division MPX
+[Replace], one ped replace); the owner downloads them to
+`<WORK_DIR>\m5\`. The list and the R1–R4 steps are in
+`docs/manual-tests/M5-R.md`.
