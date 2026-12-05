@@ -1,0 +1,42 @@
+#!/bin/sh
+# Pushes the current commit to main only after CI passed on it
+# (CLAUDE.md rule 7). Run the privacy check (rule 9) first; the owner
+# approves the push.
+#   sh tools/push-via-ci.sh <topic>
+# 1. tools/check-before-push.sh (blocks on any failure);
+# 2. pushes HEAD to the branch ci/<topic> and waits for its CI run;
+# 3. green: pushes the same commit to main (fast-forward only) and deletes
+#    ci/<topic>; red: stops, main is not touched, the branch stays for a look.
+# Nothing local is switched: the commit is pushed from wherever it is.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+topic=$1
+[ -n "$topic" ] || { echo "usage: sh tools/push-via-ci.sh <topic>" >&2; exit 2; }
+branch="ci/$topic"
+sha=$(git rev-parse HEAD) || exit 1
+
+sh tools/check-before-push.sh || exit 1
+
+git fetch -q origin main || exit 1
+git merge-base --is-ancestor origin/main "$sha" ||
+  { echo "push: HEAD does not contain origin/main; not a fast-forward" >&2; exit 1; }
+
+git push origin "$sha:refs/heads/$branch" || exit 1
+echo "push: waiting for CI on $branch ($sha)"
+run=""
+n=0
+while [ -z "$run" ] && [ "$n" -lt 60 ]; do
+  sleep 10
+  run=$(gh run list --branch "$branch" --commit "$sha" --workflow CI --json databaseId --jq '.[0].databaseId')
+  n=$((n + 1))
+done
+[ -n "$run" ] || { echo "push: no CI run appeared for $branch" >&2; exit 1; }
+if ! gh run watch "$run" --exit-status --interval 30 > /dev/null; then
+  echo "push: CI failed on $branch (run $run); main not changed" >&2
+  gh run view "$run" --log-failed | tail -40 >&2
+  exit 1
+fi
+echo "push: CI green on $branch; moving main"
+git push origin "$sha:refs/heads/main" || exit 1
+git push -q origin --delete "$branch" || echo "push: could not delete $branch" >&2
+git fetch -q origin main
+echo "push: done ($sha on main)"

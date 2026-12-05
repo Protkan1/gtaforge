@@ -77,7 +77,7 @@ Open items:
 | `zip` | M2 | MIT |
 | `flate2` with the `zlib-rs` backend (raw DEFLATE for RPF) | RPF-a | MIT OR Apache-2.0 / Zlib; already pulled in by `zip` |
 | `sevenz-rust2` (+ `lzma-rust2`) | M2, **in use** (`intake`) | Apache-2.0 (checked 2026-11-29) |
-| `unrar` (UnRAR library) | M2, **in use** (`intake`) | Bindings MIT OR Apache-2.0; bundled UnRAR source under the **UnRAR license**: extraction only, may not be used to build a RAR compressor, not OSI-approved. Allowed to ship; listed in THIRD_PARTY_NOTICES.md and About |
+| `unrar` (UnRAR library) | M2, **in use** (`intake`) | Bindings MIT OR Apache-2.0; bundled UnRAR source under the **UnRAR license**: extraction only, may not be used to build a RAR compressor, not OSI-approved. Allowed to ship; listed in THIRD_PARTY_NOTICES.md and About. Since 2026-12-05 the `unrar` bindings are a copy in `third_party/unrar/` with one memory-safety fix (`PATCHES.md`); licence files kept; the UnRAR C++ source is unchanged |
 | `image` 0.25 (jpeg/png/webp only) + `base64` 0.23 | M2, **in use** (`presentation`, mod thumbnails) | MIT OR Apache-2.0; `zune-jpeg` MIT OR Apache-2.0 OR Zlib (checked 2026-11-29) |
 | `motion` 14 (npm) | Redesign, **in use** (UI animations) | MIT (checked 2026-11-29) |
 | `@tanstack/react-virtual` 3.14 (npm) | M2-final, **in use** (Garage list virtualisation) | MIT (checked 2026-11-30) |

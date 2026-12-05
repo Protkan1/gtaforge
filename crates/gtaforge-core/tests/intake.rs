@@ -5,7 +5,28 @@ use std::io::{Cursor, Write};
 use std::path::Path;
 
 use gtaforge_core::deps::archive::{ArchiveError, Limits};
-use gtaforge_core::intake::{IntakeError, IntakeLimits, Phase, SourceKind, import, sniff_archive};
+use gtaforge_core::intake::{IntakeError, IntakeLimits, Phase, SourceKind, sniff_archive};
+
+/// RAR archives are read by the worker process, as in the app
+/// (`tests/rar_in_process.rs` covers the in-process path).
+fn worker() {
+    gtaforge_core::intake::use_rar_worker(env!("CARGO_BIN_EXE_gtaforge-rar-worker").into(), vec![]);
+}
+
+/// Registers the worker, then returns `f`.
+fn w<T>(f: T) -> T {
+    worker();
+    f
+}
+
+fn import(
+    source: &Path,
+    staging: &Path,
+    limits: IntakeLimits,
+) -> Result<gtaforge_core::intake::Imported, IntakeError> {
+    worker();
+    gtaforge_core::intake::import(source, staging, limits)
+}
 
 fn zip_bytes(entries: &[(&str, &[u8])]) -> Vec<u8> {
     let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
@@ -245,14 +266,18 @@ fn cancelling_stops_and_removes_the_staging_folder() {
     );
     let staging = t.path().join("st");
     let cancel = AtomicBool::new(true);
-    let r =
-        gtaforge_core::intake::import_cancellable(&src, &staging, IntakeLimits::default(), &cancel);
+    let r = w(gtaforge_core::intake::import_cancellable)(
+        &src,
+        &staging,
+        IntakeLimits::default(),
+        &cancel,
+    );
     assert!(matches!(r, Err(IntakeError::Cancelled)), "{r:?}");
     let left: Vec<_> = std::fs::read_dir(&staging)
         .map(|d| d.flatten().collect())
         .unwrap_or_default();
     assert!(left.is_empty(), "staging cleaned up");
-    let ok = gtaforge_core::intake::import_cancellable(
+    let ok = w(gtaforge_core::intake::import_cancellable)(
         &src,
         &staging,
         IntakeLimits::default(),
@@ -321,7 +346,7 @@ fn a_rar_set_is_read_from_any_part() {
     let d = t.path().join("in");
     std::fs::create_dir_all(&d).expect("mkdir");
     copy_parts(&d, &["set.part1.rar", "set.part2.rar", "set.part3.rar"]);
-    let est = gtaforge_core::intake::estimate(&d.join("set.part2.rar")).expect("estimate");
+    let est = w(gtaforge_core::intake::estimate)(&d.join("set.part2.rar")).expect("estimate");
     assert_eq!(est.parts, 3);
     assert_eq!(est.name, "set.part1.rar");
     assert_eq!(est.entries, 2);
@@ -368,7 +393,7 @@ fn old_rar_volume_naming_works() {
 fn a_missing_rar_part_is_named() {
     let t = tempfile::tempdir().expect("tmp");
     copy_parts(t.path(), &["set.part1.rar", "set.part3.rar"]);
-    let est = gtaforge_core::intake::estimate(&t.path().join("set.part1.rar"));
+    let est = w(gtaforge_core::intake::estimate)(&t.path().join("set.part1.rar"));
     assert!(
         matches!(&est, Err(IntakeError::MissingPart(n)) if n == "set.part2.rar"),
         "{est:?}"
@@ -424,7 +449,7 @@ fn byte_split_7z_and_zip_sets_unpack_and_a_cut_set_is_noticed() {
         let d = t.path().join(ext);
         let parts = split(&d, &format!("Map.{ext}"), &bytes, 16_000);
         assert!(parts.len() >= 3, "{ext}");
-        let est = gtaforge_core::intake::estimate(&parts[1]).expect("estimate");
+        let est = w(gtaforge_core::intake::estimate)(&parts[1]).expect("estimate");
         assert_eq!((est.parts, est.entries), (parts.len(), 2), "{ext}");
         assert_eq!(est.unpacked, 50_002, "{ext}");
         let imp = import(
@@ -462,7 +487,7 @@ fn the_estimate_counts_listed_content_and_folders() {
         &z,
         &zip_bytes(&[("a.bin", &[1u8; 3000]), ("b/c.txt", b"12345")]),
     );
-    let est = gtaforge_core::intake::estimate(&z).expect("zip");
+    let est = w(gtaforge_core::intake::estimate)(&z).expect("zip");
     assert_eq!(
         (est.kind, est.entries, est.unpacked, est.parts),
         (SourceKind::Zip, 2, 3005, 1)
@@ -470,7 +495,7 @@ fn the_estimate_counts_listed_content_and_folders() {
     let f = t.path().join("folder");
     write(&f.join("x/y.bin"), &[0u8; 10]);
     write(&f.join("z.txt"), b"abc");
-    let est = gtaforge_core::intake::estimate(&f).expect("folder");
+    let est = w(gtaforge_core::intake::estimate)(&f).expect("folder");
     assert_eq!(
         (est.kind, est.entries, est.unpacked),
         (SourceKind::Folder, 2, 13)
@@ -513,7 +538,7 @@ fn progress_reports_growing_byte_counts() {
     let big = noise(3 << 20);
     write(&z, &sevenz_bytes(&[("a.bin", &big), ("b.bin", b"tail")]));
     let seen = Mutex::new(Vec::new());
-    let imp = gtaforge_core::intake::import_with_progress(
+    let imp = w(gtaforge_core::intake::import_with_progress)(
         &z,
         &t.path().join("st"),
         IntakeLimits::default(),
@@ -539,9 +564,9 @@ fn a_solid_bomb_is_refused_from_its_listing_before_writing() {
     let t = tempfile::tempdir().expect("tmp");
     let z = t.path().join("bomb.7z");
     write(&z, &sevenz_bytes(&[("zeros.bin", &vec![0u8; 8 << 20])]));
-    let est = gtaforge_core::intake::estimate(&z).expect("estimate");
+    let est = w(gtaforge_core::intake::estimate)(&z).expect("estimate");
     let written = Mutex::new(0u64);
-    let r = gtaforge_core::intake::import_with_progress(
+    let r = w(gtaforge_core::intake::import_with_progress)(
         &z,
         &t.path().join("st"),
         IntakeLimits::for_estimate(est.unpacked),
@@ -569,11 +594,11 @@ fn real_large_rar_progress_is_steady() {
     use std::sync::Mutex;
     use std::sync::atomic::AtomicBool;
     let p = std::path::PathBuf::from(std::env::var("GTAFORGE_BIG_RAR").expect("env"));
-    let est = gtaforge_core::intake::estimate(&p).expect("estimate");
+    let est = w(gtaforge_core::intake::estimate)(&p).expect("estimate");
     let t = tempfile::tempdir_in(p.parent().expect("dir")).expect("tmp");
     let t0 = std::time::Instant::now();
     let seen = Mutex::new(Vec::new());
-    gtaforge_core::intake::import_with_progress(
+    w(gtaforge_core::intake::import_with_progress)(
         &p,
         t.path(),
         IntakeLimits::for_estimate(est.unpacked),

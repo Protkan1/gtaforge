@@ -28,7 +28,7 @@ Grand Theft Auto and related marks belong to their respective owners.
 | class-variance-authority, clsx, tailwind-merge | Apache-2.0 / MIT / MIT | npm |
 | Rust crates: serde, tracing, tracing-subscriber, tracing-appender, thiserror | MIT OR Apache-2.0 | https://crates.io |
 | sevenz-rust2, lzma-rust2 (7z extraction) | Apache-2.0 | https://crates.io/crates/sevenz-rust2 |
-| unrar, unrar_sys (Rust bindings) | MIT OR Apache-2.0 | https://crates.io/crates/unrar |
+| unrar, unrar_sys (Rust bindings); `unrar` 0.5.8 as a copy with one bug fix (`third_party/unrar/PATCHES.md`) | MIT OR Apache-2.0 | https://crates.io/crates/unrar |
 | image, png, image-webp, zune-jpeg and their helpers (mod thumbnails) | MIT OR Apache-2.0 (zune-jpeg also Zlib) | https://crates.io/crates/image |
 | base64 | MIT OR Apache-2.0 | https://crates.io/crates/base64 |
 | UnRAR library by Alexander Roshal (bundled C++ source, unmodified, RAR extraction only) | UnRAR license (see below) | https://www.rarlab.com |

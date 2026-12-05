@@ -140,7 +140,26 @@ fn setup_state(app: &tauri::App) -> Result<AppState, Box<dyn std::error::Error>>
     })
 }
 
+/// First argument that makes the executable a RAR worker instead of the app
+/// (`gtaforge_core::intake::use_rar_worker`).
+pub const RAR_WORKER_FLAG: &str = "--gtaforge-rar-worker";
+
+/// Runs the RAR worker if the arguments ask for it; returns its exit code.
+pub fn rar_worker_from_args() -> Option<i32> {
+    let mut args = std::env::args_os().skip(1);
+    if args.next()? != RAR_WORKER_FLAG {
+        return None;
+    }
+    let rest: Vec<_> = args.collect();
+    Some(gtaforge_core::intake::rar_worker_main(&rest))
+}
+
 pub fn run() {
+    // RAR archives are read in a child process (this executable with the
+    // worker flag), so a crash in the UnRAR library cannot close the app.
+    if let Ok(exe) = std::env::current_exe() {
+        gtaforge_core::intake::use_rar_worker(exe, vec![RAR_WORKER_FLAG.into()]);
+    }
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())

@@ -100,6 +100,14 @@ fixtures/                synthetic test data only
    - **Push only when the owner explicitly asks, and only after the privacy
      check (rule 9) has passed.** The remote is
      `github.com/Protkan1/gtaforge` (private).
+   - **Never push straight to `main`.** Push with
+     `sh tools/push-via-ci.sh <topic>`. It runs `tools/check-before-push.sh`,
+     which copies CI (same commands and flags, a short 8.3 `TEMP`, the
+     workspace tests three times in parallel, the frontend checks) and blocks
+     on any failure. Then it pushes the commit to `ci/<topic>` and waits with
+     `gh` for CI there. Only when CI is green does it move `main` to the same
+     commit (fast-forward) and delete the branch. If CI is red, `main` is
+     not touched.
    - Commits use the repo-local identity `Protkan1` with the owner's GitHub
      noreply address (`git config --local`); never the global identity.
    - There is no LICENSE file on purpose, because the repo is private.
@@ -190,8 +198,8 @@ builds unsigned installers on `v*` tags and on manual runs.
   store, hard links, A44–A49) **closed 2026-12-04**
   (`docs/milestones/M4.5.md` section 9); M4.5b (replacements of a port,
   minimap) after M5. Crash test A36 closed as not
-  reproducible; its safety rule stays (`docs/manual-tests/A36-palisade.md`). Before every push run
-  `sh tools/check-before-push.sh`.
+  reproducible; its safety rule stays (`docs/manual-tests/A36-palisade.md`). Push only with
+  `sh tools/push-via-ci.sh <topic>` (rule 7).
 - Open items for the owner: A18 (compression default), A19 (resources of
   16 MiB or more, no sample yet), A20 (sources derived from CodeWalker),
   OpenIV terms.

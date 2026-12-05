@@ -5,11 +5,28 @@ Check the repo out to a short path that contains no apostrophe, for example
 
 ## Before every push
 
-Run `sh tools/check-before-push.sh`: it refuses uncommitted changes to
-tracked files and untracked source files (a commit that left out one file
-once broke CI while the working tree built fine) and then runs the CI's
-`cargo fmt --all --check` and `cargo clippy --workspace --all-targets --
--D warnings`. It can also be used as `.git/hooks/pre-push`.
+Push with `sh tools/push-via-ci.sh <topic>` (never straight to `main`,
+CLAUDE.md rule 7), after the privacy check. It first runs
+`sh tools/check-before-push.sh`, which:
+
+- refuses uncommitted changes to tracked files and untracked source files
+  (a commit that left out one file once broke CI while the working tree
+  built fine);
+- runs CI's commands with CI's flags: `cargo fmt --all --check`,
+  `cargo clippy --workspace --all-targets -- -D warnings`,
+  `cargo test --workspace`, and the frontend typecheck, lint, format check
+  and tests;
+- runs the Rust tests with `TEMP`/`TMP` set to a short 8.3 path, as on CI
+  (`C:\Users\RUNNER~1\…`), and three times in a row, because the test
+  binaries run tests in parallel and a race or memory bug may show only now
+  and then (`CHECK_RUNS=1` for a quick run).
+
+Then the script pushes the commit to `ci/<topic>`, waits for CI there with
+`gh`, and only on green moves `main` to the same commit and deletes the
+branch.
+
+CI's TEMP is an 8.3 short path: tests must not compare a path they built
+with one the system returns without canonicalising both.
 
 ## Toolchain
 

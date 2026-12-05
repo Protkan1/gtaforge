@@ -2,5 +2,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
+    if let Some(code) = gtaforge_desktop_lib::rar_worker_from_args() {
+        std::process::exit(code);
+    }
     gtaforge_desktop_lib::run();
 }

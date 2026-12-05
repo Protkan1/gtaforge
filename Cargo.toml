@@ -36,3 +36,9 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 strip = true
+
+# unrar 0.5.8 reads 4 KiB past the volume-name buffer on every volume change
+# (access violation with multi-part RAR archives). Fixed copy, see
+# third_party/unrar/PATCHES.md.
+[patch.crates-io]
+unrar = { path = "third_party/unrar" }

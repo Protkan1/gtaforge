@@ -29,6 +29,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use crate::deps::archive::{ArchiveError, Limits};
 use crate::multipart::{self, PartsReader, Set};
 
+mod rar_worker;
+pub use rar_worker::{use_rar_worker, worker_main as rar_worker_main};
+
 /// Above this estimated unpacked size a mod is only unpacked after the user
 /// confirms (A44).
 pub const CONFIRM_ABOVE: u64 = 2 << 30;
@@ -391,32 +394,35 @@ fn listing(src: &Source) -> Result<(u64, usize), IntakeError> {
                 files.len(),
             )
         }
-        SourceKind::Rar => {
-            let invalid = |e: unrar::error::UnrarError| -> IntakeError {
-                if src.set.is_some() {
-                    src.missing()
-                } else {
-                    ArchiveError::Invalid(e.to_string()).into()
-                }
-            };
-            let mut open = unrar::Archive::new(&src.path)
-                .open_for_listing()
-                .map_err(invalid)?;
-            if open.has_encrypted_headers() {
-                return Err(IntakeError::Encrypted(src.name.clone()));
-            }
-            let (mut sum, mut n) = (0u64, 0usize);
-            while let Some(h) = open.read_header().map_err(invalid)? {
-                let e = h.entry();
-                if !e.is_directory() {
-                    sum = sum.saturating_add(e.unpacked_size);
-                    n += 1;
-                }
-                open = h.skip().map_err(invalid)?;
-            }
-            (sum, n)
-        }
+        SourceKind::Rar => rar_worker::listing(src)?,
     })
+}
+
+/// RAR listing in this process (the UnRAR library); see [`rar_worker`].
+fn rar_listing_here(src: &Source) -> Result<(u64, usize), IntakeError> {
+    let invalid = |e: unrar::error::UnrarError| -> IntakeError {
+        if src.set.is_some() {
+            src.missing()
+        } else {
+            ArchiveError::Invalid(e.to_string()).into()
+        }
+    };
+    let mut open = unrar::Archive::new(&src.path)
+        .open_for_listing()
+        .map_err(invalid)?;
+    if open.has_encrypted_headers() {
+        return Err(IntakeError::Encrypted(src.name.clone()));
+    }
+    let (mut sum, mut n) = (0u64, 0usize);
+    while let Some(h) = open.read_header().map_err(invalid)? {
+        let e = h.entry();
+        if !e.is_directory() {
+            sum = sum.saturating_add(e.unpacked_size);
+            n += 1;
+        }
+        open = h.skip().map_err(invalid)?;
+    }
+    Ok((sum, n))
 }
 
 /// Content size and file count from a zip's central directory.
@@ -688,7 +694,7 @@ fn unpack(src: &Source, dest: &Path, budget: &mut Budget) -> Result<(), IntakeEr
             let r = io::BufReader::with_capacity(1 << 20, fs::File::open(&src.path)?);
             unpack_7z(r, dest, budget, name)?;
         }
-        SourceKind::Rar => unpack_rar(src, dest, budget)?,
+        SourceKind::Rar => rar_worker::unpack(src, dest, budget)?,
         SourceKind::Folder => return Err(IntakeError::Unsupported(name.to_string())),
     }
     // Whole-archive compression ratio (7z/rar are often solid, so a
@@ -802,7 +808,7 @@ fn unpack_7z<R: Read + Seek>(
 
 /// RAR, one file or a multi-volume set (the RAR library opens the next
 /// volume itself and fails when it is missing).
-fn unpack_rar(src: &Source, dest: &Path, budget: &mut Budget) -> Result<(), IntakeError> {
+fn unpack_rar_here(src: &Source, dest: &Path, budget: &mut Budget) -> Result<(), IntakeError> {
     let name = src.name.as_str();
     let invalid = |e: unrar::error::UnrarError| -> IntakeError {
         if src.set.is_some() {

@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # ci/** = every change is checked on its own branch before it reaches
+    # main (tools/push-via-ci.sh, CLAUDE.md rule 7).
+    branches: [main, "ci/**"]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
