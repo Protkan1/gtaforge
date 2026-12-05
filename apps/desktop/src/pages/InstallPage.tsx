@@ -246,9 +246,17 @@ function InstalledCards({
     m.analysis.claims.some(
       (c) => (c.detail.type === "map" || c.detail.type === "placement") && c.blocker === null,
     );
+  const isCar = (m: ModReport) =>
+    m.analysis.claims.some((c) => c.detail.type === "vehicle" && c.blocker === null);
+  const isReplace = (m: ModReport) =>
+    m.analysis.claims.some((c) => c.detail.type === "replace" && c.blocker === null);
   const maps = shown.filter(isMap).length;
   const scripts = shown.filter((m) => !isMap(m) && isScript(m)).length;
-  const cars = shown.length - scripts - maps;
+  // M5a: replace-only mods are not cars (no pack, no plate to spawn).
+  const replaces = shown.filter(
+    (m) => !isMap(m) && !isScript(m) && !isCar(m) && isReplace(m),
+  ).length;
+  const cars = shown.length - scripts - maps - replaces;
   const parts = [
     cars === 0
       ? null
@@ -257,6 +265,7 @@ function InstalledCards({
         : t("install.doneMixed", { cars, packs: outcome.packs.length, scripts }),
     cars === 0 && scripts > 0 ? t("install.doneScripts", { count: scripts }) : null,
     maps > 0 ? t("install.doneMaps", { count: maps }) : null,
+    replaces > 0 ? t("install.doneReplaces", { count: replaces }) : null,
   ].filter((p): p is string => p !== null);
   const title = parts.join(" · ");
   return (

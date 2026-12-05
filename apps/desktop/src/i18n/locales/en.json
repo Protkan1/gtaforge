@@ -81,7 +81,9 @@
       "moveStore": "Go to store settings",
       "confirm": "Unpack and analyse",
       "failed": "Could not read: {{name}}"
-    }
+    },
+    "doneReplaces_one": "{{count}} replace mod installed",
+    "doneReplaces_other": "{{count}} replace mods installed"
   },
   "installed": {
     "title": "Garage",
@@ -894,9 +896,9 @@
       "ped": "Character"
     },
     "replacedTitle": "Replaced game files",
-    "replacedText": "These mods take the place of a vehicle, weapon or character of the game. When several mods replace the same model, the game uses the last one in the order.",
+    "replacedText": "When several mods replace the same vehicle, weapon or character, the game uses only one. Choose here which one it uses.",
     "winner": "Used in the game",
-    "makeWinner": "Make winner",
-    "winnerSet": "{{name}} is now used for {{model}}."
+    "makeWinner": "Use this in the game",
+    "winnerSet": "The game now uses {{name}} for {{model}}."
   }
 }

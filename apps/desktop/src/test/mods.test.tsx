@@ -274,6 +274,10 @@ describe("install screen", () => {
       // Nothing excluded: all three replace mods go to the install.
       expect(api.modsInstall).toHaveBeenCalledWith([]);
     });
+    // The result names the kind; no car wording, no spawn hint.
+    const done = await screen.findByTestId("install-done");
+    expect(done).toHaveTextContent("3 değiştirme modu kuruldu");
+    expect(done).not.toHaveTextContent(/araç|plaka/);
   });
 
   it("pick → report → confirm installs and shows the result", async () => {

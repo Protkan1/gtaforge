@@ -102,8 +102,8 @@ describe("replaced game files in the Garage (M5a)", () => {
     const [, winner, other] = within(section).getAllByRole("listitem");
     if (!winner || !other) throw new Error("rows missing");
     expect(winner).toHaveTextContent("Adder B");
-    expect(winner).toHaveTextContent("Oyunda kullanılan");
-    fireEvent.click(within(other).getByRole("button", { name: "Kazanan yap" }));
+    expect(winner).toHaveTextContent("Oyunda kullanılıyor");
+    fireEvent.click(within(other).getByRole("button", { name: "Oyunda bunu kullan" }));
     await waitFor(() => {
       expect(api.modsReplaceWinner).toHaveBeenCalledWith("a1", 0);
     });

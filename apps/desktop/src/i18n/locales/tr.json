@@ -81,7 +81,9 @@
       "moveStore": "Mağaza ayarlarına git",
       "confirm": "Aç ve analiz et",
       "failed": "Okunamadı: {{name}}"
-    }
+    },
+    "doneReplaces_one": "{{count}} değiştirme modu kuruldu",
+    "doneReplaces_other": "{{count}} değiştirme modu kuruldu"
   },
   "installed": {
     "title": "Garaj",
@@ -894,9 +896,9 @@
       "ped": "Karakter"
     },
     "replacedTitle": "Değiştirilen oyun dosyaları",
-    "replacedText": "Bu modlar oyundaki bir aracın, silahın veya karakterin yerine geçer. Birden çok mod aynı modeli değiştiriyorsa oyun en son sıradakini kullanır.",
-    "winner": "Oyunda kullanılan",
-    "makeWinner": "Kazanan yap",
-    "winnerSet": "{{model}} için artık {{name}} kullanılıyor."
+    "replacedText": "Aynı aracı/silahı/karakteri değiştiren birden fazla mod varsa oyun yalnızca birini kullanır. Hangisinin kullanılacağını buradan seçebilirsin.",
+    "winner": "Oyunda kullanılıyor",
+    "makeWinner": "Oyunda bunu kullan",
+    "winnerSet": "{{model}} için artık oyunda {{name}} kullanılıyor."
   }
 }

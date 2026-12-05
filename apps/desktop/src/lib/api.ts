@@ -299,6 +299,13 @@ export interface Claim {
         target: string;
         placements: number;
         tool?: string;
+      }
+    | {
+        type: "replace";
+        category: ReplaceCategory;
+        model: string;
+        files: { rel: string; target: string }[];
+        keepInstalled: boolean;
       };
 }
 
