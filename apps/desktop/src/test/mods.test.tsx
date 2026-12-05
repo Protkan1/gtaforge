@@ -202,6 +202,80 @@ beforeEach(() => {
 });
 
 describe("install screen", () => {
+  it("replace-only batches count every part: the button installs all three (M5a test 1)", async () => {
+    const replaceMod = (id: string, model: string, category: string) => ({
+      analysis: {
+        modId: id,
+        modName: `${model} mod`,
+        claims: [
+          {
+            handler: "replace",
+            kind: "replace",
+            title: model,
+            files: [`${model}.ytd`],
+            ignored: [],
+            score: 90,
+            evidence: [{ code: "replace_name", args: [category, model] }],
+            warnings: [],
+            infos: [],
+            needs: ["lml"],
+            question: null,
+            blocker: null,
+            detail: {
+              type: "replace",
+              category,
+              model,
+              files: [{ rel: `${model}.ytd`, target: `${model}.ytd` }],
+              keepInstalled: false,
+            },
+          },
+        ],
+        overlaps: [],
+        unclaimed: [],
+        readmes: [],
+        extras: [],
+        infos: [],
+      },
+      readmes: [],
+      cleanName: `${model} mod`,
+      displayName: null,
+      thumbnail: null,
+      mapped: {},
+      installable: 0,
+      installableScripts: 0,
+      installableMaps: 0,
+      installableReplaces: 1,
+      installableParts: 1,
+    });
+    api.modsPickFiles.mockResolvedValue(["a.zip", "b.7z", "c.rar"]);
+    api.modsAnalyze.mockResolvedValue({
+      ...report,
+      mods: [
+        replaceMod("r1", "s_m_y_swat_01", "ped"),
+        replaceMod("r2", "pony2", "vehicle"),
+        replaceMod("r3", "w_sb_smgmk2", "weapon"),
+      ],
+      conflicts: [],
+      installable: 0,
+      installableScripts: 0,
+      installableMaps: 0,
+      installableReplaces: 3,
+      replaceConflicts: [],
+      limits: null,
+    });
+    api.modsInstall.mockResolvedValue({ txId: "tx1", packs: [], skipped: [], kept: [] });
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    expect(await screen.findByTestId("summary-bar")).toHaveTextContent("3 değiştirme");
+    const button = await screen.findByRole("button", { name: "3 parçayı kur" });
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    await waitFor(() => {
+      // Nothing excluded: all three replace mods go to the install.
+      expect(api.modsInstall).toHaveBeenCalledWith([]);
+    });
+  });
+
   it("pick → report → confirm installs and shows the result", async () => {
     api.modsPickFiles.mockResolvedValue(["C:\\Downloads\\car.rar"]);
     api.modsAnalyze.mockResolvedValue(report);

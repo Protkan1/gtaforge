@@ -98,6 +98,28 @@ function ExportMenu({ report }: { report: BatchReport }) {
 }
 
 /** Sticky summary over the manifest with the primary action. */
+/**
+ * Installable parts of the ticked mods, whatever their kind: the backend's
+ * `installableParts` per mod (M5a). Without it (older reports), the sum of
+ * the per-kind counts.
+ */
+function installableParts(report: BatchReport, picked: ModReport[], perMod: boolean) {
+  if (perMod && picked.every((m) => m.installableParts !== undefined)) {
+    return picked.reduce((n, m) => n + (m.installableParts ?? 0), 0);
+  }
+  const kinds = (m: {
+    installable?: number;
+    installableScripts?: number;
+    installableMaps?: number;
+    installableReplaces?: number;
+  }) =>
+    (m.installable ?? 0) +
+    (m.installableScripts ?? 0) +
+    (m.installableMaps ?? 0) +
+    (m.installableReplaces ?? 0);
+  return perMod ? picked.reduce((n, m) => n + kinds(m), 0) : kinds(report);
+}
+
 function SummaryBar({
   report,
   busy,
@@ -124,7 +146,11 @@ function SummaryBar({
   const maps = perMod
     ? picked.reduce((n, m) => n + (m.installableMaps ?? 0), 0)
     : (report.installableMaps ?? 0);
-  const replaces = report.installableReplaces ?? 0;
+  const replaces = perMod
+    ? picked.reduce((n, m) => n + (m.installableReplaces ?? 0), 0)
+    : (report.installableReplaces ?? 0);
+  // Every installable part, whatever its kind (one count from the backend).
+  const parts = installableParts(report, picked, perMod);
   const files = report.mapped;
   return (
     <div
@@ -161,14 +187,11 @@ function SummaryBar({
         <Button variant="ghost" disabled={busy} onClick={onCancel}>
           {t("common.cancel")}
         </Button>
-        <Button
-          disabled={busy || (cars === 0 && scripts === 0 && maps === 0 && files === 0)}
-          onClick={onInstall}
-        >
-          {cars > 0 && scripts === 0 && maps === 0
+        <Button disabled={busy || (parts === 0 && files === 0)} onClick={onInstall}>
+          {cars > 0 && cars === parts
             ? t("install.installCars", { count: cars })
-            : cars + scripts + maps > 0
-              ? t("install.installParts", { count: cars + scripts + maps })
+            : parts > 0
+              ? t("install.installParts", { count: parts })
               : files > 0
                 ? t("install.installFiles", { count: files })
                 : t("install.nothing")}

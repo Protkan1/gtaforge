@@ -53,6 +53,12 @@ pub struct ModReport {
     pub installable_scripts: usize,
     /// Map packs that can be installed (M4).
     pub installable_maps: usize,
+    /// Every part of this mod that would be installed, whatever its kind
+    /// (the install button counts this; a new part kind is counted without
+    /// a change here, M5a).
+    pub installable_parts: usize,
+    /// Replacements of base-game models in this mod (M5a).
+    pub installable_replaces: usize,
     /// Where the mod is in the game, when GTAForge knows (M4 close).
     pub location: Option<gtaforge_core::mod_facts::Location>,
     /// Settings the user should know about (`data/mod-facts.json`).
@@ -188,6 +194,12 @@ fn installable_maps(a: &Analysis) -> usize {
     ready(a, |d| {
         matches!(d, PartDetail::Map(_) | PartDetail::Placement(_))
     })
+}
+
+/// Parts of any kind that would be installed: the one count the install
+/// button uses, so a new kind cannot be left out (M5a test 1).
+fn installable_parts(a: &Analysis) -> usize {
+    ready(a, |d| !matches!(d, PartDetail::None))
 }
 
 fn installable_replaces(a: &Analysis) -> usize {
@@ -480,6 +492,8 @@ fn report_of(thumbs: &Path, m: &BatchMod) -> ModReport {
         installable: installable(&m.analysis),
         installable_scripts: installable_scripts(&m.analysis),
         installable_maps: installable_maps(&m.analysis),
+        installable_parts: installable_parts(&m.analysis),
+        installable_replaces: installable_replaces(&m.analysis),
         readmes: m
             .analysis
             .readmes

@@ -361,6 +361,10 @@ export interface ModReport {
   installableScripts?: number;
   /** Map packs that can be installed (M4). */
   installableMaps?: number;
+  /** Parts of any kind that would be installed (the install button's count). */
+  installableParts?: number;
+  /** Replacements of base-game models in this mod (M5a). */
+  installableReplaces?: number;
   location?: ModLocation | null;
   settings?: ModSetting[];
 }
