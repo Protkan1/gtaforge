@@ -166,7 +166,8 @@
     "settingApply": "{{value}} yap",
     "settingBack": "Modun değerine dön ({{value}})",
     "settingApplied": "{{key}} değiştirildi (journal ile; geri alınabilir).",
-    "settingReset": "{{key}} modun kendi değerine döndü."
+    "settingReset": "{{key}} modun kendi değerine döndü.",
+    "confirmReplace": "Oyundaki orijinal {{models}} geri gelir; başka bir mod aynı dosyayı değiştiriyorsa o kullanılır. İşlem journal ile yapılır."
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -895,10 +896,12 @@
       "weapon": "Silah",
       "ped": "Karakter"
     },
-    "replacedTitle": "Değiştirilen oyun dosyaları",
-    "replacedText": "Aynı aracı/silahı/karakteri değiştiren birden fazla mod varsa oyun yalnızca birini kullanır. Hangisinin kullanılacağını buradan seçebilirsin.",
     "winner": "Oyunda kullanılıyor",
     "makeWinner": "Oyunda bunu kullan",
-    "winnerSet": "{{model}} için artık oyunda {{name}} kullanılıyor."
+    "winnerSet": "{{model}} için artık oyunda {{name}} kullanılıyor.",
+    "badge": "Oyun dosyasını değiştiriyor: {{model}} ({{kind}})",
+    "badgeConflict": "Çakışma: {{count}} mod {{model}} modelini değiştiriyor",
+    "badgeHint": "Bu mod oyundaki bir modelin yerine geçer.",
+    "menuUse": "Oyunda bunu kullan: {{model}}"
   }
 }

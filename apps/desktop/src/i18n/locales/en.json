@@ -166,7 +166,8 @@
     "settingApply": "Set to {{value}}",
     "settingBack": "Back to the mod's value ({{value}})",
     "settingApplied": "{{key}} changed (through the journal; can be undone).",
-    "settingReset": "{{key}} is back to the mod's own value."
+    "settingReset": "{{key}} is back to the mod's own value.",
+    "confirmReplace": "The game's original {{models}} comes back; if another mod replaces the same file, that one is used. Done through the journal."
   },
   "packs": {
     "title": "Mod Packs",
@@ -895,10 +896,12 @@
       "weapon": "Weapon",
       "ped": "Character"
     },
-    "replacedTitle": "Replaced game files",
-    "replacedText": "When several mods replace the same vehicle, weapon or character, the game uses only one. Choose here which one it uses.",
     "winner": "Used in the game",
     "makeWinner": "Use this in the game",
-    "winnerSet": "The game now uses {{name}} for {{model}}."
+    "winnerSet": "The game now uses {{name}} for {{model}}.",
+    "badge": "Replaces a game file: {{model}} ({{kind}})",
+    "badgeConflict": "Conflict: {{count}} mods replace {{model}}",
+    "badgeHint": "This mod takes the place of a model of the game.",
+    "menuUse": "Use this in the game: {{model}}"
   }
 }

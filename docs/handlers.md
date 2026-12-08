@@ -141,9 +141,12 @@ Install (`replace_install.rs`, `mod_install`): one LML folder per part,
 (A58: the later mod wins). A new part gets the next priority (it wins) unless
 the user answers "keep the installed one" (`variant:replace:<model>:winner`
 = `keep`): then it goes below the lowest installed part it conflicts with.
-Within one batch the later mod wins. The Garage section "Değiştirilen oyun
-dosyaları" shows every replaced model and "Oyunda bunu kullan", which gives a part
-the top priority and rewrites `mods.xml` through the journal. Removing a mod
+Within one batch the later mod wins. In the Garage each replace mod's card
+shows a badge ("Oyun dosyasını değiştiriyor: <model> (<kind>)"); when
+another mod replaces the same model it turns into a conflict badge with
+"Oyunda kullanılıyor" / "Oyunda bunu kullan" (also in the card's menu),
+which gives that part the top priority and rewrites `mods.xml` through the
+journal. Removing a mod
 prunes its entries; the next one in the order is used again.
 
 ## Adding a handler (M3+)

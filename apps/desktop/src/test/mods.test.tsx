@@ -1,7 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import type { BatchReport, InstalledMod, ItemProgress, Precheck } from "@/lib/api";
+import type { ReplaceCategory, BatchReport, InstalledMod, ItemProgress, Precheck } from "@/lib/api";
 import { makeQueryClient } from "@/lib/queryClient";
 import { routes } from "@/router";
 import { useToasts } from "@/store/toast";
@@ -14,6 +14,8 @@ const api = vi.hoisted(() => ({
   modsInstall: vi.fn(),
   modsInstalled: vi.fn(),
   modsUninstall: vi.fn(),
+  modsReplaced: vi.fn(),
+  modsReplaceWinner: vi.fn(),
   modsPickFiles: vi.fn(),
   modsPickFolder: vi.fn(),
   onDownloadProgress: vi.fn(() => Promise.resolve(() => undefined)),
@@ -173,6 +175,7 @@ beforeEach(() => {
   api.modsCurrent.mockResolvedValue(null);
   api.modsPrecheck.mockImplementation((paths: string[]) => Promise.resolve(smallCheck(paths)));
   api.modsPending.mockResolvedValue([]);
+  api.modsReplaced.mockResolvedValue([]);
   api.modsDiscard.mockResolvedValue(null);
   api.limitsSetting.mockResolvedValue({ managed: true, installed: null });
   api.systemInfo.mockResolvedValue({
@@ -1538,6 +1541,124 @@ describe("M3 fixes", () => {
 });
 
 describe("installed screen", () => {
+  describe("replace mods on their cards (M5a)", () => {
+    const rep = (id: string, name: string): InstalledMod => ({
+      id,
+      name: `${name}.zip`,
+      displayName: null,
+      cleanName: name,
+      thumbnail: null,
+      sizeBytes: 1000,
+      installedAt: 1,
+      parts: [
+        {
+          title: "x",
+          models: [],
+          renamedFrom: [],
+          classes: [],
+          pack: null,
+          folder: `lml/gtaforge_rep_${id}`,
+          kind: "replace",
+          files: [],
+          sharedUsers: 0,
+        },
+      ],
+    });
+    const part = (
+      modId: string,
+      modName: string,
+      category: ReplaceCategory,
+      model: string,
+      priority: number,
+    ) => ({
+      modId,
+      modName,
+      partIndex: 0,
+      category,
+      model,
+      folder: `lml/gtaforge_rep_${model}`,
+      targets: [`${model}.ytd`],
+      priority,
+    });
+    const setup = () => {
+      api.modsInstalled.mockResolvedValue([
+        rep("p1", "pony2replace"),
+        rep("p2", "pony2-RED"),
+        rep("w1", "MPX"),
+        rep("s1", "SWAT"),
+      ]);
+      api.modsReplaced.mockResolvedValue([
+        {
+          model: "pony2",
+          category: "vehicle",
+          parts: [
+            part("p1", "pony2replace", "vehicle", "pony2", 1),
+            part("p2", "pony2-RED", "vehicle", "pony2", 2),
+          ],
+        },
+        {
+          model: "w_sb_smgmk2",
+          category: "weapon",
+          parts: [part("w1", "MPX", "weapon", "w_sb_smgmk2", 3)],
+        },
+        {
+          model: "s_m_y_swat_01",
+          category: "ped",
+          parts: [part("s1", "SWAT", "ped", "s_m_y_swat_01", 4)],
+        },
+      ]);
+      api.modsReplaceWinner.mockResolvedValue(null);
+    };
+    const cardOf = async (name: string) => {
+      const cards = await screen.findAllByTestId("installed-mod");
+      const c = cards.find((x) => x.textContent.includes(name));
+      if (!c) throw new Error(name);
+      return c;
+    };
+
+    it("badges, conflict and the choice are on the cards; no separate section", async () => {
+      setup();
+      renderAt("/installed");
+      const mpx = await cardOf("MPX");
+      await waitFor(() => {
+        expect(within(mpx).getByTestId("replace-badge")).toHaveTextContent(
+          "Oyun dosyasını değiştiriyor: w_sb_smgmk2 (Silah)",
+        );
+      });
+      expect(within(mpx).getByTestId("weapon-icon")).toBeInTheDocument();
+      expect(within(await cardOf("SWAT")).getByTestId("ped-icon")).toBeInTheDocument();
+      const red = await cardOf("pony2-RED");
+      expect(within(red).getByTestId("replace-badge")).toHaveTextContent(
+        "Çakışma: 2 mod pony2 modelini değiştiriyor",
+      );
+      expect(within(red).getByTestId("replace-used")).toHaveTextContent("Oyunda kullanılıyor");
+      expect(within(red).getByTestId("plate")).toHaveTextContent("pony2");
+      expect(screen.queryByTestId("replaced-files")).not.toBeInTheDocument();
+      const orig = await cardOf("pony2replace");
+      fireEvent.click(within(orig).getByRole("button", { name: "Oyunda bunu kullan" }));
+      await waitFor(() => {
+        expect(api.modsReplaceWinner).toHaveBeenCalledWith("p1", 0);
+      });
+    });
+
+    it("the choice is in the ... menu too, and removal says what comes back", async () => {
+      setup();
+      renderAt("/installed");
+      const orig = await cardOf("pony2replace");
+      await within(orig).findByTestId("replace-badge");
+      fireEvent.click(within(orig).getByRole("button", { name: /için işlemler/ }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Oyunda bunu kullan: pony2" }));
+      await waitFor(() => {
+        expect(api.modsReplaceWinner).toHaveBeenCalledWith("p1", 0);
+      });
+      fireEvent.click(within(await cardOf("MPX")).getByRole("button", { name: /için işlemler/ }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Kaldır" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog).toHaveTextContent("Oyundaki orijinal w_sb_smgmk2 geri gelir");
+      expect(dialog).not.toHaveTextContent("paketteki diğer araçlar");
+    });
+  });
+
   const mods: InstalledMod[] = [
     {
       id: "m1",

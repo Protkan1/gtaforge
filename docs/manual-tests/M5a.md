@@ -25,3 +25,9 @@ E1–E3 PASS (after the install-button fix 318e26a). E4 with the BLUE
 archive: the Garage switch worked (LML's log registered the BLUE folder's
 `pony2.ytd` as the streaming replacement), but the colour change was not
 visible; repeated with the RED archive.
+
+Second round (owner, 2026-12-08): all PASS. RED archive red in game;
+"Oyunda bunu kullan" on the original brought the Surfer3 livery back;
+removing / disabling everything brought the original Pony, SWAT and SMG
+Mk II back. Then the Garage was reworked (replace info on each card,
+silhouettes per kind, removal text per kind).

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
+  Check,
   ImagePlus,
   Info,
   LayoutGrid,
@@ -15,11 +16,11 @@ import { AnimatePresence, motion } from "motion/react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EmptyGarage } from "@/components/EmptyGarage";
-import { ModThumb } from "@/components/ModThumb";
+import { type ModKind, ModThumb } from "@/components/ModThumb";
 import { PageHeader } from "@/components/PageHeader";
 import { RemovalOverlay } from "@/components/RemovalOverlay";
 import { Renamed } from "@/components/Renamed";
-import { ReplacedFiles } from "@/components/ReplacedFiles";
+import { ReplaceBadges } from "@/components/ReplaceBadges";
 import { Plate } from "@/components/Plate";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -36,6 +37,7 @@ import {
   titleOf,
 } from "@/lib/garage";
 import { useMotionOff } from "@/lib/motion";
+import { replaceThumbKind, useModReplaces, useUseThis } from "@/lib/replaces";
 import { useErrorText } from "@/lib/useErrorText";
 import { useNote } from "@/lib/useNote";
 import { useRemoveProgress } from "@/lib/useRemoveProgress";
@@ -387,7 +389,28 @@ export function InstalledModsPage() {
       )}
     </>
   );
+  const replaces = useModReplaces();
+  const useThis = useUseThis((p) => {
+    setMessage(t("replace.winnerSet", { model: p.model, name: p.modName }));
+  });
+  /** Thumbnail kind: a replace-only mod shows its category (M5a). */
+  const thumbKind = (m: InstalledMod): ModKind => {
+    const k = kindOf(m);
+    if (k !== "other") return k;
+    const c = replaceThumbKind(replaces.get(m.id));
+    return c ?? "other";
+  };
+  const thumbModels = (m: InstalledMod) => {
+    const models = m.parts.flatMap((p) => p.models);
+    if (models.length > 0) return models;
+    return (replaces.get(m.id) ?? [])
+      .filter((r) => r.part.category === "vehicle")
+      .map((r) => r.part.model);
+  };
   const confirmText = (m: InstalledMod) => {
+    const rs = replaces.get(m.id) ?? [];
+    if (rs.length > 0 && m.parts.every((p) => p.kind === "replace"))
+      return t("installed.confirmReplace", { models: rs.map((r) => r.part.model).join(", ") });
     const lib = m.parts.find((p) => p.kind === "scriptLibrary");
     if (lib)
       return lib.sharedUsers > 0
@@ -417,7 +440,8 @@ export function InstalledModsPage() {
   const virtual = shown.length >= VIRTUALIZE_AT;
 
   const card = (m: InstalledMod, animated: boolean) => {
-    const models = m.parts.flatMap((p) => p.models);
+    const models = thumbModels(m);
+    const rs = replaces.get(m.id) ?? [];
     const meta = [m.sizeBytes > 0 ? formatBytes(m.sizeBytes) : null, date(m.installedAt)].filter(
       Boolean,
     );
@@ -425,7 +449,7 @@ export function InstalledModsPage() {
       <>
         <ModThumb
           src={thumbOf(m)}
-          kind={kindOf(m)}
+          kind={thumbKind(m)}
           title={titleOf(m)}
           models={models}
           vehicleClass={m.parts[0]?.classes[0]}
@@ -447,6 +471,16 @@ export function InstalledModsPage() {
             )}
             <Renamed pairs={renamedOf(m)} />
             <p className="text-xs text-muted-foreground tabular-nums">{meta.join(" · ")}</p>
+            {!m.disabled && rs.length > 0 && (
+              <ReplaceBadges
+                replaces={rs}
+                busy={busy || useThis.isPending}
+                onUse={(p) => {
+                  setMessage(null);
+                  useThis.mutate(p);
+                }}
+              />
+            )}
             {m.disabled && (
               <p className="text-xs font-medium text-muted-foreground" data-testid="disabled-badge">
                 {t("installed.disabledBadge")}
@@ -547,6 +581,15 @@ export function InstalledModsPage() {
                         setDetails(m);
                       },
                     },
+                    ...rs
+                      .filter((r) => r.total > 1 && !r.winner)
+                      .map((r) => ({
+                        label: t("replace.menuUse", { model: r.part.model }),
+                        icon: <Check aria-hidden />,
+                        onSelect: () => {
+                          useThis.mutate(r.part);
+                        },
+                      })),
                     {
                       label: t("mods.changeImage"),
                       icon: <ImagePlus aria-hidden />,
@@ -829,7 +872,6 @@ export function InstalledModsPage() {
       >
         <p className="text-sm">{t("installed.forgetText")}</p>
       </Dialog>
-      <ReplacedFiles />
     </>
   );
 }
