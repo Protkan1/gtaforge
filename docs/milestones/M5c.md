@@ -61,3 +61,27 @@ afterwards, as in R1–R10.
    Vibrant QuantV ENB Preset 1.1 for R12/R13; the owner installs ReShade
    (6.8.0, official setup) and, for R12, the ENB binaries. OK?
 7. **Order:** R6 and R11–R13 first, then code? Proposal: yes.
+
+## 5. Design update after R6 / R6a / R6b (2026-12-08, A71, A72)
+
+- **ReShade placement (C2/C3).** On 3889 the game ignores a `dxgi.dll` in
+  its root (R6a), but loads `ReShade.asi` through the ASI loader (R6b).
+  - When ReShade is installed by its official setup, GTAForge offers to
+    move it: a journaled rename of `dxgi.dll` to `ReShade.asi`, with a
+    backup.
+  - GTAForge never downloads or ships ReShade itself (A54).
+- **Doctor.**
+  - A ReShade `dxgi.dll` (its version resource says ReShade) in the root on
+    Legacy gets the warning "ReShade yüklenmiyor; ASI olarak taşı", with a
+    one-click fix.
+  - A ReShade `ReShade.asi` without an ASI loader gets a warning.
+  - The Enhanced ASI loader in a Legacy folder gets a warning (done).
+- **Overlay key.** When it installs or moves ReShade, GTAForge sets
+  `[INPUT] KeyOverlay=35,0,0,0` (End) if it is still the default Home (36),
+  so Home is left to the Rockstar menu. A key the user changed is kept.
+- **Shaders.** A preset's `Techniques=` line names each effect and its
+  `.fx` file. The report lists the `.fx` files that are missing from the
+  root's shader folders ("ReShade kurulumunda şu shader paketlerini seç").
+  GTAForge never installs shaders unless their licence allows it (A70).
+- **ENB (R12).** Very likely impossible on 3889 (A72). One short test,
+  then the backlog.

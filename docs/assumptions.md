@@ -1292,3 +1292,38 @@ Both ASI loaders, the Legacy `dinput8.dll` and the Enhanced
 process. `xinput1_4.dll` is not in GTAForge's records, so GTAForge did not
 install it. Its file date (2025-03-22) is near the Enhanced edition's
 release.
+
+## A72 — R6b: ReShade loads as an ASI · V (owner test, 2026-12-08)
+
+The ReShade 6.8.0 `dxgi.dll`, renamed to `ReShade.asi`, is loaded by the
+Legacy ASI loader. `ReShade.log` says it was initialised from
+`ReShade.asi`, and it hooks the system `dxgi.dll` and `d3d11.dll` when the
+game loads them. The owner sees the ReShade banner and the menu. LML
+add-on cars still work.
+
+Findings:
+- **Overlay key clash.** ReShade's default overlay key is Home
+  (`[INPUT] KeyOverlay=36,0,0,0`; 36 is the Windows key code for Home). In
+  game Home also opens the Rockstar menu. End is key code 35, so
+  `KeyOverlay=35,0,0,0`. The other three numbers stay 0; reading them as
+  Ctrl/Shift/Alt flags is an inference.
+- **No shaders installed.** The setup left no `reshade-shaders/` folder,
+  and `EffectSearchPaths` is only `.\`. A preset that needs effects shows
+  nothing until the user installs their shader packages with the official
+  setup.
+- **Personal path.** `ReShade.ini` holds an absolute
+  `IntermediateCachePath` under the user's profile. GTAForge never copies
+  that line into reports or logs.
+
+**ENB (R12 decision, inference):** the GTA V ENB is a "wrapper" `d3d11.dll`
+that the game must load in place of the system one. R6a showed that the
+game loads `d3d11.dll` only from the system folder. A wrapper does nothing
+when it is loaded under another name, as an ASI or as ReShade's
+`[PROXY] ProxyLibrary`, because the game never calls it. So ENB is very
+likely unusable on 3889. R12 remains one short test: ENB's `d3d11.dll`
+renamed to `.asi`, with the ENB menu (Shift+Enter) as the check. If it
+fails, ENB goes to the backlog (A70 answer 2).
+
+The ENB preset "some vanilla enb" also ships `enbseries/enbhelper.dll`, a
+third-party binary. If ENB support is ever built, such a DLL is never
+installed without the owner's rule (A54).
