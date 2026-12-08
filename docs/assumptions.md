@@ -1275,3 +1275,20 @@ verified)**.
 
 Until this is settled, M5c stays as planned. If ReShade and ENB cannot be
 loaded on 3889, M5c is reduced to detection plus a warning.
+
+**R6a result (2026-12-08, game running): proven.** The GTA5 process loaded
+`dxgi.dll` and `d3d11.dll` from the Windows system folder, not from the
+game folder, even though ReShade's `dxgi.dll` was there. In the same
+process `dinput8.dll`, `version.dll` and `xinput1_4.dll` were loaded from
+the game folder. So the game skips a game-folder copy of `dxgi.dll` while
+other proxy names still work.
+
+This matches the block reported since the 2023 update, though Rockstar
+has not documented it. It also means an ENB `d3d11.dll` in the game folder
+is very likely skipped too (inference; R12 would show it).
+
+Both ASI loaders, the Legacy `dinput8.dll` and the Enhanced
+`xinput1_4.dll`, are loaded, and each `.asi` file appears once in the
+process. `xinput1_4.dll` is not in GTAForge's records, so GTAForge did not
+install it. Its file date (2025-03-22) is near the Enhanced edition's
+release.
