@@ -40,7 +40,7 @@ const LEVEL_ICON = { high: CircleCheck, medium: CircleHelp, low: OctagonX } as c
 /** "… olarak tanındı" for every part of the mod (script + map pack, …);
  * the level is the weakest part's. */
 /** Note codes of mod kinds that are known but not supported yet. */
-const UNSUPPORTED_KINDS = new Set(["sound_unsupported"]);
+const UNSUPPORTED_KINDS = new Set(["sound_unsupported", "sound_encrypted"]);
 
 function ConfidenceLabel({ claims }: { claims: Claim[] }) {
   const { t } = useTranslation();

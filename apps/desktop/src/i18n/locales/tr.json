@@ -626,7 +626,8 @@
       "pack_encrypted_found": "Şifreli bir dlc.rpf paketi: {{a0}}",
       "replace_name": "Oyundaki {{a0}} modelinin dosya adı: {{a1}}",
       "replace_data": "Oyunun bütün veri dosyası {{a0}} ({{a1}})",
-      "oiv_replace_steps": "OIV paketi {{a0}}: yalnızca dosya değiştirme adımları ({{a1}} dosya), LML ile kurulur"
+      "oiv_replace_steps": "OIV paketi {{a0}}: yalnızca dosya değiştirme adımları ({{a1}} dosya), LML ile kurulur",
+      "replace_sound": "Ses arşivi {{a0}}: {{a1}} ses dosyası (.awc) tek tek değiştirilir"
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -684,7 +685,8 @@
       "ped_components_unsupported": "Karakter parça dosyaları ({{a0}}) henüz desteklenmiyor: adlarından oyundaki hangi karakterin dosyası olduğu anlaşılamıyor.",
       "data_file_unsupported": "{{a0}} henüz desteklenmiyor: oyundaki yolu doğrulanmadı, kurulmaz",
       "oiv_step_unsupported": "OIV paketi {{a0}} kurulmaz: \"{{a1}}\" adımı henüz desteklenmiyor (yalnızca dosya değiştirme adımları desteklenir)",
-      "sound_unsupported": "Ses dosyaları ({{a0}}) henüz kurulamıyor: ses modu desteği yakında geliyor. Bu dosyaları elle eşleştirmen gerekmiyor."
+      "sound_unsupported": "Ses dosyaları ({{a0}}) kurulamıyor: hangi ses arşivine ait oldukları bilinmiyor. Bu dosyaları elle eşleştirmen gerekmiyor.",
+      "sound_encrypted": "Şifreli ses arşivi ({{a0}}) kurulamaz: GTAForge şifreli arşivleri açmaz. Bu arşivdeki sesler değişmez."
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -760,7 +762,8 @@
     "location": "Konum: {{coords}}",
     "setting": "Bilmen gereken ayar: {{key}} = {{value}} (öneri: {{suggested}}) — {{about}}. Kurduktan sonra Garaj'dan tek tıkla değiştirebilirsin.",
     "unsupportedKind": {
-      "sound_unsupported": "Ses modları henüz desteklenmiyor (yakında)"
+      "sound_unsupported": "Ses dosyaları: hangi arşive ait oldukları bilinmiyor",
+      "sound_encrypted": "Şifreli ses arşivi: kurulamaz"
     }
   },
   "mods": {
@@ -909,7 +912,8 @@
       "weapon": "Silah",
       "ped": "Karakter",
       "data": "Veri dosyası",
-      "oiv": "OIV paketi"
+      "oiv": "OIV paketi",
+      "sound": "Ses"
     },
     "winner": "Oyunda kullanılıyor",
     "makeWinner": "Oyunda bunu kullan",

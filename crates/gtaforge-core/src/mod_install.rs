@@ -779,9 +779,21 @@ pub fn prepare_install_with(
                 for f in &rd.files {
                     entries.push((f.target.clone(), f.game_path.clone()));
                     let rel = format!("{folder}/replace/{}", f.target);
+                    // A file inside an unencrypted archive of the mod (sound
+                    // `.awc`, A66): taken out into the work folder first.
+                    let source = match &f.inner {
+                        Some(inner) => {
+                            let mut a = Archive::open(fs::File::open(m.tree.path(&f.rel))?)?;
+                            let out = work.join(&name).join("replace").join(&f.target);
+                            fs::create_dir_all(out.parent().unwrap_or(&work))?;
+                            fs::write(&out, a.read_path(inner)?)?;
+                            out
+                        }
+                        None => m.tree.path(&f.rel),
+                    };
                     ops.push(Op::Put {
                         rel: rel.clone(),
-                        source: m.tree.path(&f.rel),
+                        source,
                         expected_replace: false,
                     });
                     part.files.push(rel);

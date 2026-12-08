@@ -413,7 +413,7 @@ describe("install screen", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Klasör seç/ }));
     const row = await screen.findByTestId("mod-report");
     expect(within(row).getByTestId("unsupported-kind")).toHaveTextContent(
-      "Ses modları henüz desteklenmiyor (yakında)",
+      "Ses dosyaları: hangi arşive ait oldukları bilinmiyor",
     );
     expect(within(row).queryByText("Tanınamadı, elle eşleştir")).not.toBeInTheDocument();
     fireEvent.click(within(row).getByRole("button", { expanded: false, name: /RealismPack/ }));

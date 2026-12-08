@@ -626,7 +626,8 @@
       "pack_encrypted_found": "An encrypted dlc.rpf pack: {{a0}}",
       "replace_name": "File name of the game's {{a0}} model: {{a1}}",
       "replace_data": "The game's whole data file {{a0}} ({{a1}})",
-      "oiv_replace_steps": "OIV package {{a0}}: file replace steps only ({{a1}} files), installed with LML"
+      "oiv_replace_steps": "OIV package {{a0}}: file replace steps only ({{a1}} files), installed with LML",
+      "replace_sound": "Sound archive {{a0}}: {{a1}} sound files (.awc) replaced one by one"
     },
     "warning": {
       "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
@@ -684,7 +685,8 @@
       "ped_components_unsupported": "Character component files ({{a0}}) are not supported yet: their names do not say which character of the game they belong to.",
       "data_file_unsupported": "{{a0}} is not supported yet: its game path is not confirmed, it is not installed",
       "oiv_step_unsupported": "OIV package {{a0}} is not installed: the step \"{{a1}}\" is not supported yet (only file replace steps are)",
-      "sound_unsupported": "Sound files ({{a0}}) cannot be installed yet: sound mod support is coming. There is no need to map these files by hand."
+      "sound_unsupported": "Sound files ({{a0}}) cannot be installed: it is not known which sound archive they belong to. There is no need to map these files by hand.",
+      "sound_encrypted": "Encrypted sound archive ({{a0}}) cannot be installed: GTAForge does not open encrypted archives. The sounds in it stay as they are."
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -760,7 +762,8 @@
     "location": "Location: {{coords}}",
     "setting": "Setting to know: {{key}} = {{value}} (suggested: {{suggested}}) — {{about}}. After installing you can change it in the Garage with one click.",
     "unsupportedKind": {
-      "sound_unsupported": "Sound mods are not supported yet (coming soon)"
+      "sound_unsupported": "Sound files: their archive is not known",
+      "sound_encrypted": "Encrypted sound archive: cannot be installed"
     }
   },
   "mods": {
@@ -909,7 +912,8 @@
       "weapon": "Weapon",
       "ped": "Character",
       "data": "Data file",
-      "oiv": "OIV package"
+      "oiv": "OIV package",
+      "sound": "Sound"
     },
     "winner": "Used in the game",
     "makeWinner": "Use this in the game",

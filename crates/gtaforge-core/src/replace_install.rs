@@ -437,6 +437,7 @@ mod tests {
                     rel: format!("x/{t}"),
                     target: (*t).into(),
                     game_path: None,
+                    inner: None,
                 })
                 .collect(),
             keep_installed: keep,

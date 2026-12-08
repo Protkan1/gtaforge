@@ -134,3 +134,20 @@ Fixes:
 - **R7b prepared** (A66 update): the `.awc` files of `RESIDENT.rpf`, each
   with `audio:/sfx/resident/<name>.awc`. It waits for the owner's in-game
   test.
+
+## 8. B1 sound (2026-12-08, after R7b, A69)
+
+- An unencrypted `.rpf` holding `.awc` files becomes a "Ses" replace part
+  named after the archive. Each `.awc` is taken out at install time into
+  `replace/<archive>/<file>.awc`, with
+  `audio:/sfx/<archive>/<file>.awc`.
+- Conflicts work per `.awc`: two sound packs replacing `resident/weapons.awc`
+  get one winner, as in M5a.
+- Encrypted sound archives (RealismPack's `WEAPONS_PLAYER.rpf`) get the
+  note "Şifreli ses arşivi … kurulamaz". ArchiveFix and the key files are
+  never copied.
+
+Owner test: drop `RealismPack-v3.rar`. The report shows "resident.rpf: 16
+ses dosyası" and the encrypted-archive note. Install it. In game, the
+weapon sounds change; LML's vfs log has "Replaced audio file" lines.
+Remove it from the Garage and the original sounds come back.

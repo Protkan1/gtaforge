@@ -1200,3 +1200,20 @@ mapping. GTAForge treats a mod as a sound mod when it has any of:
 - an `.awc` file;
 - an `.rpf` under `audio/sfx/`;
 - an unencrypted `.rpf` that holds `.awc` files.
+
+## A69 — R7b passed: sound replacements per `.awc` · V (owner test, 2026-12-08)
+
+R7b passed. LML's vfs log has "Replaced audio file" for 15 of the 16
+`.awc` files; only `low_latency.awc` had no such line. The owner heard the
+weapon and grenade sounds change (about 70 % sure), so the decision rests on
+the log.
+
+B1 is built:
+- each unencrypted sound archive of a mod becomes one replace part, and
+  every `.awc` in it is copied out with
+  `<GamePath>audio:/sfx/<archive>/<file>.awc</GamePath>`;
+- encrypted sound archives get the note `sound_encrypted` and are never
+  opened (rule 4);
+- loose `.awc` files, whose archive is not known, get `sound_unsupported`.
+
+The test was undone and `mods.xml` was restored byte for byte.

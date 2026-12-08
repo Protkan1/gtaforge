@@ -38,6 +38,8 @@ pub enum ReplaceCategory {
     Data,
     /// The replace steps of an `.oiv` package (M5b, R10).
     Oiv,
+    /// The `.awc` files of a sound archive (M5b B1, R7b).
+    Sound,
 }
 
 impl ReplaceCategory {
@@ -48,6 +50,7 @@ impl ReplaceCategory {
             Self::Ped => "ped",
             Self::Data => "data",
             Self::Oiv => "oiv",
+            Self::Sound => "sound",
         }
     }
 
@@ -58,6 +61,7 @@ impl ReplaceCategory {
             "ped" => Some(Self::Ped),
             "data" => Some(Self::Data),
             "oiv" => Some(Self::Oiv),
+            "sound" => Some(Self::Sound),
             _ => None,
         }
     }
@@ -73,6 +77,9 @@ pub struct ReplaceFile {
     /// LML `<GamePath>` when the name alone is not enough (data files).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub game_path: Option<String>,
+    /// Path inside the unencrypted archive `rel` (sound `.awc`, A66).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inner: Option<String>,
 }
 
 /// Facts of a replace claim.
@@ -145,40 +152,66 @@ const UNCONFIRMED_DATA: &[&str] = &[
     "explosion.meta",
 ];
 
-/// Sound files the mod ships (M5b B1 is not built yet, A66): `.awc` files,
-/// archives under an `audio/sfx` folder, and unencrypted archives that hold
-/// `.awc` files. Their names, for the "not supported yet" note.
-fn sound_files(tree: &ModTree) -> Vec<String> {
-    let mut out = Vec::new();
+/// Sound files GTAForge cannot install (A66): loose `.awc` files (their
+/// archive is not known) and encrypted sound archives (never opened, rule
+/// 4). `(loose, encrypted)` file names.
+fn sound_leftovers(tree: &ModTree) -> (Vec<String>, Vec<String>) {
+    let has_sound = !sound_archives(tree).is_empty();
+    let (mut loose, mut enc) = (Vec::new(), Vec::new());
     for f in &tree.files {
         let lower = f.rel.to_ascii_lowercase();
-        let sound = lower.ends_with(".awc")
-            || (lower.ends_with(".rpf") && lower.contains("audio/sfx/"))
-            || (matches!(
-                f.kind,
-                FileKind::Rpf {
-                    encryption: crate::modtree::RpfEncryption::Open
-                        | crate::modtree::RpfEncryption::None
-                }
-            ) && rpf_has_awc(&tree.path(&f.rel)));
-        if sound {
-            out.push(f.name().to_string());
+        if lower.ends_with(".awc") {
+            loose.push(f.name().to_string());
+        } else if lower.ends_with(".rpf")
+            && !f.name().eq_ignore_ascii_case("dlc.rpf")
+            && !is_open_rpf(f)
+            && (has_sound || lower.contains("audio/sfx/"))
+        {
+            enc.push(f.name().to_string());
+        }
+    }
+    (loose, enc)
+}
+
+fn is_open_rpf(f: &ModFile) -> bool {
+    matches!(
+        f.kind,
+        FileKind::Rpf {
+            encryption: crate::modtree::RpfEncryption::Open | crate::modtree::RpfEncryption::None
+        }
+    )
+}
+
+/// Unencrypted sound archives of the mod: `(rel, archive name lower case
+/// without .rpf, .awc entry paths)`. LML replaces each `.awc` by
+/// `audio:/sfx/<archive>/<file>.awc` (R7b, A66).
+fn sound_archives(tree: &ModTree) -> Vec<(String, String, Vec<String>)> {
+    let mut out = Vec::new();
+    for f in &tree.files {
+        let name = f.name().to_ascii_lowercase();
+        if !is_open_rpf(f) || name == "dlc.rpf" {
+            continue;
+        }
+        let Some(stem) = name.strip_suffix(".rpf") else {
+            continue;
+        };
+        let Ok(file) = std::fs::File::open(tree.path(&f.rel)) else {
+            continue;
+        };
+        let Ok(a) = crate::rpf::Archive::open(file) else {
+            continue;
+        };
+        let awc: Vec<String> = a
+            .list()
+            .iter()
+            .filter(|(_, e)| !e.kind.is_dir() && e.name.to_ascii_lowercase().ends_with(".awc"))
+            .map(|(_, e)| e.path.clone())
+            .collect();
+        if !awc.is_empty() {
+            out.push((f.rel.clone(), stem.to_string(), awc));
         }
     }
     out
-}
-
-/// The unencrypted archive at `path` holds `.awc` sound files.
-fn rpf_has_awc(path: &std::path::Path) -> bool {
-    let Ok(file) = std::fs::File::open(path) else {
-        return false;
-    };
-    let Ok(a) = crate::rpf::Archive::open(file) else {
-        return false;
-    };
-    a.list()
-        .iter()
-        .any(|(_, e)| e.name.to_ascii_lowercase().ends_with(".awc"))
 }
 
 /// The LML game path of a confirmed data file name (lower case).
@@ -521,6 +554,7 @@ impl Handler for ReplaceHandler {
                             game_path: (cat == ReplaceCategory::Data)
                                 .then(|| data_game_path(target).map(str::to_string))
                                 .flatten(),
+                            inner: None,
                         });
                     } else {
                         ignored.push(Ignored {
@@ -604,6 +638,7 @@ impl Handler for ReplaceHandler {
                     rel,
                     target,
                     game_path: None,
+                    inner: None,
                 })
                 .collect();
             claims.push(Claim {
@@ -637,6 +672,51 @@ impl Handler for ReplaceHandler {
                 })),
             });
         }
+        for (rel, stem, awc) in sound_archives(tree) {
+            let model = stem.clone();
+            let files: Vec<ReplaceFile> = awc
+                .iter()
+                .map(|inner| {
+                    let file = inner
+                        .rsplit('/')
+                        .next()
+                        .unwrap_or(inner)
+                        .to_ascii_lowercase();
+                    ReplaceFile {
+                        rel: rel.clone(),
+                        target: format!("{stem}/{file}"),
+                        game_path: Some(format!("audio:/sfx/{stem}/{file}")),
+                        inner: Some(inner.clone()),
+                    }
+                })
+                .collect();
+            claims.push(Claim {
+                handler: self.id().into(),
+                kind: PartKind::Replace,
+                title: format!("{stem}.rpf"),
+                files: vec![rel.clone()],
+                ignored: vec![],
+                score: 90,
+                evidence: vec![Note::new(
+                    "replace_sound",
+                    &[&format!("{stem}.rpf"), &files.len().to_string()],
+                )],
+                warnings: vec![],
+                infos: vec![],
+                needs: vec!["lml".into()],
+                question: None,
+                blocker: None,
+                detail: PartDetail::Replace(Box::new(ReplaceDetail {
+                    category: ReplaceCategory::Sound,
+                    keep_installed: self
+                        .choices
+                        .get(&winner_key(&model))
+                        .is_some_and(|v| v == "keep"),
+                    model,
+                    files,
+                })),
+            });
+        }
         claims
     }
 
@@ -658,9 +738,12 @@ impl Handler for ReplaceHandler {
                     .map(|n| Note::new("data_file_unsupported", &[n])),
             );
         }
-        let sounds = sound_files(tree);
-        if !sounds.is_empty() {
-            out.push(Note::new("sound_unsupported", &[&sounds.join(", ")]));
+        let (loose, enc) = sound_leftovers(tree);
+        if !loose.is_empty() {
+            out.push(Note::new("sound_unsupported", &[&loose.join(", ")]));
+        }
+        if !enc.is_empty() {
+            out.push(Note::new("sound_encrypted", &[&enc.join(", ")]));
         }
         for dir in oiv_dirs(tree) {
             // Map packages (a dlc pack, A39) are the map handler's.
@@ -984,10 +1067,48 @@ mod tests {
         assert!(handler().detect(&tree).is_empty());
         assert_eq!(
             handler().notes(&tree),
-            [Note::new(
-                "sound_unsupported",
-                &["WEAPONS_PLAYER.rpf, weapons.awc"]
-            )]
+            [
+                Note::new("sound_unsupported", &["weapons.awc"]),
+                Note::new("sound_encrypted", &["WEAPONS_PLAYER.rpf"]),
+            ]
+        );
+    }
+
+    #[test]
+    fn awc_files_of_an_unencrypted_sound_archive_are_claimed_one_by_one() {
+        let mut b = crate::rpf::Builder::new();
+        b.add_file("weapons.awc", b"awc w".to_vec()).expect("add");
+        b.add_file("Explosions.awc", b"awc e".to_vec())
+            .expect("add");
+        b.add_file("README.txt", b"hi".to_vec()).expect("add");
+        let mut rpf = std::io::Cursor::new(Vec::new());
+        b.write(&mut rpf).expect("write");
+        let mut ng = b"7FPR".to_vec();
+        ng.extend_from_slice(&[1, 0, 0, 0, 16, 0, 0, 0]);
+        ng.extend_from_slice(&crate::rpf::format::ENC_NG.to_le_bytes());
+        let (_t, tree) = disk_tree(&[("RESIDENT.rpf", rpf.get_ref()), ("WEAPONS_PLAYER.rpf", &ng)]);
+        let claims = handler().detect(&tree);
+        assert_eq!(claims.len(), 1, "{claims:?}");
+        let d = detail(&claims[0]);
+        assert_eq!(d.category, ReplaceCategory::Sound);
+        assert_eq!(d.model, "resident");
+        let paths: Vec<_> = d
+            .files
+            .iter()
+            .map(|f| f.game_path.clone().unwrap_or_default())
+            .collect();
+        assert_eq!(
+            paths,
+            [
+                "audio:/sfx/resident/explosions.awc",
+                "audio:/sfx/resident/weapons.awc"
+            ]
+        );
+        assert_eq!(d.files[1].target, "resident/weapons.awc");
+        assert_eq!(d.files[1].inner.as_deref(), Some("weapons.awc"));
+        assert_eq!(
+            handler().notes(&tree),
+            [Note::new("sound_encrypted", &["WEAPONS_PLAYER.rpf"])]
         );
     }
 }

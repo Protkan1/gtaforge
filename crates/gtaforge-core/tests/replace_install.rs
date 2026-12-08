@@ -277,3 +277,28 @@ fn whole_data_files_get_their_game_path_and_one_winner() {
     assert_eq!(models.len(), 1);
     assert_eq!(models[0].parts.len(), 2);
 }
+
+#[test]
+fn sound_awc_files_are_taken_out_of_the_archive_with_their_audio_path() {
+    let e = env();
+    let mut b = gtaforge_core::rpf::Builder::new();
+    b.add_file("weapons.awc", b"loud bang".to_vec())
+        .expect("add");
+    let mut rpf = std::io::Cursor::new(Vec::new());
+    b.write(&mut rpf).expect("write");
+    put(&e.downloads, "Sounds/RESIDENT.rpf", rpf.get_ref());
+    install(&e, &[analyse(&e, "Sounds", &BTreeMap::new())]);
+    let dir = e.game.join("lml/gtaforge_rep_resident");
+    assert_eq!(
+        std::fs::read(dir.join("replace/resident/weapons.awc")).expect("awc"),
+        b"loud bang"
+    );
+    let ix = std::fs::read_to_string(dir.join("install.xml")).expect("install.xml");
+    assert!(ix.contains(
+        "<GamePath>audio:/sfx/resident/weapons.awc</GamePath>\n        <FilePath>replace/resident/weapons.awc</FilePath>"
+    ));
+    assert!(
+        !dir.join("replace/RESIDENT.rpf").exists(),
+        "not the archive"
+    );
+}
