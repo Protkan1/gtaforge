@@ -1244,3 +1244,34 @@ Owner answers to the M5c questions (`docs/milestones/M5c.md` §4):
      blocked the DLLs that ENB and ReShade use (not verified on 3889). R6
      checks this first.
 7. **Order:** R6 and R11–R13 first, then code.
+
+## A71 — R6: ReShade 6.8.0 (`dxgi.dll`) is not loaded on 3889 · O (owner test, 2026-12-08)
+
+**Facts:**
+- The owner installed ReShade 6.8.0 with its official setup (DirectX
+  10/11/12, default shaders).
+- In game there is no ReShade banner, and Home opens the Rockstar menu.
+- `ReShade.log` holds only the setup's placeholder text ("ReShade was not
+  loaded by the game") and has the setup's timestamp. ReShade writes this
+  log when it starts, so ReShade was never loaded into the game.
+- The root has no other `dxgi.dll` or `d3d11.dll`, so this is not a clash.
+- The other proxy DLLs in the root are `dinput8.dll` (the Legacy ASI
+  loader), `version.dll` (LML) and `xinput1_4.dll`. The last one is the
+  ASI loader for the **Enhanced** edition, which is odd in a Legacy
+  folder. It is a separate finding, not related to this.
+
+**Not proven yet:** the reason the game does not use a `dxgi.dll` in its
+own folder. One public mod page says that since the 2023 San Andreas
+Mercenaries update the game blocks the DLLs that ENB and ReShade use. If
+the game loads `dxgi.dll` only from the system folder, that would explain
+R6.
+
+**Proof planned (R6a):** with the game running, list the `dxgi.dll` the
+GTA5 process has loaded and its path. This is a read-only process query.
+
+**Workaround to test (R6b):** load ReShade through the ASI loader that
+already works, by renaming the file to `ReShade.asi` **(test, not
+verified)**.
+
+Until this is settled, M5c stays as planned. If ReShade and ENB cannot be
+loaded on 3889, M5c is reduced to detection plus a warning.
