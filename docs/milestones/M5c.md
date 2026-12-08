@@ -1,6 +1,6 @@
 # M5c — graphics: ReShade and ENB presets (DRAFT, no code)
 
-Status: **draft 2026-12-08, report and open questions for the owner.**
+Status: **owner answers 2026-12-08 (A70); R6, R11–R13 next, then code.**
 Builds on M5 §4 (facts and sources [13]–[18], [22]), A54 (presets only, no
 binaries, proxy-DLL clash = blocker) and A55 ("Online için tüm modları
 kapat"). Labels as in `M5.md`: **(verified)**, **(not verified)**,

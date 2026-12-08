@@ -1217,3 +1217,30 @@ B1 is built:
 - loose `.awc` files, whose archive is not known, get `sound_unsupported`.
 
 The test was undone and `mods.xml` was restored byte for byte.
+
+## A70 — M5c owner answers · D (owner, 2026-12-08)
+
+Owner answers to the M5c questions (`docs/milestones/M5c.md` §4):
+1. **Scope:** C1–C6. In visual packs, only files whose game path is
+   confirmed (as A62).
+2. **ENB:** R12 runs first. If ENB fails, M5c supports ReShade only and ENB
+   goes to the backlog.
+3. **Bundled binaries:** only the preset is installed, and the user is
+   told to install ReShade from the official site. Shader files are
+   installed only if their licence clearly allows it; otherwise they are
+   left out and the report says why.
+4. **The user's own files:** GTAForge asks for each existing `ReShade.ini`,
+   `enblocal.ini` or `enbseries.ini` whether to keep it or replace it with a
+   backup.
+5. **Two ENB presets:** one is used. The other is kept and can be chosen
+   from the Garage.
+6. **Test mods:**
+   - R11: Chromatix Ray Traced ReShade preset 2.0 (3 KB, preset `.ini`
+     only).
+   - R12: "some vanilla enb" 1.0 (61 KB, free). It uses vanilla
+     timecycles and needs no paid mod (its author says NVE is optional).
+   - The owner installs ReShade and ENB from their official pages.
+   - The ENB page notes that the 2023 San Andreas Mercenaries update
+     blocked the DLLs that ENB and ReShade use (not verified on 3889). R6
+     checks this first.
+7. **Order:** R6 and R11–R13 first, then code.
