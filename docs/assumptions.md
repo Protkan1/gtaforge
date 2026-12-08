@@ -1146,3 +1146,39 @@ online; the owner downloads them to `<WORK_DIR>\m5\`:
   handling mod (Natural Vehicle Dynamics, already in `<WORK_DIR>\m5\`);
 - R10: "Ped iPhone Screen Replace [OIV]" 1.0 (112 KB, `.oiv`, texture
   replacement only per its page).
+
+## A66 — Sound archives through LML: not working yet (R7) · O (owner test, 2026-12-08)
+
+R7 failed twice. LML accepted both `<GamePath>audio:/sfx/<NAME>.rpf</GamePath>`
+and `<GamePath>x64/audio/sfx/<NAME>.rpf</GamePath>`: its vfs log shows an
+override request for each archive. But the game then opened its own
+`x64/audio/sfx/` archives, and the log has no "replace" line for them (the
+data files in R8 have one). The owner heard no change. This was the same
+for the unencrypted `RESIDENT.rpf`, so encryption is not the cause. The LML
+wiki has a separate page, "Replace audio archives (.awc)". B1 (sound
+replacements) waits until that page is read and a new R7 passes. Until then
+sound archives are not installed.
+
+## A67 — LML entry-level data changes (R9) · O (2026-12-08)
+
+The LML wiki's install.xml page (saved by the owner) documents
+`<FileEntryReplacement type="...">file</FileEntryReplacement>`. The
+replacement file keeps all parent tags and holds only the changed entries.
+The page shows only one type, `VEHICLE_METADATA_FILE`. The type names for
+`handling.meta` and `weapons.meta` are not in any source we have, and we
+will not guess them (rule 5). So R9 was not run and B4 is in the backlog.
+
+## A68 — Results of R8 and R10 · V (owner test, 2026-12-08)
+
+- **R8 (whole data file):** `update:/common/data/ai/weapons.meta` works. LML
+  logs a full replace, and an exaggerated pistol entry (damage 1000, very
+  strong push) was clearly visible in game.
+  - The magazine stayed at 16, not the 100 we set. The owner's pistol had a
+    Menyoo extended-magazine attachment. The attachment's own size most
+    likely overrides the `ClipSize` in `weapons.meta` (inference: that data
+    lives in `weaponcomponents.meta`, which we did not change).
+- **R10 (`.oiv`):** a test package was built with the same structure as the
+  phone `.oiv`: `<add>` steps into `x64e.rpf\levels\gta5\vehicles.rpf`. It
+  was installed as name-only `<FileReplacement>`s and made the Pony2 fully
+  red. Both LML logs register the file. B5 (`.oiv` replace steps) is
+  approved.

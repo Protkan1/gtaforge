@@ -1,6 +1,6 @@
-# M5b — audio, data files, OIV replace steps (DRAFT, no code)
+# M5b — audio, data files, OIV replace steps
 
-Status: **owner answers 2026-12-08 (A59–A65); R7–R10 next, then code.** Builds on M5a (one LML folder
+Status: **R7–R10 done 2026-12-08 (A66–A68); B2, B3, B5, B6 built, owner test next.** Owner answers: A59–A65. Builds on M5a (one LML folder
 per replacement, winner by GTAForge's load order, A58). Labels as in
 `M5.md`: **(verified)**, **(not verified)**, **(inference)**, **(test)**.
 
@@ -55,3 +55,67 @@ with a backup, and removes them afterwards.
    from R3/R4 for B2; Claude picks a small `carcols` / `weapons.meta` mod
    and a small replace-only `.oiv`, still online, for R8 / R10. OK?
 8. **Order:** R7–R10 first, then code, as with M5a? Proposal: yes.
+
+## 4. Owner tests R7–R10 (2026-12-08)
+
+Claude prepared the folders and `mods.xml` by hand, with a backup. They were
+removed afterwards and `mods.xml` was restored byte for byte.
+
+| Test | Result | Evidence |
+|---|---|---|
+| R7 sounds | **fail** (A66) | LML logs an override request for `audio:/sfx/…` and for `x64/audio/sfx/…`, but the game opens its own archives and no "replace" line follows; no change heard |
+| R8 `weapons.meta` | **pass** (A68) | "full replace" line in the vfs log; an exaggerated pistol (damage 1000, strong push) is clearly visible; the magazine size follows the attachment |
+| R9 entry-level | **not run** (A67) | syntax found (`FileEntryReplacement type=…`), but only the vehicles type is documented |
+| R10 `.oiv` | **pass** (A68) | a test `.oiv` with the phone package's structure makes the Pony2 red; both LML logs register the file |
+
+## 5. What was built
+
+- **B2, whole data files** (`handlers/replace.rs`):
+  - `handling.meta` (root `CHandlingDataMgr`) goes to
+    `update:/common/data/handling.meta` (R4);
+  - `weapons.meta` (root `CWeaponInfoBlob`) goes to
+    `update:/common/data/ai/weapons.meta` (R8);
+  - each file gets its own replace folder with a `<GamePath>`;
+  - other known data file names get the note "henüz desteklenmiyor" (A62);
+  - data files of add-on packs and cars, and of FiveM resources, are left
+    alone.
+- **B3, build warning.** Every data claim carries `data_file_build`, which
+  shows in the report. The Garage card has a warning line. After a game
+  update, the Doctor lists every installed data file
+  (`dataFiles` / `afterUpdate`).
+- **B5, `.oiv` replace steps:**
+  - an `.oiv` whose steps are all `<add>` of a model or texture file into a
+    base-game archive (`x64*.rpf`, `update\update.rpf`) becomes one replace
+    part, with one name-only `<FileReplacement>` per step;
+  - if any other step is present (XML edits, other archives, deletes), the
+    whole package is refused with the note `oiv_step_unsupported`;
+  - `.oiv` map packages stay with the map handler (A39).
+- **B6, conflicts.** Same as M5a: one winner per game file, decided by the
+  order of GTAForge's own packs. The card lines, "Bunu kullan" and the
+  Conflicts filter also cover data files and `.oiv` parts. Nothing is
+  merged (A64).
+- **Not built:** B1 sounds (A66) and B4 entry-level changes (A67). Both are
+  in the backlog.
+
+## 6. Owner test list (M5b)
+
+1. Drop `Realistic weapons meta v1.1.zip`.
+   - The report shows "Veri dosyası" and the build warning.
+   - Install it. The card shows the warning line.
+   - In game, the pistol behaves as the mod describes.
+2. Drop `R10-red-pony2-test.oiv` (`<WORK_DIR>\m5\`).
+   - The report shows "OIV paketi … yalnızca dosya değiştirme adımları".
+   - Install it. In game, the Pony2 is red.
+   - Remove it. The original Pony2 comes back.
+3. Drop the phone `.oiv` (`Ped Phone Screen Replace.rar`). It is installed
+   the same way.
+4. Drop `Natural Vehicle Dynamics` (handling), then a second
+   `handling.meta` mod. They show as a conflict, and "Bunu kullan" switches
+   the winner.
+5. Drop `RealismPack-v3.rar`. No sound archives are installed, and
+   ArchiveFix and the key files are never copied.
+
+Also: a dropped `.oiv` file is unpacked at the mod's root and is recognised
+there (root element `package`). An XML file whose root element comes after
+a long comment (the real Natural Vehicle Dynamics `handling.meta` has a few
+KB of notes) is now read up to 64 KiB, so its type is recognised.

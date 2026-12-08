@@ -254,6 +254,9 @@
       "modRisks": {
         "risky": "{{count}} kurulu mod bu oyun sürümünde riskli görünüyor; Garaj’da işaretli."
       },
+      "dataFiles": {
+        "afterUpdate": "Oyun {{from}} → {{to}} güncellendi. {{count}} bütün veri dosyası eski sürüm için yapılmış olabilir: {{files}}. Sorun görürsen bu modları Garaj’da kapat."
+      },
       "disabledMods": {
         "stored": "{{count}} mod devre dışı; saklanan kopyalar {{size}} yer kaplıyor."
       },
@@ -621,7 +624,9 @@
       "menyoo_placements": "{{a0}}: {{a1}} yerleşim (Menyoo Spooner dosyası)",
       "map_editor_objects": "{{a0}}: {{a1}} nesne (Map Editor haritası)",
       "pack_encrypted_found": "Şifreli bir dlc.rpf paketi: {{a0}}",
-      "replace_name": "Oyundaki {{a0}} modelinin dosya adı: {{a1}}"
+      "replace_name": "Oyundaki {{a0}} modelinin dosya adı: {{a1}}",
+      "replace_data": "Oyunun bütün veri dosyası {{a0}} ({{a1}})",
+      "oiv_replace_steps": "OIV paketi {{a0}}: yalnızca dosya değiştirme adımları ({{a1}} dosya), LML ile kurulur"
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -634,7 +639,8 @@
       "setup2_missing": "setup2.xml eksik: {{a0}}",
       "content_missing": "content.xml eksik: {{a0}}",
       "audio_unknown": "{{a0}}: motor sesi \"{{a1}}\" ne modda ne oyunda bulunan bir araç adı; ses çalışmayabilir",
-      "pack_unchecked": "Paket şifreli; GTAForge içini okuyamaz. Olduğu gibi kendi LML paketi olarak kurulur, ama çakışma, sınır ve harita kontrolleri bu paket için yapılmadı: {{a0}}"
+      "pack_unchecked": "Paket şifreli; GTAForge içini okuyamaz. Olduğu gibi kendi LML paketi olarak kurulur, ama çakışma, sınır ve harita kontrolleri bu paket için yapılmadı: {{a0}}",
+      "data_file_build": "{{a0}} bütün bir oyun dosyası: başka bir oyun sürümü için yapılmış olabilir; oyun güncellenince yeni eklenen kayıtlar (ör. yeni silahlar) bozulabilir"
     },
     "blocker": {
       "pack_encrypted": "Paket şifreli, kurulamaz: {{a0}}",
@@ -675,7 +681,9 @@
       "map_editor_autoload": "scripts\\AutoloadMaps klasörüne kurulur; Map Editor oyun açılınca kendisi yükler.",
       "facts_files": "Yazarın talimatına göre yerleştirilir: {{a0}}",
       "library_newer_in_batch": "{{a0}}: bu modun getirdiği {{a1}} yerine partideki daha yeni {{a2}} kurulur",
-      "ped_components_unsupported": "Karakter parça dosyaları ({{a0}}) henüz desteklenmiyor: adlarından oyundaki hangi karakterin dosyası olduğu anlaşılamıyor."
+      "ped_components_unsupported": "Karakter parça dosyaları ({{a0}}) henüz desteklenmiyor: adlarından oyundaki hangi karakterin dosyası olduğu anlaşılamıyor.",
+      "data_file_unsupported": "{{a0}} henüz desteklenmiyor: oyundaki yolu doğrulanmadı, kurulmaz",
+      "oiv_step_unsupported": "OIV paketi {{a0}} kurulmaz: \"{{a1}}\" adımı henüz desteklenmiyor (yalnızca dosya değiştirme adımları desteklenir)"
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -895,7 +903,9 @@
     "category": {
       "vehicle": "Araç",
       "weapon": "Silah",
-      "ped": "Karakter"
+      "ped": "Karakter",
+      "data": "Veri dosyası",
+      "oiv": "OIV paketi"
     },
     "winner": "Oyunda kullanılıyor",
     "makeWinner": "Oyunda bunu kullan",
@@ -908,6 +918,7 @@
     "useThis": "Bunu kullan",
     "more_one": "+{{count}} model daha (… menüsünde)",
     "more_other": "+{{count}} model daha (… menüsünde)",
-    "menuLine": "{{line}}: {{name}} kullanılıyor"
+    "menuLine": "{{line}}: {{name}} kullanılıyor",
+    "dataBuild": "Bütün veri dosyası: oyun güncellemesinden sonra sorun çıkarabilir"
   }
 }

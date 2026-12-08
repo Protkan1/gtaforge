@@ -55,6 +55,10 @@ export function useUseThis(onDone: (p: InstalledReplace) => void) {
 }
 
 /** The thumbnail kind of a replace-only mod: its first model's category. */
-export function replaceThumbKind(rs: ModReplace[] | undefined): ReplaceCategory | null {
-  return rs?.[0]?.part.category ?? null;
+export function replaceThumbKind(
+  rs: ModReplace[] | undefined,
+): Exclude<ReplaceCategory, "data" | "oiv"> | "other" | null {
+  const c = rs?.[0]?.part.category;
+  if (c === undefined) return null;
+  return c === "data" || c === "oiv" ? "other" : c;
 }

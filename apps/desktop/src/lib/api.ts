@@ -422,7 +422,7 @@ export interface BatchReport {
   replaceConflicts?: ReplaceConflict[];
 }
 
-export type ReplaceCategory = "vehicle" | "weapon" | "ped";
+export type ReplaceCategory = "vehicle" | "weapon" | "ped" | "data" | "oiv";
 
 export interface ConflictPart {
   modId: string;

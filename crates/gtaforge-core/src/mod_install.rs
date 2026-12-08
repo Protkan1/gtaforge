@@ -775,7 +775,9 @@ pub fn prepare_install_with(
                 folders_used.insert(folder.to_ascii_lowercase());
                 let mut part = PartRow::new(i, &claim.title, "replace");
                 let mut targets = Vec::new();
+                let mut entries = Vec::new();
                 for f in &rd.files {
+                    entries.push((f.target.clone(), f.game_path.clone()));
                     let rel = format!("{folder}/replace/{}", f.target);
                     ops.push(Op::Put {
                         rel: rel.clone(),
@@ -789,7 +791,7 @@ pub fn prepare_install_with(
                 fs::create_dir_all(install.parent().unwrap_or(&work))?;
                 fs::write(
                     &install,
-                    crate::replace_install::install_xml(&rd.model, &targets),
+                    crate::replace_install::install_xml(&rd.model, &entries),
                 )?;
                 ops.push(Op::Put {
                     rel: format!("{folder}/install.xml"),

@@ -110,9 +110,10 @@ pub fn folder_name(model: &str, used: &BTreeSet<String>, game_root: &Path) -> St
     name
 }
 
-/// The install.xml of a replace folder: one name-only `<FileReplacement>`
-/// per file in `replace/` (the form verified in R1/R2, A58).
-pub fn install_xml(title: &str, targets: &[String]) -> String {
+/// The install.xml of a replace folder: one `<FileReplacement>` per file in
+/// `replace/`, name-only (verified R1/R2, A58) or with the `<GamePath>` of a
+/// whole data file (verified R4 / R8, A62).
+pub fn install_xml(title: &str, targets: &[(String, Option<String>)]) -> String {
     let script: String = title
         .chars()
         .filter(char::is_ascii_alphanumeric)
@@ -125,9 +126,13 @@ pub fn install_xml(title: &str, targets: &[String]) -> String {
     };
     let title = escape(title);
     let mut files = String::new();
-    for t in targets {
+    for (t, game_path) in targets {
+        let gp = game_path
+            .as_deref()
+            .map(|g| format!("        <GamePath>{}</GamePath>\n", escape(g)))
+            .unwrap_or_default();
         files.push_str(&format!(
-            "      <FileReplacement>\n        <FilePath>replace/{}</FilePath>\n      </FileReplacement>\n",
+            "      <FileReplacement>\n{gp}        <FilePath>replace/{}</FilePath>\n      </FileReplacement>\n",
             escape(t)
         ));
     }
@@ -431,6 +436,7 @@ mod tests {
                 .map(|t| ReplaceFile {
                     rel: format!("x/{t}"),
                     target: (*t).into(),
+                    game_path: None,
                 })
                 .collect(),
             keep_installed: keep,
@@ -517,10 +523,21 @@ mod tests {
 
     #[test]
     fn install_xml_is_name_only() {
-        let x = install_xml("w_sb_smgmk2", &["w_sb_smgmk2.ydr".into()]);
+        let x = install_xml("w_sb_smgmk2", &[("w_sb_smgmk2.ydr".into(), None)]);
         assert!(x.contains("<FilePath>replace/w_sb_smgmk2.ydr</FilePath>"));
         assert!(!x.contains("<GamePath>"));
         assert!(x.contains("scriptName=\"wsbsmgmk2\""));
+        // A whole data file carries its confirmed game path (R4 / R8).
+        let x = install_xml(
+            "weapons.meta",
+            &[(
+                "weapons.meta".into(),
+                Some("update:/common/data/ai/weapons.meta".into()),
+            )],
+        );
+        assert!(x.contains(
+            "<GamePath>update:/common/data/ai/weapons.meta</GamePath>\n        <FilePath>replace/weapons.meta</FilePath>"
+        ));
     }
 
     #[test]

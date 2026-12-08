@@ -34,6 +34,10 @@ pub enum ReplaceCategory {
     Vehicle,
     Weapon,
     Ped,
+    /// A whole data file at a confirmed game path (M5b, A62).
+    Data,
+    /// The replace steps of an `.oiv` package (M5b, R10).
+    Oiv,
 }
 
 impl ReplaceCategory {
@@ -42,6 +46,8 @@ impl ReplaceCategory {
             Self::Vehicle => "vehicle",
             Self::Weapon => "weapon",
             Self::Ped => "ped",
+            Self::Data => "data",
+            Self::Oiv => "oiv",
         }
     }
 
@@ -50,6 +56,8 @@ impl ReplaceCategory {
             "vehicle" => Some(Self::Vehicle),
             "weapon" => Some(Self::Weapon),
             "ped" => Some(Self::Ped),
+            "data" => Some(Self::Data),
+            "oiv" => Some(Self::Oiv),
             _ => None,
         }
     }
@@ -62,6 +70,9 @@ impl ReplaceCategory {
 pub struct ReplaceFile {
     pub rel: String,
     pub target: String,
+    /// LML `<GamePath>` when the name alone is not enough (data files).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub game_path: Option<String>,
 }
 
 /// Facts of a replace claim.
@@ -101,6 +112,179 @@ pub struct ReplaceHandler {
 }
 
 const EXTS: &[&str] = &["yft", "ytd", "ydr", "ydd", "ymt"];
+
+/// Whole data files whose game path is confirmed in game (A62): file name,
+/// XML root element, LML `<GamePath>`.
+pub const DATA_FILES: &[(&str, &str, &str)] = &[
+    // R4 (A58).
+    (
+        "handling.meta",
+        "CHandlingDataMgr",
+        "update:/common/data/handling.meta",
+    ),
+    // R8 (M5b).
+    (
+        "weapons.meta",
+        "CWeaponInfoBlob",
+        "update:/common/data/ai/weapons.meta",
+    ),
+];
+
+/// Base-game data file names whose game path is not confirmed yet: noted
+/// as "not supported yet" (A62), never installed.
+const UNCONFIRMED_DATA: &[&str] = &[
+    "vehicles.meta",
+    "carcols.meta",
+    "carvariations.meta",
+    "vehiclelayouts.meta",
+    "weaponcomponents.meta",
+    "weaponanimations.meta",
+    "peds.meta",
+    "pedpersonality.ymt",
+    "dispatch.meta",
+    "explosion.meta",
+];
+
+/// The LML game path of a confirmed data file name (lower case).
+pub fn data_game_path(name: &str) -> Option<&'static str> {
+    DATA_FILES
+        .iter()
+        .find(|(n, _, _)| *n == name)
+        .map(|(_, _, p)| *p)
+}
+
+/// The mod is (or contains) a dlc pack, an add-on car or a FiveM resource:
+/// its data files belong to that, never to the base game.
+fn is_pack_mod(tree: &ModTree) -> bool {
+    tree.files.iter().any(|f| {
+        let n = f.name().to_ascii_lowercase();
+        matches!(
+            n.as_str(),
+            "content.xml" | "setup2.xml" | "dlc.rpf" | "__resource.lua" | "fxmanifest.lua"
+        ) || (n == "vehicles.meta" && !f.rel.split('/').any(|p| p.eq_ignore_ascii_case("replace")))
+    })
+}
+
+/// A whole base-game data file at a confirmed path (its name and XML root).
+fn match_data(f: &ModFile) -> Option<(ReplaceCategory, String)> {
+    let name = f.name().to_ascii_lowercase();
+    let FileKind::Xml { root } = &f.kind else {
+        return None;
+    };
+    DATA_FILES
+        .iter()
+        .any(|(n, r, _)| *n == name && r == root)
+        .then_some((ReplaceCategory::Data, name))
+}
+
+/// The package name of an `.oiv` folder (`a/My Mod.oiv` -> `my mod`).
+/// A dropped `.oiv` file is the whole mod: its folder is `""` and its name
+/// the mod's.
+fn oiv_name(tree: &ModTree, dir: &str) -> String {
+    let last = dir.rsplit('/').next().unwrap_or(dir);
+    let last = if last.is_empty() {
+        tree.name.as_str()
+    } else {
+        last
+    };
+    let lower = last.to_ascii_lowercase();
+    lower.strip_suffix(".oiv").unwrap_or(&lower).to_string()
+}
+
+/// `rel` inside `dir` (`""` is the mod's root).
+fn in_dir(dir: &str, rel: &str) -> String {
+    if dir.is_empty() {
+        rel.to_string()
+    } else {
+        format!("{dir}/{rel}")
+    }
+}
+
+/// Folders of `.oiv` packages: `.../x.oiv/assembly.xml`, or a dropped
+/// `.oiv` file (its `assembly.xml` at the root, root element `package`).
+fn oiv_dirs(tree: &ModTree) -> Vec<String> {
+    tree.files
+        .iter()
+        .filter(|f| {
+            f.name().eq_ignore_ascii_case("assembly.xml")
+                && (f.dir().to_ascii_lowercase().ends_with(".oiv")
+                    || matches!(&f.kind, FileKind::Xml { root } if root == "package"))
+        })
+        .map(|f| f.dir().to_string())
+        .collect()
+}
+
+fn slash(p: &str) -> String {
+    p.replace('\\', "/")
+}
+
+/// A base-game archive at the top of an `.oiv` (`x64*.rpf`,
+/// `update\update.rpf`).
+fn is_game_archive(path: &str) -> bool {
+    let p = slash(path).to_ascii_lowercase();
+    let p = p.trim_matches('/');
+    p == "update/update.rpf" || (p.starts_with("x64") && p.ends_with(".rpf") && !p.contains('/'))
+}
+
+fn walk_oiv(
+    el: &crate::xmldom::Element,
+    base: &str,
+    out: &mut Vec<(String, String)>,
+) -> Result<(), String> {
+    for c in &el.children {
+        match c.name.as_str() {
+            "archive" => walk_oiv(c, base, out)?,
+            "add" => {
+                let src = c.attr("source").ok_or("add")?;
+                let dest = slash(c.text.trim());
+                let name = dest
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or_default()
+                    .to_ascii_lowercase();
+                let ext = name.rsplit_once('.').map(|(_, e)| e).unwrap_or_default();
+                if !EXTS.contains(&ext) {
+                    return Err(name);
+                }
+                out.push((
+                    format!("{base}/{}", slash(src).trim_start_matches('/')),
+                    name,
+                ));
+            }
+            n => return Err(n.to_string()),
+        }
+    }
+    Ok(())
+}
+
+/// The replace steps of one `.oiv`: `(source rel, game file name)` for every
+/// `<add>` of a resource file into a base-game archive (R10: a name-only
+/// `<FileReplacement>` gives the same result). `Err` names the first step
+/// that is something else (XML edits, other archives, deletes).
+fn oiv_steps(tree: &ModTree, dir: &str) -> Result<Vec<(String, String)>, String> {
+    let bad = || "assembly.xml".to_string();
+    let text = tree
+        .read_text(&in_dir(dir, "assembly.xml"), 1 << 20)
+        .map_err(|_| bad())?;
+    let doc = crate::xmldom::parse(text.trim_start_matches('\u{feff}')).map_err(|_| bad())?;
+    let content = doc.child("content").ok_or_else(bad)?;
+    let base = in_dir(dir, "content");
+    let mut out = Vec::new();
+    for op in &content.children {
+        let path = op.attr("path").unwrap_or_default();
+        if op.name != "archive" {
+            return Err(op.name.clone());
+        }
+        if !is_game_archive(path) {
+            return Err(path.to_string());
+        }
+        walk_oiv(op, &base, &mut out)?;
+    }
+    if out.is_empty() {
+        return Err(bad());
+    }
+    Ok(out)
+}
 
 /// The (category, model) a file name replaces, if the name proves it.
 pub fn match_name(name: &str) -> Option<(ReplaceCategory, String)> {
@@ -201,14 +385,25 @@ impl Handler for ReplaceHandler {
             .filter(|(_, code)| *code != "variant_replace")
             .collect();
         let addon = has_addon_car(tree, &excluded);
+        let pack = is_pack_mod(tree);
+        let oivs = oiv_dirs(tree);
         // (category, model) → target → candidate files.
         let mut groups: BTreeMap<(ReplaceCategory, String), BTreeMap<String, Vec<&ModFile>>> =
             BTreeMap::new();
         for f in &tree.files {
-            if excluded.iter().any(|(d, _)| under(&f.rel, d)) || !is_resource(f) {
+            if excluded.iter().any(|(d, _)| under(&f.rel, d))
+                || oivs.iter().any(|d| under(&f.rel, d))
+            {
                 continue;
             }
-            let Some((cat, model)) = match_name(f.name()) else {
+            let found = if is_resource(f) {
+                match_name(f.name())
+            } else if pack {
+                None
+            } else {
+                match_data(f)
+            };
+            let Some((cat, model)) = found else {
                 continue;
             };
             if cat == ReplaceCategory::Vehicle && addon {
@@ -274,6 +469,9 @@ impl Handler for ReplaceHandler {
                         files.push(ReplaceFile {
                             rel: f.rel.clone(),
                             target: target.clone(),
+                            game_path: (cat == ReplaceCategory::Data)
+                                .then(|| data_game_path(target).map(str::to_string))
+                                .flatten(),
                         });
                     } else {
                         ignored.push(Ignored {
@@ -303,8 +501,20 @@ impl Handler for ReplaceHandler {
                 files: all_rels,
                 ignored,
                 score: 90,
-                evidence: vec![Note::new("replace_name", &[cat.as_str(), &model])],
-                warnings: vec![],
+                evidence: vec![if cat == ReplaceCategory::Data {
+                    Note::new(
+                        "replace_data",
+                        &[&model, data_game_path(&model).unwrap_or_default()],
+                    )
+                } else {
+                    Note::new("replace_name", &[cat.as_str(), &model])
+                }],
+                // A whole data file may be made for another game build (A53, A63).
+                warnings: if cat == ReplaceCategory::Data {
+                    vec![Note::new("data_file_build", &[&model])]
+                } else {
+                    vec![]
+                },
                 infos: vec![],
                 needs: vec!["lml".into()],
                 question,
@@ -320,14 +530,97 @@ impl Handler for ReplaceHandler {
                 })),
             });
         }
+        for dir in &oivs {
+            let Ok(steps) = oiv_steps(tree, dir) else {
+                continue;
+            };
+            // The file each step adds (OpenIV matches names without case).
+            let mut by_target: BTreeMap<String, String> = BTreeMap::new();
+            let mut missing = false;
+            for (rel, target) in steps {
+                match tree.files.iter().find(|f| f.rel.eq_ignore_ascii_case(&rel)) {
+                    Some(f) => {
+                        by_target.insert(target, f.rel.clone());
+                    }
+                    None => missing = true,
+                }
+            }
+            if missing {
+                continue;
+            }
+            let model = oiv_name(tree, dir);
+            let files: Vec<ReplaceFile> = by_target
+                .into_iter()
+                .map(|(target, rel)| ReplaceFile {
+                    rel,
+                    target,
+                    game_path: None,
+                })
+                .collect();
+            claims.push(Claim {
+                handler: self.id().into(),
+                kind: PartKind::Replace,
+                title: model.clone(),
+                files: files
+                    .iter()
+                    .map(|f| f.rel.clone())
+                    .chain(std::iter::once(in_dir(dir, "assembly.xml")))
+                    .collect(),
+                ignored: vec![],
+                score: 90,
+                evidence: vec![Note::new(
+                    "oiv_replace_steps",
+                    &[&model, &files.len().to_string()],
+                )],
+                warnings: vec![],
+                infos: vec![],
+                needs: vec!["lml".into()],
+                question: None,
+                blocker: None,
+                detail: PartDetail::Replace(Box::new(ReplaceDetail {
+                    category: ReplaceCategory::Oiv,
+                    keep_installed: self
+                        .choices
+                        .get(&winner_key(&model))
+                        .is_some_and(|v| v == "keep"),
+                    model,
+                    files,
+                })),
+            });
+        }
         claims
     }
 
     fn notes(&self, tree: &ModTree) -> Vec<Note> {
-        ped_component_dirs(tree)
+        let mut out: Vec<Note> = ped_component_dirs(tree)
             .iter()
             .map(|p| Note::new("ped_components_unsupported", &[p]))
-            .collect()
+            .collect();
+        if !is_pack_mod(tree) {
+            let names: BTreeSet<String> = tree
+                .files
+                .iter()
+                .map(|f| f.name().to_ascii_lowercase())
+                .filter(|n| UNCONFIRMED_DATA.contains(&n.as_str()))
+                .collect();
+            out.extend(
+                names
+                    .iter()
+                    .map(|n| Note::new("data_file_unsupported", &[n])),
+            );
+        }
+        for dir in oiv_dirs(tree) {
+            // Map packages (a dlc pack, A39) are the map handler's.
+            if let Err(step) = oiv_steps(tree, &dir)
+                && !slash(&step).to_ascii_lowercase().contains("dlcpacks/")
+            {
+                out.push(Note::new(
+                    "oiv_step_unsupported",
+                    &[&oiv_name(tree, &dir), &step],
+                ));
+            }
+        }
+        out
     }
 }
 
@@ -475,5 +768,155 @@ mod tests {
             handler().notes(&peds),
             [Note::new("ped_components_unsupported", &["s_m_y_swat_01"])]
         );
+    }
+
+    fn disk_tree(files: &[(&str, &[u8])]) -> (tempfile::TempDir, ModTree) {
+        let t = tempfile::tempdir().expect("tmp");
+        for (rel, data) in files {
+            let p = t.path().join(rel);
+            std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+            std::fs::write(p, data).expect("write");
+        }
+        let tree = ModTree::from_dir("id", "mod", t.path()).expect("tree");
+        (t, tree)
+    }
+
+    const RSC: &[u8] = b"RSC7\xa2\0\0\0\0\0\0\0\0\0\0\0model";
+
+    #[test]
+    fn whole_data_files_at_confirmed_paths_are_claimed_with_a_build_warning() {
+        let (_t, tree) = disk_tree(&[
+            (
+                "Realistic/weapons.meta",
+                b"<?xml version=\"1.0\"?>\n<CWeaponInfoBlob></CWeaponInfoBlob>",
+            ),
+            (
+                "NVD/handling.meta",
+                b"<CHandlingDataMgr></CHandlingDataMgr>",
+            ),
+            ("NVD/carcols.meta", b"<CVehicleModelInfoVarGlobal/>"),
+            // Same name, other root: not the game's file.
+            ("x/sub/weapons.meta", b"<SomethingElse/>"),
+        ]);
+        let h = handler();
+        let claims = h.detect(&tree);
+        assert_eq!(claims.len(), 2, "{claims:?}");
+        let w = claims
+            .iter()
+            .find(|c| c.title == "weapons.meta")
+            .expect("weapons");
+        let d = detail(w);
+        assert_eq!(d.category, ReplaceCategory::Data);
+        assert_eq!(d.files[0].rel, "Realistic/weapons.meta");
+        assert_eq!(
+            d.files[0].game_path.as_deref(),
+            Some("update:/common/data/ai/weapons.meta")
+        );
+        assert_eq!(w.warnings[0].code, "data_file_build");
+        let hd = claims
+            .iter()
+            .find(|c| c.title == "handling.meta")
+            .expect("handling");
+        assert_eq!(
+            detail(hd).files[0].game_path.as_deref(),
+            Some("update:/common/data/handling.meta")
+        );
+        assert_eq!(
+            h.notes(&tree),
+            [Note::new("data_file_unsupported", &["carcols.meta"])]
+        );
+    }
+
+    #[test]
+    fn data_files_of_add_on_packs_are_not_base_game_files() {
+        let (_t, tree) = disk_tree(&[
+            ("car/data/handling.meta", b"<CHandlingDataMgr/>"),
+            (
+                "car/data/vehicles.meta",
+                b"<CVehicleModelInfo__InitDataList/>",
+            ),
+            ("car/data/carcols.meta", b"<CVehicleModelInfoVarGlobal/>"),
+            ("gun/content.xml", b"<CDataFileMgr__ContentsOfDataFileXml/>"),
+            ("gun/weapons.meta", b"<CWeaponInfoBlob/>"),
+        ]);
+        assert!(handler().detect(&tree).is_empty());
+        assert!(handler().notes(&tree).is_empty());
+    }
+
+    #[test]
+    fn oiv_replace_steps_become_name_only_replacements() {
+        let asm = br#"<?xml version="1.0"?>
+<package version="2.0" target="Five"><metadata><name>Red</name></metadata>
+  <content>
+    <archive path="x64e.rpf" createIfNotExist="False" type="RPF7">
+      <archive path="levels\gta5\vehicles.rpf" createIfNotExist="False" type="RPF7">
+        <add source="rpf\x64e.rpf\Pony2.yft">\pony2.yft</add>
+        <add source="rpf\x64e.rpf\pony2.ytd">\pony2.ytd</add>
+      </archive>
+    </archive>
+  </content>
+</package>"#;
+        let (_t, tree) = disk_tree(&[
+            ("Red.oiv/assembly.xml", asm),
+            ("Red.oiv/content/rpf/x64e.rpf/pony2.yft", RSC),
+            ("Red.oiv/content/rpf/x64e.rpf/pony2.ytd", RSC),
+        ]);
+        let claims = handler().detect(&tree);
+        assert_eq!(claims.len(), 1, "one claim, not a second one by name");
+        let d = detail(&claims[0]);
+        assert_eq!(d.category, ReplaceCategory::Oiv);
+        assert_eq!(d.model, "red");
+        assert_eq!(
+            d.targets().into_iter().collect::<Vec<_>>(),
+            ["pony2.yft", "pony2.ytd"]
+        );
+        assert!(d.files.iter().all(|f| f.game_path.is_none()));
+        assert_eq!(claims[0].evidence[0].code, "oiv_replace_steps");
+        assert!(
+            claims[0]
+                .files
+                .contains(&"Red.oiv/assembly.xml".to_string())
+        );
+
+        // A dropped `.oiv` file: unpacked at the mod's root.
+        let t = tempfile::tempdir().expect("tmp");
+        for (rel, data) in [
+            ("assembly.xml", &asm[..]),
+            ("content/rpf/x64e.rpf/pony2.yft", RSC),
+            ("content/rpf/x64e.rpf/pony2.ytd", RSC),
+        ] {
+            let p = t.path().join(rel);
+            std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+            std::fs::write(p, data).expect("write");
+        }
+        let tree = ModTree::from_dir("id", "Red Pony.oiv", t.path()).expect("tree");
+        let claims = handler().detect(&tree);
+        assert_eq!(claims.len(), 1);
+        assert_eq!(detail(&claims[0]).model, "red pony");
+        assert_eq!(
+            detail(&claims[0]).files[0].rel,
+            "content/rpf/x64e.rpf/pony2.yft"
+        );
+    }
+
+    #[test]
+    fn oiv_with_other_steps_is_refused_with_a_note() {
+        let asm = br#"<package><content>
+    <archive path="update\update.rpf" type="RPF7">
+      <xml path="common\data\handling.meta"><replace xpath="/x">y</replace></xml>
+    </archive>
+  </content></package>"#;
+        let (_t, tree) = disk_tree(&[("Tune.oiv/assembly.xml", asm)]);
+        assert!(handler().detect(&tree).is_empty());
+        assert_eq!(
+            handler().notes(&tree),
+            [Note::new("oiv_step_unsupported", &["tune", "xml"])]
+        );
+        // A map package (dlc pack, A39) is the map handler's: no note here.
+        let map = br#"<package><content>
+    <archive path="update\x64\dlcpacks\mymap\dlc.rpf" type="RPF7"><add source="a.ymap">a.ymap</add></archive>
+  </content></package>"#;
+        let (_t, tree) = disk_tree(&[("Map.oiv/assembly.xml", map)]);
+        assert!(handler().notes(&tree).is_empty());
     }
 }

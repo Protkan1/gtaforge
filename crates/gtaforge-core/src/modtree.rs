@@ -261,6 +261,21 @@ pub fn sniff(path: &Path, rel: &str, size: u64) -> io::Result<FileKind> {
     if let Some(root) = xml_root(&head) {
         return Ok(FileKind::Xml { root });
     }
+    // A long comment before the root element (a real handling.meta has a
+    // few KB of notes): look further, up to 64 KiB.
+    let starts_xml = head
+        .strip_prefix(b"\xef\xbb\xbf")
+        .unwrap_or(&head)
+        .trim_ascii_start()
+        .starts_with(b"<");
+    if starts_xml && n == 4096 {
+        let mut more = Vec::new();
+        f.take(60 * 1024).read_to_end(&mut more)?;
+        head.extend_from_slice(&more);
+        if let Some(root) = xml_root(&head) {
+            return Ok(FileKind::Xml { root });
+        }
+    }
     let ext = rel
         .rsplit_once('.')
         .map(|(_, e)| e.to_ascii_lowercase())
@@ -404,6 +419,20 @@ mod tests {
             kind_of("x.bin", &ng),
             FileKind::Rpf {
                 encryption: RpfEncryption::Ng
+            }
+        );
+    }
+
+    #[test]
+    fn xml_after_a_long_comment_is_still_xml() {
+        let mut x = "\u{feff}<?xml version=\"1.0\"?>\n<!-- ".to_string();
+        x.push_str(&"notes \u{8003}".repeat(1000));
+        x.push_str(" -->\n<CHandlingDataMgr></CHandlingDataMgr>");
+        assert!(x.len() > 4096);
+        assert_eq!(
+            kind_of("handling.meta", x.as_bytes()),
+            FileKind::Xml {
+                root: "CHandlingDataMgr".into()
             }
         );
     }

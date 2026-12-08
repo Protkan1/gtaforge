@@ -241,3 +241,39 @@ fn a_failing_replace_install_changes_nothing() {
         );
     }
 }
+
+#[test]
+fn whole_data_files_get_their_game_path_and_one_winner() {
+    let e = env();
+    let blob = |n: &str| {
+        format!("<?xml version=\"1.0\"?>\n<CWeaponInfoBlob><!-- {n} --></CWeaponInfoBlob>")
+    };
+    put(&e.downloads, "Guns A/weapons.meta", blob("a").as_bytes());
+    put(
+        &e.downloads,
+        "Guns B/data/weapons.meta",
+        blob("b").as_bytes(),
+    );
+    let none = BTreeMap::new();
+    install(&e, &[analyse(&e, "Guns A", &none)]);
+    let dir = e.game.join("lml/gtaforge_rep_weapons_meta");
+    let ix = std::fs::read_to_string(dir.join("install.xml")).expect("install.xml");
+    assert!(ix.contains(
+        "<GamePath>update:/common/data/ai/weapons.meta</GamePath>\n        <FilePath>replace/weapons.meta</FilePath>"
+    ));
+    assert!(dir.join("replace/weapons.meta").exists());
+
+    // A second weapons.meta mod: no merge (A64), the newer one wins.
+    install(&e, &[analyse(&e, "Guns B", &none)]);
+    assert_eq!(
+        load_order(&mods_xml(&e)),
+        [
+            "other",
+            "gtaforge_rep_weapons_meta",
+            "gtaforge_rep_weapons_meta_"
+        ]
+    );
+    let models = replace_install::replaced_models(&e.db).expect("models");
+    assert_eq!(models.len(), 1);
+    assert_eq!(models[0].parts.len(), 2);
+}

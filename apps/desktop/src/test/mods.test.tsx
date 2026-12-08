@@ -1684,6 +1684,31 @@ describe("installed screen", () => {
       expect(dialog).not.toHaveTextContent("paketteki diğer araçlar");
     });
 
+    it("a whole data file shows the build warning on its card (M5b, A63)", async () => {
+      api.modsInstalled.mockResolvedValue([rep("d1", "Realistic weapons"), rep("o1", "Red OIV")]);
+      api.modsReplaced.mockResolvedValue([
+        {
+          model: "weapons.meta",
+          category: "data",
+          parts: [part("d1", "Realistic weapons", "data", "weapons.meta", 1)],
+        },
+        { model: "red", category: "oiv", parts: [part("o1", "Red OIV", "oiv", "red", 2)] },
+      ]);
+      renderAt("/installed");
+      const data = await cardOf("Realistic weapons");
+      await waitFor(() => {
+        expect(within(data).getByTestId("replace-badge")).toHaveTextContent(
+          "Oyun dosyasını değiştiriyor: weapons.meta (Veri dosyası)",
+        );
+      });
+      expect(within(data).getByTestId("replace-data-build")).toHaveTextContent(
+        "oyun güncellemesinden sonra",
+      );
+      const oiv = await cardOf("Red OIV");
+      expect(within(oiv).getByTestId("replace-badge")).toHaveTextContent("red (OIV paketi)");
+      expect(within(oiv).queryByTestId("replace-data-build")).not.toBeInTheDocument();
+    });
+
     it("the Conflicts filter shows only clashing mods, grouped by model", async () => {
       setup();
       renderAt("/installed");

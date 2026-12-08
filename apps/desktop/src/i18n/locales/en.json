@@ -254,6 +254,9 @@
       "modRisks": {
         "risky": "{{count}} installed mods look risky on this game version; marked in the Garage."
       },
+      "dataFiles": {
+        "afterUpdate": "The game was updated {{from}} → {{to}}. {{count}} whole data files may be made for the old build: {{files}}. If you see problems, disable these mods in the Garage."
+      },
       "disabledMods": {
         "stored": "{{count}} mods disabled; their stored copies take {{size}}."
       },
@@ -621,7 +624,9 @@
       "menyoo_placements": "{{a0}}: {{a1}} placements (Menyoo Spooner file)",
       "map_editor_objects": "{{a0}}: {{a1}} objects (Map Editor map)",
       "pack_encrypted_found": "An encrypted dlc.rpf pack: {{a0}}",
-      "replace_name": "File name of the game's {{a0}} model: {{a1}}"
+      "replace_name": "File name of the game's {{a0}} model: {{a1}}",
+      "replace_data": "The game's whole data file {{a0}} ({{a1}})",
+      "oiv_replace_steps": "OIV package {{a0}}: file replace steps only ({{a1}} files), installed with LML"
     },
     "warning": {
       "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
@@ -634,7 +639,8 @@
       "setup2_missing": "setup2.xml missing: {{a0}}",
       "content_missing": "content.xml missing: {{a0}}",
       "audio_unknown": "{{a0}}: engine sound \"{{a1}}\" is neither in the mod nor a base-game car; the sound may not work",
-      "pack_unchecked": "The pack is encrypted; GTAForge cannot read it. It is installed unchanged as its own LML pack, but no conflict, limit or map checks were done for it: {{a0}}"
+      "pack_unchecked": "The pack is encrypted; GTAForge cannot read it. It is installed unchanged as its own LML pack, but no conflict, limit or map checks were done for it: {{a0}}",
+      "data_file_build": "{{a0}} is a whole game file: it may be made for another game build; after a game update newer entries (e.g. new weapons) may break"
     },
     "blocker": {
       "pack_encrypted": "Pack is encrypted and cannot be installed: {{a0}}",
@@ -675,7 +681,9 @@
       "map_editor_autoload": "Installed into scripts\\AutoloadMaps; Map Editor loads it when the game starts.",
       "facts_files": "Placed as the author says: {{a0}}",
       "library_newer_in_batch": "{{a0}}: the newer {{a2}} in this batch is installed instead of this mod's {{a1}}",
-      "ped_components_unsupported": "Character component files ({{a0}}) are not supported yet: their names do not say which character of the game they belong to."
+      "ped_components_unsupported": "Character component files ({{a0}}) are not supported yet: their names do not say which character of the game they belong to.",
+      "data_file_unsupported": "{{a0}} is not supported yet: its game path is not confirmed, it is not installed",
+      "oiv_step_unsupported": "OIV package {{a0}} is not installed: the step \"{{a1}}\" is not supported yet (only file replace steps are)"
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -895,7 +903,9 @@
     "category": {
       "vehicle": "Vehicle",
       "weapon": "Weapon",
-      "ped": "Character"
+      "ped": "Character",
+      "data": "Data file",
+      "oiv": "OIV package"
     },
     "winner": "Used in the game",
     "makeWinner": "Use this in the game",
@@ -908,6 +918,7 @@
     "useThis": "Use this",
     "more_one": "+{{count}} more model (in the … menu)",
     "more_other": "+{{count}} more models (in the … menu)",
-    "menuLine": "{{line}}: {{name}} is used"
+    "menuLine": "{{line}}: {{name}} is used",
+    "dataBuild": "Whole data file: may cause problems after a game update"
   }
 }

@@ -64,6 +64,11 @@ export function ReplaceBadges({
           </p>
         );
       })}
+      {replaces.some((r) => r.part.category === "data") && (
+        <p className="text-xs text-warning" data-testid="replace-data-build">
+          {t("replace.dataBuild")}
+        </p>
+      )}
       {more > 0 && (
         <p className="text-xs text-muted-foreground" data-testid="replace-more">
           {t("replace.more", { count: more })}

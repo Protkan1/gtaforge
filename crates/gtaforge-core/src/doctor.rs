@@ -172,6 +172,9 @@ pub struct DoctorInput<'a> {
     pub risky_mods: usize,
     /// Disabled mods and the size of their stored copies (M3.5).
     pub disabled_mods: (usize, u64),
+    /// Installed whole data files, "file (mod)" (M5b, A63): listed after a
+    /// game update, since they may be made for the old build.
+    pub data_files: &'a [String],
 }
 
 impl std::fmt::Debug for dyn GameFs + '_ {
@@ -340,6 +343,17 @@ pub fn run(input: &DoctorInput<'_>, procs: &dyn ProcessProbe, disks: &dyn DiskPr
             None => c,
         });
     }
+    if let Some((from, to)) = input.build_change
+        && !input.data_files.is_empty()
+    {
+        out.push(
+            check("dataFiles", "afterUpdate", Severity::Warning)
+                .param("count", input.data_files.len())
+                .param("files", input.data_files.join(", "))
+                .param("from", from)
+                .param("to", to),
+        );
+    }
     if input.disabled_mods.0 > 0 {
         out.push(
             check("disabledMods", "stored", Severity::Info)
@@ -452,6 +466,7 @@ mod tests {
                 gameconfig_source: false,
                 risky_mods: 0,
                 disabled_mods: (0, 0),
+                data_files: &[],
             },
             &Procs(procs),
             &Disk(free),
@@ -484,6 +499,7 @@ mod tests {
                     gameconfig_source: false,
                     risky_mods: 0,
                     disabled_mods: (0, 0),
+                    data_files: &[],
                 },
                 &Procs(vec![]),
                 &Disk(Some(100 * GB)),
@@ -545,6 +561,7 @@ mod tests {
                 gameconfig_source: false,
                 risky_mods: 2,
                 disabled_mods: (3, 3 * 1024 * 1024 * 1024 / 2),
+                data_files: &["weapons.meta (Realistic weapons)".to_string()],
             },
             &Procs(vec![]),
             &Disk(Some(100 * GB)),
@@ -555,6 +572,10 @@ mod tests {
         assert_eq!(r.params["to"], "3889");
         let d = by_id(&c, "disabledMods");
         assert_eq!(d.params["size"], "1.5 GB");
+        // Whole data files are listed after a game update (A63).
+        let f = by_id(&c, "dataFiles");
+        assert_eq!((f.code, f.severity), ("afterUpdate", Severity::Warning));
+        assert_eq!(f.params["files"], "weapons.meta (Realistic weapons)");
         assert_eq!(human_bytes(0), "0 B");
         assert_eq!(human_bytes(1536), "1.5 KB");
     }
@@ -598,6 +619,7 @@ mod tests {
                     gameconfig_source: false,
                     risky_mods: 0,
                     disabled_mods: (0, 0),
+                    data_files: &[],
                 },
                 &Procs(vec![]),
                 &Disk(Some(100 * GB)),
@@ -644,6 +666,7 @@ mod tests {
                     gameconfig_source: source,
                     risky_mods: 0,
                     disabled_mods: (0, 0),
+                    data_files: &[],
                 },
                 &Procs(vec![]),
                 &Disk(Some(100 * GB)),
@@ -727,6 +750,7 @@ mod tests {
                     gameconfig_source: false,
                     risky_mods: 0,
                     disabled_mods: (0, 0),
+                    data_files: &[],
                 },
                 &g,
             )
