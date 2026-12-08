@@ -1092,3 +1092,57 @@ winner changes only the order. `mods.xml` is written through the journal
 `<Mods>` entries and the order of folders GTAForge did not install are left
 as they are. This replaces the A52 wording "only the winner's file is
 listed".
+
+## A59 — M5b scope · D (owner, 2026-12-08)
+
+Owner answer (M5b question 1). M5b builds B1 (sound archive replacements),
+B2 (whole data files), B3 (build warning) and B6 (one winner per file).
+B4 (entry-level meta changes) and B5 (`.oiv` replace steps) are built only
+if the owner tests R9 / R10 pass. Order: R7–R10 first (Claude prepares the
+LML folders by hand, as in R1–R4; the owner only looks in game), then code.
+
+## A60 — Sound mod archives are copied unopened · D (owner, 2026-12-08)
+
+Owner answer (M5b question 2). A sound mod's `.rpf` (for example
+`x64/audio/sfx/<NAME>.rpf`) is copied into its LML folder unchanged and is
+never opened or decrypted (rule 4). GTAForge knows only the archive's name
+and size.
+
+## A61 — Game sound archive name list · D (owner, 2026-12-08)
+
+Owner answer (M5b question 3). Recognising `<NAME>.rpf` as a game sound
+archive uses a list of names only, from a public reference, like A51; the
+source is recorded in `docs/licenses.md`. Unknown names stay
+"unrecognised" and can be mapped by hand (A30).
+
+## A62 — Data files only at confirmed paths · D (owner, 2026-12-08)
+
+Owner answer (M5b question 4). A whole data file is installed only when
+its game path is confirmed (by the mod page or an owner test such as R4 /
+R8). Others get the note "henüz desteklenmiyor". Backlog: research a way
+to support data files whose newest copy is in a patchday pack.
+
+## A63 — Build warning for whole data files · D (owner, 2026-12-08)
+
+Owner answer (M5b question 5). The A53 warning ("may be made for another
+game build") is shown on the Garage card, in the install report, and in
+the Doctor after a game update (a list of installed whole data files).
+
+## A64 — No merging of data files in M5b · D (owner, 2026-12-08)
+
+Owner answer (M5b question 6). Two mods replacing the same data file: the
+user picks one, as in M5a. Roadmap: merging such files per entry (for
+example per vehicle in `handling.meta`), needed by users with hundreds of
+car mods.
+
+## A65 — M5b test mods · D (owner, 2026-12-08)
+
+Owner answer (M5b question 7). Claude picks small mods that are still
+online; the owner downloads them to `<WORK_DIR>\m5\`:
+- R7: RealismSoundPack 3.0 (102 MB, loose `x64/audio/sfx` archives);
+- R8: "Realistic weapons. meta" 1.1 (35 KB; its game path is read from the
+  file after download, `update:/common/data/ai/weapons.meta` expected);
+- R9: no download; an entry-level change made by Claude from the R3/R4
+  handling mod (Natural Vehicle Dynamics, already in `<WORK_DIR>\m5\`);
+- R10: "Ped iPhone Screen Replace [OIV]" 1.0 (112 KB, `.oiv`, texture
+  replacement only per its page).

@@ -126,7 +126,7 @@ installed without a manual mapping (A30).
 | M6.5 | RAGE Plugin Hook plugins and LSPDFR (with their callouts) |
 | M7 | `.gfpack` mod packs |
 | M8 | Polish and release |
-| Backlog | crash / problem mark in the Garage; Launcher 7002.1 hint; spatial map overlap; a "save game" note in the report (detect `SGTA5*` files) |
+| Backlog | crash / problem mark in the Garage; Launcher 7002.1 hint; spatial map overlap; a "save game" note in the report (detect `SGTA5*` files); data files whose newest copy is in a patchday pack (A62); merge two mods' `handling.meta` (and similar) per entry, for users with hundreds of car mods (A64) |
 
 ## Next (owner, 2026-12-01)
 

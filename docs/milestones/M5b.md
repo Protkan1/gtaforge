@@ -1,6 +1,6 @@
 # M5b — audio, data files, OIV replace steps (DRAFT, no code)
 
-Status: **draft for the owner, 2026-12-08.** Builds on M5a (one LML folder
+Status: **owner answers 2026-12-08 (A59–A65); R7–R10 next, then code.** Builds on M5a (one LML folder
 per replacement, winner by GTAForge's load order, A58). Labels as in
 `M5.md`: **(verified)**, **(not verified)**, **(inference)**, **(test)**.
 
