@@ -169,6 +169,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | `docs/handlers.md` | Detection engine, claims, answers, vehicle handler, how to add a handler |
 | `docs/compatibility.md` | Game build ↔ mod compatibility (M3.5, done) |
 | `docs/milestones/M5.md` | M5 draft: replace and graphics mods via LML, conflicts, ReShade/ENB, M4.5b prep, open questions |
+| `docs/milestones/M5c.md` | M5c draft: ReShade / ENB presets, tests R6, R11–R13, open questions |
 
 ## Current state (2026-11-30)
 

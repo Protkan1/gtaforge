@@ -1,0 +1,63 @@
+# M5c — graphics: ReShade and ENB presets (DRAFT, no code)
+
+Status: **draft 2026-12-08, report and open questions for the owner.**
+Builds on M5 §4 (facts and sources [13]–[18], [22]), A54 (presets only, no
+binaries, proxy-DLL clash = blocker) and A55 ("Online için tüm modları
+kapat"). Labels as in `M5.md`: **(verified)**, **(not verified)**,
+**(inference)**, **(test)**.
+
+## 1. What the mods ship
+
+| Shape | Typical files | Where they go | State of knowledge |
+|---|---|---|---|
+| ReShade preset | one `.ini` (preset), sometimes `reshade-shaders/Textures/*.png`, sometimes a `ReShade.ini` | game root next to `GTA5.exe` | the preset `.ini` lists `Techniques=` and per-effect sections **(inference, from the format, no sample read yet)** |
+| ReShade + binaries bundled | `dxgi.dll` / `d3d11.dll`, `reshade-shaders/` | game root | we never copy ReShade binaries (A54); the shaders' licences differ per repo **(not verified)** |
+| ENB preset | `enbseries.ini`, `enblocal.ini`, `enbseries/` (shaders, textures) | game root | ENB binaries (`d3d11.dll`, `d3dcompiler_46e.dll`) come from enbdev.com, never from us (A54); GTA V ENB said to be outdated **(not verified)** |
+| Visual overhaul | `visualsettings.dat`, `timecycle_mods_*.xml`, textures in `update.rpf` | game archives → LML replacements | the replace part reuses M5a/M5b (name or confirmed path); `visualsettings.dat` path **(not verified)** |
+
+## 2. Scope proposal
+
+| Part | What GTAForge does |
+|---|---|
+| C1 Detection | "Grafik" kind with three shapes (ReShade preset, ENB preset, visual overhaul). ReShade preset = an `.ini` with a `Techniques=` line; ENB preset = `enbseries.ini` and/or `enbseries/`. |
+| C2 Needs | ReShade / ENB detected in the root (ReShade by its DLL's version resource, ENB by `enblocal.ini` + its `d3d11.dll`); missing → Dependencies screen opens the official page only (A54). |
+| C3 Install | Presets and their folders go to the root through the journal. New in the policy: root folders `reshade-shaders/` and `enbseries/`, and root `.ini` files of a preset. Existing files (the user's own `ReShade.ini`, `enblocal.ini`) are never overwritten without the user's choice; backup as always. |
+| C4 Proxy-DLL rules | A mod shipping `d3d11.dll`, `dxgi.dll`, `dinput8.dll`, `version.dll`, `d3dcompiler_46e.dll` → those files are not installed; if the user already has one of another tool, the report says which (blocker only when the mod cannot work without it). The ENB + ReShade chain stays a known case. |
+| C5 One active preset | Several ReShade presets can sit side by side (ReShade picks one in its menu); ENB has one `enbseries.ini` → two ENB presets conflict, one winner (like M5a). |
+| C6 Online | the "Online için tüm modları kapat" action (A55) also covers presets and their folders. |
+
+Not in M5c: installing or updating ReShade / ENB themselves, editing a
+preset's values, `visualsettings.dat` until its path is confirmed.
+
+## 3. Owner tests before code
+
+| Test | What | Pass |
+|---|---|---|
+| R6 | ReShade (installed by the owner with its setup, `dxgi.dll`) + LML + ScriptHookV | game starts, ReShade menu opens, LML mods still load |
+| R11 | a ReShade preset (Chromatix 2.0) copied by Claude into the root | the preset appears in ReShade's list and changes the picture |
+| R12 | an ENB preset with ENB binaries the owner downloads from enbdev.com | game starts, ENB visible; or the owner confirms GTA V ENB is broken on 3889 |
+| R13 | ENB + ReShade together (proxy lines in `enblocal.ini`) | both work, or we drop the chain |
+
+Claude prepares the files by hand with a backup and removes them
+afterwards, as in R1–R10.
+
+## 4. Open questions for the owner
+
+1. **Scope:** C1–C6 as above? Proposal: yes; the visual-overhaul replace
+   part only for files whose path is confirmed (like A62).
+2. **ENB:** reports say GTA V ENB is outdated. Test it (R12) or support
+   only ReShade in M5c and put ENB in the backlog? Proposal: R12 first; if
+   it fails, ReShade only.
+3. **Bundled binaries:** a preset archive that also ships `dxgi.dll` /
+   shaders: install only the preset and say "ReShade'i resmi siteden kur"?
+   Proposal: yes (A54); shaders only if their licence allows (checked per
+   repo, `docs/licenses.md`).
+4. **The user's own files:** an existing `ReShade.ini` / `enblocal.ini` /
+   `enbseries.ini` not installed by GTAForge: ask per file (keep / replace
+   with backup), like the M3 foreign-files question? Proposal: yes.
+5. **Two ENB presets:** one winner, the other kept in the store and
+   switchable from the Garage ("Bunu kullan")? Proposal: yes.
+6. **Test mods:** Chromatix ReShade Preset 2.0 for R11, Natural and
+   Vibrant QuantV ENB Preset 1.1 for R12/R13; the owner installs ReShade
+   (6.8.0, official setup) and, for R12, the ENB binaries. OK?
+7. **Order:** R6 and R11–R13 first, then code? Proposal: yes.
