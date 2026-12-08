@@ -9,6 +9,15 @@ export interface ModReplace {
   total: number;
   /** This part is the one the game uses. */
   winner: boolean;
+  /** The part the game uses for this model. */
+  used: InstalledReplace;
+  /** The other mods' parts for the same model, the one used last. */
+  others: InstalledReplace[];
+}
+
+/** First model of a mod that another mod replaces too (Conflicts filter). */
+export function conflictModelOf(rs: ModReplace[] | undefined): string | undefined {
+  return rs?.find((r) => r.total > 1)?.part.model;
 }
 
 /** Installed replacements per mod id (M5a). */
@@ -18,7 +27,14 @@ export function useModReplaces(): Map<string, ModReplace[]> {
     const out = new Map<string, ModReplace[]>();
     for (const m of list.data ?? []) {
       m.parts.forEach((p, i) => {
-        const entry = { part: p, total: m.parts.length, winner: i === m.parts.length - 1 };
+        const used = m.parts[m.parts.length - 1] ?? p;
+        const entry = {
+          part: p,
+          total: m.parts.length,
+          winner: i === m.parts.length - 1,
+          used,
+          others: m.parts.filter((o) => o !== p),
+        };
         out.set(p.modId, [...(out.get(p.modId) ?? []), entry]);
       });
     }

@@ -263,13 +263,29 @@ describe("install screen", () => {
       installableScripts: 0,
       installableMaps: 0,
       installableReplaces: 3,
-      replaceConflicts: [],
+      replaceConflicts: [
+        {
+          model: "pony2",
+          category: "vehicle",
+          files: ["pony2.ytd"],
+          newParts: [{ modId: "r2", modName: "pony2 mod", partIndex: 0 }],
+          installed: [{ modId: "old", modName: "pony2replace", partIndex: 0 }],
+          answerKey: "variant:replace:pony2:winner",
+          keepInstalled: false,
+        },
+      ],
       limits: null,
     });
     api.modsInstall.mockResolvedValue({ txId: "tx1", packs: [], skipped: [], kept: [] });
     renderAt("/");
     fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
-    expect(await screen.findByTestId("summary-bar")).toHaveTextContent("3 değiştirme");
+    const summary = await screen.findByTestId("summary-bar");
+    expect(summary).toHaveTextContent("3 değiştirme");
+    // M5a: replace conflicts are counted like the others.
+    expect(summary).toHaveTextContent("1 çakışma");
+    const rows = screen.getAllByTestId("mod-report");
+    expect(rows[1]).toHaveTextContent("1 çakışma");
+    expect(rows[0]).toHaveTextContent("Çakışma yok");
     const button = await screen.findByRole("button", { name: "3 parçayı kur" });
     expect(button).toBeEnabled();
     fireEvent.click(button);
@@ -1628,14 +1644,19 @@ describe("installed screen", () => {
       expect(within(mpx).getByTestId("weapon-icon")).toBeInTheDocument();
       expect(within(await cardOf("SWAT")).getByTestId("ped-icon")).toBeInTheDocument();
       const red = await cardOf("pony2-RED");
-      expect(within(red).getByTestId("replace-badge")).toHaveTextContent(
-        "Çakışma: 2 mod pony2 modelini değiştiriyor",
+      expect(within(red).getByTestId("replace-used")).toHaveTextContent(
+        "pony2 (Araç): oyunda bu mod kullanılıyor · diğer: pony2replace",
       );
-      expect(within(red).getByTestId("replace-used")).toHaveTextContent("Oyunda kullanılıyor");
       expect(within(red).getByTestId("plate")).toHaveTextContent("pony2");
       expect(screen.queryByTestId("replaced-files")).not.toBeInTheDocument();
-      const orig = await cardOf("pony2replace");
-      fireEvent.click(within(orig).getByRole("button", { name: "Oyunda bunu kullan" }));
+      const orig = (await screen.findAllByTestId("installed-mod")).find((c) =>
+        within(c).queryByRole("button", { name: "Bunu kullan" }),
+      );
+      if (!orig) throw new Error("pony2replace card");
+      expect(within(orig).getByTestId("replace-badge")).toHaveTextContent(
+        "pony2 (Araç): oyunda pony2-RED kullanılıyor · Bunu kullan",
+      );
+      fireEvent.click(within(orig).getByRole("button", { name: "Bunu kullan" }));
       await waitFor(() => {
         expect(api.modsReplaceWinner).toHaveBeenCalledWith("p1", 0);
       });
@@ -1644,10 +1665,15 @@ describe("installed screen", () => {
     it("the choice is in the ... menu too, and removal says what comes back", async () => {
       setup();
       renderAt("/installed");
-      const orig = await cardOf("pony2replace");
-      await within(orig).findByTestId("replace-badge");
+      await screen.findAllByTestId("replace-badge");
+      const orig = (await screen.findAllByTestId("installed-mod")).find((c) =>
+        within(c).queryByRole("button", { name: "Bunu kullan" }),
+      );
+      if (!orig) throw new Error("pony2replace card");
       fireEvent.click(within(orig).getByRole("button", { name: /için işlemler/ }));
-      fireEvent.click(screen.getByRole("menuitem", { name: "Oyunda bunu kullan: pony2" }));
+      fireEvent.click(
+        screen.getByRole("menuitem", { name: "Oyunda bunu kullan: pony2 (Araç) · pony2-RED" }),
+      );
       await waitFor(() => {
         expect(api.modsReplaceWinner).toHaveBeenCalledWith("p1", 0);
       });
@@ -1656,6 +1682,38 @@ describe("installed screen", () => {
       const dialog = await screen.findByRole("dialog");
       expect(dialog).toHaveTextContent("Oyundaki orijinal w_sb_smgmk2 geri gelir");
       expect(dialog).not.toHaveTextContent("paketteki diğer araçlar");
+    });
+
+    it("the Conflicts filter shows only clashing mods, grouped by model", async () => {
+      setup();
+      renderAt("/installed");
+      await screen.findAllByTestId("replace-badge");
+      fireEvent.change(screen.getByRole("combobox", { name: /Tür/ }), {
+        target: { value: "conflicts" },
+      });
+      await waitFor(() => {
+        expect(screen.getAllByTestId("installed-mod")).toHaveLength(2);
+      });
+      const names = screen.getAllByTestId("installed-mod").map((c) => c.textContent);
+      expect(names.every((n) => n.includes("pony2"))).toBe(true);
+      expect(names.some((n) => n.includes("MPX"))).toBe(false);
+    });
+
+    it("a mod replacing many models shows two lines and '+N' for the rest", async () => {
+      api.modsInstalled.mockResolvedValue([rep("pk", "Weapon pack")]);
+      api.modsReplaced.mockResolvedValue(
+        ["w_pi_pistol", "w_sb_smg", "w_ar_carbinerifle", "w_sg_pumpshotgun"].map((model, i) => ({
+          model,
+          category: "weapon",
+          parts: [{ ...part("pk", "Weapon pack", "weapon", model, i + 1), partIndex: i }],
+        })),
+      );
+      renderAt("/installed");
+      const card = await cardOf("Weapon pack");
+      await waitFor(() => {
+        expect(within(card).getAllByTestId("replace-badge")).toHaveLength(2);
+      });
+      expect(within(card).getByTestId("replace-more")).toHaveTextContent("+2 model daha");
     });
   });
 

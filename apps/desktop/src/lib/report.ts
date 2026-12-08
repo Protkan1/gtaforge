@@ -1,9 +1,19 @@
 import { confidenceOf } from "@/lib/confidence";
-import type { Claim, Conflict, ModReport } from "@/lib/api";
+import type { BatchReport, Claim, Conflict, ModReport, ReplaceConflict } from "@/lib/api";
 
 /** Conflicts that involve one of this mod's parts (`<modId>#<index>`). */
 export function conflictsFor(modId: string, conflicts: Conflict[]): Conflict[] {
   return conflicts.filter((c) => c.parts.some((p) => p.startsWith(`${modId}#`)));
+}
+
+/** Replace conflicts (M5a) that involve a part of this mod. */
+export function replaceConflictsFor(modId: string, rcs: ReplaceConflict[] = []): ReplaceConflict[] {
+  return rcs.filter((c) => [...c.newParts, ...c.installed].some((p) => p.modId === modId));
+}
+
+/** Every conflict of the batch: name / id conflicts and replace conflicts. */
+export function conflictTotal(report: BatchReport): number {
+  return report.conflicts.length + (report.replaceConflicts ?? []).length;
 }
 
 /** i18n key (`report.kind.*`) of what a claim is: an add-on car, a Script

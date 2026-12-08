@@ -118,7 +118,8 @@
       "script": "Script’ler",
       "disabled": "Devre dışı",
       "map": "Haritalar",
-      "replace": "Değiştirmeler"
+      "replace": "Değiştirmeler",
+      "conflicts": "Çakışmalar"
     },
     "sort": "Sırala",
     "sorts": {
@@ -899,9 +900,14 @@
     "winner": "Oyunda kullanılıyor",
     "makeWinner": "Oyunda bunu kullan",
     "winnerSet": "{{model}} için artık oyunda {{name}} kullanılıyor.",
-    "badge": "Oyun dosyasını değiştiriyor: {{model}} ({{kind}})",
-    "badgeConflict": "Çakışma: {{count}} mod {{model}} modelini değiştiriyor",
-    "badgeHint": "Bu mod oyundaki bir modelin yerine geçer.",
-    "menuUse": "Oyunda bunu kullan: {{model}}"
+    "badge": "Oyun dosyasını değiştiriyor: {{line}}",
+    "menuUse": "Oyunda bunu kullan: {{model}}",
+    "lineHead": "{{model}} ({{kind}})",
+    "usedHere": "{{line}}: oyunda bu mod kullanılıyor · diğer: {{others}}",
+    "usedElsewhere": "{{line}}: oyunda {{name}} kullanılıyor",
+    "useThis": "Bunu kullan",
+    "more_one": "+{{count}} model daha (… menüsünde)",
+    "more_other": "+{{count}} model daha (… menüsünde)",
+    "menuLine": "{{line}}: {{name}} kullanılıyor"
   }
 }

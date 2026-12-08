@@ -32,7 +32,7 @@ import {
 } from "@/lib/api";
 import { reportHtml, reportJson } from "@/lib/exportReport";
 import { useMotionOff } from "@/lib/motion";
-import { allResolved, modBlocked, modWarnings, vehicleModels } from "@/lib/report";
+import { allResolved, conflictTotal, modBlocked, modWarnings, vehicleModels } from "@/lib/report";
 import { useErrorText } from "@/lib/useErrorText";
 import { useNote } from "@/lib/useNote";
 import { useToasts } from "@/store/toast";
@@ -166,7 +166,7 @@ function SummaryBar({
         </span>
         <span className="text-muted-foreground">
           {" · "}
-          {t("summary.conflicts", { count: report.conflicts.length })}
+          {t("summary.conflicts", { count: conflictTotal(report) })}
           {report.conflicts.length > 0 &&
             allResolved(report.conflicts) &&
             ` · ${t("summary.allResolved")}`}
@@ -674,6 +674,7 @@ export function InstallPage() {
                 key={m.analysis.modId}
                 mod={m}
                 conflicts={report.conflicts}
+                replaceConflicts={report.replaceConflicts ?? []}
                 index={i}
                 busy={answer.isPending || choose.isPending || map.isPending}
                 onMap={(rel, target) => {

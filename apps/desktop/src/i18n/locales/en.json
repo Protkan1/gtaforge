@@ -118,7 +118,8 @@
       "script": "Scripts",
       "disabled": "Disabled",
       "map": "Maps",
-      "replace": "Replacements"
+      "replace": "Replacements",
+      "conflicts": "Conflicts"
     },
     "sort": "Sort",
     "sorts": {
@@ -899,9 +900,14 @@
     "winner": "Used in the game",
     "makeWinner": "Use this in the game",
     "winnerSet": "The game now uses {{name}} for {{model}}.",
-    "badge": "Replaces a game file: {{model}} ({{kind}})",
-    "badgeConflict": "Conflict: {{count}} mods replace {{model}}",
-    "badgeHint": "This mod takes the place of a model of the game.",
-    "menuUse": "Use this in the game: {{model}}"
+    "badge": "Replaces a game file: {{line}}",
+    "menuUse": "Use this in the game: {{model}}",
+    "lineHead": "{{model}} ({{kind}})",
+    "usedHere": "{{line}}: the game uses this mod · other: {{others}}",
+    "usedElsewhere": "{{line}}: the game uses {{name}}",
+    "useThis": "Use this",
+    "more_one": "+{{count}} more model (in the … menu)",
+    "more_other": "+{{count}} more models (in the … menu)",
+    "menuLine": "{{line}}: {{name}} is used"
   }
 }

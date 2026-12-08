@@ -7,9 +7,23 @@ import { Renamed } from "@/components/Renamed";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { NoteBox } from "@/components/ui/note";
-import { compatPatchKey, type Claim, type Compat, type Conflict, type ModReport } from "@/lib/api";
+import {
+  compatPatchKey,
+  type Claim,
+  type Compat,
+  type Conflict,
+  type ModReport,
+  type ReplaceConflict,
+} from "@/lib/api";
 import { confidenceOf, type ConfidenceLevel } from "@/lib/confidence";
-import { claimKindKey, conflictsFor, modBlocked, modWarnings, vehicleModels } from "@/lib/report";
+import {
+  claimKindKey,
+  conflictsFor,
+  modBlocked,
+  modWarnings,
+  replaceConflictsFor,
+  vehicleModels,
+} from "@/lib/report";
 import { useErrorText } from "@/lib/useErrorText";
 import { useNote } from "@/lib/useNote";
 import { coordsText } from "@/lib/garage";
@@ -536,6 +550,7 @@ function CompatChip({ compat }: { compat: Compat }) {
 export function ManifestRow({
   mod,
   conflicts,
+  replaceConflicts = [],
   index = 0,
   onAnswer,
   onChoose,
@@ -546,6 +561,8 @@ export function ManifestRow({
 }: {
   mod: ModReport;
   conflicts: Conflict[];
+  /** Replace conflicts of the batch (M5a), counted with the others. */
+  replaceConflicts?: ReplaceConflict[];
   index?: number;
   /** "Kurulacak" tick box (M3.5); absent while analysing. */
   selected?: boolean | undefined;
@@ -567,6 +584,7 @@ export function ManifestRow({
   const a = mod.analysis;
   const models = vehicleModels(mod, conflicts);
   const mine = conflictsFor(a.modId, conflicts);
+  const replaceClashes = replaceConflictsFor(a.modId, replaceConflicts);
   const warnings = modWarnings(mod, conflicts);
   const blocked = modBlocked(mod);
   // Every part stays out because the user keeps files already there.
@@ -654,7 +672,7 @@ export function ManifestRow({
                   {t("report.status.warnings", { count: warnings })}
                 </span>
                 <span className="block text-xs text-muted-foreground">
-                  {t("report.status.conflicts", { count: mine.length })}
+                  {t("report.status.conflicts", { count: mine.length + replaceClashes.length })}
                 </span>
               </>
             )}

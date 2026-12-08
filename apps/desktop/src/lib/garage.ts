@@ -1,15 +1,15 @@
 import type { InstalledMod } from "@/lib/api";
 
 export type GarageSort = "name" | "date" | "size";
-export type GarageKind = "all" | "vehicle" | "script" | "map" | "other" | "disabled";
+export type GarageKind = "all" | "vehicle" | "script" | "map" | "other" | "disabled" | "conflicts";
 
 export function titleOf(m: InstalledMod): string {
   return m.displayName ?? m.cleanName;
 }
 
 /** Every kind a mod has (a house mod is a script and a map). */
-export function kindsOf(m: InstalledMod): Exclude<GarageKind, "all" | "disabled">[] {
-  const out: Exclude<GarageKind, "all" | "disabled">[] = [];
+export function kindsOf(m: InstalledMod): Exclude<GarageKind, "all" | "disabled" | "conflicts">[] {
+  const out: Exclude<GarageKind, "all" | "disabled" | "conflicts">[] = [];
   if (m.parts.some((p) => p.models.length > 0)) out.push("vehicle");
   if (m.parts.some((p) => p.kind.startsWith("script"))) out.push("script");
   if (m.parts.some((p) => ["map", "menyooPlacement", "mapEditorPlacement"].includes(p.kind)))
@@ -17,7 +17,7 @@ export function kindsOf(m: InstalledMod): Exclude<GarageKind, "all" | "disabled"
   return out.length > 0 ? out : ["other"];
 }
 
-export function kindOf(m: InstalledMod): Exclude<GarageKind, "all" | "disabled"> {
+export function kindOf(m: InstalledMod): Exclude<GarageKind, "all" | "disabled" | "conflicts"> {
   if (m.parts.some((p) => p.models.length > 0)) return "vehicle";
   if (m.parts.some((p) => p.kind.startsWith("script"))) return "script";
   if (m.parts.some((p) => p.kind === "map" || p.kind === "menyooPlacement")) return "map";
@@ -41,12 +41,21 @@ function norm(s: string): string {
  */
 export function garageView(
   mods: readonly InstalledMod[],
-  opts: { query: string; kind: GarageKind; sort: GarageSort },
+  opts: {
+    query: string;
+    kind: GarageKind;
+    sort: GarageSort;
+    /** A model this mod replaces that another mod replaces too (M5a). */
+    conflictModel?: (m: InstalledMod) => string | undefined;
+  },
 ): InstalledMod[] {
+  const clash = (m: InstalledMod) => opts.conflictModel?.(m);
   const words = norm(opts.query).split(/\s+/).filter(Boolean);
   const out = mods.filter((m) => {
     if (opts.kind === "disabled") {
       if (!m.disabled) return false;
+    } else if (opts.kind === "conflicts") {
+      if (clash(m) === undefined) return false;
     } else if (opts.kind !== "all" && !kindsOf(m).includes(opts.kind)) return false;
     if (words.length === 0) return true;
     const hay = norm(
@@ -56,8 +65,11 @@ export function garageView(
   });
   const byName = (a: InstalledMod, b: InstalledMod) =>
     titleOf(a).localeCompare(titleOf(b), undefined, { numeric: true, sensitivity: "base" });
+  // Conflicts: grouped by the model, mods of one model together.
+  const group = (a: InstalledMod, b: InstalledMod) =>
+    opts.kind === "conflicts" ? (clash(a) ?? "").localeCompare(clash(b) ?? "") : 0;
   out.sort((a, b) =>
-    opts.sort === "date"
+    group(a, b) || opts.sort === "date"
       ? b.installedAt - a.installedAt || byName(a, b)
       : opts.sort === "size"
         ? b.sizeBytes - a.sizeBytes || byName(a, b)

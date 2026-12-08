@@ -20,7 +20,7 @@ import { type ModKind, ModThumb } from "@/components/ModThumb";
 import { PageHeader } from "@/components/PageHeader";
 import { RemovalOverlay } from "@/components/RemovalOverlay";
 import { Renamed } from "@/components/Renamed";
-import { ReplaceBadges } from "@/components/ReplaceBadges";
+import { CARD_LINES, ReplaceBadges } from "@/components/ReplaceBadges";
 import { Plate } from "@/components/Plate";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -37,7 +37,7 @@ import {
   titleOf,
 } from "@/lib/garage";
 import { useMotionOff } from "@/lib/motion";
-import { replaceThumbKind, useModReplaces, useUseThis } from "@/lib/replaces";
+import { conflictModelOf, replaceThumbKind, useModReplaces, useUseThis } from "@/lib/replaces";
 import { useErrorText } from "@/lib/useErrorText";
 import { useNote } from "@/lib/useNote";
 import { useRemoveProgress } from "@/lib/useRemoveProgress";
@@ -436,7 +436,16 @@ export function InstalledModsPage() {
   const error = list.error ?? remove.error;
   const thumbOf = (m: InstalledMod) => images[m.id] ?? m.thumbnail;
   const all = useMemo(() => list.data ?? [], [list.data]);
-  const shown = useMemo(() => garageView(all, { query, kind, sort }), [all, query, kind, sort]);
+  const shown = useMemo(
+    () =>
+      garageView(all, {
+        query,
+        kind,
+        sort,
+        conflictModel: (m) => conflictModelOf(replaces.get(m.id)),
+      }),
+    [all, query, kind, sort, replaces],
+  );
   const virtual = shown.length >= VIRTUALIZE_AT;
 
   const card = (m: InstalledMod, animated: boolean) => {
@@ -581,10 +590,21 @@ export function InstalledModsPage() {
                         setDetails(m);
                       },
                     },
+                    // Lines the card has no room for (CARD_LINES).
+                    ...rs.slice(CARD_LINES).map((r) => ({
+                      label: t("replace.menuLine", {
+                        line: `${r.part.model} (${t(`replace.category.${r.part.category}`)})`,
+                        name: r.used.modName,
+                      }),
+                      icon: <Info aria-hidden />,
+                      onSelect: () => undefined,
+                    })),
                     ...rs
                       .filter((r) => r.total > 1 && !r.winner)
                       .map((r) => ({
-                        label: t("replace.menuUse", { model: r.part.model }),
+                        label: t("replace.menuUse", {
+                          model: `${r.part.model} (${t(`replace.category.${r.part.category}`)}) · ${r.used.modName}`,
+                        }),
                         icon: <Check aria-hidden />,
                         onSelect: () => {
                           useThis.mutate(r.part);
@@ -705,11 +725,13 @@ export function InstalledModsPage() {
               }}
               className="h-9 rounded-md bg-card px-2 text-foreground"
             >
-              {(["all", "vehicle", "script", "map", "other", "disabled"] as const).map((k) => (
-                <option key={k} value={k}>
-                  {t(`installed.kinds.${k}`)}
-                </option>
-              ))}
+              {(["all", "vehicle", "script", "map", "other", "disabled", "conflicts"] as const).map(
+                (k) => (
+                  <option key={k} value={k}>
+                    {t(`installed.kinds.${k}`)}
+                  </option>
+                ),
+              )}
             </select>
           </label>
           <label className="flex items-center gap-2 text-sm text-muted-foreground">
