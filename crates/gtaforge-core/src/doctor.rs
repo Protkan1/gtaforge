@@ -362,11 +362,51 @@ pub fn run(input: &DoctorInput<'_>, procs: &dyn ProcessProbe, disks: &dyn DiskPr
         );
     }
 
+    if g.edition == GameEdition::Legacy {
+        let found = enhanced_asi_loaders(input.fs);
+        if !found.is_empty() {
+            out.push(
+                check("enhancedAsiLoader", "found", Severity::Warning)
+                    .param("files", found.join(", ")),
+            );
+        }
+    }
+
     if SHOW_OPENIV_BACKEND {
         out.push(openiv_backend_check(input, g));
     }
 
     out
+}
+
+/// Proxy-DLL names an ASI loader uses in the game root.
+const ASI_LOADER_NAMES: [&str; 6] = [
+    "xinput1_4.dll",
+    "dinput8.dll",
+    "version.dll",
+    "winmm.dll",
+    "dsound.dll",
+    "xinput1_3.dll",
+];
+
+/// Root DLLs that are the ASI loader for the **Enhanced** edition (its
+/// version resource says "GTA V ENHANCED Asi loader", seen on the test
+/// machine, A71). Legacy does not need it; it runs next to the Legacy
+/// loader `dinput8.dll`.
+pub fn enhanced_asi_loaders(fs: &dyn GameFs) -> Vec<String> {
+    let needle: Vec<u8> = "GTA V ENHANCED Asi loader"
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    ASI_LOADER_NAMES
+        .iter()
+        .filter(|n| fs.len(n).is_ok_and(|l| l < 4 << 20))
+        .filter(|n| {
+            fs.read(n)
+                .is_ok_and(|b| b.windows(needle.len()).any(|w| w == needle.as_slice()))
+        })
+        .map(|n| (*n).to_string())
+        .collect()
 }
 
 /// "1.2 GB", "340 MB", "12 KB".
@@ -794,5 +834,42 @@ mod tests {
     fn system_probes_do_not_panic() {
         let _ = SystemProbes.running(GAME_PROCESSES);
         let _ = SystemProbes.free_bytes(Path::new(r"C:\"));
+    }
+
+    #[test]
+    fn an_enhanced_asi_loader_in_a_legacy_folder_is_a_warning() {
+        let mut dll = b"MZ....".to_vec();
+        dll.extend(
+            "GTA V ENHANCED Asi loader"
+                .encode_utf16()
+                .flat_map(u16::to_le_bytes),
+        );
+        let fs = MemGameFs::new()
+            .with_file("GTA5.exe", b"x")
+            .with_file("xinput1_4.dll", &dll)
+            .with_file("dinput8.dll", b"MZ legacy loader");
+        assert_eq!(enhanced_asi_loaders(&fs), ["xinput1_4.dll"]);
+        let g = game(GameEdition::Legacy, Some(3889));
+        let c = run(
+            &DoctorInput {
+                game: &g,
+                fs: &fs,
+                deps: &[],
+                build_change: None,
+                orphans: &[],
+                limits: None,
+                gameconfig: None,
+                limits_managed: false,
+                gameconfig_source: false,
+                risky_mods: 0,
+                disabled_mods: (0, 0),
+                data_files: &[],
+            },
+            &Procs(vec![]),
+            &Disk(Some(100 * GB)),
+        );
+        let w = by_id(&c, "enhancedAsiLoader");
+        assert_eq!((w.code, w.severity), ("found", Severity::Warning));
+        assert_eq!(w.params["files"], "xinput1_4.dll");
     }
 }

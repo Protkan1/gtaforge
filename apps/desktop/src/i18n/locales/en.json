@@ -273,6 +273,9 @@
         "low": "The mod store's disk is very low on space ({{freeGb}} GB free). Large mods cannot be unpacked; move the store to another disk.",
         "suggest": "The mod store is in the default location and that disk is low on space ({{freeGb}} GB free). Suggested: {{suggestion}}",
         "unknown": "Free space on the mod store's disk could not be read."
+      },
+      "enhancedAsiLoader": {
+        "found": "The Legacy game folder has the Enhanced edition's ASI loader: {{files}}. Legacy does not need it; two ASI loaders now run side by side. Consider removing it after a backup (GTAForge does not touch this file)."
       }
     },
     "fix": {

@@ -273,6 +273,9 @@
         "low": "Mağaza diskinde yer çok az ({{freeGb}} GB boş). Büyük modlar açılamaz; mağazayı başka bir diske taşı.",
         "suggest": "Mağaza varsayılan konumda ve o diskte yer az ({{freeGb}} GB boş). Önerilen: {{suggestion}}",
         "unknown": "Mağaza diskindeki boş alan okunamadı."
+      },
+      "enhancedAsiLoader": {
+        "found": "Legacy oyun klasöründe Enhanced sürümün ASI yükleyicisi var: {{files}}. Legacy'de gerekmez; şu an iki ASI yükleyici birlikte çalışıyor. Yedekleyip kaldırmayı düşün (GTAForge bu dosyaya dokunmaz)."
       }
     },
     "fix": {
