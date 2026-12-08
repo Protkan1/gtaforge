@@ -145,6 +145,42 @@ const UNCONFIRMED_DATA: &[&str] = &[
     "explosion.meta",
 ];
 
+/// Sound files the mod ships (M5b B1 is not built yet, A66): `.awc` files,
+/// archives under an `audio/sfx` folder, and unencrypted archives that hold
+/// `.awc` files. Their names, for the "not supported yet" note.
+fn sound_files(tree: &ModTree) -> Vec<String> {
+    let mut out = Vec::new();
+    for f in &tree.files {
+        let lower = f.rel.to_ascii_lowercase();
+        let sound = lower.ends_with(".awc")
+            || (lower.ends_with(".rpf") && lower.contains("audio/sfx/"))
+            || (matches!(
+                f.kind,
+                FileKind::Rpf {
+                    encryption: crate::modtree::RpfEncryption::Open
+                        | crate::modtree::RpfEncryption::None
+                }
+            ) && rpf_has_awc(&tree.path(&f.rel)));
+        if sound {
+            out.push(f.name().to_string());
+        }
+    }
+    out
+}
+
+/// The unencrypted archive at `path` holds `.awc` sound files.
+fn rpf_has_awc(path: &std::path::Path) -> bool {
+    let Ok(file) = std::fs::File::open(path) else {
+        return false;
+    };
+    let Ok(a) = crate::rpf::Archive::open(file) else {
+        return false;
+    };
+    a.list()
+        .iter()
+        .any(|(_, e)| e.name.to_ascii_lowercase().ends_with(".awc"))
+}
+
 /// The LML game path of a confirmed data file name (lower case).
 pub fn data_game_path(name: &str) -> Option<&'static str> {
     DATA_FILES
@@ -189,6 +225,19 @@ fn oiv_name(tree: &ModTree, dir: &str) -> String {
     };
     let lower = last.to_ascii_lowercase();
     lower.strip_suffix(".oiv").unwrap_or(&lower).to_string()
+}
+
+/// The package name in an `.oiv`'s `<metadata><name>`, if any.
+fn oiv_title(tree: &ModTree, dir: &str) -> Option<String> {
+    let text = tree.read_text(&in_dir(dir, "assembly.xml"), 1 << 20).ok()?;
+    let doc = crate::xmldom::parse(text.trim_start_matches('\u{feff}')).ok()?;
+    let name = doc
+        .child("metadata")?
+        .child("name")?
+        .text
+        .trim()
+        .to_string();
+    (!name.is_empty()).then_some(name)
 }
 
 /// `rel` inside `dir` (`""` is the mod's root).
@@ -560,7 +609,7 @@ impl Handler for ReplaceHandler {
             claims.push(Claim {
                 handler: self.id().into(),
                 kind: PartKind::Replace,
-                title: model.clone(),
+                title: oiv_title(tree, dir).unwrap_or_else(|| model.clone()),
                 files: files
                     .iter()
                     .map(|f| f.rel.clone())
@@ -608,6 +657,10 @@ impl Handler for ReplaceHandler {
                     .iter()
                     .map(|n| Note::new("data_file_unsupported", &[n])),
             );
+        }
+        let sounds = sound_files(tree);
+        if !sounds.is_empty() {
+            out.push(Note::new("sound_unsupported", &[&sounds.join(", ")]));
         }
         for dir in oiv_dirs(tree) {
             // Map packages (a dlc pack, A39) are the map handler's.
@@ -866,6 +919,7 @@ mod tests {
         let d = detail(&claims[0]);
         assert_eq!(d.category, ReplaceCategory::Oiv);
         assert_eq!(d.model, "red");
+        assert_eq!(claims[0].title, "Red", "the package name from <metadata>");
         assert_eq!(
             d.targets().into_iter().collect::<Vec<_>>(),
             ["pony2.yft", "pony2.ytd"]
@@ -918,5 +972,22 @@ mod tests {
   </content></package>"#;
         let (_t, tree) = disk_tree(&[("Map.oiv/assembly.xml", map)]);
         assert!(handler().notes(&tree).is_empty());
+    }
+
+    #[test]
+    fn sound_mods_get_a_clear_not_supported_note() {
+        let (_t, tree) = disk_tree(&[
+            ("Mods/x64/audio/sfx/WEAPONS_PLAYER.rpf", b"encrypted"),
+            ("loose/weapons.awc", b"awc"),
+            ("readme.txt", b"hi"),
+        ]);
+        assert!(handler().detect(&tree).is_empty());
+        assert_eq!(
+            handler().notes(&tree),
+            [Note::new(
+                "sound_unsupported",
+                &["WEAPONS_PLAYER.rpf, weapons.awc"]
+            )]
+        );
     }
 }

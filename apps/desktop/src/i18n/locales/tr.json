@@ -683,7 +683,8 @@
       "library_newer_in_batch": "{{a0}}: bu modun getirdiği {{a1}} yerine partideki daha yeni {{a2}} kurulur",
       "ped_components_unsupported": "Karakter parça dosyaları ({{a0}}) henüz desteklenmiyor: adlarından oyundaki hangi karakterin dosyası olduğu anlaşılamıyor.",
       "data_file_unsupported": "{{a0}} henüz desteklenmiyor: oyundaki yolu doğrulanmadı, kurulmaz",
-      "oiv_step_unsupported": "OIV paketi {{a0}} kurulmaz: \"{{a1}}\" adımı henüz desteklenmiyor (yalnızca dosya değiştirme adımları desteklenir)"
+      "oiv_step_unsupported": "OIV paketi {{a0}} kurulmaz: \"{{a1}}\" adımı henüz desteklenmiyor (yalnızca dosya değiştirme adımları desteklenir)",
+      "sound_unsupported": "Ses dosyaları ({{a0}}) henüz kurulamıyor: ses modu desteği yakında geliyor. Bu dosyaları elle eşleştirmen gerekmiyor."
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -757,7 +758,10 @@
       "known_issue_note": "Not: {{a0}}."
     },
     "location": "Konum: {{coords}}",
-    "setting": "Bilmen gereken ayar: {{key}} = {{value}} (öneri: {{suggested}}) — {{about}}. Kurduktan sonra Garaj'dan tek tıkla değiştirebilirsin."
+    "setting": "Bilmen gereken ayar: {{key}} = {{value}} (öneri: {{suggested}}) — {{about}}. Kurduktan sonra Garaj'dan tek tıkla değiştirebilirsin.",
+    "unsupportedKind": {
+      "sound_unsupported": "Ses modları henüz desteklenmiyor (yakında)"
+    }
   },
   "mods": {
     "changeImage": "Resmi değiştir"

@@ -683,7 +683,8 @@
       "library_newer_in_batch": "{{a0}}: the newer {{a2}} in this batch is installed instead of this mod's {{a1}}",
       "ped_components_unsupported": "Character component files ({{a0}}) are not supported yet: their names do not say which character of the game they belong to.",
       "data_file_unsupported": "{{a0}} is not supported yet: its game path is not confirmed, it is not installed",
-      "oiv_step_unsupported": "OIV package {{a0}} is not installed: the step \"{{a1}}\" is not supported yet (only file replace steps are)"
+      "oiv_step_unsupported": "OIV package {{a0}} is not installed: the step \"{{a1}}\" is not supported yet (only file replace steps are)",
+      "sound_unsupported": "Sound files ({{a0}}) cannot be installed yet: sound mod support is coming. There is no need to map these files by hand."
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -757,7 +758,10 @@
       "known_issue_note": "Note: {{a0}}."
     },
     "location": "Location: {{coords}}",
-    "setting": "Setting to know: {{key}} = {{value}} (suggested: {{suggested}}) — {{about}}. After installing you can change it in the Garage with one click."
+    "setting": "Setting to know: {{key}} = {{value}} (suggested: {{suggested}}) — {{about}}. After installing you can change it in the Garage with one click.",
+    "unsupportedKind": {
+      "sound_unsupported": "Sound mods are not supported yet (coming soon)"
+    }
   },
   "mods": {
     "changeImage": "Change picture"

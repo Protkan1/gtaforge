@@ -30,7 +30,7 @@ pub const THUMB_H: u32 = 270;
 /// without the archive extension.
 pub fn clean_name(source_name: &str) -> String {
     let mut s = source_name.trim().to_string();
-    for ext in [".zip", ".7z", ".rar"] {
+    for ext in [".zip", ".7z", ".rar", ".oiv"] {
         if s.to_ascii_lowercase().ends_with(ext) {
             s.truncate(s.len() - ext.len());
             break;
@@ -120,7 +120,20 @@ fn gxt2_of(tree: &ModTree, source: &VehicleSource) -> Option<Vec<u8>> {
 /// make label is found and the file holds exactly one other text, that one
 /// is taken as the model name. `None` when nothing can be read.
 pub fn display_name(tree: &ModTree, analysis: &Analysis) -> Option<String> {
-    car_name(tree, analysis).or_else(|| content_name(analysis))
+    car_name(tree, analysis)
+        .or_else(|| oiv_name(analysis))
+        .or_else(|| content_name(analysis))
+}
+
+/// An `.oiv` mod: its package name from `assembly.xml`, which is the claim's
+/// title (owner, M5b test).
+fn oiv_name(analysis: &Analysis) -> Option<String> {
+    analysis.claims.iter().find_map(|c| match &c.detail {
+        PartDetail::Replace(d) if d.category == crate::handlers::replace::ReplaceCategory::Oiv => {
+            Some(c.title.clone())
+        }
+        _ => None,
+    })
 }
 
 /// Archive names that say nothing about the mod (`Release.zip`, …).
@@ -325,6 +338,7 @@ mod tests {
 
     #[test]
     fn clean_names() {
+        assert_eq!(clean_name("R10-red-pony2-test.oiv"), "R10-red-pony2-test");
         assert_eq!(
             clean_name("46759b-HappyEndgr Ferrari F40 Competizione 1989 V1.1.zip"),
             "HappyEndgr Ferrari F40 Competizione 1989 V1.1"

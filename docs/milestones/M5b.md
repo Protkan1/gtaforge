@@ -119,3 +119,18 @@ Also: a dropped `.oiv` file is unpacked at the mod's root and is recognised
 there (root element `package`). An XML file whose root element comes after
 a long comment (the real Natural Vehicle Dynamics `handling.meta` has a few
 KB of notes) is now read up to 64 KiB, so its type is recognised.
+
+## 7. After the owner's app test (2026-12-08)
+
+The app test passed. Four replace mods (weapons meta, the Yet handling mod,
+the phone `.oiv` and the R10 `.oiv`) were installed together. The Pony2 was
+red in game, and all four were removed cleanly from the Garage.
+
+Fixes:
+- **Sound mods:** the report card now says "Ses modları henüz
+  desteklenmiyor (yakında)" and no longer offers manual mapping (A66).
+- **`.oiv` names:** the card name is now the package name from
+  `<metadata><name>`. Without one, it is the file name without `.oiv`.
+- **R7b prepared** (A66 update): the `.awc` files of `RESIDENT.rpf`, each
+  with `audio:/sfx/resident/<name>.awc`. It waits for the owner's in-game
+  test.

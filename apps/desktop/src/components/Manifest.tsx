@@ -39,6 +39,9 @@ const LEVEL_ICON = { high: CircleCheck, medium: CircleHelp, low: OctagonX } as c
 /** "Add-on araç olarak tanındı" etc.; the score itself only on hover. */
 /** "… olarak tanındı" for every part of the mod (script + map pack, …);
  * the level is the weakest part's. */
+/** Note codes of mod kinds that are known but not supported yet. */
+const UNSUPPORTED_KINDS = new Set(["sound_unsupported"]);
+
 function ConfidenceLabel({ claims }: { claims: Claim[] }) {
   const { t } = useTranslation();
   const weakest = claims.reduce((a, b) => (b.score < a.score ? b : a));
@@ -591,6 +594,9 @@ export function ManifestRow({
   const keptOnly = a.claims.length > 0 && a.claims.every((c) => c.blocker?.code === "foreign_kept");
   const title = mod.displayName ?? mod.cleanName;
   const first = a.claims[0];
+  // A known kind GTAForge cannot install yet (sound mods, A66): say so instead
+  // of offering to map the files by hand.
+  const unsupported = first ? undefined : a.infos.find((n) => UNSUPPORTED_KINDS.has(n.code));
   return (
     <motion.li
       initial={{ opacity: 0, y: 6 }}
@@ -643,6 +649,14 @@ export function ManifestRow({
             {mod.compat && <CompatChip compat={mod.compat} />}
             {first ? (
               <ConfidenceLabel claims={mod.analysis.claims} />
+            ) : unsupported ? (
+              <span
+                className="inline-flex items-center gap-1.5 text-sm text-warning"
+                data-testid="unsupported-kind"
+              >
+                <CircleAlert className="size-4" aria-hidden />
+                {t(`report.unsupportedKind.${unsupported.code}`)}
+              </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 text-sm text-destructive">
                 <OctagonX className="size-4" aria-hidden />
@@ -695,7 +709,7 @@ export function ManifestRow({
             transition={{ duration: 0.15 }}
             className="space-y-4 border-t border-border/60 px-4 py-4 pl-[11.5rem]"
           >
-            {a.claims.length === 0 && (
+            {a.claims.length === 0 && !unsupported && (
               <NoteBox level="blocker">{t("report.nothingRecognised")}</NoteBox>
             )}
             {mod.location && (
@@ -735,7 +749,7 @@ export function ManifestRow({
                 busy={busy}
               />
             ))}
-            {a.unclaimed.length > 0 && (
+            {a.unclaimed.length > 0 && !unsupported && (
               <NoteBox
                 level={mappedHere > 0 ? "info" : "warning"}
                 action={

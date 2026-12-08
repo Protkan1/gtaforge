@@ -385,6 +385,42 @@ describe("install screen", () => {
     expect(screen.getByRole("button", { name: "Kurulacak bir şey yok" })).toBeDisabled();
   });
 
+  it("a sound mod says sound mods are not supported yet, without manual mapping", async () => {
+    api.modsPickFolder.mockResolvedValue(["C:\\Mods\\Sound"]);
+    api.modsAnalyze.mockResolvedValue({
+      ...report,
+      mods: [
+        {
+          analysis: {
+            ...(report.mods[0]?.analysis ?? ({} as never)),
+            claims: [],
+            unclaimed: ["RESIDENT.rpf", "WEAPONS_PLAYER.rpf"],
+            readmes: [],
+            infos: [{ code: "sound_unsupported", args: ["RESIDENT.rpf, WEAPONS_PLAYER.rpf"] }],
+          },
+          readmes: [],
+          cleanName: "RealismPack-v3",
+          displayName: null,
+          thumbnail: null,
+          mapped: {},
+        },
+      ],
+      conflicts: [],
+      installable: 0,
+      installableScripts: 0,
+    });
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Klasör seç/ }));
+    const row = await screen.findByTestId("mod-report");
+    expect(within(row).getByTestId("unsupported-kind")).toHaveTextContent(
+      "Ses modları henüz desteklenmiyor (yakında)",
+    );
+    expect(within(row).queryByText("Tanınamadı, elle eşleştir")).not.toBeInTheDocument();
+    fireEvent.click(within(row).getByRole("button", { expanded: false, name: /RealismPack/ }));
+    expect(within(row).getByText(/elle eşleştirmen gerekmiyor/)).toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: /eşleştir/i })).not.toBeInTheDocument();
+  });
+
   it("the shutter shows real install progress and opens when done", async () => {
     let progress: (p: unknown) => void = () => undefined;
     api.onInstallProgress.mockImplementation((h: unknown) => {

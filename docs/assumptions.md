@@ -1182,3 +1182,21 @@ will not guess them (rule 5). So R9 was not run and B4 is in the backlog.
   was installed as name-only `<FileReplacement>`s and made the Pony2 fully
   red. Both LML logs register the file. B5 (`.oiv` replace steps) is
   approved.
+
+Update 2026-12-08: the LML wiki page "Replace audio archives (.awc)"
+(https://www.lcpdfr.com/wiki/lml/replace-audio-archives-awc-r77/, saved by
+the owner) explains why R7 failed. LML replaces the single `.awc` files
+inside a sound archive, not the archive itself. Its example uses
+`<GamePath>audio:/sfx/resident/vehicles.awc</GamePath>`.
+
+R7b uses this form for the 16 `.awc` files of the mod's unencrypted
+`RESIDENT.rpf`; `weapons.awc` is one of them. They were read with our own
+RPF-a reader. The mod's `WEAPONS_PLAYER.rpf` is NG-encrypted, so its files
+cannot be taken out (rule 4) and it is left out.
+
+Until B1 is built, a sound mod gets the note `sound_unsupported`, and the
+report says "Ses modları henüz desteklenmiyor" instead of offering manual
+mapping. GTAForge treats a mod as a sound mod when it has any of:
+- an `.awc` file;
+- an `.rpf` under `audio/sfx/`;
+- an unencrypted `.rpf` that holds `.awc` files.
