@@ -102,3 +102,7 @@ afterwards, as in R1–R10.
   (without its `enbhelper.dll`), puts ENB's `d3d11.dll` in as an `.asi`
   and moves `ReShade.asi` aside. Pass: Shift+Enter opens the ENB menu. If
   it fails, ENB goes to the backlog and M5c is ReShade only.
+- **R12 failed (owner test, A73).** ENB 0.492 as `ENBSeries.asi` is
+  loaded and rewrites its `.ini` files, but Shift+Enter does nothing:
+  its renderer is never reached. ENB is in the backlog; M5c is ReShade
+  only.

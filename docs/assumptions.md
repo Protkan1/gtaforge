@@ -1327,3 +1327,20 @@ fails, ENB goes to the backlog (A70 answer 2).
 The ENB preset "some vanilla enb" also ships `enbseries/enbhelper.dll`, a
 third-party binary. If ENB support is ever built, such a DLL is never
 installed without the owner's rule (A54).
+
+## A73 — R12: ENB does not work on Legacy 3889 · V (owner test, 2026-12-09)
+
+ENB 0.492 (GTA V, `WrapperVersion/d3d11.dll`, downloaded by the owner),
+renamed to `ENBSeries.asi`, with the vanilla ENB preset (without its
+`enbhelper.dll`) and `ReShade.asi` moved aside.
+
+- The ASI loader loaded `ENBSeries.asi` (its log lists it), and ENB ran
+  its start-up code: it rewrote `enblocal.ini` and `enbseries.ini` during
+  the run, adding its default keys.
+- In story mode Shift+Enter did nothing; no ENB menu, no visible effect.
+- This matches A72: the wrapper only works when the game creates its
+  device through it, and the game takes `d3d11.dll` from System32 (R6a).
+  Loaded as an ASI, its rendering code is never reached.
+
+Decision: **no ENB support in M5c**; ENB goes to the backlog. M5c is
+ReShade only. Reverted after the test.
