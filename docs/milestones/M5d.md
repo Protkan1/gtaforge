@@ -1,0 +1,113 @@
+# M5d — map and world replacements (DRAFT, no code)
+
+Status: **plan, 2026-12-10; waiting for the owner's answers (§7).**
+Builds on M4 (map add-ons, the "type F" refusal `map_replacement`), M4.5
+(large ports: needs N4–N9, §5 of `M5.md`), M5a/M5b (LML
+`FileReplacement` by name and by game path, one winner per file,
+conflicts, Garage), A58 (name-only replacements), A62/A63 (data files
+and game updates). Labels as in `M5.md`: **(verified)**, **(not
+verified)**, **(inference)**, **(test)**.
+
+M5d is the base of **M4.5b** (large map ports such as Liberty City): what
+a port needs besides its own dlcpack are replacements of the game's own
+world files. No full Liberty City port is used for tests (LCPP taken down,
+M4.5 §1); M5d proves each piece with small public mods.
+
+## 1. Mod types in scope
+
+| # | Type | Typical files | Where the game has them | Route |
+|---|---|---|---|---|
+| D1 | Map / terrain edit of Los Santos ("type F") | `.ymap` (incl. `_strm_*`, `_lod`), `.ytyp`, `.ybn` (static collision), sometimes `.ydr`/`.ytd` with game names | base map archives (`x64*.rpf/levels/gta5/...`) **(not verified per file)** | LML `FileReplacement` **by name** (A58) **(test)** |
+| D2 | Removed / hidden buildings (empty or trimmed `.ymap`) | `.ymap` with a game name | as D1 | as D1; same file name twice = conflict |
+| D3 | Level data files | `water.xml`, `heightmap.dat`, `popcycle.dat`, `popzone`-like files | `update.rpf/common/data/levels/gta5/` [M5 §5] | LML `FileReplacement` **by game path** (like `handling.meta`, R4/R8) **(test)** |
+| D4 | Traffic / ped paths | `nodes*.ynd` with game names ("Paths Fixes", `nodes491.ynd`) [M5 §5] | base archives | by name **(test)** |
+| D5 | Minimap / pause map | minimap and "minimap sea" `.ytd` [M5 ref 10] | frontend archives | by name **(test)** |
+| D6 | The same things inside `.oiv` | `<add>` / replace steps into base map archives | as the package says | reuse R10 (A68): `<add>` into a base archive → name-only replacement |
+| D7 | Add-on map that **also** edits the base map | dlcpack (M4) **plus** loose game-named `.ymap`/`.ybn` | both | one mod, two parts: the M4 pack and a D1 replace part |
+
+Out of scope: editing a game file's contents (merging two `.ymap`s,
+moving one entity), `dlclist.xml` / `update.rpf` edits (LML loads packs,
+T2), converting GTA IV assets, anything for Enhanced.
+
+## 2. What GTAForge does
+
+| Part | Proposal |
+|---|---|
+| E1 Detection | Today M4 refuses loose map files with game-like names (`map_replacement`). M5d turns this into a **Replace / Map** category of the replace handler. A file counts as a game file when: (a) its folder in the archive mirrors a base archive path (`x64*.rpf/levels/gta5/...`, `update.rpf/...`), (b) the readme or `.oiv` says replace, or (c) its name is on a **name list**. |
+| E2 Name lists | Like `vanilla-vehicles.json`: names only, from **public documentation** (gtamods wiki, mod pages), never extracted from game archives (rule 4, encrypted). Expected to be incomplete → unknown names ask the user (M5a question "game file or new file?"). |
+| E3 Level files by path | `water.xml`, `heightmap.dat`, `popcycle.dat` get a confirmed `<GamePath>` each (owner test per file), like A62 for `handling.meta`. |
+| E4 Conflicts | One winner per game file (M5a). **New:** two different files that cover the **same place** (a `.ymap` and its `_strm`/`_lod` siblings, or two mods editing neighbouring blocks) are not detectable by name; report a soft warning when two installed map replacements share a name prefix (e.g. `hw1_`, `dt1_`) **(inference)**. |
+| E5 Add-on vs. replace map | An add-on map (M4) placed where a replace map also edits: shown as "aynı bölge" only when both bounding boxes are known (M4 `.ymap` extents) **(inference)**. |
+| E6 Game updates | Replaced map files are tied to a build: listed in the Doctor after a game update (like A63 data files). |
+| E7 Collision safety | A `.ybn` replacement that is broken drops the player through the world. Report line: "Çarpışma (collision) dosyası değişiyor". No automatic check in M5d (the collision auto-fix stays research, A39/A40). |
+| E8 Size | Map overhauls can be hundreds of files / hundreds of MB → reuse M4.5a (store, hard links, multi-part). |
+
+## 3. Liberty City preparation (M4.5b)
+
+M5d delivers the pieces a port needs; M4.5b only combines them:
+
+| Port need (M4.5) | M5d piece |
+|---|---|
+| N4 water | D3 `water.xml` by path; two maps with `water.xml` = one winner + warning (merge is out of scope) |
+| N5 paths | D4 `nodes*.ynd` |
+| N6 zones | open: no public source for `popzone` / `zonebind` paths (M5 §5) |
+| N7 minimap | D5 |
+| N8 hiding LS | D1/D2 empty `.ymap` replacements |
+| N9 world limits | D3 `heightmap.dat`; extents open |
+| gameconfig / limits | our managed gameconfig (A32); check map pools; detect Static Bounds / PLA adjusters |
+
+## 4. Risks
+
+| Risk | Why | Mitigation |
+|---|---|---|
+| R-A Unknown game names | The game's archives are encrypted; we cannot list their files (rule 4) | public name lists + the user's answer; wrong guess = file loaded as add-on or ignored, never a game file changed (LML) |
+| R-B Name collisions across folders | the same file name can exist in several base archives **(not verified)**; name-only replacement (A58) replaces all of them | owner test M1 below; if it misbehaves, ask for a path and use `<GamePath>` |
+| R-C Broken collision / falling through the map | bad `.ybn` | warning line, one-click remove/disable, Garage "sorun var" mark (backlog) |
+| R-D Two map mods in one area | not visible by name | prefix / extent warning (E4/E5), user picks |
+| R-E Game updates | Rockstar patches change base `.ymap`s; an old replacement can remove new content | Doctor list after a build change (E6) |
+| R-F Load limits | many replaced/added map files hit streaming / bounds limits | limit advisor + detect adjusters (M2/M4) |
+| R-G Size | large overhauls | M4.5a store and links |
+| R-H Legal | GTA IV assets in LC ports are Rockstar's | GTAForge never ships or converts; installs only what the user has (M4.5 note) |
+
+## 5. Owner tests before code
+
+| Test | What | Pass |
+|---|---|---|
+| M1 | one loose `.ymap` replacement by name (a "removed building" mod) | the building is gone in game; removal brings it back |
+| M2 | one `.ybn` replacement together with its `.ymap` | no falling through, change visible |
+| M3 | `water.xml` by `<GamePath>` (a water / flood mod) | water changes; removal restores |
+| M4 | a minimap / pause-map replacement (Realistic Menu Map) | new map in the pause menu |
+| M5 | `nodes*.ynd` (a "Paths Fixes" mod) | traffic follows the new path |
+| M6 | a map overhaul with many files (GTA V Remastered: Enhanced 6.0-SP, 101 MB) | loads, FPS and collision fine, full removal |
+| M7 | an `.oiv` map package with `<add>` steps into base archives | same as the loose version |
+| M8 | add-on map (M4) + a replace map in another area | both load |
+
+Claude prepares each by hand with a backup and removes it afterwards, as
+in R1–R12. Test mods are picked with the owner (§7, Q5).
+
+## 6. Acceptance criteria (proposal)
+
+1. D1–D7 detected; game-named map files are no longer refused but
+   installed as LML replacements.
+2. Level files D3 installed by confirmed game path.
+3. One winner per game file; the prefix / area warning shown.
+4. Map replacements listed in the Doctor after a game update.
+5. Install, disable, enable, remove through the journal; fault-injection
+   test for a large map replacement.
+6. Owner tests M1–M8 passed (or a failed one documented and moved).
+
+## 7. Open questions for the owner
+
+1. **Scope:** D1–D7 as above, and no file merging (one winner)? Proposal: yes.
+2. **Unknown names:** ask the user "oyun dosyası mı, yeni dosya mı?" per
+   mod (not per file) when names are not on a list? Proposal: yes.
+3. **Area warning (E4/E5):** soft warning only, never a blocker? Proposal: yes.
+4. **`water.xml` from two mods:** one winner + warning, merge later
+   (backlog)? Proposal: yes.
+5. **Test mods:** a "removed building" `.ymap` mod, a water mod, Realistic
+   Menu Map, a Paths Fixes mod, GTA V Remastered: Enhanced. You pick and
+   download them into `<WORK_DIR>`.
+6. **Order:** tests M1–M3 first (they decide name vs. path), then code,
+   then M4–M8? Proposal: yes.
+7. After M5d: the M5 final test (NaturalVision Evolved, GTA 5 Redux), then
+   M4.5b? Proposal: yes.
