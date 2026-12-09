@@ -37,6 +37,8 @@ pub enum Fix {
     ChangeBackupLocation,
     /// Move the mod store (A46).
     ChangeStoreLocation,
+    /// Rename ReShade's proxy DLL to `ReShade.asi` (journal, undoable; A72).
+    MoveReShadeToAsi,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -369,6 +371,23 @@ pub fn run(input: &DoctorInput<'_>, procs: &dyn ProcessProbe, disks: &dyn DiskPr
                 check("enhancedAsiLoader", "found", Severity::Warning)
                     .param("files", found.join(", ")),
             );
+        }
+    }
+
+    if g.edition == GameEdition::Legacy {
+        let rs = crate::reshade::state(input.fs);
+        if !rs.proxies.is_empty() {
+            let c = check("reshade", "proxyIgnored", Severity::Warning)
+                .param("files", rs.proxies.join(", "));
+            // One-click move only when the name is free (A72).
+            out.push(if rs.asi || input.fs.is_file(crate::reshade::ASI_NAME) {
+                c
+            } else {
+                c.fix(Fix::MoveReShadeToAsi)
+            });
+        }
+        if rs.asi && !rs.loader {
+            out.push(check("reshade", "noAsiLoader", Severity::Warning).fix(Fix::OpenDependencies));
         }
     }
 
@@ -834,6 +853,58 @@ mod tests {
     fn system_probes_do_not_panic() {
         let _ = SystemProbes.running(GAME_PROCESSES);
         let _ = SystemProbes.free_bytes(Path::new(r"C:\"));
+    }
+
+    #[test]
+    fn reshade_placement_is_checked_on_legacy() {
+        let mut dll = b"MZ".to_vec();
+        dll.extend(
+            "crosire's ReShade"
+                .encode_utf16()
+                .flat_map(u16::to_le_bytes),
+        );
+        let g = game(GameEdition::Legacy, Some(3889));
+        let go = |fs: &MemGameFs| {
+            run(
+                &DoctorInput {
+                    game: &g,
+                    fs,
+                    deps: &[],
+                    build_change: None,
+                    orphans: &[],
+                    limits: None,
+                    gameconfig: None,
+                    limits_managed: false,
+                    gameconfig_source: false,
+                    risky_mods: 0,
+                    disabled_mods: (0, 0),
+                    data_files: &[],
+                },
+                &Procs(vec![]),
+                &Disk(Some(100 * GB)),
+            )
+        };
+        let c = go(&MemGameFs::new()
+            .with_file("dxgi.dll", &dll)
+            .with_file("dinput8.dll", b"MZ"));
+        let r = by_id(&c, "reshade");
+        assert_eq!(
+            (r.code, r.severity, r.fix),
+            (
+                "proxyIgnored",
+                Severity::Warning,
+                Some(Fix::MoveReShadeToAsi)
+            )
+        );
+        assert_eq!(r.params["files"], "dxgi.dll");
+        let c = go(&MemGameFs::new().with_file("ReShade.asi", &dll));
+        assert_eq!(by_id(&c, "reshade").code, "noAsiLoader");
+        let c = go(&MemGameFs::new()
+            .with_file("ReShade.asi", &dll)
+            .with_file("dinput8.dll", b"MZ"));
+        assert!(!c.iter().any(|x| x.id == "reshade"));
+        let c = go(&MemGameFs::new().with_file("dxgi.dll", b"MZ other tool"));
+        assert!(!c.iter().any(|x| x.id == "reshade"));
     }
 
     #[test]

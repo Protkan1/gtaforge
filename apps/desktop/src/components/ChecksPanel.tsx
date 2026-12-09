@@ -39,6 +39,7 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
       void qc.invalidateQueries({ queryKey: key });
   };
   const ack = useMutation({ mutationFn: api.ackBuildChange, onSuccess: refreshAll });
+  const moveReShade = useMutation({ mutationFn: api.reshadeMoveToAsi, onSettled: refreshAll });
   const prepare = useMutation({
     mutationFn: api.prepareModsFolder,
     onSettled: () => {
@@ -114,6 +115,19 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
             }}
           >
             {t("doctor.fix.prepareModsFolder")}
+          </Button>
+        );
+      case "moveReShadeToAsi":
+        return (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={moveReShade.isPending}
+            onClick={() => {
+              moveReShade.mutate();
+            }}
+          >
+            {t("doctor.fix.moveReShadeToAsi")}
           </Button>
         );
       case "acknowledgeBuildChange":

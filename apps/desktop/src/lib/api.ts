@@ -45,7 +45,8 @@ export type Fix =
   | "cleanEmptyFolders"
   | "removeOrphanFolders"
   | "changeBackupLocation"
-  | "changeStoreLocation";
+  | "changeStoreLocation"
+  | "moveReShadeToAsi";
 
 /** The two folders that can move to another disk (A43, A46). */
 export type FolderWhich = "backups" | "store";
@@ -605,6 +606,7 @@ export const api = {
   pickGameFolder: () => call<GameInstall | null>("pick_game_folder"),
   doctorRun: () => call<DoctorReport>("doctor_run"),
   ackBuildChange: () => call<null>("ack_build_change"),
+  reshadeMoveToAsi: () => call<string>("reshade_move_to_asi"),
   prepareModsFolder: () => call<string>("prepare_mods_folder"),
   depsStatus: () => call<DepStatus[]>("deps_status"),
   depsOpenPage: (id: string) => call<null>("deps_open_page", { id }),

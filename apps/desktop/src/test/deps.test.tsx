@@ -77,6 +77,7 @@ const api = vi.hoisted(() => ({
   limitsSetManaged: vi.fn(),
   detectGames: vi.fn(),
   ackBuildChange: vi.fn(),
+  reshadeMoveToAsi: vi.fn(),
   onDownloadProgress: vi.fn(() => Promise.resolve(() => undefined)),
   onInstallProgress: vi.fn<(h: unknown) => Promise<() => void>>(() =>
     Promise.resolve(() => undefined),
@@ -358,6 +359,28 @@ describe("doctor clean-up of GTAForge folders", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaldır" }));
     await waitFor(() => {
       expect(api.doctorCleanOrphans).toHaveBeenLastCalledWith(["lml/gtaforge_old"]);
+    });
+  });
+
+  it("moves ReShade to an ASI with one click", async () => {
+    api.doctorRun.mockResolvedValue({
+      game,
+      checks: [
+        {
+          id: "reshade",
+          code: "proxyIgnored",
+          severity: "warning",
+          params: { files: "dxgi.dll" },
+          fix: "moveReShadeToAsi",
+        },
+      ],
+    });
+    api.reshadeMoveToAsi.mockResolvedValue("tx7");
+    renderAt("/doctor");
+    expect(await screen.findByText(/ReShade yüklenmiyor/)).toHaveTextContent("dxgi.dll");
+    fireEvent.click(await screen.findByRole("button", { name: "ASI olarak taşı" }));
+    await waitFor(() => {
+      expect(api.reshadeMoveToAsi).toHaveBeenCalled();
     });
   });
 

@@ -204,6 +204,7 @@ pub fn run() {
             mods::rollback_all,
             commands::doctor_orphans,
             commands::doctor_clean_orphans,
+            commands::reshade_move_to_asi,
             commands::backup_info,
             commands::backup_pick_folder,
             commands::backup_plan_move,

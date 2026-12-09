@@ -276,6 +276,10 @@
       },
       "enhancedAsiLoader": {
         "found": "Legacy oyun klasöründe Enhanced sürümün ASI yükleyicisi var: {{files}}. Legacy'de gerekmez; şu an iki ASI yükleyici birlikte çalışıyor. Yedekleyip kaldırmayı düşün (GTAForge bu dosyaya dokunmaz)."
+      },
+      "reshade": {
+        "proxyIgnored": "ReShade yüklenmiyor: oyunun bu sürümü kök klasördeki {{files}} dosyasını okumuyor. ReShade'i ASI olarak taşı; menü tuşu Home ise End yapılır (Home Rockstar menüsünü açar).",
+        "noAsiLoader": "ReShade.asi var ama ASI yükleyici (dinput8.dll) yok, bu yüzden ReShade yüklenmiyor. Bağımlılıklar ekranından ASI Loader'ı kur."
       }
     },
     "fix": {
@@ -283,6 +287,7 @@
       "openDependencies": "Bağımlılıklara git",
       "prepareModsFolder": "mods/update/update.rpf'yi hazırla",
       "acknowledgeBuildChange": "Anladım",
+      "moveReShadeToAsi": "ASI olarak taşı",
       "cleanEmptyFolders": "Temizle",
       "removeOrphanFolders": "Kaldır",
       "changeBackupLocation": "Yedek konumunu değiştir",

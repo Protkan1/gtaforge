@@ -605,6 +605,42 @@ pub async fn doctor_clean_orphans(app: AppHandle, folders: Vec<String>) -> CmdRe
     .await
 }
 
+/// Moves ReShade from its proxy DLL (ignored by Legacy) to `ReShade.asi`
+/// and sets the overlay key to End if it is still Home (A72). Journaled.
+#[tauri::command]
+pub async fn reshade_move_to_asi(app: AppHandle) -> CmdResult<String> {
+    blocking(app, move |_, state| {
+        ensure_game_closed()?;
+        let game = current_game(state)?;
+        let fs = RealGameFs::new(&game.root);
+        let proxy = gtaforge_core::reshade::state(&fs)
+            .proxies
+            .into_iter()
+            .next()
+            .ok_or_else(|| CommandError::new("E_NO_RESHADE", "no ReShade proxy DLL"))?;
+        let staging = state
+            .paths
+            .root()
+            .join("cache")
+            .join("staging")
+            .join("reshade");
+        let m = gtaforge_core::reshade::move_to_asi(&fs, &proxy, &staging)
+            .map_err(|e| CommandError::new("E_RESHADE_MOVE", format!("{e:?}")))?;
+        std::fs::create_dir_all(&staging).map_err(|e| CommandError::new("E_INTERNAL", e))?;
+        for (p, b) in &m.files {
+            std::fs::write(p, b).map_err(|e| CommandError::new("E_INTERNAL", e))?;
+        }
+        let db = lock(&state.db);
+        let journal = Journal::new(&db, crate::commands::backups(&db, state));
+        let tx = journal.apply(&game.root, &m.plan);
+        let _ = std::fs::remove_dir_all(&staging);
+        let tx = tx?;
+        tracing::info!(%tx, key_changed = m.key_changed, "ReShade moved to ASI");
+        Ok(tx)
+    })
+    .await
+}
+
 /// GTAForge can manage the gameconfig for this game: management is on, the
 /// build has measured limits, and GTAForge's gameconfig is installed or the
 /// pinned community file is there to build it from (A32).

@@ -276,6 +276,10 @@
       },
       "enhancedAsiLoader": {
         "found": "The Legacy game folder has the Enhanced edition's ASI loader: {{files}}. Legacy does not need it; two ASI loaders now run side by side. Consider removing it after a backup (GTAForge does not touch this file)."
+      },
+      "reshade": {
+        "proxyIgnored": "ReShade is not loaded: this game version does not read {{files}} from the root folder. Move ReShade to an ASI; if its menu key is Home it becomes End (Home opens the Rockstar menu).",
+        "noAsiLoader": "ReShade.asi is there but the ASI loader (dinput8.dll) is missing, so ReShade is not loaded. Install ASI Loader from the Dependencies screen."
       }
     },
     "fix": {
@@ -283,6 +287,7 @@
       "openDependencies": "Go to dependencies",
       "prepareModsFolder": "Prepare mods/update/update.rpf",
       "acknowledgeBuildChange": "Got it",
+      "moveReShadeToAsi": "Move to ASI",
       "cleanEmptyFolders": "Clean up",
       "removeOrphanFolders": "Remove",
       "changeBackupLocation": "Change backup location",
