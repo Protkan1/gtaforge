@@ -160,6 +160,71 @@ pub fn missing_shaders(preset: &str, available: &BTreeSet<String>) -> Vec<String
     out
 }
 
+/// `[GENERAL] PresetPath`: the preset ReShade starts with.
+pub fn preset_path(ini: &str) -> Option<String> {
+    let mut section = String::new();
+    for l in ini.lines() {
+        let t = l.trim();
+        if t.starts_with('[') && t.ends_with(']') {
+            section = t.to_string();
+        } else if section.eq_ignore_ascii_case("[GENERAL]")
+            && let Some((k, v)) = t.split_once('=')
+            && k.trim().eq_ignore_ascii_case("PresetPath")
+        {
+            return Some(v.trim().to_string());
+        }
+    }
+    None
+}
+
+/// `ini` with `[GENERAL] PresetPath=value` (line replaced or added).
+pub fn set_preset_path(ini: &str, value: &str) -> String {
+    let nl = if ini.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut lines: Vec<String> = ini.lines().map(str::to_string).collect();
+    let line = format!("PresetPath={value}");
+    let mut section = String::new();
+    let mut general = None;
+    for (i, l) in lines.iter().enumerate() {
+        let t = l.trim();
+        if t.starts_with('[') && t.ends_with(']') {
+            section = t.to_string();
+            if section.eq_ignore_ascii_case("[GENERAL]") {
+                general = Some(i);
+            }
+        } else if section.eq_ignore_ascii_case("[GENERAL]")
+            && t.split_once('=')
+                .is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case("PresetPath"))
+        {
+            lines[i] = line;
+            return lines.join(nl) + nl;
+        }
+    }
+    match general {
+        Some(i) => lines.insert(i + 1, line),
+        None => {
+            let had = !lines.is_empty();
+            lines.insert(0, "[GENERAL]".into());
+            lines.insert(1, line);
+            if had {
+                lines.insert(2, String::new());
+            }
+        }
+    }
+    lines.join(nl) + nl
+}
+
+/// The file name a `PresetPath` value points to (`.\a\b.ini`, `D:\x\b.ini`).
+pub fn preset_file_name(value: &str) -> &str {
+    value.rsplit(['\\', '/']).next().unwrap_or(value)
+}
+
+/// `AppliedChange` kind of a preset install: `from` is the `PresetPath`
+/// before, `to` the one GTAForge set.
+pub const PRESET_CHANGE: &str = "reshadePresetPath";
+
+/// The preset ReShade uses when nothing else is set.
+pub const DEFAULT_PRESET: &str = r".\ReShadePreset.ini";
+
 /// The folders of `[GENERAL] EffectSearchPaths` (relative to the root, `\`
 /// as written by ReShade), each with whether it is searched recursively
 /// (`\**`). Without the line: `reshade-shaders\Shaders`, recursive.
@@ -472,5 +537,27 @@ KeyOverlay=36,0,0,0
                 .expect("r")
                 .contains("KeyOverlay=36")
         );
+    }
+
+    #[test]
+    fn preset_path_is_read_and_set() {
+        let ini = "[GENERAL]\r\nPresetPath=.\\Old.ini\r\nX=1\r\n[INPUT]\r\nPresetPath=no\r\n";
+        assert_eq!(preset_path(ini).as_deref(), Some(r".\Old.ini"));
+        let new = set_preset_path(ini, r".\New.ini");
+        assert_eq!(preset_path(&new).as_deref(), Some(r".\New.ini"));
+        assert!(new.contains("[INPUT]\r\nPresetPath=no"));
+        assert_eq!(
+            set_preset_path("[GENERAL]\nX=1\n", "a.ini"),
+            "[GENERAL]\nPresetPath=a.ini\nX=1\n"
+        );
+        assert_eq!(
+            set_preset_path("", "a.ini"),
+            "[GENERAL]\nPresetPath=a.ini\n"
+        );
+        assert_eq!(
+            preset_file_name(r"D:\Games\GTA\CHromatix 2.0.ini"),
+            "CHromatix 2.0.ini"
+        );
+        assert_eq!(preset_file_name("x.ini"), "x.ini");
     }
 }

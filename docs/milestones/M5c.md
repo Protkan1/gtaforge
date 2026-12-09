@@ -119,3 +119,18 @@ afterwards, as in R1–R10.
 
 Owner tests: "ASI olarak taşı" in the app (the game folder was set back
 to `dxgi.dll` for it); install and remove Chromatix 2.0 from the app.
+
+## 8. Owner test 2026-12-10 and fixes
+
+- "ASI olarak taşı" passed: the warning went away, ReShade started with
+  End as its key.
+- Preset install passed with these fixes:
+  - install sets `[GENERAL] PresetPath` in `ReShade.ini` to the new preset
+    (journaled; the value before is kept with the part); removal sets it
+    back when ReShade still starts with the removed preset (also when the
+    user picked it by hand, as an absolute path), or to ReShade's default
+    `.\ReShadePreset.ini` when the old preset is gone too; a preset the
+    user picked since stays;
+  - the heavy-effect warning leaves out effects that are missing;
+  - finish screen, report bar and Garage removal text name presets, not
+    cars.

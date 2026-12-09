@@ -83,7 +83,9 @@
       "failed": "Could not read: {{name}}"
     },
     "doneReplaces_one": "{{count}} replace mod installed",
-    "doneReplaces_other": "{{count}} replace mods installed"
+    "doneReplaces_other": "{{count}} replace mods installed",
+    "donePresets_one": "{{count}} visual preset installed — press End in the game to open the ReShade menu",
+    "donePresets_other": "{{count}} visual presets installed — press End in the game to open the ReShade menu"
   },
   "installed": {
     "title": "Garage",
@@ -169,7 +171,8 @@
     "settingBack": "Back to the mod's value ({{value}})",
     "settingApplied": "{{key}} changed (through the journal; can be undone).",
     "settingReset": "{{key}} is back to the mod's own value.",
-    "confirmReplace": "The game's original {{models}} comes back; if another mod replaces the same file, that one is used. Done through the journal."
+    "confirmReplace": "The game's original {{models}} comes back; if another mod replaces the same file, that one is used. Done through the journal.",
+    "confirmOther": "The mod's files are removed from the game; other mods stay. Done through the journal."
   },
   "packs": {
     "title": "Mod Packs",
@@ -815,7 +818,9 @@
     "maps_one": "{{count}} map part",
     "maps_other": "{{count}} map parts",
     "replaces_one": "{{count}} replacement",
-    "replaces_other": "{{count}} replacements"
+    "replaces_other": "{{count}} replacements",
+    "presets_one": "{{count}} visual preset",
+    "presets_other": "{{count}} visual presets"
   },
   "shutter": {
     "starting": "Starting the install…",

@@ -151,6 +151,12 @@ function SummaryBar({
     : (report.installableReplaces ?? 0);
   // Every installable part, whatever its kind (one count from the backend).
   const parts = installableParts(report, picked, perMod);
+  const presets = picked.reduce(
+    (n, m) =>
+      n + m.analysis.claims.filter((c) => c.detail.type === "reShade" && c.blocker === null).length,
+    0,
+  );
+  const others = scripts + maps + replaces + presets;
   const files = report.mapped;
   return (
     <div
@@ -159,10 +165,15 @@ function SummaryBar({
     >
       <p className="text-sm">
         <span className="font-medium">
-          {t("summary.cars", { count: cars })}
-          {scripts > 0 && ` · ${t("summary.scripts", { count: scripts })}`}
-          {maps > 0 && ` · ${t("summary.maps", { count: maps })}`}
-          {replaces > 0 && ` · ${t("summary.replaces", { count: replaces })}`}
+          {[
+            cars > 0 || others === 0 ? t("summary.cars", { count: cars }) : null,
+            scripts > 0 ? t("summary.scripts", { count: scripts }) : null,
+            maps > 0 ? t("summary.maps", { count: maps }) : null,
+            replaces > 0 ? t("summary.replaces", { count: replaces }) : null,
+            presets > 0 ? t("summary.presets", { count: presets }) : null,
+          ]
+            .filter((p): p is string => p !== null)
+            .join(" · ")}
         </span>
         <span className="text-muted-foreground">
           {" · "}
@@ -250,13 +261,19 @@ function InstalledCards({
     m.analysis.claims.some((c) => c.detail.type === "vehicle" && c.blocker === null);
   const isReplace = (m: ModReport) =>
     m.analysis.claims.some((c) => c.detail.type === "replace" && c.blocker === null);
+  const isPreset = (m: ModReport) =>
+    m.analysis.claims.some((c) => c.detail.type === "reShade" && c.blocker === null);
   const maps = shown.filter(isMap).length;
   const scripts = shown.filter((m) => !isMap(m) && isScript(m)).length;
   // M5a: replace-only mods are not cars (no pack, no plate to spawn).
   const replaces = shown.filter(
     (m) => !isMap(m) && !isScript(m) && !isCar(m) && isReplace(m),
   ).length;
-  const cars = shown.length - scripts - maps - replaces;
+  // M5c: preset-only mods are not cars either.
+  const presets = shown.filter(
+    (m) => !isMap(m) && !isScript(m) && !isCar(m) && !isReplace(m) && isPreset(m),
+  ).length;
+  const cars = shown.length - scripts - maps - replaces - presets;
   const parts = [
     cars === 0
       ? null
@@ -266,6 +283,7 @@ function InstalledCards({
     cars === 0 && scripts > 0 ? t("install.doneScripts", { count: scripts }) : null,
     maps > 0 ? t("install.doneMaps", { count: maps }) : null,
     replaces > 0 ? t("install.doneReplaces", { count: replaces }) : null,
+    presets > 0 ? t("install.donePresets", { count: presets }) : null,
   ].filter((p): p is string => p !== null);
   const title = parts.join(" · ");
   return (

@@ -630,6 +630,9 @@ pub fn prepare_install_with(
     // Replace parts (M5a): (mod index, part row index, detail), for
     // priorities and the load order once the batch is known.
     let mut replaces: Vec<(usize, usize, &crate::handlers::replace::ReplaceDetail)> = Vec::new();
+    // ReShade presets (M5c): the start preset in `ReShade.ini` becomes the
+    // last preset of the batch; (value before the batch, new text).
+    let mut reshade_ini: Option<(String, String)> = None;
 
     for m in batch {
         let mut row = ModRow {
@@ -703,6 +706,23 @@ pub fn prepare_install_with(
                 });
                 part.files.push(dest.to_string());
                 part.folder = Some(".".into());
+                let ini_path = game_root.join(crate::reshade::INI_NAME);
+                if ini_path.is_file() {
+                    let (old, text) = match reshade_ini.take() {
+                        Some(x) => x,
+                        None => {
+                            let t = String::from_utf8_lossy(&fs::read(&ini_path)?).into_owned();
+                            (crate::reshade::preset_path(&t).unwrap_or_default(), t)
+                        }
+                    };
+                    let value = format!(".\\{dest}");
+                    part.changes.push(AppliedChange {
+                        kind: crate::reshade::PRESET_CHANGE.into(),
+                        from: old.clone(),
+                        to: value.clone(),
+                    });
+                    reshade_ini = Some((old, crate::reshade::set_preset_path(&text, &value)));
+                }
                 row.parts.push(part);
                 continue;
             }
@@ -974,6 +994,15 @@ pub fn prepare_install_with(
             row.parts.push(manual);
         }
         mods.push(row);
+    }
+    if let Some((_, text)) = reshade_ini {
+        let src = work.join(crate::reshade::INI_NAME);
+        fs::write(&src, text)?;
+        ops.push(Op::Put {
+            rel: crate::reshade::INI_NAME.into(),
+            source: src,
+            expected_replace: true,
+        });
     }
 
     // Merged packs.
@@ -2036,6 +2065,57 @@ pub fn prepare_uninstall(
     )
 }
 
+/// The `ReShade.ini` step of an uninstall (see `prepare_uninstall_many`).
+fn reshade_preset_back(
+    game_root: &Path,
+    work: &Path,
+    parts: &[PartRow],
+) -> Result<Option<Op>, InstallError> {
+    use crate::reshade::{DEFAULT_PRESET, INI_NAME, PRESET_CHANGE, preset_file_name};
+    let gone: Vec<(&str, &str)> = parts
+        .iter()
+        .filter_map(|p| {
+            let c = p.changes.iter().find(|c| c.kind == PRESET_CHANGE)?;
+            Some((p.files.first()?.as_str(), c.from.as_str()))
+        })
+        .collect();
+    let ini_path = game_root.join(INI_NAME);
+    if gone.is_empty() || !ini_path.is_file() {
+        return Ok(None);
+    }
+    let text = String::from_utf8_lossy(&fs::read(&ini_path)?).into_owned();
+    let current = crate::reshade::preset_path(&text).unwrap_or_default();
+    let is_gone = |v: &str| {
+        let name = preset_file_name(v);
+        gone.iter().any(|(f, _)| f.eq_ignore_ascii_case(name))
+    };
+    if !is_gone(&current) {
+        return Ok(None);
+    }
+    let exists = |v: &str| {
+        let abs = Path::new(v);
+        if abs.is_absolute() {
+            abs.is_file()
+        } else {
+            game_root
+                .join(v.trim_start_matches(".\\").replace('\\', "/"))
+                .is_file()
+        }
+    };
+    let back = gone
+        .iter()
+        .map(|(_, from)| *from)
+        .find(|from| !from.is_empty() && !is_gone(from) && exists(from))
+        .unwrap_or(DEFAULT_PRESET);
+    let src = work.join(INI_NAME);
+    fs::write(&src, crate::reshade::set_preset_path(&text, back))?;
+    Ok(Some(Op::Put {
+        rel: INI_NAME.into(),
+        source: src,
+        expected_replace: true,
+    }))
+}
+
 /// A car in a pack: mod id, part index, mod name, store folder.
 type PackMember = (String, i64, String, String);
 
@@ -2151,6 +2231,12 @@ pub fn prepare_uninstall_many(
             }
             removed_folders.push(folder.clone());
         }
+    }
+    // ReShade presets (M5c): when ReShade starts with a preset that goes,
+    // it gets the preset it had before back, or its default when that one
+    // is gone too. A preset the user picked since stays.
+    if let Some(op) = reshade_preset_back(game_root, &work, &parts)? {
+        ops.push(op);
     }
     // A34: a script's data folder goes too, when nothing else is in it.
     let mut data_folders: Vec<String> = Vec::new();

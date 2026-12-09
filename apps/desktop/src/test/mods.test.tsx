@@ -205,6 +205,77 @@ beforeEach(() => {
 });
 
 describe("install screen", () => {
+  it("a ReShade preset is named as a preset, not a car (M5c)", async () => {
+    api.modsPickFiles.mockResolvedValue(["chromatix.rar"]);
+    api.modsAnalyze.mockResolvedValue({
+      ...report,
+      mods: [
+        {
+          analysis: {
+            modId: "p1",
+            modName: "Chromatix",
+            claims: [
+              {
+                handler: "reshade",
+                kind: "reShadePreset",
+                title: "Chromatix 2.0",
+                files: ["Chromatix 2.0.ini"],
+                ignored: [],
+                score: 90,
+                evidence: [{ code: "reshade_techniques", args: ["7"] }],
+                warnings: [],
+                infos: [],
+                needs: [],
+                question: null,
+                blocker: null,
+                detail: {
+                  type: "reShade",
+                  rel: "Chromatix 2.0.ini",
+                  target: "Chromatix 2.0.ini",
+                  techniques: [],
+                  heavy: [],
+                  missing: [],
+                },
+              },
+            ],
+            overlaps: [],
+            unclaimed: [],
+            readmes: [],
+            extras: [],
+            infos: [],
+          },
+          readmes: [],
+          cleanName: "Chromatix",
+          displayName: null,
+          thumbnail: null,
+          mapped: {},
+          installable: 0,
+          installableScripts: 0,
+          installableMaps: 0,
+          installableReplaces: 0,
+          installableParts: 1,
+        },
+      ],
+      conflicts: [],
+      installable: 0,
+      installableScripts: 0,
+      installableMaps: 0,
+      installableReplaces: 0,
+      replaceConflicts: [],
+      limits: null,
+    });
+    api.modsInstall.mockResolvedValue({ txId: "tx1", packs: [], skipped: [], kept: [] });
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const summary = await screen.findByTestId("summary-bar");
+    expect(summary).toHaveTextContent("1 görsel preset");
+    expect(summary).not.toHaveTextContent("araç");
+    fireEvent.click(await screen.findByRole("button", { name: "1 parçayı kur" }));
+    const done = await screen.findByTestId("install-done");
+    expect(done).toHaveTextContent("1 görsel preset kuruldu — oyunda End ile ReShade menüsünü aç");
+    expect(done).not.toHaveTextContent(/araç|plaka/);
+  });
+
   it("replace-only batches count every part: the button installs all three (M5a test 1)", async () => {
     const replaceMod = (id: string, model: string, category: string) => ({
       analysis: {

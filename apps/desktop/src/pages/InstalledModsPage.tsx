@@ -423,7 +423,7 @@ export function InstalledModsPage() {
       });
     if (kinds.includes("script")) return t("installed.confirmScript");
     if (kinds.includes("map")) return t("installed.confirmMap");
-    return t("installed.confirmText");
+    return kindOf(m) === "vehicle" ? t("installed.confirmText") : t("installed.confirmOther");
   };
   const changeImage = (id: string) => {
     api

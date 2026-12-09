@@ -309,19 +309,31 @@ fn a_reshade_preset_goes_to_the_root_and_comes_out_again() {
     put(
         &e.downloads,
         "Chromatix/Chromatix 2.0.ini",
-        b"Techniques=ZenLC@Zenteon_LocalContrast.fx,C@Colourfulness.fx\n",
+        b"Techniques=ZenLC@Zenteon_LocalContrast.fx,C@Colourfulness.fx,ZenTurboGI@Zenteon_TurboGI.fx,R@lumenite_RTAO.fx\n",
     );
     put(&e.downloads, "Chromatix/dxgi.dll", b"MZ bundled");
     put(
         &e.game,
         "ReShade.ini",
-        b"[GENERAL]\nEffectSearchPaths=.\\reshade-shaders\\Shaders\\**\n",
+        b"[GENERAL]\nEffectSearchPaths=.\\reshade-shaders\\Shaders\\**\nPresetPath=.\\Mine.ini\n",
     );
     put(
         &e.game,
         "reshade-shaders/Shaders/ZenteonFX/Zenteon_LocalContrast.fx",
         b"x",
     );
+    put(&e.game, "Mine.ini", b"Techniques=\n");
+    put(
+        &e.game,
+        "reshade-shaders/Shaders/ZenteonFX/Zenteon_TurboGI.fx",
+        b"x",
+    );
+    let preset_path = |e: &Env| {
+        gtaforge_core::reshade::preset_path(
+            &std::fs::read_to_string(e.game.join("ReShade.ini")).expect("ini"),
+        )
+        .expect("PresetPath")
+    };
     let mut batch = vec![analyse(&e, "Chromatix", &BTreeMap::new())];
     gtaforge_core::handlers::reshade_preset::annotate(&e.game, &mut batch);
     let c = &batch[0].analysis.claims[0];
@@ -333,9 +345,23 @@ fn a_reshade_preset_goes_to_the_root_and_comes_out_again() {
             .find(|n| n.code == "reshade_missing_shaders")
             .expect("w")
             .args[0],
-        "Colourfulness.fx"
+        "Colourfulness.fx, lumenite_RTAO.fx"
+    );
+    // A missing effect is not listed as heavy (owner, M5c).
+    assert_eq!(
+        c.warnings
+            .iter()
+            .find(|n| n.code == "reshade_heavy")
+            .expect("w")
+            .args[0],
+        "Zenteon_TurboGI.fx"
     );
     install(&e, &batch);
+    assert_eq!(
+        preset_path(&e),
+        r".\Chromatix 2.0.ini",
+        "the new preset starts"
+    );
     assert!(e.game.join("Chromatix 2.0.ini").is_file());
     assert!(
         !e.game.join("dxgi.dll").exists(),
@@ -355,6 +381,14 @@ fn a_reshade_preset_goes_to_the_root_and_comes_out_again() {
 
     let journal = Journal::new(&e.db, &e.backups);
     let id = id_of(&e, "Chromatix");
+    // The user picks it again by hand in ReShade (an absolute path).
+    let ini = std::fs::read_to_string(e.game.join("ReShade.ini")).expect("ini");
+    let abs = e.game.join("Chromatix 2.0.ini").display().to_string();
+    std::fs::write(
+        e.game.join("ReShade.ini"),
+        gtaforge_core::reshade::set_preset_path(&ini, &abs),
+    )
+    .expect("w");
     let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &id).expect("plan");
     mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
     assert!(!e.game.join("Chromatix 2.0.ini").exists());
@@ -362,4 +396,17 @@ fn a_reshade_preset_goes_to_the_root_and_comes_out_again() {
         e.game.join("ReShade.ini").is_file(),
         "the user's ReShade.ini stays"
     );
+    assert_eq!(
+        preset_path(&e),
+        r".\Mine.ini",
+        "the preset before comes back"
+    );
+
+    // Its earlier preset is gone meanwhile: ReShade's default instead.
+    install(&e, &[analyse(&e, "Chromatix", &BTreeMap::new())]);
+    std::fs::remove_file(e.game.join("Mine.ini")).expect("rm");
+    let id = id_of(&e, "Chromatix");
+    let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &id).expect("plan");
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    assert_eq!(preset_path(&e), gtaforge_core::reshade::DEFAULT_PRESET);
 }

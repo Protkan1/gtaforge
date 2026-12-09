@@ -83,7 +83,9 @@
       "failed": "Okunamadı: {{name}}"
     },
     "doneReplaces_one": "{{count}} değiştirme modu kuruldu",
-    "doneReplaces_other": "{{count}} değiştirme modu kuruldu"
+    "doneReplaces_other": "{{count}} değiştirme modu kuruldu",
+    "donePresets_one": "{{count}} görsel preset kuruldu — oyunda End ile ReShade menüsünü aç",
+    "donePresets_other": "{{count}} görsel preset kuruldu — oyunda End ile ReShade menüsünü aç"
   },
   "installed": {
     "title": "Garaj",
@@ -169,7 +171,8 @@
     "settingBack": "Modun değerine dön ({{value}})",
     "settingApplied": "{{key}} değiştirildi (journal ile; geri alınabilir).",
     "settingReset": "{{key}} modun kendi değerine döndü.",
-    "confirmReplace": "Oyundaki orijinal {{models}} geri gelir; başka bir mod aynı dosyayı değiştiriyorsa o kullanılır. İşlem journal ile yapılır."
+    "confirmReplace": "Oyundaki orijinal {{models}} geri gelir; başka bir mod aynı dosyayı değiştiriyorsa o kullanılır. İşlem journal ile yapılır.",
+    "confirmOther": "Modun dosyaları oyundan kaldırılır; diğer modlar kalır. İşlem journal ile yapılır."
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -815,7 +818,9 @@
     "maps_one": "{{count}} harita parçası",
     "maps_other": "{{count}} harita parçası",
     "replaces_one": "{{count}} değiştirme",
-    "replaces_other": "{{count}} değiştirme"
+    "replaces_other": "{{count}} değiştirme",
+    "presets_one": "{{count}} görsel preset",
+    "presets_other": "{{count}} görsel preset"
   },
   "shutter": {
     "starting": "Kurulum başlıyor…",

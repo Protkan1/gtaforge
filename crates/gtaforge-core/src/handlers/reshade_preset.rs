@@ -193,6 +193,21 @@ pub fn annotate(game_root: &Path, batch: &mut [BatchMod]) {
                 .join(",");
             d.missing =
                 crate::reshade::missing_shaders(&format!("Techniques={preset}"), &available);
+            // A missing effect never runs, so it is not "heavy" (owner, M5c).
+            let pairs: Vec<(String, String)> = d
+                .techniques
+                .iter()
+                .filter_map(|t| t.split_once('@'))
+                .map(|(t, f)| (t.to_string(), f.to_string()))
+                .collect();
+            d.heavy = heavy_effects(&pairs);
+            d.heavy
+                .retain(|h| !d.missing.iter().any(|m| m.eq_ignore_ascii_case(h)));
+            c.warnings.retain(|n| n.code != "reshade_heavy");
+            if !d.heavy.is_empty() {
+                c.warnings
+                    .push(Note::new("reshade_heavy", &[&d.heavy.join(", ")]));
+            }
             if !d.missing.is_empty() {
                 c.warnings.push(Note::new(
                     "reshade_missing_shaders",
