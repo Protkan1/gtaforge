@@ -55,6 +55,7 @@ fn print_real_discovery_and_doctor() {
                 risky_mods: 0,
                 disabled_mods: (0, 0),
                 data_files: &[],
+                reshade_auto: false,
             },
             &SystemProbes,
             &SystemProbes,

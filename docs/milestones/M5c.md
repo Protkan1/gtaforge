@@ -1,6 +1,8 @@
-# M5c — graphics: ReShade and ENB presets (DRAFT, no code)
+# M5c — graphics: ReShade and ENB presets
 
-Status: **owner answers 2026-12-08 (A70); R6, R11–R13 next, then code.**
+Status: **closed 2026-12-10** (owner app tests passed, §8–§9). ReShade only;
+ENB is in the backlog (A73). Sections 1–4 are the original draft, kept as
+written; the results are in §5–§9.
 Builds on M5 §4 (facts and sources [13]–[18], [22]), A54 (presets only, no
 binaries, proxy-DLL clash = blocker) and A55 ("Online için tüm modları
 kapat"). Labels as in `M5.md`: **(verified)**, **(not verified)**,
@@ -134,3 +136,39 @@ to `dxgi.dll` for it); install and remove Chromatix 2.0 from the app.
   - the heavy-effect warning leaves out effects that are missing;
   - finish screen, report bar and Garage removal text name presets, not
     cars.
+
+Owner app test 2026-12-10: 5/5 passed (report "1 görsel preset", heavy
+effect only TurboGI, finish text, Chromatix 2.0 selected in the game,
+"diğer modlar kalır", removal set the default preset back).
+
+## 9. Automatic ReShade fix (A75) and close
+
+Owner decision 2026-12-10: moving ReShade to an ASI is the default.
+
+- **Install.** An archive's own ReShade DLL (`dxgi.dll` / `d3d11.dll`
+  whose version resource says ReShade) goes in as `ReShade.asi` with the
+  part, with End as the menu key if it is Home; the report shows "ReShade
+  bu oyun sürümünde çalışsın diye otomatik ayarlanacak". Not installed
+  when the game already has ReShade, or when the ASI loader
+  (`dinput8.dll`) is missing (warning instead).
+- **Existing install.** At start-up and on every Doctor run GTAForge moves
+  a ReShade proxy DLL in the root to `ReShade.asi` (journal, undoable) and
+  shows "ReShade düzeltildi: artık oyunda çalışıyor (menü: End)". Not while
+  the game runs (next start or Doctor run), never another tool's DLL,
+  never without the ASI loader (the Doctor warning stays).
+- **Setting.** Settings → Gelişmiş → "ReShade'i otomatik düzelt", on by
+  default. Off: the Doctor shows the "ASI olarak taşı" button instead.
+
+Acceptance (all met):
+
+| # | Criterion | Evidence |
+|---|---|---|
+| 1 | ReShade runs on Legacy 3889 | R6b, A72; app test "ASI olarak taşı" |
+| 2 | Menu key does not clash with the Rockstar menu | R11, End (35) |
+| 3 | Preset install / removal through the journal, start preset set and restored | app test 2026-12-10, `tests/replace_install.rs` |
+| 4 | Missing shaders and heavy effects in the report | app test, unit tests |
+| 5 | ReShade binaries never shipped; the user's own only moved or taken from their archive | A54, A75 |
+| 6 | ENB decided | R12 failed, A73, backlog |
+
+Owner test left for the automatic fix: open GTAForge with ReShade as
+`dxgi.dll` in the root (prepared outside the repo) and check the notice.

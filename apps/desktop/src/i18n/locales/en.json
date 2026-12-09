@@ -308,7 +308,8 @@
       "clean": "Clean up",
       "remove": "Remove",
       "done": "Folders removed."
-    }
+    },
+    "reshadeFixed": "ReShade fixed: it now runs in the game (menu: End)"
   },
   "deps": {
     "description": "GTAForge ships no third-party files. Only files whose source allows it and whose hash is known are downloaded automatically; for everything else the official page is opened.",
@@ -409,7 +410,9 @@
     "advanced": "Advanced",
     "manageLimits": "Let GTAForge manage game limits",
     "manageLimitsHint": "When on, GTAForge installs its own gameconfig with the first car and adjusts it to the number of cars. Turning it off removes GTAForge’s gameconfig and restores the previous state.",
-    "manageLimitsOff": "GTAForge’s gameconfig was removed; the previous state is back."
+    "manageLimitsOff": "GTAForge’s gameconfig was removed; the previous state is back.",
+    "reshadeAuto": "Fix ReShade automatically",
+    "reshadeAutoHint": "When on, GTAForge moves a ReShade dxgi.dll/d3d11.dll that this game version does not load to ReShade.asi, and sets the menu key to End if it is Home. Undo brings it back. When off, the Doctor shows a button instead."
   },
   "backups": {
     "title": "Backup location",
@@ -658,7 +661,8 @@
       "data_file_build": "{{a0}} is a whole game file: it may be made for another game build; after a game update newer entries (e.g. new weapons) may break",
       "reshade_heavy": "Heavy effects (can lower FPS noticeably): {{a0}}",
       "reshade_missing_shaders": "You do not have these shader files, so ReShade skips those effects: {{a0}}. Pick the shader packages that contain them in the ReShade setup.",
-      "reshade_not_installed": "ReShade is not installed; the preset does nothing until ReShade is installed with its official setup."
+      "reshade_not_installed": "ReShade is not installed; the preset does nothing until ReShade is installed with its official setup.",
+      "reshade_no_loader": "The archive's ReShade is not installed: the ASI loader (dinput8.dll) is missing. Install ASI Loader from the Dependencies screen first."
     },
     "blocker": {
       "pack_encrypted": "Pack is encrypted and cannot be installed: {{a0}}",
@@ -704,7 +708,9 @@
       "data_file_unsupported": "{{a0}} is not supported yet: its game path is not confirmed, it is not installed",
       "oiv_step_unsupported": "OIV package {{a0}} is not installed: the step \"{{a1}}\" is not supported yet (only file replace steps are)",
       "sound_unsupported": "Sound files ({{a0}}) cannot be installed: it is not known which sound archive they belong to. There is no need to map these files by hand.",
-      "sound_encrypted": "Encrypted sound archive ({{a0}}) cannot be installed: GTAForge does not open encrypted archives. The sounds in it stay as they are."
+      "sound_encrypted": "Encrypted sound archive ({{a0}}) cannot be installed: GTAForge does not open encrypted archives. The sounds in it stay as they are.",
+      "reshade_auto_asi": "ReShade will be set up automatically so it runs on this game version (installed as ReShade.asi, menu key End)",
+      "reshade_binary_kept": "The archive's ReShade is not installed: the game already has ReShade"
     },
     "confidence": {
       "high": "Recognised as {{kind}}",

@@ -149,6 +149,8 @@ export interface Check {
 export interface DoctorReport {
   game: GameInstall | null;
   checks: Check[];
+  /** GTAForge just moved ReShade to an ASI by itself (A75). */
+  reshadeFixed?: boolean;
 }
 
 export type DepState = "installed" | "missing" | "outdated" | "incompatible" | "unverified";
@@ -317,6 +319,7 @@ export interface Claim {
         techniques: string[];
         heavy: string[];
         missing: string[];
+        binary?: string | null;
       };
 }
 
@@ -617,6 +620,9 @@ export const api = {
   doctorRun: () => call<DoctorReport>("doctor_run"),
   ackBuildChange: () => call<null>("ack_build_change"),
   reshadeMoveToAsi: () => call<string>("reshade_move_to_asi"),
+  reshadeAutoFix: () => call<boolean>("reshade_auto_fix"),
+  reshadeAutoSetting: () => call<boolean>("reshade_auto_setting"),
+  reshadeSetAuto: (on: boolean) => call<boolean>("reshade_set_auto", { on }),
   prepareModsFolder: () => call<string>("prepare_mods_folder"),
   depsStatus: () => call<DepStatus[]>("deps_status"),
   depsOpenPage: (id: string) => call<null>("deps_open_page", { id }),
@@ -712,6 +718,7 @@ export const QK = {
   systemInfo: ["systemInfo"] as const,
   games: ["games"] as const,
   doctor: ["doctor"] as const,
+  reshadeAuto: ["reshade-auto"] as const,
   deps: ["deps"] as const,
   firstRun: ["firstRun"] as const,
   installed: ["installed"] as const,

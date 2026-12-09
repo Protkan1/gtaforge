@@ -220,6 +220,8 @@ pub async fn pick_game_folder(app: AppHandle) -> CmdResult<Option<GameInstall>> 
 pub struct DoctorReport {
     game: Option<GameInstall>,
     checks: Vec<Check>,
+    /// GTAForge just moved ReShade to an ASI by itself (A75).
+    reshade_fixed: bool,
 }
 
 pub(crate) fn dep_statuses(state: &AppState, game: &GameInstall) -> CmdResult<Vec<DepStatus>> {
@@ -253,8 +255,10 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
             return Ok(DoctorReport {
                 game: None,
                 checks: Vec::new(),
+                reshade_fixed: false,
             });
         };
+        let reshade_fixed = reshade_auto_fix_now(state).is_some();
         let deps = dep_statuses(state, &game)?;
         let build_change = match game.build {
             Some(b) => doctor::track_build(&lock(&state.db), b)?,
@@ -296,6 +300,7 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
                     .map(|d| (d.len(), d.iter().map(|x| x.stored_bytes).sum()))
                     .unwrap_or((0, 0)),
                 data_files: &data_files,
+                reshade_auto: gtaforge_core::reshade::auto_fix(&lock(&state.db)),
             },
             &SystemProbes,
             &SystemProbes,
@@ -317,6 +322,7 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
         Ok(DoctorReport {
             game: Some(game),
             checks,
+            reshade_fixed,
         })
     })
     .await
@@ -609,7 +615,61 @@ pub async fn doctor_clean_orphans(app: AppHandle, folders: Vec<String>) -> CmdRe
 /// and sets the overlay key to End if it is still Home (A72). Journaled.
 #[tauri::command]
 pub async fn reshade_move_to_asi(app: AppHandle) -> CmdResult<String> {
+    blocking(app, move |_, state| move_reshade(state)).await
+}
+
+/// Moves ReShade by itself when the setting is on, the game is Legacy and
+/// closed, and the move is safe (`reshade::can_move`); otherwise nothing.
+/// Called at start-up and on every Doctor run (A75). The transaction id.
+pub(crate) fn reshade_auto_fix_now(state: &AppState) -> Option<String> {
+    let game = lock(&state.game).clone()?;
+    if game.edition != gtaforge_core::game::GameEdition::Legacy
+        || !gtaforge_core::reshade::auto_fix(&lock(&state.db))
+        || !gtaforge_core::reshade::can_move(&gtaforge_core::reshade::state(&RealGameFs::new(
+            &game.root,
+        )))
+        || ensure_game_closed().is_err()
+    {
+        return None;
+    }
+    match move_reshade(state) {
+        Ok(tx) => Some(tx),
+        Err(e) => {
+            tracing::warn!(error = %e.message, "ReShade auto-fix failed");
+            None
+        }
+    }
+}
+
+/// Start-up check (A75): true when ReShade was just moved.
+#[tauri::command]
+pub async fn reshade_auto_fix(app: AppHandle) -> CmdResult<bool> {
     blocking(app, move |_, state| {
+        Ok(reshade_auto_fix_now(state).is_some())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn reshade_auto_setting(app: AppHandle) -> CmdResult<bool> {
+    blocking(app, move |_, state| {
+        Ok(gtaforge_core::reshade::auto_fix(&lock(&state.db)))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn reshade_set_auto(app: AppHandle, on: bool) -> CmdResult<bool> {
+    blocking(app, move |_, state| {
+        gtaforge_core::reshade::set_auto_fix(&lock(&state.db), on)?;
+        Ok(on)
+    })
+    .await
+}
+
+/// The journaled move of ReShade's proxy DLL to `ReShade.asi`.
+pub(crate) fn move_reshade(state: &AppState) -> CmdResult<String> {
+    {
         ensure_game_closed()?;
         let game = current_game(state)?;
         let fs = RealGameFs::new(&game.root);
@@ -637,8 +697,7 @@ pub async fn reshade_move_to_asi(app: AppHandle) -> CmdResult<String> {
         let tx = tx?;
         tracing::info!(%tx, key_changed = m.key_changed, "ReShade moved to ASI");
         Ok(tx)
-    })
-    .await
+    }
 }
 
 /// GTAForge can manage the gameconfig for this game: management is on, the

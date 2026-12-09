@@ -1360,3 +1360,19 @@ ReShade only. Reverted after the test.
   reflections) get a warning that they can lower FPS noticeably. Taken
   from the effects' names and their authors' descriptions; no frame
   times were measured. The owner may extend or trim the list.
+
+## A75 — ReShade is moved to an ASI by itself · D (owner, 2026-12-10)
+
+Changes A54 for ReShade only. GTAForge still never downloads or ships
+ReShade, but it now uses the user's own copy:
+
+- a ReShade DLL in the user's mod archive is installed as `ReShade.asi`
+  (part of the mod, removed with it);
+- a ReShade `dxgi.dll` / `d3d11.dll` already in the root is renamed to
+  `ReShade.asi` at start-up and on Doctor runs (journal, undoable), with
+  a notice.
+
+Safety: only a file whose version resource says ReShade ("crosire's
+ReShade"); only with the ASI loader present; never while the game runs;
+never over an existing `ReShade.asi`. Setting "ReShade'i otomatik
+düzelt" (default on); off brings back the Doctor button.

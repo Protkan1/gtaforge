@@ -7,6 +7,7 @@ import { FirstRunRedirect } from "./FirstRunRedirect";
 import { NAV_ITEMS } from "./nav";
 import { useSettings } from "@/store/settings";
 import { SafetyBanner } from "./SafetyBanner";
+import { ReShadeAutoFix } from "./ReShadeAutoFix";
 import { Toaster } from "./Toaster";
 
 export function Layout() {
@@ -52,6 +53,7 @@ export function Layout() {
           </main>
         </div>
       </div>
+      <ReShadeAutoFix />
       <Toaster />
     </MotionConfig>
   );

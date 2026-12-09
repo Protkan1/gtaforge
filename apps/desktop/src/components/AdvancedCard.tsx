@@ -24,6 +24,15 @@ export function AdvancedCard() {
     },
   });
   const managed = change.isPending ? change.variables : (setting.data?.managed ?? true);
+  const reshade = useQuery({ queryKey: QK.reshadeAuto, queryFn: api.reshadeAutoSetting });
+  const setReshade = useMutation({
+    mutationFn: (on: boolean) => api.reshadeSetAuto(on),
+    onSuccess: (on) => {
+      qc.setQueryData(QK.reshadeAuto, on);
+      void qc.invalidateQueries({ queryKey: QK.doctor });
+    },
+  });
+  const reshadeOn = setReshade.isPending ? setReshade.variables : (reshade.data ?? true);
 
   return (
     <Card>
@@ -44,6 +53,19 @@ export function AdvancedCard() {
           />
           {t("settings.manageLimits")}
         </label>
+        <label className="flex cursor-pointer items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            className="size-4 accent-primary"
+            checked={reshadeOn}
+            disabled={reshade.data === undefined || setReshade.isPending}
+            onChange={(e) => {
+              setReshade.mutate(e.target.checked);
+            }}
+          />
+          {t("settings.reshadeAuto")}
+        </label>
+        <p className="text-xs text-muted-foreground">{t("settings.reshadeAutoHint")}</p>
         {message && (
           <p className="text-sm text-success" role="status">
             {message}

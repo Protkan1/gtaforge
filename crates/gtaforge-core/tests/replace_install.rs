@@ -410,3 +410,86 @@ fn a_reshade_preset_goes_to_the_root_and_comes_out_again() {
     mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
     assert_eq!(preset_path(&e), gtaforge_core::reshade::DEFAULT_PRESET);
 }
+
+fn reshade_dll() -> Vec<u8> {
+    let mut b = b"MZ".to_vec();
+    b.extend(
+        "crosire's ReShade post-processing injector for 64-bit"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes),
+    );
+    b
+}
+
+#[test]
+fn reshade_from_the_archive_goes_in_as_an_asi_with_the_end_key() {
+    let e = env();
+    put(&e.downloads, "Pack/Look.ini", b"Techniques=A@A.fx\n");
+    put(&e.downloads, "Pack/dxgi.dll", &reshade_dll());
+    put(&e.game, "dinput8.dll", b"MZ loader");
+    let mut batch = vec![analyse(&e, "Pack", &BTreeMap::new())];
+    gtaforge_core::handlers::reshade_preset::annotate(&e.game, &mut batch);
+    let c = &batch[0].analysis.claims[0];
+    assert!(c.infos.iter().any(|n| n.code == "reshade_auto_asi"));
+    assert!(!c.warnings.iter().any(|n| n.code == "reshade_not_installed"));
+    install(&e, &batch);
+    assert_eq!(
+        std::fs::read(e.game.join("ReShade.asi")).expect("asi"),
+        reshade_dll()
+    );
+    assert!(
+        !e.game.join("dxgi.dll").exists(),
+        "never under the proxy name"
+    );
+    let ini = std::fs::read_to_string(e.game.join("ReShade.ini")).expect("ini");
+    assert!(ini.contains("KeyOverlay=35,0,0,0"), "{ini}");
+    assert_eq!(
+        gtaforge_core::reshade::preset_path(&ini).as_deref(),
+        Some(r".\Look.ini")
+    );
+    let journal = Journal::new(&e.db, &e.backups);
+    let id = id_of(&e, "Pack");
+    let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &id).expect("plan");
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    assert!(!e.game.join("ReShade.asi").exists() && !e.game.join("Look.ini").exists());
+}
+
+#[test]
+fn reshade_from_the_archive_is_left_out_when_unsafe_or_present() {
+    // ReShade already there: the user's copy stays, the archive's is not used.
+    let e = env();
+    put(&e.downloads, "Pack/Look.ini", b"Techniques=A@A.fx\n");
+    put(&e.downloads, "Pack/d3d11.dll", &reshade_dll());
+    put(&e.game, "dinput8.dll", b"MZ loader");
+    put(&e.game, "ReShade.asi", b"MZ users own");
+    let mut batch = vec![analyse(&e, "Pack", &BTreeMap::new())];
+    gtaforge_core::handlers::reshade_preset::annotate(&e.game, &mut batch);
+    // `b"MZ users own"` is not ReShade by its resource, so ReShade counts
+    // as missing here; give it a real one.
+    std::fs::write(e.game.join("ReShade.asi"), reshade_dll()).expect("w");
+    gtaforge_core::handlers::reshade_preset::annotate(&e.game, &mut batch);
+    assert!(
+        batch[0].analysis.claims[0]
+            .infos
+            .iter()
+            .any(|n| n.code == "reshade_binary_kept")
+    );
+    install(&e, &batch);
+    assert!(!e.game.join("d3d11.dll").exists());
+
+    // No ASI loader: nothing moved or installed, a warning instead.
+    let e = env();
+    put(&e.downloads, "Pack/Look.ini", b"Techniques=A@A.fx\n");
+    put(&e.downloads, "Pack/dxgi.dll", &reshade_dll());
+    let mut batch = vec![analyse(&e, "Pack", &BTreeMap::new())];
+    gtaforge_core::handlers::reshade_preset::annotate(&e.game, &mut batch);
+    assert!(
+        batch[0].analysis.claims[0]
+            .warnings
+            .iter()
+            .any(|n| n.code == "reshade_no_loader")
+    );
+    install(&e, &batch);
+    assert!(!e.game.join("ReShade.asi").exists() && !e.game.join("dxgi.dll").exists());
+    assert!(e.game.join("Look.ini").is_file());
+}

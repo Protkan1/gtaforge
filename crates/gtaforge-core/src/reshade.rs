@@ -299,6 +299,25 @@ pub enum MoveError {
     AsiExists,
 }
 
+/// Settings key: GTAForge moves ReShade to an ASI by itself (owner, M5c,
+/// A75). On unless the user turned it off.
+const AUTO_KEY: &str = "reshade_auto_fix";
+
+pub fn auto_fix(db: &crate::db::Db) -> bool {
+    !matches!(db.get_meta(AUTO_KEY), Ok(Some(v)) if v == "0")
+}
+
+pub fn set_auto_fix(db: &crate::db::Db, on: bool) -> Result<(), crate::db::DbError> {
+    db.set_meta(AUTO_KEY, if on { "1" } else { "0" })
+}
+
+/// The root has a ReShade proxy DLL that can be moved: the ASI loader is
+/// there and `ReShade.asi` is free. Only files whose version resource says
+/// ReShade count (`state`).
+pub fn can_move(s: &State) -> bool {
+    !s.proxies.is_empty() && s.loader && !s.asi
+}
+
 pub fn move_to_asi(fs: &dyn GameFs, proxy: &str, staging: &Path) -> Result<MovePlan, MoveError> {
     if !PROXY_NAMES.contains(&proxy) || !is_reshade_file(fs, proxy) {
         return Err(MoveError::NotReShade(proxy.to_string()));

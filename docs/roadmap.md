@@ -94,8 +94,8 @@ installed without a manual mapping (A30).
 
 | Type | (a) | (b) | (c) |
 |---|---|---|---|
-| Graphics presets: ReShade (`dxgi.dll`/`d3d11.dll` + `.ini` + shaders) | ⏳ | M5 | root DLL names known → root (policy: explicit intent; clash with other proxy DLLs checked) |
-| ENB (`d3d11.dll` + `enbseries/`) | ⏳ | M5 | as ReShade; folder `enbseries/` |
+| Graphics presets: ReShade (`dxgi.dll`/`d3d11.dll` + `.ini` + shaders) | ✅ | M5c | preset `.ini` → root, becomes the start preset; ReShade's own DLL → `ReShade.asi` with the End key (A72, A75); missing shaders and heavy effects in the report; never shaders |
+| ENB (`d3d11.dll` + `enbseries/`) | ❌ | Backlog | does not work on Legacy 3889: the game loads `d3d11.dll` only from System32 (A73) |
 | Visual overhauls (timecycle, visualsettings, weather; e.g. large packs) | ⏳ | M5 | game data file names → LML `FileReplacement` |
 | Texture packs (roads, HD textures, vegetation) | ⏳ | M5 | game texture names → LML `FileReplacement` |
 | Sound replacements (gunshots, ambient, radio replace) | ⏳ | M5 | game audio names → LML `FileReplacement` |

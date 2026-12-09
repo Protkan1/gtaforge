@@ -308,7 +308,8 @@
       "clean": "Temizle",
       "remove": "Kaldır",
       "done": "Klasörler kaldırıldı."
-    }
+    },
+    "reshadeFixed": "ReShade düzeltildi: artık oyunda çalışıyor (menü: End)"
   },
   "deps": {
     "description": "Hiçbir üçüncü parti dosya GTAForge'un içinde gelmez. Sadece kaynağın izin verdiği ve hash'i bilinen dosyalar otomatik indirilir; diğerleri için resmî sayfa açılır.",
@@ -409,7 +410,9 @@
     "advanced": "Gelişmiş",
     "manageLimits": "Oyun limitlerini GTAForge yönetsin",
     "manageLimitsHint": "Açıkken GTAForge ilk araç kurulumunda kendi gameconfig’ini kurar ve araç sayısına göre ayarlar. Kapatırsan GTAForge gameconfig’i kaldırılır ve önceki hâl geri gelir.",
-    "manageLimitsOff": "GTAForge gameconfig’i kaldırıldı; önceki hâl geri geldi."
+    "manageLimitsOff": "GTAForge gameconfig’i kaldırıldı; önceki hâl geri geldi.",
+    "reshadeAuto": "ReShade'i otomatik düzelt",
+    "reshadeAutoHint": "Açıkken GTAForge, oyunun bu sürümünde yüklenmeyen ReShade dxgi.dll/d3d11.dll dosyasını ReShade.asi olarak taşır ve menü tuşu Home ise End yapar. Geri Al ile dönülebilir. Kapalıysa Doctor'da düğme çıkar."
   },
   "backups": {
     "title": "Yedek konumu",
@@ -658,7 +661,8 @@
       "data_file_build": "{{a0}} bütün bir oyun dosyası: başka bir oyun sürümü için yapılmış olabilir; oyun güncellenince yeni eklenen kayıtlar (ör. yeni silahlar) bozulabilir",
       "reshade_heavy": "Ağır efektler (FPS'i belirgin düşürebilir): {{a0}}",
       "reshade_missing_shaders": "Bu shader dosyaları sende yok, ReShade bu efektleri atlar: {{a0}}. ReShade kurulumunda bunları içeren shader paketlerini seç.",
-      "reshade_not_installed": "ReShade kurulu değil; preset ReShade'i resmi kurulumla kurana kadar çalışmaz."
+      "reshade_not_installed": "ReShade kurulu değil; preset ReShade'i resmi kurulumla kurana kadar çalışmaz.",
+      "reshade_no_loader": "Arşivdeki ReShade kurulmaz: ASI yükleyici (dinput8.dll) yok. Önce Bağımlılıklar'dan ASI Loader'ı kur."
     },
     "blocker": {
       "pack_encrypted": "Paket şifreli, kurulamaz: {{a0}}",
@@ -704,7 +708,9 @@
       "data_file_unsupported": "{{a0}} henüz desteklenmiyor: oyundaki yolu doğrulanmadı, kurulmaz",
       "oiv_step_unsupported": "OIV paketi {{a0}} kurulmaz: \"{{a1}}\" adımı henüz desteklenmiyor (yalnızca dosya değiştirme adımları desteklenir)",
       "sound_unsupported": "Ses dosyaları ({{a0}}) kurulamıyor: hangi ses arşivine ait oldukları bilinmiyor. Bu dosyaları elle eşleştirmen gerekmiyor.",
-      "sound_encrypted": "Şifreli ses arşivi ({{a0}}) kurulamaz: GTAForge şifreli arşivleri açmaz. Bu arşivdeki sesler değişmez."
+      "sound_encrypted": "Şifreli ses arşivi ({{a0}}) kurulamaz: GTAForge şifreli arşivleri açmaz. Bu arşivdeki sesler değişmez.",
+      "reshade_auto_asi": "ReShade bu oyun sürümünde çalışsın diye otomatik ayarlanacak (ReShade.asi olarak kurulur, menü tuşu End)",
+      "reshade_binary_kept": "Arşivdeki ReShade kurulmaz: oyunda zaten ReShade var"
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",

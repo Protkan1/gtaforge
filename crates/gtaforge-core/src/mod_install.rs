@@ -706,15 +706,38 @@ pub fn prepare_install_with(
                 });
                 part.files.push(dest.to_string());
                 part.folder = Some(".".into());
+                // A75: the archive's own ReShade goes in as `ReShade.asi`
+                // when the game has none yet and has the ASI loader.
+                let rs_state = crate::reshade::state(&crate::game::RealGameFs::new(game_root));
+                let with_binary = crate::handlers::reshade_preset::installs_binary(rd, &rs_state);
+                if let Some(bin) = rd.binary.as_deref().filter(|_| with_binary) {
+                    let asi = crate::reshade::ASI_NAME.to_string();
+                    if !mapped_targets.insert(asi.to_ascii_lowercase()) {
+                        return Err(InstallError::MapClash(asi));
+                    }
+                    ops.push(Op::Put {
+                        rel: asi.clone(),
+                        source: m.tree.path(bin),
+                        expected_replace: false,
+                    });
+                    part.files.push(asi);
+                }
                 let ini_path = game_root.join(crate::reshade::INI_NAME);
-                if ini_path.is_file() {
-                    let (old, text) = match reshade_ini.take() {
+                if ini_path.is_file() || with_binary || reshade_ini.is_some() {
+                    let (old, mut text) = match reshade_ini.take() {
                         Some(x) => x,
                         None => {
-                            let t = String::from_utf8_lossy(&fs::read(&ini_path)?).into_owned();
+                            let t = if ini_path.is_file() {
+                                String::from_utf8_lossy(&fs::read(&ini_path)?).into_owned()
+                            } else {
+                                String::new()
+                            };
                             (crate::reshade::preset_path(&t).unwrap_or_default(), t)
                         }
                     };
+                    if with_binary && let Some(t) = crate::reshade::overlay_key_to_end(&text) {
+                        text = t;
+                    }
                     let value = format!(".\\{dest}");
                     part.changes.push(AppliedChange {
                         kind: crate::reshade::PRESET_CHANGE.into(),
@@ -1001,7 +1024,7 @@ pub fn prepare_install_with(
         ops.push(Op::Put {
             rel: crate::reshade::INI_NAME.into(),
             source: src,
-            expected_replace: true,
+            expected_replace: game_root.join(crate::reshade::INI_NAME).is_file(),
         });
     }
 

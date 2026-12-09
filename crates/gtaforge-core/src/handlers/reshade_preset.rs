@@ -30,6 +30,17 @@ pub struct ReShadeDetail {
     /// `.fx` files not in the user's shader folders (`annotate`).
     #[serde(default)]
     pub missing: Vec<String>,
+    /// ReShade's own DLL in the archive (`dxgi.dll` / `d3d11.dll` whose
+    /// version resource says ReShade); installed as `ReShade.asi` when the
+    /// game has no ReShade yet and has the ASI loader (owner, A75).
+    #[serde(default)]
+    pub binary: Option<String>,
+}
+
+/// Whether the archive's ReShade DLL goes in: no ReShade in the root yet
+/// and the ASI loader is there.
+pub fn installs_binary(d: &ReShadeDetail, state: &crate::reshade::State) -> bool {
+    d.binary.is_some() && !state.installed() && state.loader
 }
 
 /// Shader file-name parts of effects that trace rays or sample the depth
@@ -100,6 +111,20 @@ impl Handler for ReShadeHandler {
         if presets.is_empty() {
             return Vec::new();
         }
+        // ReShade's own DLL (by its version resource, never by name alone).
+        let binary = tree
+            .files
+            .iter()
+            .filter(|f| {
+                crate::reshade::PROXY_NAMES
+                    .iter()
+                    .any(|d| f.name().eq_ignore_ascii_case(d))
+                    && f.size < 64 << 20
+            })
+            .find(|f| {
+                std::fs::read(tree.path(&f.rel)).is_ok_and(|b| crate::reshade::is_reshade(&b))
+            })
+            .map(|f| f.rel.clone());
         let ignored: Vec<Ignored> = tree
             .files
             .iter()
@@ -107,6 +132,7 @@ impl Handler for ReShadeHandler {
                 BUNDLED_DLLS
                     .iter()
                     .any(|d| f.name().eq_ignore_ascii_case(d))
+                    && binary.as_deref() != Some(f.rel.as_str())
             })
             .map(|f| Ignored {
                 rel: f.rel.clone(),
@@ -115,7 +141,10 @@ impl Handler for ReShadeHandler {
             .collect();
         presets
             .into_iter()
-            .map(|f| {
+            .enumerate()
+            .map(|(i, f)| {
+                // The DLL goes with the first preset only.
+                let binary = if i == 0 { binary.clone() } else { None };
                 let text = tree.read_text(&f.rel, 4 << 20).unwrap_or_default();
                 let techniques = crate::reshade::techniques(&text);
                 let heavy = heavy_effects(&techniques);
@@ -133,7 +162,9 @@ impl Handler for ReShadeHandler {
                     handler: ID.into(),
                     kind: PartKind::ReShadePreset,
                     title,
-                    files: vec![f.rel.clone()],
+                    files: std::iter::once(f.rel.clone())
+                        .chain(binary.clone())
+                        .collect(),
                     ignored: ignored.clone(),
                     score: 90,
                     evidence: vec![Note::new(
@@ -151,6 +182,7 @@ impl Handler for ReShadeHandler {
                         techniques: techniques.iter().map(|(t, x)| format!("{t}@{x}")).collect(),
                         heavy,
                         missing: Vec::new(),
+                        binary,
                     })),
                 }
             })
@@ -162,6 +194,9 @@ const OURS: &[&str] = &[
     "reshade_missing_shaders",
     "reshade_not_installed",
     "reshade_preset_exists",
+    "reshade_auto_asi",
+    "reshade_no_loader",
+    "reshade_binary_kept",
 ];
 
 /// Compares the presets of the batch with the game root: missing shaders,
@@ -179,6 +214,7 @@ pub fn annotate(game_root: &Path, batch: &mut [BatchMod]) {
                 continue;
             };
             c.warnings.retain(|n| !OURS.contains(&n.code.as_str()));
+            c.infos.retain(|n| !OURS.contains(&n.code.as_str()));
             if c.blocker
                 .as_ref()
                 .is_some_and(|b| OURS.contains(&b.code.as_str()))
@@ -214,7 +250,13 @@ pub fn annotate(game_root: &Path, batch: &mut [BatchMod]) {
                     &[&d.missing.join(", ")],
                 ));
             }
-            if !state.installed() {
+            if installs_binary(d, &state) {
+                c.infos.push(Note::new("reshade_auto_asi", &[]));
+            } else if d.binary.is_some() && state.installed() {
+                c.infos.push(Note::new("reshade_binary_kept", &[]));
+            } else if d.binary.is_some() {
+                c.warnings.push(Note::new("reshade_no_loader", &[]));
+            } else if !state.installed() {
                 c.warnings.push(Note::new("reshade_not_installed", &[]));
             }
             if game_root.join(&d.target).exists() {

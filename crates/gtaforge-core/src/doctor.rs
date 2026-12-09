@@ -177,6 +177,9 @@ pub struct DoctorInput<'a> {
     /// Installed whole data files, "file (mod)" (M5b, A63): listed after a
     /// game update, since they may be made for the old build.
     pub data_files: &'a [String],
+    /// GTAForge moves ReShade by itself (A75); the button is shown only
+    /// when this is off.
+    pub reshade_auto: bool,
 }
 
 impl std::fmt::Debug for dyn GameFs + '_ {
@@ -379,14 +382,15 @@ pub fn run(input: &DoctorInput<'_>, procs: &dyn ProcessProbe, disks: &dyn DiskPr
         if !rs.proxies.is_empty() {
             let c = check("reshade", "proxyIgnored", Severity::Warning)
                 .param("files", rs.proxies.join(", "));
-            // One-click move only when the name is free (A72).
-            out.push(if rs.asi || input.fs.is_file(crate::reshade::ASI_NAME) {
-                c
-            } else {
+            // One-click move only when it can be done and is not automatic
+            // (A72, A75).
+            out.push(if crate::reshade::can_move(&rs) && !input.reshade_auto {
                 c.fix(Fix::MoveReShadeToAsi)
+            } else {
+                c
             });
         }
-        if rs.asi && !rs.loader {
+        if rs.installed() && !rs.loader {
             out.push(check("reshade", "noAsiLoader", Severity::Warning).fix(Fix::OpenDependencies));
         }
     }
@@ -526,6 +530,7 @@ mod tests {
                 risky_mods: 0,
                 disabled_mods: (0, 0),
                 data_files: &[],
+                reshade_auto: false,
             },
             &Procs(procs),
             &Disk(free),
@@ -559,6 +564,7 @@ mod tests {
                     risky_mods: 0,
                     disabled_mods: (0, 0),
                     data_files: &[],
+                    reshade_auto: false,
                 },
                 &Procs(vec![]),
                 &Disk(Some(100 * GB)),
@@ -621,6 +627,7 @@ mod tests {
                 risky_mods: 2,
                 disabled_mods: (3, 3 * 1024 * 1024 * 1024 / 2),
                 data_files: &["weapons.meta (Realistic weapons)".to_string()],
+                reshade_auto: false,
             },
             &Procs(vec![]),
             &Disk(Some(100 * GB)),
@@ -679,6 +686,7 @@ mod tests {
                     risky_mods: 0,
                     disabled_mods: (0, 0),
                     data_files: &[],
+                    reshade_auto: false,
                 },
                 &Procs(vec![]),
                 &Disk(Some(100 * GB)),
@@ -726,6 +734,7 @@ mod tests {
                     risky_mods: 0,
                     disabled_mods: (0, 0),
                     data_files: &[],
+                    reshade_auto: false,
                 },
                 &Procs(vec![]),
                 &Disk(Some(100 * GB)),
@@ -810,6 +819,7 @@ mod tests {
                     risky_mods: 0,
                     disabled_mods: (0, 0),
                     data_files: &[],
+                    reshade_auto: false,
                 },
                 &g,
             )
@@ -879,6 +889,7 @@ mod tests {
                     risky_mods: 0,
                     disabled_mods: (0, 0),
                     data_files: &[],
+                    reshade_auto: false,
                 },
                 &Procs(vec![]),
                 &Disk(Some(100 * GB)),
@@ -935,6 +946,7 @@ mod tests {
                 risky_mods: 0,
                 disabled_mods: (0, 0),
                 data_files: &[],
+                reshade_auto: false,
             },
             &Procs(vec![]),
             &Disk(Some(100 * GB)),
@@ -942,5 +954,70 @@ mod tests {
         let w = by_id(&c, "enhancedAsiLoader");
         assert_eq!((w.code, w.severity), ("found", Severity::Warning));
         assert_eq!(w.params["files"], "xinput1_4.dll");
+    }
+
+    #[test]
+    fn reshade_button_only_when_not_automatic_and_safe() {
+        let mut dll = b"MZ".to_vec();
+        dll.extend(
+            "crosire's ReShade"
+                .encode_utf16()
+                .flat_map(u16::to_le_bytes),
+        );
+        let g = game(GameEdition::Legacy, Some(3889));
+        let go = |fs: &MemGameFs, auto: bool| {
+            run(
+                &DoctorInput {
+                    game: &g,
+                    fs,
+                    deps: &[],
+                    build_change: None,
+                    orphans: &[],
+                    limits: None,
+                    gameconfig: None,
+                    limits_managed: false,
+                    gameconfig_source: false,
+                    risky_mods: 0,
+                    disabled_mods: (0, 0),
+                    data_files: &[],
+                    reshade_auto: auto,
+                },
+                &Procs(vec![]),
+                &Disk(Some(100 * GB)),
+            )
+        };
+        let with_loader = MemGameFs::new()
+            .with_file("dxgi.dll", &dll)
+            .with_file("dinput8.dll", b"MZ");
+        assert_eq!(
+            by_id(&go(&with_loader, true), "reshade").fix,
+            None,
+            "automatic"
+        );
+        assert_eq!(
+            by_id(&go(&with_loader, false), "reshade").fix,
+            Some(Fix::MoveReShadeToAsi)
+        );
+        // No ASI loader: never moved, the warnings stay.
+        let c = go(&MemGameFs::new().with_file("dxgi.dll", &dll), false);
+        let codes: Vec<(&str, Option<Fix>)> = c
+            .iter()
+            .filter(|x| x.id == "reshade")
+            .map(|x| (x.code, x.fix))
+            .collect();
+        assert_eq!(
+            codes,
+            [
+                ("proxyIgnored", None),
+                ("noAsiLoader", Some(Fix::OpenDependencies))
+            ]
+        );
+        let st = crate::reshade::state(&with_loader);
+        assert!(crate::reshade::can_move(&st));
+        let st = crate::reshade::state(&MemGameFs::new().with_file("dxgi.dll", b"MZ other"));
+        assert!(
+            !crate::reshade::can_move(&st),
+            "never another tool's dxgi.dll"
+        );
     }
 }

@@ -78,6 +78,9 @@ const api = vi.hoisted(() => ({
   detectGames: vi.fn(),
   ackBuildChange: vi.fn(),
   reshadeMoveToAsi: vi.fn(),
+  reshadeAutoFix: vi.fn(),
+  reshadeAutoSetting: vi.fn(),
+  reshadeSetAuto: vi.fn(),
   onDownloadProgress: vi.fn(() => Promise.resolve(() => undefined)),
   onInstallProgress: vi.fn<(h: unknown) => Promise<() => void>>(() =>
     Promise.resolve(() => undefined),
@@ -360,6 +363,22 @@ describe("doctor clean-up of GTAForge folders", () => {
     await waitFor(() => {
       expect(api.doctorCleanOrphans).toHaveBeenLastCalledWith(["lml/gtaforge_old"]);
     });
+  });
+
+  it("tells the user when ReShade was fixed by itself (A75)", async () => {
+    api.reshadeAutoFix.mockResolvedValue(true);
+    api.doctorRun.mockResolvedValue({ game, checks: [], reshadeFixed: false });
+    renderAt("/doctor");
+    expect(
+      await screen.findByText("ReShade düzeltildi: artık oyunda çalışıyor (menü: End)"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the notice when a Doctor run fixed ReShade", async () => {
+    api.reshadeAutoFix.mockResolvedValue(false);
+    api.doctorRun.mockResolvedValue({ game, checks: [], reshadeFixed: true });
+    renderAt("/doctor");
+    expect(await screen.findByText(/ReShade düzeltildi/)).toBeInTheDocument();
   });
 
   it("moves ReShade to an ASI with one click", async () => {

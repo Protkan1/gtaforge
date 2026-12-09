@@ -1,3 +1,4 @@
+import { useToasts } from "@/store/toast";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Info, RefreshCw, XCircle } from "lucide-react";
 import { useState } from "react";
@@ -27,7 +28,17 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
   const { t } = useTranslation();
   const errorText = useErrorText();
   const qc = useQueryClient();
-  const report = useQuery({ queryKey: QK.doctor, queryFn: api.doctorRun, retry: false });
+  const showToast = useToasts((s) => s.show);
+  const report = useQuery({
+    queryKey: QK.doctor,
+    queryFn: async () => {
+      const r = await api.doctorRun();
+      // A75: ReShade was moved by itself during this run.
+      if (r.reshadeFixed) showToast(t("doctor.reshadeFixed"));
+      return r;
+    },
+    retry: false,
+  });
   const [confirmPrepare, setConfirmPrepare] = useState(false);
   const [orphans, setOrphans] = useState<{
     mode: "clean" | "remove";
