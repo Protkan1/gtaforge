@@ -85,3 +85,20 @@ afterwards, as in R1–R10.
   GTAForge never installs shaders unless their licence allows it (A70).
 - **ENB (R12).** Very likely impossible on 3889 (A72). One short test,
   then the backlog.
+
+## 6. R11 result and R12 (2026-12-09)
+
+- **R11 passed (owner test).** With `ReShade.asi`, End as the overlay key
+  and Chromatix 2.0 as the start preset, ReShade compiled the shaders, End
+  opened its menu, Home no longer clashed, and the three effects present
+  (PD80 Filmic Adaptation, Zenteon LocalContrast, Zenteon TurboGI) were on.
+  `ReShade.log` reported the other four techniques of the preset as
+  unknown (`Colourfulness`, `HDRSaturation`, `lumenite_QuantMotion`,
+  `lumenite_RTAO`): their `.fx` files are in none of the installed shader
+  packages. ReShade skips them and runs the rest **(verified)**. This
+  confirms the missing-shader list of §5. Reverted afterwards.
+- **R12** is prepared as one short test: the owner downloads ENB for GTA V
+  from enbdev.com; a helper outside the repo copies the vanilla ENB preset
+  (without its `enbhelper.dll`), puts ENB's `d3d11.dll` in as an `.asi`
+  and moves `ReShade.asi` aside. Pass: Shift+Enter opens the ENB menu. If
+  it fails, ENB goes to the backlog and M5c is ReShade only.
