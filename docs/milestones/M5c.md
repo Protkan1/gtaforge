@@ -106,3 +106,16 @@ afterwards, as in R1–R10.
   loaded and rewrites its `.ini` files, but Shift+Enter does nothing:
   its renderer is never reached. ENB is in the backlog; M5c is ReShade
   only.
+
+## 7. Code (2026-12-09)
+
+- `reshade.rs`: ReShade found by its version resource; journaled move of
+  `dxgi.dll` / `d3d11.dll` to `ReShade.asi` with the End key (Doctor fix
+  "ASI olarak taşı"); preset techniques; missing shaders.
+- Doctor: `reshade.proxyIgnored` (with the fix), `reshade.noAsiLoader`.
+- `handlers/reshade_preset.rs`: preset detection, install to the root,
+  bundled DLLs left out, heavy-effect warning, missing-shader and
+  "ReShade not installed" warnings, existing preset blocks (A74).
+
+Owner tests: "ASI olarak taşı" in the app (the game folder was set back
+to `dxgi.dll` for it); install and remove Chromatix 2.0 from the app.

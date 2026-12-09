@@ -678,6 +678,34 @@ pub fn prepare_install_with(
                 }
                 continue;
             }
+            if let PartDetail::ReShade(rd) = &claim.detail {
+                if claim.blocker.is_some() || claim.question.is_some() || claim.score < CONFIDENT {
+                    skipped.push(format!("{}: {}", m.analysis.mod_name, claim.title));
+                    continue;
+                }
+                // A preset goes to the root under its own name (M5c); an
+                // existing file is never replaced (`reshade_preset::annotate`).
+                let dest = crate::policy::rel_path(&rd.target)
+                    .map_err(|e| InstallError::Corrupt(e.to_string()))?;
+                if !dest.is_root_file() || game_root.join(dest.as_str()).exists() {
+                    return Err(InstallError::Corrupt(format!(
+                        "{dest}: not a new root file"
+                    )));
+                }
+                if !mapped_targets.insert(dest.as_str().to_ascii_lowercase()) {
+                    return Err(InstallError::MapClash(dest.to_string()));
+                }
+                let mut part = PartRow::new(i, &claim.title, "reshadePreset");
+                ops.push(Op::Put {
+                    rel: dest.to_string(),
+                    source: m.tree.path(&rd.rel),
+                    expected_replace: false,
+                });
+                part.files.push(dest.to_string());
+                part.folder = Some(".".into());
+                row.parts.push(part);
+                continue;
+            }
             if let PartDetail::Map(md) = &claim.detail {
                 let (skip, _) = changes_for(&key, resolutions);
                 if skip
@@ -1492,6 +1520,7 @@ fn plan_script_part(
         PartKind::MenyooPlacement => "menyooPlacement",
         PartKind::MapEditorPlacement => "mapEditorPlacement",
         PartKind::Replace => "replace",
+        PartKind::ReShadePreset => "reshadePreset",
     };
     let library = claim.kind == PartKind::ScriptLibrary;
     let replace = claim.evidence.iter().any(|n| n.code == "foreign_replace");

@@ -87,6 +87,7 @@ pub enum PartKind {
     /// Replacement of a base-game vehicle, weapon or ped (M5a, LML
     /// `<FileReplacement>`).
     Replace,
+    ReShadePreset,
 }
 
 /// One handler's claim on part of a mod.
@@ -127,6 +128,7 @@ pub enum PartDetail {
     Map(Box<crate::handlers::map::MapDetail>),
     Placement(Box<crate::handlers::map::PlacementDetail>),
     Replace(Box<crate::handlers::replace::ReplaceDetail>),
+    ReShade(Box<crate::handlers::reshade_preset::ReShadeDetail>),
 }
 
 /// A mod type GTAForge can recognise.

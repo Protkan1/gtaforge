@@ -238,7 +238,9 @@ export interface Claim {
     | "scriptLibrary"
     | "mapAddon"
     | "menyooPlacement"
-    | "mapEditorPlacement";
+    | "mapEditorPlacement"
+    | "replace"
+    | "reShadePreset";
   title: string;
   files: string[];
   ignored: { rel: string; reason: Note }[];
@@ -307,6 +309,14 @@ export interface Claim {
         model: string;
         files: { rel: string; target: string }[];
         keepInstalled: boolean;
+      }
+    | {
+        type: "reShade";
+        rel: string;
+        target: string;
+        techniques: string[];
+        heavy: string[];
+        missing: string[];
       };
 }
 

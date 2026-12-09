@@ -5,6 +5,7 @@
 
 pub mod map;
 pub mod replace;
+pub mod reshade_preset;
 pub mod script;
 pub mod vehicle;
 
@@ -37,5 +38,6 @@ pub fn with_answers(answers: &std::collections::BTreeMap<String, String>) -> Vec
                 .collect(),
         }),
         Box::new(map::MapHandler { choices: variants }),
+        Box::new(reshade_preset::ReShadeHandler),
     ]
 }

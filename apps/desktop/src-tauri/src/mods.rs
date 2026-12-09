@@ -262,6 +262,7 @@ fn check_scripts(state: &AppState, batch: &mut [BatchMod]) -> CmdResult<()> {
         return Ok(());
     };
     gtaforge_core::script_check::annotate(&lock(&state.db), &root, batch)?;
+    gtaforge_core::handlers::reshade_preset::annotate(&root, batch);
     Ok(())
 }
 
@@ -333,7 +334,8 @@ fn conflict_parts(state: &AppState, batch: &[BatchMod]) -> CmdResult<ConflictPar
                     PartDetail::None
                     | PartDetail::Script(_)
                     | PartDetail::Placement(_)
-                    | PartDetail::Replace(_) => None,
+                    | PartDetail::Replace(_)
+                    | PartDetail::ReShade(_) => None,
                 })
         })
         .map(|(k, v)| (k, *v))

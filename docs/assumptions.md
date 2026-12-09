@@ -1344,3 +1344,19 @@ renamed to `ENBSeries.asi`, with the vanilla ENB preset (without its
 
 Decision: **no ENB support in M5c**; ENB goes to the backlog. M5c is
 ReShade only. Reverted after the test.
+
+## A74 — ReShade presets: install rule and "heavy effect" list · D/O (2026-12-09)
+
+- A preset (`.ini` with `Techniques=`, not `ReShade.ini`) is installed to
+  the game root under its own file name; ReShade lists it in its menu. A
+  file of that name already in the root blocks the part (never
+  overwritten). DLLs the archive ships (`dxgi.dll`, `d3d11.dll`, …,
+  `ReShade.asi`) are left out (A54). Shaders are never installed (A70);
+  the report lists the `.fx` files missing from `EffectSearchPaths`.
+- **Heavy effects (O, inference):** effects whose `.fx` file name contains
+  `rtgi`, `turbogi`, `radiantgi`, `_gi.fx`, `depth_gi`, `rtao`, `mxao`,
+  `ssao`, `gtao`, `miao`, `lsao`, `lsgi`, `quantao`, `nglighting`, `ssr`
+  or `sssr` (global illumination, ambient occlusion, screen-space
+  reflections) get a warning that they can lower FPS noticeably. Taken
+  from the effects' names and their authors' descriptions; no frame
+  times were measured. The owner may extend or trim the list.

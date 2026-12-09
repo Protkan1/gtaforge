@@ -302,3 +302,64 @@ fn sound_awc_files_are_taken_out_of_the_archive_with_their_audio_path() {
         "not the archive"
     );
 }
+
+#[test]
+fn a_reshade_preset_goes_to_the_root_and_comes_out_again() {
+    let e = env();
+    put(
+        &e.downloads,
+        "Chromatix/Chromatix 2.0.ini",
+        b"Techniques=ZenLC@Zenteon_LocalContrast.fx,C@Colourfulness.fx\n",
+    );
+    put(&e.downloads, "Chromatix/dxgi.dll", b"MZ bundled");
+    put(
+        &e.game,
+        "ReShade.ini",
+        b"[GENERAL]\nEffectSearchPaths=.\\reshade-shaders\\Shaders\\**\n",
+    );
+    put(
+        &e.game,
+        "reshade-shaders/Shaders/ZenteonFX/Zenteon_LocalContrast.fx",
+        b"x",
+    );
+    let mut batch = vec![analyse(&e, "Chromatix", &BTreeMap::new())];
+    gtaforge_core::handlers::reshade_preset::annotate(&e.game, &mut batch);
+    let c = &batch[0].analysis.claims[0];
+    let codes: Vec<&str> = c.warnings.iter().map(|n| n.code.as_str()).collect();
+    assert!(codes.contains(&"reshade_missing_shaders") && codes.contains(&"reshade_not_installed"));
+    assert_eq!(
+        c.warnings
+            .iter()
+            .find(|n| n.code == "reshade_missing_shaders")
+            .expect("w")
+            .args[0],
+        "Colourfulness.fx"
+    );
+    install(&e, &batch);
+    assert!(e.game.join("Chromatix 2.0.ini").is_file());
+    assert!(
+        !e.game.join("dxgi.dll").exists(),
+        "bundled DLLs are never installed"
+    );
+
+    // The same preset again: the file is there, so the part is blocked.
+    let mut again = vec![analyse(&e, "Chromatix", &BTreeMap::new())];
+    gtaforge_core::handlers::reshade_preset::annotate(&e.game, &mut again);
+    assert_eq!(
+        again[0].analysis.claims[0]
+            .blocker
+            .as_ref()
+            .map(|b| b.code.as_str()),
+        Some("reshade_preset_exists")
+    );
+
+    let journal = Journal::new(&e.db, &e.backups);
+    let id = id_of(&e, "Chromatix");
+    let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &id).expect("plan");
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    assert!(!e.game.join("Chromatix 2.0.ini").exists());
+    assert!(
+        e.game.join("ReShade.ini").is_file(),
+        "the user's ReShade.ini stays"
+    );
+}

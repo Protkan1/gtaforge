@@ -134,7 +134,8 @@
     "scriptKind": {
       "scriptAsi": "{{title}} · oyun klasörüne",
       "scriptDotNet": "{{title}} · scripts klasörüne",
-      "scriptLibrary": "{{title}} · paylaşılan kütüphane (son kullanan mod kaldırılınca silinir)"
+      "scriptLibrary": "{{title}} · paylaşılan kütüphane (son kullanan mod kaldırılınca silinir)",
+      "reshadePreset": "{{title}} · oyun klasörüne (ReShade menüsünden seçilir)"
     },
     "confirmScript": "Modun dosyaları oyundan kaldırılır. İşlem journal ile yapılır ve geri alınabilir.",
     "confirmLibrary": "Kütüphane dosyası oyundan kaldırılır (onu kullanan başka mod yok).",
@@ -555,7 +556,8 @@
       "debug_symbols": "hata ayıklama dosyası",
       "developer_docs": "geliştirici belgesi",
       "developer_package": "geliştirici paketi",
-      "variant_other_copy": "başka bir kopya ({{a0}})"
+      "variant_other_copy": "başka bir kopya ({{a0}})",
+      "reshade_binary": "{{a0}} kurulmaz: ReShade'i GTAForge kurmaz, resmi kurulumla kur"
     },
     "unclaimed": "Tanınmayan {{count}} dosya kurulmayacak:",
     "nothingRecognised": "Bu modda kurulabilecek bir şey tanınmadı.",
@@ -635,7 +637,8 @@
       "replace_name": "Oyundaki {{a0}} modelinin dosya adı: {{a1}}",
       "replace_data": "Oyunun bütün veri dosyası {{a0}} ({{a1}})",
       "oiv_replace_steps": "OIV paketi {{a0}}: yalnızca dosya değiştirme adımları ({{a1}} dosya), LML ile kurulur",
-      "replace_sound": "Ses arşivi {{a0}}: {{a1}} ses dosyası (.awc) tek tek değiştirilir"
+      "replace_sound": "Ses arşivi {{a0}}: {{a1}} ses dosyası (.awc) tek tek değiştirilir",
+      "reshade_techniques": "ReShade preset'i: {{a0}} efekt"
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -649,7 +652,10 @@
       "content_missing": "content.xml eksik: {{a0}}",
       "audio_unknown": "{{a0}}: motor sesi \"{{a1}}\" ne modda ne oyunda bulunan bir araç adı; ses çalışmayabilir",
       "pack_unchecked": "Paket şifreli; GTAForge içini okuyamaz. Olduğu gibi kendi LML paketi olarak kurulur, ama çakışma, sınır ve harita kontrolleri bu paket için yapılmadı: {{a0}}",
-      "data_file_build": "{{a0}} bütün bir oyun dosyası: başka bir oyun sürümü için yapılmış olabilir; oyun güncellenince yeni eklenen kayıtlar (ör. yeni silahlar) bozulabilir"
+      "data_file_build": "{{a0}} bütün bir oyun dosyası: başka bir oyun sürümü için yapılmış olabilir; oyun güncellenince yeni eklenen kayıtlar (ör. yeni silahlar) bozulabilir",
+      "reshade_heavy": "Ağır efektler (FPS'i belirgin düşürebilir): {{a0}}",
+      "reshade_missing_shaders": "Bu shader dosyaları sende yok, ReShade bu efektleri atlar: {{a0}}. ReShade kurulumunda bunları içeren shader paketlerini seç.",
+      "reshade_not_installed": "ReShade kurulu değil; preset ReShade'i resmi kurulumla kurana kadar çalışmaz."
     },
     "blocker": {
       "pack_encrypted": "Paket şifreli, kurulamaz: {{a0}}",
@@ -663,7 +669,8 @@
       "oiv_other_steps": "Bu OIV paketi harita paketi oluşturmaktan başka adımlar da içeriyor ({{a0}}); OIV desteği M6'da gelecek",
       "oiv_source_missing": "OIV paketinde dosyalar eksik: {{a0}}",
       "oiv_large_resource": "16 MiB üstü dosya içeriyor ({{a0}}); GTAForge bunları içeren paket oluşturmaz (A19)",
-      "mapeditor_missing": "Map Editor kurulu değil; Map Editor'ı da bu partiye ekle ya da önce onu kur ({{a0}})"
+      "mapeditor_missing": "Map Editor kurulu değil; Map Editor'ı da bu partiye ekle ya da önce onu kur ({{a0}})",
+      "reshade_preset_exists": "{{a0}} oyun klasöründe zaten var; üzerine yazılmaz"
     },
     "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)",
     "info": {
@@ -726,7 +733,8 @@
       "mapAddon": "Harita paketi",
       "menyooPlacement": "Menyoo yerleşimi",
       "mapEditorPlacement": "Map Editor haritası",
-      "replace": "Değiştirme (replace)"
+      "replace": "Değiştirme (replace)",
+      "reShadePreset": "ReShade preset'i"
     },
     "runtime": {
       "scriptHookV": "Script Hook V ile çalışır; oyun klasörüne kurulur.",
