@@ -13,8 +13,8 @@ SWAT 6 files).
 | E3 | Start the game: spawn `pony2`, take the SMG Mk II, spawn `s_m_y_swat_01` | Same as R1/R2: Surfer3, MPX, new SWAT |
 | E4 | Drop `<WORK_DIR>\m5\pony2-surfer3-RED-test.zip` (made by Claude: the Surfer3 Pony2 with its livery textures in `pony2.ytd` made solid bright red; models unchanged. The first BLUE version only swapped red and blue, which did not show on the green-black car) | Conflict box "Aynı oyun dosyasını değiştiren modlar" for `pony2`; "Yeni modu kullan" pressed by default. Choose "Kuruluyu koru", then install |
 | E5 | Garage → "Değiştirilen oyun dosyaları" | `pony2` with two mods; the first one marked "Oyunda kullanılıyor" (you kept it). Press "Oyunda bunu kullan" on the other, start the game | The other Pony2 version is used (colours red/blue swapped or not) |
-| E6 | Remove the winner from the Garage, start the game | The remaining Pony2 version is used; its folder stays, the removed one's folder and `mods.xml` lines are gone |
-| E7 | Disable then enable the MPX mod | Disabled: vanilla SMG Mk II. Enabled: MPX again (it becomes the newest, so it wins) |
+| E6 | Remove the mod in use ("Oyunda bu kullanılıyor") from the Garage, start the game | The remaining Pony2 version is used; its folder stays, the removed one's folder and `mods.xml` lines are gone |
+| E7 | Disable then enable the MPX mod | Disabled: vanilla SMG Mk II. Enabled: MPX again (it becomes the newest, so it is used) |
 | E8 | Remove everything (Garage), start once | Vanilla Pony2, SMG Mk II and SWAT; no `gtaforge_rep_*` folder left |
 
 Write down anything else LML logs about the `gtaforge_rep_*` folders.

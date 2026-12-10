@@ -1752,7 +1752,7 @@ describe("installed screen", () => {
       expect(within(await cardOf("SWAT")).getByTestId("ped-icon")).toBeInTheDocument();
       const red = await cardOf("pony2-RED");
       expect(within(red).getByTestId("replace-used")).toHaveTextContent(
-        "pony2 (Araç): oyunda bu mod kullanılıyor · diğer: pony2replace",
+        "pony2 (Araç): Oyunda bu kullanılıyor · diğer: pony2replace",
       );
       expect(within(red).getByTestId("plate")).toHaveTextContent("pony2");
       expect(screen.queryByTestId("replaced-files")).not.toBeInTheDocument();
@@ -1761,7 +1761,7 @@ describe("installed screen", () => {
       );
       if (!orig) throw new Error("pony2replace card");
       expect(within(orig).getByTestId("replace-badge")).toHaveTextContent(
-        "pony2 (Araç): oyunda pony2-RED kullanılıyor · Bunu kullan",
+        "pony2 (Araç): Devre dışı — bunun yerine pony2-RED kullanılıyor · Bunu kullan",
       );
       fireEvent.click(within(orig).getByRole("button", { name: "Bunu kullan" }));
       await waitFor(() => {

@@ -143,8 +143,10 @@ the user answers "keep the installed one" (`variant:replace:<model>:winner`
 = `keep`): then it goes below the lowest installed part it conflicts with.
 Within one batch the later mod wins. In the Garage each replace mod's card
 shows a badge ("Oyun dosyasını değiştiriyor: <model> (<kind>)"); when
-another mod replaces the same model it turns into a conflict badge with
-"Oyunda kullanılıyor" / "Oyunda bunu kullan" (also in the card's menu),
+another mod replaces the same model it turns into a conflict line:
+"Oyunda bu kullanılıyor", or "Devre dışı — bunun yerine <mod> kullanılıyor"
+with "Bunu kullan" (also "Oyunda bunu kullan" in the card's menu; wording
+A76),
 which gives that part the top priority and rewrites `mods.xml` through the
 journal. Removing a mod
 prunes its entries; the next one in the order is used again.

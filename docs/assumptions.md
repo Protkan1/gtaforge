@@ -1376,3 +1376,14 @@ Safety: only a file whose version resource says ReShade ("crosire's
 ReShade"); only with the ASI loader present; never while the game runs;
 never over an existing `ReShade.asi`. Setting "ReShade'i otomatik
 düzelt" (default on); off brings back the Doctor button.
+
+## A76 — Conflict wording: no "winner" in user-facing text · D (owner, 2026-12-10)
+
+When two mods change the same game file, the one installed last is used and
+the user can pick another in the Garage (A52/A58, unchanged). User-facing
+text never says "kazanan / kazanır / kaybeden" (en: "winner / wins /
+loser"). The mod in use: "Oyunda bu kullanılıyor"; the other one: "Devre
+dışı — bunun yerine [mod adı] kullanılıyor"; the rule: "Aynı dosyayı
+değiştiren iki mod varsa en son kurulan kullanılır. İstersen Garaj'dan
+hangisinin kullanılacağını seçebilirsin." Code identifiers may keep
+`winner`. Table in `docs/milestones/M5d.md` §8.

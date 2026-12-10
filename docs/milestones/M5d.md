@@ -1,9 +1,10 @@
 # M5d — map and world replacements (DRAFT, no code)
 
-Status: **plan, 2026-12-10; waiting for the owner's answers (§7).**
+Status: **plan approved by the owner, 2026-12-10 (answers in §7); no code yet.
+Next: owner tests M1–M3 (§5).**
 Builds on M4 (map add-ons, the "type F" refusal `map_replacement`), M4.5
 (large ports: needs N4–N9, §5 of `M5.md`), M5a/M5b (LML
-`FileReplacement` by name and by game path, one winner per file,
+`FileReplacement` by name and by game path, one used mod per file,
 conflicts, Garage), A58 (name-only replacements), A62/A63 (data files
 and game updates). Labels as in `M5.md`: **(verified)**, **(not
 verified)**, **(inference)**, **(test)**.
@@ -36,7 +37,7 @@ T2), converting GTA IV assets, anything for Enhanced.
 | E1 Detection | Today M4 refuses loose map files with game-like names (`map_replacement`). M5d turns this into a **Replace / Map** category of the replace handler. A file counts as a game file when: (a) its folder in the archive mirrors a base archive path (`x64*.rpf/levels/gta5/...`, `update.rpf/...`), (b) the readme or `.oiv` says replace, or (c) its name is on a **name list**. |
 | E2 Name lists | Like `vanilla-vehicles.json`: names only, from **public documentation** (gtamods wiki, mod pages), never extracted from game archives (rule 4, encrypted). Expected to be incomplete → unknown names ask the user (M5a question "game file or new file?"). |
 | E3 Level files by path | `water.xml`, `heightmap.dat`, `popcycle.dat` get a confirmed `<GamePath>` each (owner test per file), like A62 for `handling.meta`. |
-| E4 Conflicts | One winner per game file (M5a). **New:** two different files that cover the **same place** (a `.ymap` and its `_strm`/`_lod` siblings, or two mods editing neighbouring blocks) are not detectable by name; report a soft warning when two installed map replacements share a name prefix (e.g. `hw1_`, `dt1_`) **(inference)**. |
+| E4 Conflicts | One used mod per game file: the one installed last, the user can choose another in the Garage (M5a). **New:** two different files that cover the **same place** (a `.ymap` and its `_strm`/`_lod` siblings, or two mods editing neighbouring blocks) are not detectable by name; report a soft warning when two installed map replacements share a name prefix (e.g. `hw1_`, `dt1_`) **(inference)**. |
 | E5 Add-on vs. replace map | An add-on map (M4) placed where a replace map also edits: shown as "aynı bölge" only when both bounding boxes are known (M4 `.ymap` extents) **(inference)**. |
 | E6 Game updates | Replaced map files are tied to a build: listed in the Doctor after a game update (like A63 data files). |
 | E7 Collision safety | A `.ybn` replacement that is broken drops the player through the world. Report line: "Çarpışma (collision) dosyası değişiyor". No automatic check in M5d (the collision auto-fix stays research, A39/A40). |
@@ -48,7 +49,7 @@ M5d delivers the pieces a port needs; M4.5b only combines them:
 
 | Port need (M4.5) | M5d piece |
 |---|---|
-| N4 water | D3 `water.xml` by path; two maps with `water.xml` = one winner + warning (merge is out of scope) |
+| N4 water | D3 `water.xml` by path; two maps with `water.xml` = the last installed is used + warning (merge is out of scope) |
 | N5 paths | D4 `nodes*.ynd` |
 | N6 zones | open: no public source for `popzone` / `zonebind` paths (M5 §5) |
 | N7 minimap | D5 |
@@ -83,31 +84,45 @@ M5d delivers the pieces a port needs; M4.5b only combines them:
 | M8 | add-on map (M4) + a replace map in another area | both load |
 
 Claude prepares each by hand with a backup and removes it afterwards, as
-in R1–R12. Test mods are picked with the owner (§7, Q5).
+in R1–R12. The owner picks and downloads the test mods (§7, Q5).
 
 ## 6. Acceptance criteria (proposal)
 
 1. D1–D7 detected; game-named map files are no longer refused but
    installed as LML replacements.
 2. Level files D3 installed by confirmed game path.
-3. One winner per game file; the prefix / area warning shown.
+3. One used mod per game file, shown with the wording of §8; the prefix /
+   area warning shown.
 4. Map replacements listed in the Doctor after a game update.
 5. Install, disable, enable, remove through the journal; fault-injection
    test for a large map replacement.
 6. Owner tests M1–M8 passed (or a failed one documented and moved).
 
-## 7. Open questions for the owner
+## 7. Owner's answers (2026-12-10)
 
-1. **Scope:** D1–D7 as above, and no file merging (one winner)? Proposal: yes.
-2. **Unknown names:** ask the user "oyun dosyası mı, yeni dosya mı?" per
-   mod (not per file) when names are not on a list? Proposal: yes.
-3. **Area warning (E4/E5):** soft warning only, never a blocker? Proposal: yes.
-4. **`water.xml` from two mods:** one winner + warning, merge later
-   (backlog)? Proposal: yes.
-5. **Test mods:** a "removed building" `.ymap` mod, a water mod, Realistic
-   Menu Map, a Paths Fixes mod, GTA V Remastered: Enhanced. You pick and
-   download them into `<WORK_DIR>`.
+All proposals approved.
+
+1. **Scope:** D1–D7, no file merging. If two mods change the same file,
+   the one installed last is used; the user can pick another in the Garage.
+2. **Unknown names:** one question per mod (not per file): "oyun dosyası
+   mı, yeni dosya mı?".
+3. **Area warning (E4/E5):** a soft warning only, never a blocker.
+4. **`water.xml` from two mods:** the last installed is used, plus a
+   warning; merging stays in the backlog.
+5. **Test mods:** the owner picks and downloads them into `<WORK_DIR>`.
 6. **Order:** tests M1–M3 first (they decide name vs. path), then code,
-   then M4–M8? Proposal: yes.
-7. After M5d: the M5 final test (NaturalVision Evolved, GTA 5 Redux), then
-   M4.5b? Proposal: yes.
+   then M4–M8.
+7. After M5d: the M5 final test (NaturalVision Evolved, GTA 5 Redux),
+   then M4.5b.
+
+## 8. Wording rule for conflicts (owner, 2026-12-10, A76)
+
+User-facing text (app, report, Garage, notices, user-facing doc parts)
+never says "kazanan / kazanır / kaybeden" (or "winner / wins / loser").
+Code identifiers may keep `winner`.
+
+| Situation | Text (tr) | Text (en) |
+|---|---|---|
+| The mod whose file the game uses | "Oyunda bu kullanılıyor" | "The game uses this" |
+| A mod whose file another mod replaces | "Devre dışı — bunun yerine [mod adı] kullanılıyor" | "Disabled — [mod name] is used instead" |
+| The rule | "Aynı dosyayı değiştiren iki mod varsa en son kurulan kullanılır. İstersen Garaj'dan hangisinin kullanılacağını seçebilirsin." | "If two mods change the same file, the one installed last is used. You can choose which one is used in the Garage." |

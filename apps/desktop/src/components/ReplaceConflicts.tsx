@@ -5,7 +5,7 @@ import type { ReplaceConflict } from "@/lib/api";
 
 /**
  * Base-game models the batch replaces that another mod replaces too (M5a).
- * The game uses one; by default the new mod wins, "keep the installed one"
+ * The game uses one; by default the newest mod is used, "keep the installed one"
  * puts it before the installed mod in LML's load order (A58).
  */
 export function ReplaceConflicts({
