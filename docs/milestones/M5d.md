@@ -473,3 +473,47 @@ exactly the 25 GTAForge folders and no test entry.
   page and changelog mention `.ytyp` files and edits to existing
   placements, so it may cover both routes and the planned M6 test at once.
   The archive must be inspected before a test.
+
+### 18. GTA V Remastered: Enhanced 6.0-SP — no test; loose Pink Cage test prepared (2026-12-12)
+
+**Archive contents:**
+
+- `GTA V Enhanced/vremastered/dlc.rpf`;
+- `GTA V Legacy/GTA V Remastered Enhanced v5.6.oiv` (the Legacy build is
+  5.6), uninstaller and Liberty City V Remix compatibility `.oiv`s.
+
+**The Legacy `.oiv` does two things:**
+
+- adds `dlc.rpf` as `update/x64/dlcpacks/vremastered/dlc.rpf`;
+- replaces the game shader `common/shaders/win32_40_final/default.fxc` in
+  `update.rpf`.
+
+**The pack:**
+
+- 194 `.ymap` and 37 `.ytyp`, all new names (`vremastered_*`);
+- five `RPF_FILE` entries with overlay false, `EXTRACONTENT_LEVEL_PACK`;
+- it only adds, and has no game-named placements.
+
+**Conclusion: it measures neither unverified route**, so no test was set
+up. For M6/M7: today GTAForge would refuse this `.oiv`, because the shader
+step is a step other than building a map pack (`oiv_other_steps`).
+Installing the shader means replacing a base-game file; open.
+
+**Instead:** a loose test archive built from the verified Pink Cage pack
+(`<WORK_DIR>\m5d\M5d loose Pink Cage (game-named ymap + ytyp test).zip`).
+It holds the 17 files of `nopool.rpf` as loose files:
+
+- three game-named `.ymap` (`hw1_16_strm_0`, `hw1_rd_critical_0`,
+  `hw1_rd_strm_1`);
+- two `.ytyp`;
+- models;
+- four game-named `.ybn`.
+
+GTAForge's analysis (checked with a probe):
+
+- one built map pack (`gfmap_desertos_pinkcage_ground_*`) with the notes
+  "replace unverified" (3 `.ymap`) and "archetypes" (2);
+- four collision replace parts by name.
+
+The expected result is known from M1' (parking lot instead of the pool), so
+the test measures both routes at once.
