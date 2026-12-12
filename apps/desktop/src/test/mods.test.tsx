@@ -1301,7 +1301,7 @@ describe("map packs (M4)", () => {
         ],
       },
     };
-    api.modsCurrent.mockResolvedValue({
+    api.modsAnalyze.mockResolvedValue({
       ...report,
       conflicts: [],
       installable: 0,
