@@ -1,8 +1,9 @@
 #!/bin/sh
 # Run before every push: what is pushed must be what was checked, the way
 # CI checks it.
-#   sh tools/check-before-push.sh          (full: about 10 minutes)
-#   CHECK_RUNS=1 sh tools/check-before-push.sh   (one test run, for a quick look)
+#   sh tools/check-before-push.sh          (tests once)
+#   sh tools/check-before-push.sh --full   (tests three times, see 3.)
+#   CHECK_RUNS=n sh tools/check-before-push.sh   (tests n times)
 # Used by tools/push-via-ci.sh; can also be .git/hooks/pre-push.
 #
 # 1. No uncommitted change to a tracked file, no untracked source file
@@ -11,11 +12,14 @@
 # 2. The CI's commands with its flags (.github/workflows/ci.yml): rustfmt,
 #    clippy, cargo test, and the frontend checks.
 # 3. Like CI: TEMP/TMP is a short 8.3 path (CI's is C:\Users\RUNNER~1\…;
-#    a test broke on that once, a49b0bf), and the tests run several times
-#    in parallel (a crash that came about one run in four, 2026-12-05,
-#    third_party/unrar/PATCHES.md). Any failure blocks the push.
+#    a test broke on that once, a49b0bf). With --full the tests run three
+#    times (a crash that came about one run in four, 2026-12-05,
+#    third_party/unrar/PATCHES.md); by default once (owner, 2026-12-12).
+#    Any failure blocks the push.
 cd "$(git rev-parse --show-toplevel)" || exit 1
 fail() { echo "check: $*" >&2; exit 1; }
+default_runs=1
+[ "$1" = "--full" ] && default_runs=3
 
 if ! git diff --quiet || ! git diff --cached --quiet; then
   echo "check: tracked files have uncommitted changes; commit them first:" >&2
@@ -45,7 +49,7 @@ case "$short" in
 esac
 echo "check: TEMP for the tests = short 8.3 path"
 
-runs=${CHECK_RUNS:-3}
+runs=${CHECK_RUNS:-$default_runs}
 i=1
 while [ "$i" -le "$runs" ]; do
   echo "check: cargo test --workspace, run $i of $runs"

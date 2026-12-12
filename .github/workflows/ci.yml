@@ -6,7 +6,11 @@ on:
     # main (tools/push-via-ci.sh, CLAUDE.md rule 7).
     branches: [main, "ci/**"]
     tags: ["v*"]
+    # Docs-only pushes skip CI; tools/push-via-ci.sh then moves main without
+    # waiting (owner, 2026-12-12). Nothing in the build reads these files.
+    paths-ignore: ["docs/**", "**/*.md"]
   pull_request:
+    paths-ignore: ["docs/**", "**/*.md"]
   workflow_dispatch:
 
 concurrency:
@@ -15,6 +19,10 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # No debug info in CI builds: smaller target folder, so the cache restores
+  # and saves faster and linking is quicker.
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
 
 jobs:
   frontend:
@@ -36,26 +44,40 @@ jobs:
       - run: npm run format:check
       - run: npm test
 
-  rust:
-    name: Rust
+  # Three parallel jobs (frontend, lint, test). Each Rust job keeps its own
+  # cache; only main saves caches (ci/** branches read main's).
+  lint:
+    name: Rust lint
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
       - name: rustfmt
         run: cargo fmt --all --check
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
+
+  rust:
+    name: Rust test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: test
         run: cargo test --workspace
 
   bundle:
     name: Installer
     runs-on: windows-latest
-    needs: [frontend, rust]
+    needs: [frontend, lint, rust]
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     permissions:
       contents: write
