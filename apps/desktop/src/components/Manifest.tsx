@@ -26,6 +26,7 @@ import {
 } from "@/lib/report";
 import { useErrorText } from "@/lib/useErrorText";
 import { useNote } from "@/lib/useNote";
+import { formatBytes } from "@/lib/format";
 import { coordsText } from "@/lib/garage";
 import { cn } from "@/lib/utils";
 
@@ -644,6 +645,12 @@ export function ManifestRow({
             <p className="font-car truncate text-[15px]">{title}</p>
             <p className="truncate text-xs text-muted-foreground">
               {mod.displayName ? mod.cleanName : a.modName}
+              {(mod.installBytes ?? 0) > 0 && (
+                <span data-testid="install-size">
+                  {" · "}
+                  {t("report.installSize", { size: formatBytes(mod.installBytes ?? 0) })}
+                </span>
+              )}
             </p>
             <Renamed pairs={models} />
             {mod.compat && <CompatChip compat={mod.compat} />}

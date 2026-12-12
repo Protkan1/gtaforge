@@ -199,7 +199,8 @@
     "gameChecks": "Oyun kontrolleri",
     "tabs": {
       "checks": "Kontroller",
-      "deps": "Gerekli Bağımlılıklar"
+      "deps": "Gerekli Bağımlılıklar",
+      "disk": "Disk kullanımı"
     },
     "game": {
       "title": "Oyun",
@@ -814,7 +815,8 @@
     "unsupportedKind": {
       "sound_unsupported": "Ses dosyaları: hangi arşive ait oldukları bilinmiyor",
       "sound_encrypted": "Şifreli ses arşivi: kurulamaz"
-    }
+    },
+    "installSize": "Kurulunca {{size}}"
   },
   "mods": {
     "changeImage": "Resmi değiştir"
@@ -851,7 +853,9 @@
     "replaces_one": "{{count}} değiştirme",
     "replaces_other": "{{count}} değiştirme",
     "presets_one": "{{count}} görsel preset",
-    "presets_other": "{{count}} görsel preset"
+    "presets_other": "{{count}} görsel preset",
+    "total": "Toplam: {{size}}",
+    "free": "Diskte boş: {{size}}"
   },
   "shutter": {
     "starting": "Kurulum başlıyor…",
@@ -981,5 +985,34 @@
     "more_other": "+{{count}} model daha (… menüsünde)",
     "menuLine": "{{line}}: {{name}} kullanılıyor",
     "dataBuild": "Bütün veri dosyası: oyun güncellemesinden sonra sorun çıkarabilir"
+  },
+  "disk": {
+    "title": "GTAForge'un kullandığı alan",
+    "refresh": "Yenile",
+    "scanning": "Taranıyor…",
+    "never": "Henüz taranmadı. Diskteki boyutları okumak için \"Yenile\"ye bas.",
+    "scannedAt": "Son tarama: {{date}}",
+    "real": "Gerçek disk kullanımı",
+    "apparent": "Görünen boyut",
+    "explain": "Mağaza ile oyun aynı diskteyse GTAForge dosyaları kopyalamaz, sabit bağlantı (hard link) kurar: dosya diskte bir kez durur ama iki klasörde de görünür. \"Görünen boyut\" Gezgin'in gösterdiği toplamdır ve bu dosyaları iki kez sayar; \"Gerçek disk kullanımı\" her dosyayı bir kez sayar.",
+    "lmlNote": "Oyunun lml klasörü mod dosyalarının çoğunu tutar; modlarla çakıştığı için toplama eklenmez.",
+    "back": "Geri",
+    "openInGarage": "Garaj'da aç",
+    "empty": "Burada bir şey yok.",
+    "linked": "{{size}} sabit bağlantı",
+    "node": {
+      "mods": "Kurulu modlar",
+      "store": "Mod mağazası",
+      "backups": "Yedekler",
+      "lml": "Oyunun lml klasörü"
+    },
+    "group": {
+      "vehicle": "Araç",
+      "map": "Harita",
+      "script": "Script",
+      "graphics": "Grafik",
+      "replace": "Değiştirme",
+      "other": "Diğer"
+    }
   }
 }

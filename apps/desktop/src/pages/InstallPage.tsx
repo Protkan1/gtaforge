@@ -31,6 +31,7 @@ import {
   QK,
 } from "@/lib/api";
 import { reportHtml, reportJson } from "@/lib/exportReport";
+import { formatBytes } from "@/lib/format";
 import { useMotionOff } from "@/lib/motion";
 import { allResolved, conflictTotal, modBlocked, modWarnings, vehicleModels } from "@/lib/report";
 import { useErrorText } from "@/lib/useErrorText";
@@ -190,6 +191,15 @@ function SummaryBar({
           <span className="text-muted-foreground">
             {" · "}
             {t("summary.mapped", { count: files })}
+          </span>
+        )}
+        {report.installBytes !== undefined && (
+          <span className="block text-xs text-muted-foreground" data-testid="install-total">
+            {t("summary.total", {
+              size: formatBytes(picked.reduce((n, m) => n + (m.installBytes ?? 0), 0)),
+            })}
+            {report.freeBytes != null &&
+              ` · ${t("summary.free", { size: formatBytes(report.freeBytes) })}`}
           </span>
         )}
       </p>

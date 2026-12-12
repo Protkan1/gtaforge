@@ -63,6 +63,9 @@ pub struct ModReport {
     pub location: Option<gtaforge_core::mod_facts::Location>,
     /// Settings the user should know about (`data/mod-facts.json`).
     pub settings: Vec<SettingView>,
+    /// What the mod takes on disk once installed: the files of its
+    /// installable parts (not the archive size). The Garage shows the same.
+    pub install_bytes: u64,
 }
 
 /// A mod setting the user should know about, with its value.
@@ -172,6 +175,10 @@ pub struct BatchReport {
     pub installable_replaces: usize,
     /// Game files the batch replaces that another mod replaces too (M5a).
     pub replace_conflicts: Vec<gtaforge_core::replace_install::ReplaceConflict>,
+    /// Sum of the mods' install sizes.
+    pub install_bytes: u64,
+    /// Free space on the game's disk (`None` without a game).
+    pub free_bytes: Option<u64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -496,6 +503,7 @@ fn report_of(thumbs: &Path, m: &BatchMod) -> ModReport {
         installable_maps: installable_maps(&m.analysis),
         installable_parts: installable_parts(&m.analysis),
         installable_replaces: installable_replaces(&m.analysis),
+        install_bytes: gtaforge_core::disk_usage::install_bytes(&m.tree, &m.analysis),
         readmes: m
             .analysis
             .readmes
@@ -1058,7 +1066,41 @@ fn batch_report(
             .map(|m| installable_replaces(&m.analysis))
             .sum(),
         replace_conflicts,
+        install_bytes: batch
+            .iter()
+            .map(|m| gtaforge_core::disk_usage::install_bytes(&m.tree, &m.analysis))
+            .sum(),
+        free_bytes: game.as_ref().and_then(|g| {
+            use gtaforge_core::doctor::DiskProbe;
+            gtaforge_core::doctor::SystemProbes.free_bytes(&g.root)
+        }),
     })
+}
+
+/// Disk use of GTAForge as last scanned (instant, from the database).
+#[tauri::command]
+pub async fn disk_usage_cached(
+    app: AppHandle,
+) -> CmdResult<Option<gtaforge_core::disk_usage::Usage>> {
+    crate::commands::blocking(app, |_, state| {
+        Ok(gtaforge_core::disk_usage::cached(&lock(&state.db))?)
+    })
+    .await
+}
+
+/// Scans the disk again ("Yenile") and keeps the result.
+#[tauri::command]
+pub async fn disk_usage_scan(app: AppHandle) -> CmdResult<gtaforge_core::disk_usage::Usage> {
+    crate::commands::blocking(app, |_, state| {
+        let game = crate::commands::current_game(state)?;
+        let db = lock(&state.db);
+        let store = crate::commands::store(&db, state);
+        let backups = crate::commands::backups(&db, state);
+        Ok(gtaforge_core::disk_usage::scan(
+            &db, &game.root, &store, &backups,
+        )?)
+    })
+    .await
 }
 
 /// sha256 of the originals of the files whose compatibility patch is

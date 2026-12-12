@@ -1,7 +1,14 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import type { ReplaceCategory, BatchReport, InstalledMod, ItemProgress, Precheck } from "@/lib/api";
+import type {
+  ReplaceCategory,
+  BatchReport,
+  DiskUsage,
+  InstalledMod,
+  ItemProgress,
+  Precheck,
+} from "@/lib/api";
 import { makeQueryClient } from "@/lib/queryClient";
 import { routes } from "@/router";
 import { useToasts } from "@/store/toast";
@@ -45,6 +52,8 @@ const api = vi.hoisted(() => ({
   limitsSetManaged: vi.fn(),
   rollbackLast: vi.fn(),
   rollbackAll: vi.fn(),
+  diskUsageCached: vi.fn(),
+  diskUsageScan: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -1328,6 +1337,105 @@ describe("map packs (M4)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "3 parçayı kur" }));
     const done = await screen.findByTestId("install-done");
     expect(done).toHaveTextContent("3 mod kuruldu: 2 harita paketi, 2 değiştirme");
+  });
+
+  it("the report shows each mod's install size and the total against free space", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    api.modsAnalyze.mockResolvedValue({
+      ...report,
+      mods: [{ ...first, installBytes: 300 * 1024 * 1024 }],
+      installBytes: 300 * 1024 * 1024,
+      freeBytes: 50 * 1024 * 1024 * 1024,
+    });
+    api.modsPickFiles.mockResolvedValue(["C:\\Downloads\\car.rar"]);
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const card = await screen.findByTestId("mod-report");
+    expect(within(card).getByTestId("install-size")).toHaveTextContent("Kurulunca 300 MB");
+    expect(screen.getByTestId("install-total")).toHaveTextContent(
+      "Toplam: 300 MB · Diskte boş: 50 GB",
+    );
+  });
+
+  it("disk usage: opens from the last scan, Refresh scans, drills down to a mod and its Garage card", async () => {
+    const MB = 1024 * 1024;
+    const usage: DiskUsage = {
+      mods: {
+        key: "mods",
+        label: "mods",
+        apparent: 900 * MB,
+        real: 100 * MB,
+        children: [
+          {
+            key: "group:vehicle",
+            label: "vehicle",
+            apparent: 900 * MB,
+            real: 100 * MB,
+            children: [
+              {
+                key: "mod:car1",
+                label: "BMW M3",
+                modId: "car1",
+                apparent: 900 * MB,
+                real: 100 * MB,
+                children: [],
+              },
+            ],
+          },
+        ],
+      },
+      store: {
+        key: "folder:store",
+        label: "store",
+        apparent: 800 * MB,
+        real: 800 * MB,
+        children: [],
+      },
+      backups: {
+        key: "folder:backups",
+        label: "backups",
+        apparent: 2 * MB,
+        real: 2 * MB,
+        children: [],
+      },
+      lml: { key: "folder:lml", label: "lml", apparent: 950 * MB, real: 950 * MB, children: [] },
+      totalApparent: 1702 * MB,
+      totalReal: 902 * MB,
+      scannedAt: 1000,
+    };
+    api.diskUsageCached.mockResolvedValue(null);
+    api.diskUsageScan.mockResolvedValue(usage);
+    api.modsInstalled.mockResolvedValue([
+      {
+        id: "car1",
+        name: "bmw.rar",
+        displayName: "BMW M3",
+        cleanName: "bmw",
+        thumbnail: null,
+        sizeBytes: 900 * MB,
+        installedAt: 1000,
+        parts: [],
+      } satisfies InstalledMod,
+    ]);
+    renderAt("/doctor?tab=disk");
+    expect(await screen.findByText(/Henüz taranmadı/)).toBeInTheDocument();
+    expect(api.diskUsageScan).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Yenile" }));
+    expect(await screen.findByTestId("total-real")).toHaveTextContent("902 MB");
+    expect(screen.getByTestId("total-apparent")).toHaveTextContent("1.7 GB");
+    expect(screen.getByText(/sabit bağlantı \(hard link\)/)).toBeInTheDocument();
+    // Store first (largest real use), the lml folder apart, not in the total.
+    const rows = screen.getAllByTestId(/^usage-(mods|folder)/);
+    expect(rows[0]).toHaveTextContent("Mod mağazası");
+    expect(screen.getByTestId("usage-lml")).toHaveTextContent("Oyunun lml klasörü");
+    fireEvent.click(within(screen.getByTestId("usage-mods")).getByRole("button"));
+    fireEvent.click(within(screen.getByTestId("usage-group:vehicle")).getByRole("button"));
+    const car = screen.getByTestId("usage-mod:car1");
+    expect(car).toHaveTextContent("BMW M3");
+    expect(car).toHaveTextContent("800 MB sabit bağlantı");
+    fireEvent.click(within(car).getByRole("link", { name: "Garaj'da aç" }));
+    expect(await screen.findByTestId("details-panel")).toBeInTheDocument();
   });
 
   it("a Menyoo placement is a part with a load hint; without Menyoo it is blocked", async () => {

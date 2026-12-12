@@ -199,7 +199,8 @@
     "gameChecks": "Game checks",
     "tabs": {
       "checks": "Checks",
-      "deps": "Required Dependencies"
+      "deps": "Required Dependencies",
+      "disk": "Disk usage"
     },
     "game": {
       "title": "Game",
@@ -814,7 +815,8 @@
     "unsupportedKind": {
       "sound_unsupported": "Sound files: their archive is not known",
       "sound_encrypted": "Encrypted sound archive: cannot be installed"
-    }
+    },
+    "installSize": "{{size}} installed"
   },
   "mods": {
     "changeImage": "Change picture"
@@ -851,7 +853,9 @@
     "replaces_one": "{{count}} replacement",
     "replaces_other": "{{count}} replacements",
     "presets_one": "{{count}} visual preset",
-    "presets_other": "{{count}} visual presets"
+    "presets_other": "{{count}} visual presets",
+    "total": "Total: {{size}}",
+    "free": "Free on disk: {{size}}"
   },
   "shutter": {
     "starting": "Starting the install…",
@@ -981,5 +985,34 @@
     "more_other": "+{{count}} more models (in the … menu)",
     "menuLine": "{{line}}: {{name}} is used",
     "dataBuild": "Whole data file: may cause problems after a game update"
+  },
+  "disk": {
+    "title": "Space GTAForge uses",
+    "refresh": "Refresh",
+    "scanning": "Scanning…",
+    "never": "Not scanned yet. Press \"Refresh\" to read the sizes from disk.",
+    "scannedAt": "Last scan: {{date}}",
+    "real": "Real disk usage",
+    "apparent": "Apparent size",
+    "explain": "When the store and the game are on the same disk, GTAForge does not copy files but hard-links them: the file is on the disk once but shows in both folders. \"Apparent size\" is the total Explorer shows and counts these files twice; \"Real disk usage\" counts each file once.",
+    "lmlNote": "The game's lml folder holds most mod files; it overlaps the mods, so it is not added to the total.",
+    "back": "Back",
+    "openInGarage": "Open in Garage",
+    "empty": "Nothing here.",
+    "linked": "{{size}} hard-linked",
+    "node": {
+      "mods": "Installed mods",
+      "store": "Mod store",
+      "backups": "Backups",
+      "lml": "Game lml folder"
+    },
+    "group": {
+      "vehicle": "Vehicles",
+      "map": "Maps",
+      "script": "Scripts",
+      "graphics": "Graphics",
+      "replace": "Replacements",
+      "other": "Other"
+    }
   }
 }

@@ -18,6 +18,7 @@ pub mod compat_patch;
 pub mod conflicts;
 pub mod db;
 pub mod deps;
+pub mod disk_usage;
 pub mod doctor;
 pub mod dotnet_patch;
 pub mod engine;

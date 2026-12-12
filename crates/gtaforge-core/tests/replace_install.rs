@@ -303,6 +303,50 @@ fn sound_awc_files_are_taken_out_of_the_archive_with_their_audio_path() {
     );
 }
 
+/// Disk use (owner, 2026-12-12): each mod's game files, by kind; the
+/// store, backups and lml as their own rows; hard-linked files count once
+/// (in the store); the result is kept for the next opening.
+#[test]
+fn disk_usage_counts_each_mod_by_kind_and_keeps_the_scan() {
+    let e = env();
+    let mut b = gtaforge_core::rpf::Builder::new();
+    b.add_file("nodes1007.ynd", vec![7; 300]).expect("add");
+    let mut rpf = std::io::Cursor::new(Vec::new());
+    b.write(&mut rpf).expect("write");
+    put(&e.downloads, "Road/paths.rpf", rpf.get_ref());
+    put(
+        &e.downloads,
+        "Water/water.xml",
+        b"<?xml version=\"1.0\"?><WaterData />",
+    );
+    install(&e, &[analyse(&e, "Road", &BTreeMap::new())]);
+    install(&e, &[analyse(&e, "Water", &BTreeMap::new())]);
+    use gtaforge_core::disk_usage;
+    assert!(disk_usage::cached(&e.db).expect("cached").is_none());
+    let u = disk_usage::scan(&e.db, &e.game, &e.store, &e.backups).expect("scan");
+    let group = u
+        .mods
+        .children
+        .iter()
+        .find(|g| g.key == "group:replace")
+        .expect("replace group");
+    assert_eq!(group.children.len(), 2, "{group:#?}");
+    let road = group
+        .children
+        .iter()
+        .find(|m| m.label.starts_with("Road"))
+        .expect("road");
+    assert!(road.apparent >= 300, "{road:?}");
+    assert_eq!(road.real, road.apparent, "no hard link yet");
+    assert!(
+        u.lml.apparent >= u.mods.apparent,
+        "lml holds the mod folders"
+    );
+    assert!(u.store.apparent > 0);
+    assert_eq!(u.total_real, u.mods.real + u.store.real + u.backups.real);
+    assert_eq!(disk_usage::cached(&e.db).expect("cached"), Some(u));
+}
+
 /// M5d round 1 (A80): a whole `paths.rpf` is never installed as the
 /// archive (the game crashed); its `nodes*.ynd` go in one by one, by name.
 #[test]

@@ -639,7 +639,7 @@ pub fn prepare_install_with(
             id: m.analysis.mod_id.clone(),
             name: m.analysis.mod_name.clone(),
             display_name: crate::presentation::display_name(&m.tree, &m.analysis),
-            size_bytes: m.tree.files.iter().map(|f| f.size).sum(),
+            size_bytes: crate::disk_usage::install_bytes(&m.tree, &m.analysis),
             store_dir: m.tree.root.clone(),
             parts: Vec::new(),
             shared: Vec::new(),

@@ -38,6 +38,8 @@ fixtures/                synthetic test data only
   - `doctor` — environment checks
   - `mods_folder` — prepares `mods/update/update.rpf`
   - `backup_location` — where backups live, safe move to another disk
+  - `disk_usage` — install sizes, disk use view (real vs apparent; hard
+    links counted once), last scan cached in the database
   - `dotnet_patch`, `compat_patch` — compatibility patch of legacy SHVDN
     v2 scripts (A42), installed copy only
   - `mask` — hides personal paths

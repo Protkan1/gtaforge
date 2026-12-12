@@ -15,6 +15,7 @@ import {
 import { AnimatePresence, motion } from "motion/react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 import { EmptyGarage } from "@/components/EmptyGarage";
 import { type ModKind, ModThumb } from "@/components/ModThumb";
 import { PageHeader } from "@/components/PageHeader";
@@ -278,13 +279,21 @@ export function InstalledModsPage() {
   const qc = useQueryClient();
   const list = useQuery({ queryKey: QK.installed, queryFn: api.modsInstalled, retry: false });
   const [confirm, setConfirm] = useState<InstalledMod | null>(null);
-  const [details, setDetails] = useState<InstalledMod | null>(null);
+  const [picked, setPicked] = useState<InstalledMod | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [images, setImages] = useState<Record<string, string>>({});
   const [view, setViewState] = useState<View>(loadView);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<GarageSort>("name");
   const [kind, setKind] = useState<GarageKind>("all");
+  // `?mod=<id>` (from the disk usage view) opens that mod's card.
+  const [params, setParams] = useSearchParams();
+  const wanted = params.get("mod");
+  const details = picked ?? list.data?.find((x) => x.id === wanted) ?? null;
+  const setDetails = (m: InstalledMod | null) => {
+    setPicked(m);
+    if (wanted !== null) setParams({}, { replace: true });
+  };
   const setView = (v: View) => {
     setViewState(v);
     try {

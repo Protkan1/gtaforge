@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router";
 import { BackupLocationCard } from "@/components/BackupLocationCard";
 import { ChecksPanel } from "@/components/ChecksPanel";
 import { DependenciesPanel } from "@/components/DependenciesPanel";
+import { DiskUsagePanel } from "@/components/DiskUsagePanel";
 import { GameCard } from "@/components/GameCard";
 import { PageHeader } from "@/components/PageHeader";
 import { SystemStatusCard } from "@/components/SystemStatusCard";
@@ -11,14 +12,15 @@ import { Button } from "@/components/ui/button";
 import { api, QK } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-type Tab = "checks" | "deps";
+type Tab = "checks" | "deps" | "disk";
 
 export function DoctorPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get("tab") === "deps" ? "deps" : "checks";
+  const raw = params.get("tab");
+  const tab: Tab = raw === "deps" || raw === "disk" ? raw : "checks";
   const setTab = (next: Tab) => {
-    setParams(next === "deps" ? { tab: "deps" } : {});
+    setParams(next === "checks" ? {} : { tab: next });
   };
 
   const qc = useQueryClient();
@@ -33,7 +35,7 @@ export function DoctorPage() {
       <PageHeader title={t("doctor.title")} description={t("doctor.description")} />
 
       <div role="tablist" aria-label={t("doctor.title")} className="mb-4 flex gap-1 border-b">
-        {(["checks", "deps"] as const).map((id) => (
+        {(["checks", "deps", "disk"] as const).map((id) => (
           <button
             key={id}
             role="tab"
@@ -82,8 +84,10 @@ export function DoctorPage() {
             }}
           />
         </div>
-      ) : (
+      ) : tab === "deps" ? (
         <DependenciesPanel />
+      ) : (
+        <DiskUsagePanel />
       )}
     </>
   );

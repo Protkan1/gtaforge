@@ -190,6 +190,8 @@ pub fn run() {
             mods::mods_forget_disabled,
             mods::mods_install,
             mods::mods_installed,
+            mods::disk_usage_cached,
+            mods::disk_usage_scan,
             mods::mods_uninstall,
             mods::mods_replaced,
             mods::mods_replace_winner,

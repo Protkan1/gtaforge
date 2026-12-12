@@ -388,6 +388,8 @@ export interface ModReport {
   installableReplaces?: number;
   location?: ModLocation | null;
   settings?: ModSetting[];
+  /** Bytes the mod takes once installed (not the archive size). */
+  installBytes?: number;
 }
 
 export interface Compat {
@@ -434,6 +436,33 @@ export interface BatchReport {
   installableReplaces?: number;
   /** Game files the batch replaces that another mod replaces too (M5a). */
   replaceConflicts?: ReplaceConflict[];
+  /** Sum of the mods' install sizes. */
+  installBytes?: number;
+  /** Free space on the game's disk; null without a game. */
+  freeBytes?: number | null;
+}
+
+/** One row of the disk usage view: a group, a mod or a folder. */
+export interface UsageNode {
+  key: string;
+  label: string;
+  modId?: string | null;
+  /** Sum of the file sizes (what Explorer shows). */
+  apparent: number;
+  /** What the disk really loses: hard-linked files count once. */
+  real: number;
+  children: UsageNode[];
+}
+
+export interface DiskUsage {
+  mods: UsageNode;
+  store: UsageNode;
+  backups: UsageNode;
+  /** The game's lml folder as a whole; overlaps `mods`, not in the total. */
+  lml: UsageNode;
+  totalApparent: number;
+  totalReal: number;
+  scannedAt: number;
 }
 
 export type ReplaceCategory = "vehicle" | "weapon" | "ped" | "data" | "oiv" | "sound" | "map";
@@ -647,6 +676,8 @@ export const api = {
     call<null>("mods_set_setting", { id, file, key, apply }),
   modsInstall: (exclude: string[] = []) => call<ModsInstallOutcome>("mods_install", { exclude }),
   modsInstalled: () => call<InstalledMod[]>("mods_installed"),
+  diskUsageCached: () => call<DiskUsage | null>("disk_usage_cached"),
+  diskUsageScan: () => call<DiskUsage>("disk_usage_scan"),
   modsUninstall: (id: string) => call<string>("mods_uninstall", { id }),
   modsReplaced: () => call<ReplacedModel[]>("mods_replaced"),
   modsReplaceWinner: (modId: string, part: number) =>
@@ -726,6 +757,7 @@ export const QK = {
   replaced: ["installed", "replaced"] as const,
   backups: ["backups"] as const,
   store: ["store"] as const,
+  diskUsage: ["disk-usage"] as const,
 };
 
 export const SYSTEM_INFO_KEY = QK.systemInfo;
