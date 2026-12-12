@@ -12,9 +12,8 @@
 //!   loaded by LML `<DlcRpf>`; a new `.ymap` verified in M5d M2b). A
 //!   collision file named after a base map block (`crate::map_names`) is a
 //!   replace part by name instead (replace handler, verified A77). A loose
-//!   `.ymap` named after a base block also goes into the pack (overlay); that
-//!   one is not verified yet (report note). `hei_*` files get a warning
-//!   (A78).
+//!   `.ymap` named after a base block also goes into the pack (overlay,
+//!   verified A79). `hei_*` files get a warning (A78).
 //! - Menyoo placements (`SpoonerPlacements` `.xml`, type E) are installed
 //!   into `menyooStuff/Spooner/` (owner, 2026-12-01; A38): Menyoo loads them
 //!   from its menu, it has no documented autoload. Map Editor `.xml` (root
@@ -425,21 +424,9 @@ fn loose_claim(tree: &ModTree, skip: &dyn Fn(&str) -> bool) -> Option<Claim> {
     } else {
         None
     };
-    let mut infos = vec![Note::new("map_loose_built", &[&name])];
-    let replaced: Vec<&str> = files
-        .iter()
-        .filter(|f| ext_of(&f.rel) == "ymap" && crate::map_names::is_game_map_name(f.name()))
-        .map(|f| f.name())
-        .collect();
-    if !replaced.is_empty() {
-        infos.push(Note::new(
-            "map_loose_replace_unverified",
-            &[&short_list(replaced.into_iter())],
-        ));
-    }
-    if d.ytyps > 0 {
-        infos.push(Note::new("map_loose_archetypes", &[&d.ytyps.to_string()]));
-    }
+    // Game-named placements and new archetypes in this pack: verified (A79,
+    // M5d loose Pink Cage test).
+    let infos = vec![Note::new("map_loose_built", &[&name])];
     let mut warnings = Vec::new();
     if d.online > 0 {
         let online: Vec<&str> = files

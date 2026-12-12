@@ -97,8 +97,8 @@
       "presets_other": "{{count}} visual presets"
     },
     "testHintPresets": "Open the ReShade menu in game with End.",
-    "doneReplaces_one": "{{count}} replace mod installed",
-    "doneReplaces_other": "{{count}} replace mods installed",
+    "doneReplaces_one": "{{count}} replacement installed",
+    "doneReplaces_other": "{{count}} replacements installed",
     "donePresets_one": "{{count}} visual preset installed — press End in the game to open the ReShade menu",
     "donePresets_other": "{{count}} visual presets installed — press End in the game to open the ReShade menu"
   },
@@ -662,6 +662,7 @@
       "replace_sound": "Sound archive {{a0}}: {{a1}} sound files (.awc) replaced one by one",
       "replace_archive_files": "Game archive {{a0}}: its {{a1}} files are replaced one by one, by name",
       "replace_map": "Collision file of the game's {{a0}} map block (replaced by name)",
+      "replace_minimap": "Pause map and minimap textures ({{a0}} files), replaced by name",
       "reshade_techniques": "ReShade preset: {{a0}} effects"
     },
     "warning": {
@@ -716,8 +717,6 @@
       "map_with_vehicles": "{{a0}} also holds cars; the whole pack is installed as shipped",
       "loose_map_wait": "Collision files only ({{a0}}): they belong to no game map block and come without placements (.ymap); not installed",
       "map_loose_built": "GTAForge builds the {{a0}} pack from the loose map files and installs it in its own LML folder",
-      "map_loose_replace_unverified": "Placements that replace game map blocks ({{a0}}): this install route is not verified in game yet",
-      "map_loose_archetypes": "{{a0}} archetype (.ytyp) files: loading new objects this way is not verified in game yet",
       "menyoo_map": "Loaded from inside Menyoo, not installed for now ({{a0}})",
       "merge_kept_apart": "Installed as shipped in its own pack: its load order or file types cannot be kept in a merged pack ({{a0}})",
       "menyoo_load_hint": "Installed into menyooStuff\\Spooner. Load it once in game: Menyoo (F8) → Object Spooner → Manage Saved Files → {{a0}} → Load Placements. Menyoo does not load these files by itself.",

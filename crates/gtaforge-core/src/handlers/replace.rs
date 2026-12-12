@@ -416,11 +416,33 @@ fn oiv_steps(tree: &ModTree, dir: &str) -> Result<Vec<(String, String)>, String>
 }
 
 /// The (category, model) a file name replaces, if the name proves it.
+/// Pause map / minimap textures: the names LML matched to game files in
+/// M5d round 1 (Minimap Expansion Mod, owner test passed). One part,
+/// model `minimap`.
+const MINIMAP_TEXTURES: &[&str] = &[
+    "minimap_0_0",
+    "minimap_0_1",
+    "minimap_1_0",
+    "minimap_1_1",
+    "minimap_2_0",
+    "minimap_2_1",
+    "minimap_lod_128",
+    "minimap_sea_0_0",
+    "minimap_sea_0_1",
+    "minimap_sea_1_0",
+    "minimap_sea_1_1",
+    "minimap_sea_2_0",
+    "minimap_sea_2_1",
+];
+
 pub fn match_name(name: &str) -> Option<(ReplaceCategory, String)> {
     let lower = name.to_ascii_lowercase();
     let (stem, ext) = lower.rsplit_once('.')?;
     if !EXTS.contains(&ext) {
         return None;
+    }
+    if ext == "ytd" && MINIMAP_TEXTURES.contains(&stem) {
+        return Some((ReplaceCategory::Map, "minimap".into()));
     }
     let vehicle =
         |m: &str| is_vanilla_vehicle(m).then(|| (ReplaceCategory::Vehicle, m.to_string()));
@@ -645,6 +667,8 @@ impl Handler for ReplaceHandler {
                         "replace_data",
                         &[&model, data_game_path(&model).unwrap_or_default()],
                     )
+                } else if cat == ReplaceCategory::Map && model == "minimap" {
+                    Note::new("replace_minimap", &[&files.len().to_string()])
                 } else if cat == ReplaceCategory::Map {
                     Note::new("replace_map", &[&model])
                 } else {
@@ -890,6 +914,22 @@ mod tests {
             PartDetail::Replace(d) => d,
             _ => panic!("not a replace claim"),
         }
+    }
+
+    #[test]
+    fn minimap_textures_are_one_map_part() {
+        assert_eq!(
+            match_name("Minimap_Sea_2_1.ytd"),
+            Some((ReplaceCategory::Map, "minimap".into()))
+        );
+        assert_eq!(match_name("minimap_9_9.ytd"), None, "only verified names");
+        let t = tree(vec![
+            res("Mod/minimap_0_0.ytd"),
+            res("Mod/minimap_lod_128.ytd"),
+        ]);
+        let claims = handler().detect(&t);
+        assert_eq!(claims.len(), 1, "{claims:?}");
+        assert_eq!(detail(&claims[0]).files.len(), 2);
     }
 
     #[test]

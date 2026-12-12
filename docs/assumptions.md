@@ -1428,7 +1428,7 @@ verified by documentation. Owner decision: when an archive has `hei_*` map
 files, the report warns "Bu dosyalar çevrim içi harita için; hikâye
 modunda etkisi olmayabilir"; the files are still installed.
 
-## A79 — Which loose map files are game files, and how they are installed · D (owner routes) / inference (2026-12-12)
+## A79 — Which loose map files are game files, and how they are installed · V (closed 2026-12-12)
 
 A loose map file is taken as a base-game file when its name (after an
 optional `hei_` or `hi@`) starts with a base map block prefix
@@ -1446,6 +1446,13 @@ M3). Game-named loose `.ymap` also go into the built pack with an overlay
 `RPF_FILE` (**not verified**: M1' proves the overlay with a ready pack, M2b
 the built pack with a new `.ymap`); the report says so. New `.ytyp`
 archetypes in the built pack: **not verified**, the report says so.
+
+**Closed (owner test, 2026-12-12):** the 17 files of the Pink Cage pack,
+dropped into GTAForge as loose files, became one built pack plus four
+collision parts by name. In game the pool is replaced by the parking lot,
+and the player can stand on it. Both routes are verified: game-named
+`.ymap` with an overlay `RPF_FILE`, and new `.ytyp` through the built pack.
+The "not verified" report notes were removed.
 
 ## A80 — A whole base-game archive is installed file by file · V (owner test, 2026-12-12)
 

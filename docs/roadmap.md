@@ -83,8 +83,8 @@ installed without a manual mapping (A30).
 | Add-on map / props pack (`dlc.rpf`) | ✅ | M4 | map content in `content.xml` → own LML pack, never merged |
 | MLO interior add-on | ✅ | M4 | as above (interior files) |
 | House / garage mod (script + map) | ✅ | M4 | M3 handler + map handler, one mod |
-| Loose `.ymap` / `.ytyp` | ✅ | M5d | a pack GTAForge builds (`dlc.rpf`, one overlay `RPF_FILE`, `<DlcRpf>`); new `.ymap` verified (M5d M2b); new `.ytyp` archetypes not verified yet (report note) |
-| Map replacement (game map files, `x64*.rpf`) | ✅ / ⏳ | M5d | ready `dlc.rpf` that overlays game blocks: as shipped (verified, M1'); loose game-named `.ybn`: LML by name (verified, A77); loose game-named `.ymap`: into the built pack with overlay (not verified, report note); block names: `crate::map_names` (A79); `hei_*` files warned (A78) |
+| Loose `.ymap` / `.ytyp` | ✅ | M5d | a pack GTAForge builds (`dlc.rpf`, one overlay `RPF_FILE`, `<DlcRpf>`); new `.ymap` verified (M5d M2b); new `.ytyp` archetypes verified (M5d loose Pink Cage test, A79) |
+| Map replacement (game map files, `x64*.rpf`) | ✅ | M5d | ready `dlc.rpf` that overlays game blocks: as shipped (verified, M1'); loose game-named `.ybn`: LML by name (verified, A77); loose game-named `.ymap`: into the built pack with overlay (verified, A79); a whole base archive such as `paths.rpf`: file by file (A80); block names: `crate::map_names` (A79); `hei_*` files warned (A78) |
 | Map pack inside an `.oiv` (built from loose files) | ✅ | M4 | `assembly.xml` subset (A39) → pack built by GTAForge, own LML folder |
 | Large map port (e.g. GTA IV city) | ⏳ | M4.5 | M4.5a done (size, multi-part, store, links, encrypted packs by layout); replacements in M4.5b after M5; converter never run by GTAForge |
 | Placements turned into our own `.ymap` | ⏳ | later | Menyoo / Map Editor `.xml` → a generated map pack, so no trainer is needed to load them (needs binary `.ymap` writing, clean-room) |
@@ -100,7 +100,8 @@ installed without a manual mapping (A30).
 | Texture packs (roads, HD textures, vegetation) | ⏳ | M5 | game texture names → LML `FileReplacement` |
 | Sound replacements (gunshots, ambient, radio replace) | ⏳ | M5 | game audio names → LML `FileReplacement` |
 | Add-on radio stations | ⏳ | M6 | audio dlc pack → own LML pack (+ script if it ships one) |
-| Loading screens, HUD / minimap / fonts | ⏳ | M5 | frontend file names → LML `FileReplacement` |
+| Minimap / pause map textures | ✅ | M5d | the 13 `minimap*.ytd` names LML matched in round 1, one replace part `minimap`, by name (owner test passed) |
+| Loading screens, HUD / fonts | ⏳ | M5 | frontend file names → LML `FileReplacement` |
 | Traffic / population / spawn edits (`popgroups`, `vehiclemodelsets`) | ⏳ | M5 | data replace → LML |
 | Limit adjusters (Heap Adjuster, Packfile Limit Adjuster), gameconfig | ✅ | M1 / M2 | Dependencies screen; gameconfig managed (A32) |
 | `.oiv` packages (any type inside) | ⏳ | M6 | `assembly.xml` read (public docs only) → mapped to our own plans; never run |

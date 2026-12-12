@@ -366,7 +366,7 @@ describe("install screen", () => {
     });
     // The result names the kind; no car wording, no spawn hint.
     const done = await screen.findByTestId("install-done");
-    expect(done).toHaveTextContent("3 değiştirme modu kuruldu");
+    expect(done).toHaveTextContent("3 değiştirme kuruldu");
     expect(done).not.toHaveTextContent(/araç|plaka/);
   });
 
@@ -1307,14 +1307,27 @@ describe("map packs (M4)", () => {
       installable: 0,
       installableMaps: 2,
       installableReplaces: 1,
-      mods: [mapMod("m1", "Pink Cage"), mapMod("m2", "Police VW"), flood],
+      mods: [
+        mapMod("m1", "Pink Cage"),
+        // A map mod with a collision replacement: counted as a part too.
+        {
+          ...mapMod("m2", "Police VW"),
+          analysis: {
+            ...first.analysis,
+            modId: "m2",
+            modName: "Police VW.zip",
+            claims: [mapClaim, ...flood.analysis.claims],
+          },
+        },
+        flood,
+      ],
     });
     api.modsInstall.mockResolvedValue({ txId: "t", packs: [], skipped: [], kept: [] });
     renderAt("/");
     fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
     fireEvent.click(await screen.findByRole("button", { name: "3 parçayı kur" }));
     const done = await screen.findByTestId("install-done");
-    expect(done).toHaveTextContent("3 mod kuruldu: 2 harita paketi, 1 değiştirme");
+    expect(done).toHaveTextContent("3 mod kuruldu: 2 harita paketi, 2 değiştirme");
   });
 
   it("a Menyoo placement is a part with a load hint; without Menyoo it is blocked", async () => {

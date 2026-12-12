@@ -97,8 +97,8 @@
       "presets_other": "{{count}} görsel preset"
     },
     "testHintPresets": "ReShade menüsünü oyunda End ile aç.",
-    "doneReplaces_one": "{{count}} değiştirme modu kuruldu",
-    "doneReplaces_other": "{{count}} değiştirme modu kuruldu",
+    "doneReplaces_one": "{{count}} değiştirme kuruldu",
+    "doneReplaces_other": "{{count}} değiştirme kuruldu",
     "donePresets_one": "{{count}} görsel preset kuruldu — oyunda End ile ReShade menüsünü aç",
     "donePresets_other": "{{count}} görsel preset kuruldu — oyunda End ile ReShade menüsünü aç"
   },
@@ -662,6 +662,7 @@
       "replace_sound": "Ses arşivi {{a0}}: {{a1}} ses dosyası (.awc) tek tek değiştirilir",
       "replace_archive_files": "Oyun arşivi {{a0}}: içindeki {{a1}} dosya tek tek, adıyla değiştirilir",
       "replace_map": "Oyundaki {{a0}} harita bloğunun çarpışma dosyası (adıyla değiştirilir)",
+      "replace_minimap": "Harita ve mini harita dokuları ({{a0}} dosya), adıyla değiştirilir",
       "reshade_techniques": "ReShade preset'i: {{a0}} efekt"
     },
     "warning": {
@@ -716,8 +717,6 @@
       "map_with_vehicles": "{{a0}} araç da içeriyor; paketin tamamı olduğu gibi kurulur",
       "loose_map_wait": "Yalnızca çarpışma dosyaları ({{a0}}): oyundaki bir harita bloğuna ait değiller ve yanlarında yerleşim (.ymap) yok; kurulmaz",
       "map_loose_built": "GTAForge gevşek harita dosyalarından {{a0}} paketini oluşturur ve kendi LML klasörüne kurar",
-      "map_loose_replace_unverified": "Oyundaki harita bloklarının yerine geçen yerleşimler ({{a0}}): bu kurulum yolu henüz oyunda doğrulanmadı",
-      "map_loose_archetypes": "{{a0}} arşetip (.ytyp) dosyası: yeni nesnelerin bu yolla yüklenmesi henüz oyunda doğrulanmadı",
       "menyoo_map": "Menyoo içinden yüklenir, şimdilik kurulmaz ({{a0}})",
       "merge_kept_apart": "Birleştirilmeden kendi paketiyle kurulur: paketin yükleme sırası veya dosya türleri birleşik pakette korunamıyor ({{a0}})",
       "menyoo_load_hint": "menyooStuff\\Spooner klasörüne kurulur. Oyunda bir kez yükle: Menyoo (F8) → Object Spooner → Manage Saved Files → {{a0}} → Load Placements. Menyoo bu dosyaları kendiliğinden yüklemez.",

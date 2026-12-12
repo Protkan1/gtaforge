@@ -274,6 +274,15 @@ function InstalledCards({
     (m) => !isMap(m) && !isScript(m) && !isCar(m) && !isReplace(m) && isPreset(m),
   ).length;
   const cars = shown.length - scripts - maps - replaces - presets;
+  // Parts, like the report: a map mod's collision replacements count too
+  // (owner, M5d loose Pink Cage test).
+  const countParts = (pred: (c: ModReport["analysis"]["claims"][number]) => boolean) =>
+    shown.reduce(
+      (n, m) => n + m.analysis.claims.filter((c) => c.blocker === null && pred(c)).length,
+      0,
+    );
+  const mapParts = countParts((c) => c.detail.type === "map" || c.detail.type === "placement");
+  const replaceParts = countParts((c) => c.detail.type === "replace");
   const parts = [
     cars === 0
       ? null
@@ -281,8 +290,8 @@ function InstalledCards({
         ? t("install.doneTitle", { count: cars, packs: outcome.packs.length })
         : t("install.doneMixed", { cars, packs: outcome.packs.length, scripts }),
     cars === 0 && scripts > 0 ? t("install.doneScripts", { count: scripts }) : null,
-    maps > 0 ? t("install.doneMaps", { count: maps }) : null,
-    replaces > 0 ? t("install.doneReplaces", { count: replaces }) : null,
+    mapParts > 0 ? t("install.doneMaps", { count: mapParts }) : null,
+    replaceParts > 0 ? t("install.doneReplaces", { count: replaceParts }) : null,
     presets > 0 ? t("install.donePresets", { count: presets }) : null,
   ].filter((p): p is string => p !== null);
   // Several kinds: the number of mods first (owner, M5d app test), then each
@@ -290,8 +299,8 @@ function InstalledCards({
   const kinds = [
     cars > 0 ? t("install.doneShort.cars", { count: cars, packs: outcome.packs.length }) : null,
     scripts > 0 ? t("install.doneShort.scripts", { count: scripts }) : null,
-    maps > 0 ? t("install.doneShort.maps", { count: maps }) : null,
-    replaces > 0 ? t("install.doneShort.replaces", { count: replaces }) : null,
+    mapParts > 0 ? t("install.doneShort.maps", { count: mapParts }) : null,
+    replaceParts > 0 ? t("install.doneShort.replaces", { count: replaceParts }) : null,
     presets > 0 ? t("install.doneShort.presets", { count: presets }) : null,
   ].filter((p): p is string => p !== null);
   const title =

@@ -1,9 +1,9 @@
-# M5d — map and world replacements (DRAFT, no code)
+# M5d — map and world replacements
 
-Status: **plan approved by the owner, 2026-12-10 (answers in §7); no code yet.
-Owner tests M1–M3 done (§9–11): M3 ✓, M2 partly ✓, M1 closed as an
-incompatible mod, M1' ✓. Code for these routes done (§13, 2026-12-12);
-next: app test, then owner tests M4–M8.**
+Status: **map part CLOSED by the owner, 2026-12-12 (§19).** Plan approved
+2026-12-10 (§7); owner tests M1–M3, M1', the app test, round 1 (minimap,
+paths) and the loose Pink Cage test passed. Open for M6/M7: the shader
+replacement step of GTA V Remastered: Enhanced (§18).
 
 M5d is the base of **M4.5b** (large map ports such as Liberty City): what
 a port needs besides its own dlcpack are replacements of the game's own
@@ -517,3 +517,29 @@ GTAForge's analysis (checked with a probe):
 
 The expected result is known from M1' (parking lot instead of the pool), so
 the test measures both routes at once.
+
+## 19. Loose Pink Cage test — PASS; M5d map part closed (2026-12-12)
+
+- **Report:** "1 harita parçası · 4 değiştirme".
+- **Result:** installed through GTAForge. At (313.5, −199.6, 56) the pool
+  is replaced by the parking lot, and the player can stand on it. Removed
+  from the Garage.
+- **Verified:** a game-named loose `.ymap` replaces its block through
+  GTAForge's built pack, and new `.ytyp` files load through that pack.
+  - A79 closed.
+  - The "henüz doğrulanmadı" report notes were removed.
+- **Fix:** the finish screen now counts parts like the report, including a
+  map mod's collision replacements ("1 mod kuruldu: 1 harita paketi, 4
+  değiştirme").
+- **Map part of M5d closed (owner).**
+  - Supported:
+    - ready packs as shipped;
+    - loose map files in a built pack;
+    - game-named collision by name;
+    - `water.xml`;
+    - a whole `paths.rpf` file by file (A80);
+    - minimap textures by name: the 13 `minimap*.ytd` names, one replace
+      part `minimap` (round 1; GTAForge code added at closing).
+  - Not verified: bctls traffic lights.
+  - Open for M6/M7: the Remastered shader step (`default.fxc`).
+- **Next: M5 final test** with NaturalVision Evolved and GTA 5 Redux.

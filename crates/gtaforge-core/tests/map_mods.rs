@@ -427,7 +427,11 @@ fn online_map_variants_warn_and_game_named_placements_are_noted() {
         .find(|c| c.handler == "map")
         .expect("map");
     assert_eq!(codes(&map.warnings), ["map_online_variant"]);
-    assert!(codes(&map.infos).contains(&"map_loose_replace_unverified"));
+    assert_eq!(
+        codes(&map.infos),
+        ["map_loose_built"],
+        "routes verified (A79)"
+    );
     let reps: Vec<(&str, Vec<&str>)> = m
         .analysis
         .claims

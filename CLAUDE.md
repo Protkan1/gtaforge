@@ -170,7 +170,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | `docs/compatibility.md` | Game build ↔ mod compatibility (M3.5, done) |
 | `docs/milestones/M5.md` | M5 draft: replace and graphics mods via LML, conflicts, ReShade/ENB, M4.5b prep, open questions |
 | `docs/milestones/M5c.md` | M5c (closed 2026-12-10): ReShade presets, ReShade as ASI, ENB to backlog |
-| `docs/milestones/M5d.md` | M5d (plan approved 2026-12-10; owner tests M1–M3 and M1' done; code for those routes done 2026-12-12; app test and M4–M8 next): map and world replacements (ymap/ytyp/ybn, level files), Liberty City preparation |
+| `docs/milestones/M5d.md` | M5d (map part closed 2026-12-12): map and world replacements (ymap/ytyp/ybn, `water.xml`, `paths.rpf` file by file, minimap), Liberty City preparation; shader step open for M6/M7 |
 
 ## Current state (2026-11-30)
 

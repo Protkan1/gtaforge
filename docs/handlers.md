@@ -131,9 +131,9 @@ RageMP: `variant_fivem` / `variant_server`):
   builds (`MapDetail.generated`, `gfmap_<first placement>_<6 hex>`), files
   in `x64/levels/gta5/<name>.rpf`, generated `content.xml` (one overlay
   `RPF_FILE`, enabled in `GROUP_STARTUP`) and `setup2.xml`; checked with
-  `verify_built_pack` before install. Notes: `map_loose_built`,
-  `map_loose_replace_unverified` (game-named `.ymap`),
-  `map_loose_archetypes` (`.ytyp`); blocker `map_loose_duplicate`;
+  `verify_built_pack` before install. Note: `map_loose_built`; blocker
+  `map_loose_duplicate`. Game-named `.ymap` and new `.ytyp` this way are
+  verified (A79);
 - collision files alone, not named after a block: `loose_map_wait`.
 
 `hei_*` map files get the warning `map_online_variant` (loose) or
