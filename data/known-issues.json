@@ -84,6 +84,20 @@
       "verdict": "broken",
       "issue": "Hikâye modunda etkisi yok: yalnızca çevrim içi harita dosyaları (hei_) içeriyor",
       "source": "Owner test M5d, Legacy 3889, 2026-12-12 (M1, rounds A to C, A78)"
+    },
+    {
+      "sha256": "368660be3009e692b43658187d1df2cbf7ade2e93cd2929a7f5ca095d92c712d",
+      "size": 36687,
+      "name": "Minimap Expansion Mod / Realistic Menu Map (RODEBLUR, 2016), minimap_0_0.ytd",
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "verdict": "works",
+      "issue": "Oyunda test edildi: duraklatma haritası genişliyor",
+      "note": "Eski, düşük çözünürlüklü dokular; haritanın doğu kısmı siyah (modun kendi dokuları)",
+      "source": "Owner test M5d round 1 split, Legacy 3889, 2026-12-12"
     }
   ]
 }

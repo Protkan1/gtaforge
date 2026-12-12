@@ -399,3 +399,19 @@ exactly the 25 GTAForge folders and no test entry.
   oyunun bütün bir arşivini değiştiriyor; dosyaları tek tek kurulur."
 - If the minimap textures are the cause: a warning for old replacements of
   frontend textures (2016 files on build 3889).
+
+### 16a. Split, step 1: minimap only — PASS (2026-12-12)
+
+- **Result:** the game started cleanly and the pause map is expanded.
+  - Quality is low and the east part of the map is black: these are the
+    mod's own old 2016 textures, not GTAForge.
+- **The crash did not come from the minimap.** The cause is the whole
+  `paths.rpf` or bctls.
+- **Known mods list:** Minimap Expansion was added by hash with "works (old
+  low-resolution textures, east part missing)". The entry is keyed by
+  `minimap_0_0.ytd`, so `.ytd` files can now be named by an entry; only
+  files of a listed size are hashed.
+- **Step 2 (installed now):** minimap removed. The paths go in as 274
+  `nodes*.ynd` replaced by name (`setup_r1.py paths-ynd`), without bctls.
+  - If it crashes: bctls alone.
+  - If it passes: bctls added, for one last round.
