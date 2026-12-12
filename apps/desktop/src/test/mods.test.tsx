@@ -54,6 +54,9 @@ const api = vi.hoisted(() => ({
   rollbackAll: vi.fn(),
   diskUsageCached: vi.fn(),
   diskUsageScan: vi.fn(),
+  onDiskUsageProgress: vi.fn<(h: (n: number) => void) => Promise<() => void>>(() =>
+    Promise.resolve(() => undefined),
+  ),
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -1337,6 +1340,34 @@ describe("map packs (M4)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "3 parçayı kur" }));
     const done = await screen.findByTestId("install-done");
     expect(done).toHaveTextContent("3 mod kuruldu: 2 harita paketi, 2 değiştirme");
+  });
+
+  it("disk usage: a running scan shows progress; a failed scan shows its error", async () => {
+    let progress: (n: number) => void = () => undefined;
+    api.onDiskUsageProgress.mockImplementation((h) => {
+      progress = h;
+      return Promise.resolve(() => undefined);
+    });
+    let fail: (e: unknown) => void = () => undefined;
+    api.diskUsageCached.mockResolvedValue(null);
+    api.diskUsageScan.mockReturnValue(
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+    );
+    renderAt("/doctor?tab=disk");
+    fireEvent.click(await screen.findByRole("button", { name: "Yenile" }));
+    expect(await screen.findByTestId("disk-progress")).toBeInTheDocument();
+    act(() => {
+      progress(250);
+    });
+    expect(screen.getByTestId("disk-progress")).toHaveTextContent("250 klasör ve dosya tarandı");
+    expect(screen.queryByText(/Henüz taranmadı/)).not.toBeInTheDocument();
+    act(() => {
+      fail({ code: "E_NO_GAME", message: "no game selected" });
+    });
+    expect(await screen.findByTestId("disk-error")).toBeInTheDocument();
+    expect(screen.queryByTestId("disk-progress")).not.toBeInTheDocument();
   });
 
   it("the report shows each mod's install size and the total against free space", async () => {

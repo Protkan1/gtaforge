@@ -110,3 +110,13 @@
   font-stretch: 70%;
   font-weight: 700;
 }
+
+/* Disk usage scan: a bar sliding back and forth while the total is unknown. */
+@keyframes disk-scan {
+  0% {
+    left: -33%;
+  }
+  100% {
+    left: 100%;
+  }
+}

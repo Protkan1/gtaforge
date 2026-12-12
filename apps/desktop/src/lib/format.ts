@@ -10,3 +10,13 @@ export function formatBytes(n: number): string {
   }
   return `${v.toFixed(v < 10 ? 1 : 0)} ${units[i] ?? "GB"}`;
 }
+
+/**
+ * Time left for a big archive from the run's elapsed time and its steady
+ * ratio (reading and unpacking together); null until it can be guessed
+ * (after 2 s and 1 %).
+ */
+export function etaSeconds(ratio: number, elapsedMs: number | null): number | null {
+  if (elapsedMs === null || elapsedMs < 2000 || ratio < 0.01 || ratio >= 1) return null;
+  return Math.round(((elapsedMs / 1000) * (1 - ratio)) / ratio);
+}

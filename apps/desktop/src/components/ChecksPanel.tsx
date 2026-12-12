@@ -202,6 +202,22 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
         </div>
       </CardHeader>
       <CardContent>
+        {report.isPending && (
+          <div role="status" aria-live="polite" data-testid="checks-loading">
+            <p className="mb-2 text-sm text-muted-foreground">{t("doctor.checking")}</p>
+            <ul className="space-y-3" aria-hidden>
+              {[0, 1, 2, 3, 4].map((i) => (
+                <li key={i} className="flex items-center gap-3">
+                  <span className="size-4 animate-pulse rounded-full bg-muted" />
+                  <span
+                    className="h-3 animate-pulse rounded bg-muted"
+                    style={{ width: `${String(40 + ((i * 17) % 45))}%` }}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {report.data && !report.data.game && (
           <p className="text-sm text-muted-foreground">{t("doctor.game.none")}</p>
         )}

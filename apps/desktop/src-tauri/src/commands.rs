@@ -291,6 +291,16 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
                 })
                 .map(|r| format!("{} ({})", r.model, r.mod_name))
                 .collect();
+        // Every value that needs the database lock is read here, one lock at a
+        // time. A guard taken inside the `doctor::run(...)` statement lives
+        // until the statement ends, so a second `lock(&state.db)` in it waits
+        // for itself forever and every other command waits behind it (the
+        // Doctor / disk usage / analysis hang of 2026-12-12).
+        let risky_mods = crate::mods::installed_risks(state).len();
+        let disabled_mods = gtaforge_core::mod_install::disabled(&lock(&state.db))
+            .map(|d| (d.len(), d.iter().map(|x| x.stored_bytes).sum()))
+            .unwrap_or((0, 0));
+        let reshade_auto = gtaforge_core::reshade::auto_fix(&lock(&state.db));
         let checks = doctor::run(
             &DoctorInput {
                 game: &game,
@@ -302,12 +312,10 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
                 gameconfig: gameconfig.as_ref(),
                 limits_managed,
                 gameconfig_source,
-                risky_mods: crate::mods::installed_risks(state).len(),
-                disabled_mods: gtaforge_core::mod_install::disabled(&lock(&state.db))
-                    .map(|d| (d.len(), d.iter().map(|x| x.stored_bytes).sum()))
-                    .unwrap_or((0, 0)),
+                risky_mods,
+                disabled_mods,
                 data_files: &data_files,
-                reshade_auto: gtaforge_core::reshade::auto_fix(&lock(&state.db)),
+                reshade_auto,
             },
             &SystemProbes,
             &SystemProbes,

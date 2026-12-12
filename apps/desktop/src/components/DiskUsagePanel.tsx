@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -28,12 +28,33 @@ export function DiskUsagePanel() {
   const errorText = useErrorText();
   const qc = useQueryClient();
   const cached = useQuery({ queryKey: QK.diskUsage, queryFn: api.diskUsageCached });
+  const [seen, setSeen] = useState(0);
   const scan = useMutation({
-    mutationFn: api.diskUsageScan,
+    mutationFn: () => {
+      setSeen(0);
+      return api.diskUsageScan();
+    },
     onSuccess: (u) => {
       qc.setQueryData(QK.diskUsage, u);
     },
   });
+  // Progress of a running scan (folders and files read).
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    let gone = false;
+    void api
+      .onDiskUsageProgress((n) => {
+        setSeen(n);
+      })
+      .then((f) => {
+        if (gone) f();
+        else off = f;
+      });
+    return () => {
+      gone = true;
+      off?.();
+    };
+  }, []);
   const [path, setPath] = useState<string[]>([]);
   const usage = cached.data ?? null;
 
@@ -81,14 +102,27 @@ export function DiskUsagePanel() {
         </Button>
       </div>
 
-      {scan.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorText(scan.error)}
+      {scan.isPending && (
+        <div role="status" aria-live="polite" data-testid="disk-progress">
+          <div className="relative h-1.5 overflow-hidden rounded-full bg-muted">
+            <div className="absolute inset-y-0 w-1/3 animate-[disk-scan_1.2s_ease-in-out_infinite] rounded-full bg-primary" />
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+            {t("disk.progress", { count: seen })}
+          </p>
+        </div>
+      )}
+
+      {(scan.error ?? cached.error) && (
+        <p role="alert" className="text-sm text-destructive" data-testid="disk-error">
+          {errorText(scan.error ?? cached.error)}
         </p>
       )}
 
-      {!usage ? (
-        cached.isSuccess && <p className="text-sm text-muted-foreground">{t("disk.never")}</p>
+      {cached.isPending ? (
+        <p className="text-sm text-muted-foreground">{t("disk.loading")}</p>
+      ) : !usage ? (
+        !scan.isPending && <p className="text-sm text-muted-foreground">{t("disk.never")}</p>
       ) : (
         <>
           <dl className="grid gap-3 sm:grid-cols-2">

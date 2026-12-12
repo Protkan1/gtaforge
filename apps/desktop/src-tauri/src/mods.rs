@@ -933,19 +933,21 @@ pub(crate) struct Bytes {
 
 impl Bytes {
     /// `done` bytes of `phase`; the ratio counts reading the archive
-    /// (`packed`) and writing its content (`unpacked`) as one job.
+    /// (`packed`) and writing its content (`unpacked`) as one job. `done`
+    /// is not capped: archives inside the archive are unpacked after the
+    /// estimate is used up, and the UI shows those bytes still growing
+    /// (owner test 2026-12-12: the strip stood at 100 % for half a minute).
     pub(crate) fn of(phase: intake::Phase, done: u64, packed: u64, unpacked: u64) -> Self {
         let all = (packed + unpacked).max(1) as f64;
         let (stage, total, before) = match phase {
             intake::Phase::Reading => ("reading", packed, 0),
             intake::Phase::Unpacking => ("unpacking", unpacked, packed),
         };
-        let done = done.min(total);
         Self {
             stage,
             done,
             total,
-            ratio: ((before + done) as f64 / all).min(1.0),
+            ratio: ((before + done.min(total)) as f64 / all).min(1.0),
         }
     }
 }
@@ -1088,17 +1090,33 @@ pub async fn disk_usage_cached(
     .await
 }
 
-/// Scans the disk again ("Yenile") and keeps the result.
+/// Scans the disk again ("Yenile") and keeps the result. The database
+/// lock is held only to read the rows and to save the result, never while
+/// the disk is walked, so no other command waits for the scan. Progress
+/// (folders and files read) goes out as `disk-usage://progress`.
 #[tauri::command]
 pub async fn disk_usage_scan(app: AppHandle) -> CmdResult<gtaforge_core::disk_usage::Usage> {
-    crate::commands::blocking(app, |_, state| {
+    crate::commands::blocking(app, |app, state| {
         let game = crate::commands::current_game(state)?;
-        let db = lock(&state.db);
-        let store = crate::commands::store(&db, state);
-        let backups = crate::commands::backups(&db, state);
-        Ok(gtaforge_core::disk_usage::scan(
-            &db, &game.root, &store, &backups,
-        )?)
+        let (input, store, backups) = {
+            let db = lock(&state.db);
+            (
+                gtaforge_core::disk_usage::read_input(&db)?,
+                crate::commands::store(&db, state),
+                crate::commands::backups(&db, state),
+            )
+        };
+        let mut last = std::time::Instant::now();
+        let usage =
+            gtaforge_core::disk_usage::measure(&input, &game.root, &store, &backups, &mut |done| {
+                if last.elapsed() >= std::time::Duration::from_millis(100) {
+                    last = std::time::Instant::now();
+                    let _ = app.emit("disk-usage://progress", done);
+                }
+            });
+        gtaforge_core::disk_usage::save(&lock(&state.db), &usage)?;
+        tracing::info!(total_real = usage.total_real, "disk usage scanned");
+        Ok(usage)
     })
     .await
 }
@@ -2399,11 +2417,11 @@ mod tests {
         assert!((end_of_reading.ratio - 0.3).abs() < 1e-9);
         assert!((start_of_unpacking.ratio - end_of_reading.ratio).abs() < 1e-9);
         assert!((Bytes::of(Phase::Unpacking, 700, 300, 700).ratio - 1.0).abs() < 1e-9);
-        assert_eq!(
-            Bytes::of(Phase::Unpacking, 900, 300, 700).done,
-            700,
-            "capped"
-        );
+        // Nested archives go past the estimate: the bytes keep growing,
+        // the ratio stays full.
+        let past = Bytes::of(Phase::Unpacking, 900, 300, 700);
+        assert_eq!((past.done, past.total), (900, 700));
+        assert!((past.ratio - 1.0).abs() < 1e-9);
 
         // Owner re-test 2026-12-04: the strip stood still while the archive
         // was read for its id. A real analysis sends reading events first,

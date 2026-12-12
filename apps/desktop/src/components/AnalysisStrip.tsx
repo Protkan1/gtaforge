@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import type { ItemProgress } from "@/lib/api";
-import { formatBytes } from "@/lib/format";
+import { etaSeconds, formatBytes } from "@/lib/format";
 import { useMotionOff } from "@/lib/motion";
 import { useFloating } from "@/lib/placement";
 import { useErrorText } from "@/lib/useErrorText";
@@ -143,6 +143,19 @@ export function AnalysisStrip({
   const [swept, setSwept] = useState(false);
   const [open, setOpen] = useState(false);
   const phase = running ? "strip" : off || swept ? "summary" : "sweep";
+  // A live clock for the time-left estimate (the page's own elapsed time is
+  // set only when the run ends). The strip is remounted for every run.
+  const [startedAt] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+    return () => {
+      clearInterval(id);
+    };
+  }, [running]);
 
   useEffect(() => {
     if (running || off || swept) return;
@@ -194,12 +207,47 @@ export function AnalysisStrip({
                 className="shrink-0 text-xs text-muted-foreground tabular-nums"
                 data-testid="strip-bytes"
               >
-                {t(big.stage === "reading" ? "strip.bytesReading" : "strip.bytes", {
-                  name: big.name,
-                  done: formatBytes(big.doneBytes ?? 0),
-                  total: formatBytes(big.totalBytes ?? 0),
-                  percent: Math.round((unpackRatio(big) ?? 0) * 100),
-                })}
+                {(big.doneBytes ?? 0) > (big.totalBytes ?? 0) ? (
+                  <>
+                    {t("strip.bytesNested", {
+                      name: big.name,
+                      done: formatBytes(big.doneBytes ?? 0),
+                    })}
+                    <span
+                      className="relative mt-1 block h-1 overflow-hidden rounded-full bg-muted"
+                      aria-hidden
+                    >
+                      <span className="absolute inset-y-0 block w-1/3 animate-[disk-scan_1.2s_ease-in-out_infinite] rounded-full bg-primary" />
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    {t(big.stage === "reading" ? "strip.bytesReading" : "strip.bytes", {
+                      name: big.name,
+                      done: formatBytes(big.doneBytes ?? 0),
+                      total: formatBytes(big.totalBytes ?? 0),
+                      percent: Math.round((unpackRatio(big) ?? 0) * 100),
+                    })}
+                    {(() => {
+                      const eta = etaSeconds(unpackRatio(big) ?? 0, now - startedAt);
+                      if (eta === null) return null;
+                      return ` · ${
+                        eta < 60
+                          ? t("strip.etaSeconds", { count: Math.max(1, eta) })
+                          : t("strip.etaMinutes", { count: Math.ceil(eta / 60) })
+                      }`;
+                    })()}
+                    <span
+                      className="mt-1 block h-1 overflow-hidden rounded-full bg-muted"
+                      aria-hidden
+                    >
+                      <span
+                        className="block h-full rounded-full bg-primary transition-[width]"
+                        style={{ width: `${String(Math.round((unpackRatio(big) ?? 0) * 100))}%` }}
+                      />
+                    </span>
+                  </>
+                )}
               </p>
             )}
             <Button size="sm" variant="ghost" disabled={!running || cancelling} onClick={onCancel}>

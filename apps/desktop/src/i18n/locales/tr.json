@@ -325,7 +325,8 @@
       "remove": "Kaldır",
       "done": "Klasörler kaldırıldı."
     },
-    "reshadeFixed": "ReShade düzeltildi: artık oyunda çalışıyor (menü: End)"
+    "reshadeFixed": "ReShade düzeltildi: artık oyunda çalışıyor (menü: End)",
+    "checking": "Oyun kontrolleri yapılıyor…"
   },
   "deps": {
     "description": "Hiçbir üçüncü parti dosya GTAForge'un içinde gelmez. Sadece kaynağın izin verdiği ve hash'i bilinen dosyalar otomatik indirilir; diğerleri için resmî sayfa açılır.",
@@ -834,7 +835,12 @@
     "failed": "{{count}} hatalı",
     "report": "Rapor hazırlanıyor…",
     "bytes": "{{name}} açılıyor: {{done}} / {{total}} · %{{percent}}",
-    "bytesReading": "{{name}} okunuyor: {{done}} / {{total}} · %{{percent}}"
+    "bytesReading": "{{name}} okunuyor: {{done}} / {{total}} · %{{percent}}",
+    "etaSeconds_one": "yaklaşık {{count}} sn kaldı",
+    "etaSeconds_other": "yaklaşık {{count}} sn kaldı",
+    "etaMinutes_one": "yaklaşık {{count}} dk kaldı",
+    "etaMinutes_other": "yaklaşık {{count}} dk kaldı",
+    "bytesNested": "{{name}}: içindeki arşivler açılıyor · {{done}} yazıldı"
   },
   "summary": {
     "cars_one": "{{count}} araç",
@@ -1013,6 +1019,9 @@
       "graphics": "Grafik",
       "replace": "Değiştirme",
       "other": "Diğer"
-    }
+    },
+    "loading": "Yükleniyor…",
+    "progress_one": "{{count}} klasör ve dosya tarandı",
+    "progress_other": "{{count}} klasör ve dosya tarandı"
   }
 }

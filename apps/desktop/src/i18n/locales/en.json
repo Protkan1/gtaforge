@@ -325,7 +325,8 @@
       "remove": "Remove",
       "done": "Folders removed."
     },
-    "reshadeFixed": "ReShade fixed: it now runs in the game (menu: End)"
+    "reshadeFixed": "ReShade fixed: it now runs in the game (menu: End)",
+    "checking": "Running the game checks…"
   },
   "deps": {
     "description": "GTAForge ships no third-party files. Only files whose source allows it and whose hash is known are downloaded automatically; for everything else the official page is opened.",
@@ -834,7 +835,12 @@
     "failed": "{{count}} failed",
     "report": "Preparing the report…",
     "bytes": "Unpacking {{name}}: {{done}} / {{total}} · {{percent}}%",
-    "bytesReading": "Reading {{name}}: {{done}} / {{total}} · {{percent}}%"
+    "bytesReading": "Reading {{name}}: {{done}} / {{total}} · {{percent}}%",
+    "etaSeconds_one": "about {{count}} second left",
+    "etaSeconds_other": "about {{count}} seconds left",
+    "etaMinutes_one": "about {{count}} minute left",
+    "etaMinutes_other": "about {{count}} minutes left",
+    "bytesNested": "{{name}}: unpacking the archives inside · {{done}} written"
   },
   "summary": {
     "cars_one": "{{count}} car",
@@ -1013,6 +1019,9 @@
       "graphics": "Graphics",
       "replace": "Replacements",
       "other": "Other"
-    }
+    },
+    "progress_one": "{{count}} folder or file scanned",
+    "progress_other": "{{count}} folders and files scanned",
+    "loading": "Loading…"
   }
 }

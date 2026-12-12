@@ -608,3 +608,55 @@ refuses it (`oiv_other_steps`). Nothing would be installed.
 files, archives inside base packs, a decision on deletes), like Redux. The
 M5 final test is then closed as "analysed, refused correctly". The owner
 decides.
+
+## 22. App test hang (owner, 2026-12-12) — root cause and fixes
+
+**Symptoms:**
+- Doctor → Checks stayed empty, and Refresh did nothing.
+- Disk usage stayed empty.
+- A dropped 14.8 GB NVE zip showed only "Çalışıyor…".
+- The process used almost no CPU, and nothing was logged after start-up.
+
+**Root cause:** `doctor_run` took the database lock twice in one
+statement. The `disabled_mods` and `reshade_auto` fields of the
+`DoctorInput` literal each called `lock(&state.db)`. A temporary guard
+lives until the end of its statement, so the second lock waited for the
+first one forever, on the same thread. Every later command that needs the
+database then waited behind it, including the disk usage cache and the
+analysis.
+- The bug came in with the ReShade auto-fix (2026-12-10). It shows up as
+  soon as the Doctor runs with a game selected.
+
+**Fixes:**
+- **Doctor:** reads those values first, one lock at a time.
+- **Disk usage scan:** holds the lock only to read the rows and to save the
+  result, never while the disk is walked. It sends
+  `disk-usage://progress` (folders and files read).
+- **UI:**
+  - the checks show a skeleton while they run;
+  - the disk view shows a moving bar with "N klasör ve dosya tarandı",
+    plus loading and error states;
+  - the analysis strip estimates the time left from a live clock;
+  - once the archives inside an archive go past the estimate, the strip
+    shows "içindeki arşivler açılıyor · X yazıldı" with a moving bar,
+    instead of standing at 100 %.
+- **Disk view names:** they now match the Garage (clean names).
+
+**Verified in the app** (dev build, test machine):
+- the checks fill in;
+- a disk scan takes under 1 s, and drill-down plus the Garage link work;
+- the NVE analysis shows a bar, bytes, time left and Cancel, then the
+  nested phase, and ends after 87 s.
+
+**NVE finding (for the M6 plan):** the analysis ends with
+`E_ARCHIVE_LIMITS`.
+- The confirmed budget (A44) is the outer zip's unpacked size (about
+  15 GB) plus 2 GB.
+- GTAForge then unpacks the three nested `.oiv` packages as well (about
+  11 GB more). The budget runs out at `NVE_chiliad/dlc.rpf`.
+- The "Gereken" figure in the large-mod dialog (16 GB) also leaves the
+  nested content out.
+- Options for the owner:
+  - count nested archive listings in the estimate;
+  - do not unpack a nested archive that is itself a large package;
+  - or keep the refusal until M6 handles NVE.

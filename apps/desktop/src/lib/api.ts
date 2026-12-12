@@ -718,6 +718,13 @@ export const api = {
           handler(ev.payload);
         })
       : Promise.resolve(() => undefined),
+  /** Folders and files read so far by a disk usage scan. */
+  onDiskUsageProgress: (handler: (done: number) => void): Promise<UnlistenFn> =>
+    inTauri()
+      ? listen<number>("disk-usage://progress", (ev) => {
+          handler(ev.payload);
+        })
+      : Promise.resolve(() => undefined),
   onModsProgress: (handler: (p: ItemProgress) => void): Promise<UnlistenFn> =>
     inTauri()
       ? listen<ItemProgress>("mods://progress", (ev) => {

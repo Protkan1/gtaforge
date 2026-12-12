@@ -105,6 +105,26 @@ async function backupsCard() {
   return within(await screen.findByTestId("backups-card"));
 }
 
+describe("game checks while loading", () => {
+  it("shows a skeleton while the checks run, then the error if they fail", async () => {
+    let fail: (e: unknown) => void = () => undefined;
+    api.doctorRun.mockReturnValue(
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+    );
+    renderAt("/doctor");
+    expect(await screen.findByTestId("checks-loading")).toHaveTextContent(
+      "Oyun kontrolleri yapılıyor…",
+    );
+    fail({ code: "E_INTERNAL", message: "boom" });
+    await waitFor(() => {
+      expect(screen.queryByTestId("checks-loading")).not.toBeInTheDocument();
+    });
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+});
+
 describe("backup location", () => {
   it("shows where the backups are, their size and the free space", async () => {
     renderAt("/settings");

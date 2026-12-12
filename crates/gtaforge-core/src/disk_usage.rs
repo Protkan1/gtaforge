@@ -93,18 +93,32 @@ pub fn group_of(kind: &str) -> &'static str {
     }
 }
 
-/// Apparent size of a folder tree (0 if it does not exist).
-fn dir_size(p: &Path) -> u64 {
+/// Apparent size of a folder tree (0 if it does not exist). `seen` is
+/// called once for every folder read, for the progress display.
+fn dir_size(p: &Path, seen: &mut dyn FnMut()) -> u64 {
     let Ok(rd) = std::fs::read_dir(p) else {
         return 0;
     };
+    seen();
     rd.flatten()
         .map(|e| match e.file_type() {
-            Ok(t) if t.is_dir() => dir_size(&e.path()),
+            Ok(t) if t.is_dir() => dir_size(&e.path(), seen),
             Ok(t) if t.is_file() => e.metadata().map_or(0, |m| m.len()),
             _ => 0,
         })
         .sum()
+}
+
+/// What a scan needs from the database, read in one short step so the
+/// lock is not held while the disk is walked.
+#[derive(Debug, Clone, Default)]
+pub struct ScanInput {
+    /// Installed mods: id, name, transaction, size (the share weight).
+    mods: Vec<(String, String, String, u64)>,
+    /// Part groups of each mod, with counts.
+    kinds: BTreeMap<String, BTreeMap<&'static str, usize>>,
+    /// Game-relative path (lower case) → (time, transaction, hard-linked).
+    owner: BTreeMap<String, (i64, String, bool)>,
 }
 
 fn sort(nodes: &mut [UsageNode]) {
@@ -122,24 +136,46 @@ fn folder(name: &str, size: u64) -> UsageNode {
     }
 }
 
-/// Scans the disk and keeps the result.
+/// Scans the disk and keeps the result (tests and simple callers; the app
+/// uses [`read_input`], [`measure`] and [`save`] so the database lock is
+/// held only for the two short database steps).
+pub fn scan(db: &Db, game: &Path, store: &Path, backups: &Path) -> Result<Usage, DbError> {
+    let input = read_input(db)?;
+    let usage = measure(&input, game, store, backups, &mut |_| {});
+    save(db, &usage)?;
+    Ok(usage)
+}
+
+/// Keeps a scan for the next opening of the view.
+pub fn save(db: &Db, usage: &Usage) -> Result<(), DbError> {
+    if let Ok(json) = serde_json::to_string(usage) {
+        db.set_meta(CACHE_KEY, &json)?;
+    }
+    Ok(())
+}
+
+/// Reads what a scan needs from the database.
 ///
 /// Each file the journal wrote for an installed mod is counted once, for
 /// the latest transaction that wrote it; a transaction that installed
 /// several mods (a batch, a merged car pack) is shared by their sizes.
-pub fn scan(db: &Db, game: &Path, store: &Path, backups: &Path) -> Result<Usage, DbError> {
+pub fn read_input(db: &Db) -> Result<ScanInput, DbError> {
     // Installed mods: id, name, tx, size share, part kinds.
     let mut mods: Vec<(String, String, String, u64)> = Vec::new();
     {
-        let mut st = db.conn.prepare(
-            "SELECT id, COALESCE(display_name, name), tx_id, size_bytes FROM installed_mod",
-        )?;
+        let mut st = db
+            .conn
+            .prepare("SELECT id, display_name, name, tx_id, size_bytes FROM installed_mod")?;
+        // The same name the Garage shows: the mod's "Make Model", else the
+        // archive name without its download prefix and extension.
         let rows = st.query_map([], |r| {
             Ok((
                 r.get::<_, String>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, String>(2)?,
-                u64::try_from(r.get::<_, i64>(3)?).unwrap_or(0),
+                r.get::<_, Option<String>>(1)?.unwrap_or_else(|| {
+                    crate::presentation::clean_name(&r.get::<_, String>(2).unwrap_or_default())
+                }),
+                r.get::<_, String>(3)?,
+                u64::try_from(r.get::<_, i64>(4)?).unwrap_or(0),
             ))
         })?;
         for r in rows {
@@ -192,9 +228,30 @@ pub fn scan(db: &Db, game: &Path, store: &Path, backups: &Path) -> Result<Usage,
             }
         }
     }
+    Ok(ScanInput { mods, kinds, owner })
+}
+
+/// Walks the disk (no database access). `progress` gets the number of
+/// folders and files read so far, now and then.
+pub fn measure(
+    input: &ScanInput,
+    game: &Path,
+    store: &Path,
+    backups: &Path,
+    progress: &mut dyn FnMut(u64),
+) -> Usage {
+    let ScanInput { mods, kinds, owner } = input;
+    let mut done = 0u64;
+    let mut tick = |done: &mut u64| {
+        *done += 1;
+        if (*done).is_multiple_of(64) {
+            progress(*done);
+        }
+    };
     // Sizes per transaction.
     let mut per_tx: BTreeMap<String, (u64, u64)> = BTreeMap::new();
-    for (rel, (_, tx, is_link)) in &owner {
+    for (rel, (_, tx, is_link)) in owner {
+        tick(&mut done);
         let Ok(meta) = std::fs::metadata(game.join(rel)) else {
             continue;
         };
@@ -202,6 +259,7 @@ pub fn scan(db: &Db, game: &Path, store: &Path, backups: &Path) -> Result<Usage,
             continue;
         }
         let e = per_tx.entry(tx.clone()).or_default();
+        let is_link = *is_link;
         e.0 += meta.len();
         if !is_link {
             e.1 += meta.len();
@@ -259,10 +317,12 @@ pub fn scan(db: &Db, game: &Path, store: &Path, backups: &Path) -> Result<Usage,
         real: children.iter().map(|n| n.real).sum(),
         children,
     };
-    let store_node = folder("store", dir_size(store));
-    let backups_node = folder("backups", dir_size(backups));
-    let lml_node = folder("lml", dir_size(&game.join("lml")));
-    let usage = Usage {
+    let mut seen = || tick(&mut done);
+    let store_node = folder("store", dir_size(store, &mut seen));
+    let backups_node = folder("backups", dir_size(backups, &mut seen));
+    let lml_node = folder("lml", dir_size(&game.join("lml"), &mut seen));
+    progress(done);
+    Usage {
         total_apparent: mods_node.apparent + store_node.apparent + backups_node.apparent,
         total_real: mods_node.real + store_node.real + backups_node.real,
         mods: mods_node,
@@ -272,11 +332,7 @@ pub fn scan(db: &Db, game: &Path, store: &Path, backups: &Path) -> Result<Usage,
         scanned_at: std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0)),
-    };
-    if let Ok(json) = serde_json::to_string(&usage) {
-        db.set_meta(CACHE_KEY, &json)?;
     }
-    Ok(usage)
 }
 
 /// The last scan, if any (no disk access).
@@ -327,6 +383,30 @@ mod tests {
         assert_eq!(u.store.real, 1000);
         assert_eq!(u.total_real, 1100, "the linked file once");
         assert_eq!(u.total_apparent, 2100);
+    }
+
+    /// The disk walk reports progress and needs no database (the app holds
+    /// the lock only for `read_input` and `save`).
+    #[test]
+    fn measure_reports_progress_without_the_database() {
+        let t = tempfile::tempdir().expect("tmp");
+        let store = t.path().join("store");
+        for i in 0..100 {
+            std::fs::create_dir_all(store.join(format!("m{i}"))).expect("mkdir");
+            std::fs::write(store.join(format!("m{i}/f.bin")), [0u8; 10]).expect("w");
+        }
+        let mut calls = Vec::new();
+        let u = measure(
+            &ScanInput::default(),
+            &t.path().join("game"),
+            &store,
+            &t.path().join("backups"),
+            &mut |n| calls.push(n),
+        );
+        assert_eq!(u.store.apparent, 1000);
+        assert!(calls.len() >= 2, "{calls:?}");
+        assert_eq!(calls.last().copied(), Some(101), "every folder counted");
+        assert!(calls.windows(2).all(|w| w[0] <= w[1]));
     }
 
     #[test]
