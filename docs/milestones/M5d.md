@@ -195,3 +195,22 @@ What M5d keeps from M1–M3:
   M1' decides it.
 - Level files by game path: `water.xml` via
   `update:/common/data/levels/gta5/water.xml` works (M3).
+
+## 11. M1' — "Pink Cage motel pool removed" 1.1 (prepared 2026-12-12)
+
+The archive has three builds of the same mod: FiveM and alt:V (loose
+`stream/` files) and a ready Singleplayer `dlc.rpf` (an OPEN archive;
+device `dlc_nopool`, one `RPF_FILE` `x64/nopool.rpf` with
+`overlay="true"`). Installed unchanged as an LML `<DlcRpf>` pack.
+
+- The SP pack replaces base map blocks with their **plain** names
+  (`hw1_16_strm_0.ymap`, `hw1_rd_critical_0.ymap`, `hw1_rd_strm_1.ymap`,
+  `hw1_16_0.ybn`, `hw1_rd_0.ybn`, …) plus a new `pk_no_pool.ymap`; the
+  FiveM build of the same mod uses `hei_*` names for those blocks. So
+  `hei_*` appear to be the online-map variants of base blocks, and the M1
+  mod (only `hei_*` files) would not touch the story mode map **(inference;
+  M1' tests it)**.
+- Risk: the SP pack enables `nopool.rpf` only in a `GROUP_MAP` change set
+  (`associatedMap` `MO_JIM_L11`), not at startup and not in `GROUP_MAP_SP`.
+  Whether story mode applies it is unknown **(not verified)**; if M1' fails,
+  the next round adds the change set to `GROUP_STARTUP` in a copy.
