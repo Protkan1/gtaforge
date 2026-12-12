@@ -82,6 +82,21 @@
       "confirm": "Unpack and analyse",
       "failed": "Could not read: {{name}}"
     },
+    "doneMods_one": "{{count}} mod installed: {{kinds}}",
+    "doneMods_other": "{{count}} mods installed: {{kinds}}",
+    "doneShort": {
+      "cars_one": "{{count}} car ({{packs}} packs)",
+      "cars_other": "{{count}} cars ({{packs}} packs)",
+      "scripts_one": "{{count}} script",
+      "scripts_other": "{{count}} scripts",
+      "maps_one": "{{count}} map pack",
+      "maps_other": "{{count}} map packs",
+      "replaces_one": "{{count}} replacement",
+      "replaces_other": "{{count}} replacements",
+      "presets_one": "{{count}} visual preset",
+      "presets_other": "{{count}} visual presets"
+    },
+    "testHintPresets": "Open the ReShade menu in game with End.",
     "doneReplaces_one": "{{count}} replace mod installed",
     "doneReplaces_other": "{{count}} replace mods installed",
     "donePresets_one": "{{count}} visual preset installed — press End in the game to open the ReShade menu",
@@ -768,7 +783,7 @@
     "select": "Install {{name}}",
     "compat": {
       "compatible": "✓ Fits your game version",
-      "unknown": "Compatibility unknown",
+      "unknown": "Not tested yet",
       "needsNewer": "⚠ Needs a newer version",
       "knownIssue": "⚠ Known to cause problems on this version",
       "missingPack": "⚠ A DLC pack it needs was not found in your game",
@@ -781,6 +796,8 @@
       "runtime_open": "{{a0}} is missing or does not fit (see the box above).",
       "needs_newer_runtime": "Needs a newer {{a0}} than GTAForge knows (at least {{a1}}).",
       "known_issue": "Known issue: {{a0}} (source: {{a1}}).",
+      "tested_works": "Tested in game: {{a0}} (source: {{a1}}).",
+      "tested_partial": "Works in part: {{a0}} (source: {{a1}}).",
       "compat_patched": "The known issue ({{a0}}) is fixed by the compatibility patch.",
       "pack_missing": "This mod wants the {{a0}} pack; it was not found in your game (you can still install it).",
       "pack_refs_present": "The packs it wants are in your game: {{a0}}."

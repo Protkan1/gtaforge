@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "notes": "Mods known to cause problems on some game builds. Only entries the owner added or approved (M3.5). Matched by sha256 of a mod's file, never by name. Each entry has the file's size, so only files of that size are hashed.",
+  "notes": "Mods known to cause problems on some game builds. Only entries the owner added or approved (M3.5). Matched by sha256 of a mod's file, never by name. Each entry has the file's size, so only files of that size are hashed. Since M5d an entry may carry a verdict: works (tested in game, labelled compatible), partial (works in part, issue says what not), broken (default).",
   "entries": [
     {
       "sha256": "c99e4c8cd21471ceda1147f6517b17a8099818fb08c4cd261a72d74a05ee7e8a",
@@ -34,6 +34,56 @@
       "patchFixes": true,
       "note": "Kasiyerler dışarıdan görünüyor, içeri girince kayboluyor; menü kasiyersiz çalışıyor (modun kendi davranışı, SHVDN günlüğünde hata yok)",
       "source": "Owner tests W / E, Legacy 3889, SHVDN 3.7.0-nightly.206 and .211, 2026-12-01: ScriptHookVDotNet.log shows ReflectionTypeLoadException (A42). Compatibility patch: loads and the menu works, owner test step 0, 2026-12-03; cashiers vanish inside (no error in the SHVDN log)."
+    },
+    {
+      "sha256": "33bef8710ddc96242c34e6ad290bd0816de6e023b3b89911a1423af73917f430",
+      "size": 5287424,
+      "name": "Pink Cage motel pool removed (Desertos) 1.1, Singleplayer dlc.rpf",
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "verdict": "works",
+      "issue": "Oyunda test edildi: havuzun yerinde otopark var, üstünde durulabiliyor",
+      "source": "Owner test M5d, Legacy 3889, 2026-12-12 (M1' and the app test)"
+    },
+    {
+      "sha256": "fb2061a50baeae8467fba5284552cda51fc9a5fb470d0149db7f7dda8eb01442",
+      "size": 15477,
+      "name": "GTA V Flood Mod 1.1.1, preset \"12m Flood, Calm\" (water.xml)",
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "verdict": "works",
+      "issue": "Oyunda test edildi: su 12 m yükseliyor (Vespucci sular altında)",
+      "source": "Owner test M5d, Legacy 3889, 2026-12-12 (M3 and the app test)"
+    },
+    {
+      "sha256": "1afd62514f19a27019b5317ab5cc4e6b50150c2975bf2dd241e6eb7079eff7bd",
+      "size": 132206,
+      "name": "Vinewood police station interior (policevw), hw1_09_0.ybn",
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "verdict": "partial",
+      "issue": "Eşyalar yerinde ve üstlerinde durulabiliyor, ama iç mekân zemini yok: modun kendi çarpışma dosyasında zemin yok, oyuncu düşüyor",
+      "source": "Owner test M5d, Legacy 3889, 2026-12-12 (M2c and the app test)"
+    },
+    {
+      "sha256": "124f5c4a9b1af349d7a11eb46f38f3fe43e37f1cf84b5f98c8436af1dd361c2b",
+      "size": 1878,
+      "name": "Delete Mirror Park (deletemirrorpark), hei_id2_21_g.ymap",
+      "builds": {
+        "min": 1
+      },
+      "verdict": "broken",
+      "issue": "Hikâye modunda etkisi yok: yalnızca çevrim içi harita dosyaları (hei_) içeriyor",
+      "source": "Owner test M5d, Legacy 3889, 2026-12-12 (M1, rounds A to C, A78)"
     }
   ]
 }

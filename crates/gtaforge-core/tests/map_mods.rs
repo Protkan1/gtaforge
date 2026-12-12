@@ -1075,6 +1075,7 @@ fn known_issues_match_map_files_loose_and_inside_packs() {
         size: Some(size),
         no_patch: false,
         patch_fixes: false,
+        verdict: gtaforge_core::compat::Verdict::Broken,
         note: None,
         name: "Beach Bar".into(),
         builds: BuildRange {

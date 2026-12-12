@@ -285,7 +285,19 @@ function InstalledCards({
     replaces > 0 ? t("install.doneReplaces", { count: replaces }) : null,
     presets > 0 ? t("install.donePresets", { count: presets }) : null,
   ].filter((p): p is string => p !== null);
-  const title = parts.join(" · ");
+  // Several kinds: the number of mods first (owner, M5d app test), then each
+  // kind in short.
+  const kinds = [
+    cars > 0 ? t("install.doneShort.cars", { count: cars, packs: outcome.packs.length }) : null,
+    scripts > 0 ? t("install.doneShort.scripts", { count: scripts }) : null,
+    maps > 0 ? t("install.doneShort.maps", { count: maps }) : null,
+    replaces > 0 ? t("install.doneShort.replaces", { count: replaces }) : null,
+    presets > 0 ? t("install.doneShort.presets", { count: presets }) : null,
+  ].filter((p): p is string => p !== null);
+  const title =
+    kinds.length > 1
+      ? t("install.doneMods", { count: shown.length, kinds: kinds.join(", ") })
+      : parts.join(" · ");
   return (
     <section className="mt-4 space-y-4" data-testid="install-done">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -297,6 +309,9 @@ function InstalledCards({
       {cars > 0 && <p className="text-sm text-muted-foreground">{t("install.testHint")}</p>}
       {scripts > 0 && (
         <p className="text-sm text-muted-foreground">{t("install.testHintScripts")}</p>
+      )}
+      {presets > 0 && kinds.length > 1 && (
+        <p className="text-sm text-muted-foreground">{t("install.testHintPresets")}</p>
       )}
       {(outcome.restored ?? []).length > 0 && (
         <p className="text-sm text-muted-foreground" data-testid="restored">

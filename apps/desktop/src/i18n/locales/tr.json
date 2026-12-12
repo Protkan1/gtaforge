@@ -82,6 +82,21 @@
       "confirm": "Aç ve analiz et",
       "failed": "Okunamadı: {{name}}"
     },
+    "doneMods_one": "{{count}} mod kuruldu: {{kinds}}",
+    "doneMods_other": "{{count}} mod kuruldu: {{kinds}}",
+    "doneShort": {
+      "cars_one": "{{count}} araç ({{packs}} paket)",
+      "cars_other": "{{count}} araç ({{packs}} paket)",
+      "scripts_one": "{{count}} script",
+      "scripts_other": "{{count}} script",
+      "maps_one": "{{count}} harita paketi",
+      "maps_other": "{{count}} harita paketi",
+      "replaces_one": "{{count}} değiştirme",
+      "replaces_other": "{{count}} değiştirme",
+      "presets_one": "{{count}} görsel preset",
+      "presets_other": "{{count}} görsel preset"
+    },
+    "testHintPresets": "ReShade menüsünü oyunda End ile aç.",
     "doneReplaces_one": "{{count}} değiştirme modu kuruldu",
     "doneReplaces_other": "{{count}} değiştirme modu kuruldu",
     "donePresets_one": "{{count}} görsel preset kuruldu — oyunda End ile ReShade menüsünü aç",
@@ -768,7 +783,7 @@
     "select": "{{name}} kurulsun",
     "compat": {
       "compatible": "✓ Sürümünle uyumlu",
-      "unknown": "Uyumluluk bilinmiyor",
+      "unknown": "Henüz test edilmedi",
       "needsNewer": "⚠ Daha yeni bir sürüm gerektiriyor",
       "knownIssue": "⚠ Bu sürümle sorun çıkardığı biliniyor",
       "missingPack": "⚠ Gereken bir DLC paketi oyununda bulunamadı",
@@ -781,6 +796,8 @@
       "runtime_open": "{{a0}} eksik veya uymuyor (yukarıdaki kutuya bak).",
       "needs_newer_runtime": "{{a0}} için GTAForge’un bildiğinden yeni bir sürüm gerekiyor (en az {{a1}}).",
       "known_issue": "Bilinen sorun: {{a0}} (kaynak: {{a1}}).",
+      "tested_works": "Oyunda test edildi: {{a0}} (kaynak: {{a1}}).",
+      "tested_partial": "Kısmen çalışıyor: {{a0}} (kaynak: {{a1}}).",
       "compat_patched": "Bilinen sorun ({{a0}}) uyumluluk yamasıyla çözülüyor.",
       "pack_missing": "Bu mod {{a0}} paketini istiyor, oyununda bulunamadı (yine de kurabilirsin).",
       "pack_refs_present": "İstediği paketler oyununda var: {{a0}}."

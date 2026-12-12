@@ -304,3 +304,34 @@ packages with `<add>` into base archives (D6, M7), other level files than
     package that adds into base archives. **The links are still open:** no
     reliable page has been found yet, so search again before round 3.
 - Test coordinates: Z 2–3 m above the ground.
+
+## 15. App test of the M5d code (2026-12-12) — PASS
+
+- **Report:** all three mods recognised correctly:
+  - policevw: map pack plus replacement;
+  - Pink Cage: map pack;
+  - Flood: replacement with one warning.
+- **Install:** no problems.
+- **In game:**
+  - Pink Cage: the parking lot is there;
+  - flood: Vespucci is under water;
+  - Vinewood station (636, 0, 95): the furniture is there.
+- **Removal from the Garage:** no error. Checked technically: the journal
+  shows one install and three removals as committed, all eight installed
+  files are gone, and `lml/mods.xml` lists exactly the folders that exist,
+  with no M5d entry.
+- **Police station finding (owner, certain):**
+  - the player can stand on the furniture, which brings its own collision;
+  - the player falls as soon as they touch the floor;
+  - the interior floor is missing from the mod's own `hw1_09_0.ybn`.
+  - So this is caused by the mod, not by GTAForge or LML. This replaces the
+    "(inference)" in round C.
+- **Owner fixes from this test:**
+  - "Uyumluluk bilinmiyor" now reads "Henüz test edilmedi" (neutral
+    colour);
+  - the four tested mods are in `data/known-issues.json` by hash, with a
+    verdict (works / partial / broken): Pink Cage 1.1 works, Flood 12m
+    works, policevw partial (no interior floor), deletemirrorpark broken
+    (online-map files);
+  - the finish screen first gives the number of mods when several kinds
+    were installed ("3 mod kuruldu: 2 harita paketi, 1 değiştirme").

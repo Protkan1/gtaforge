@@ -71,7 +71,23 @@ impl BuildRange {
     }
 }
 
-/// An owner-approved entry of `data/known-issues.json`.
+/// What the owner's test found (M5d, 2026-12-12). Older entries have no
+/// verdict: they are problems.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Verdict {
+    /// Tested in game, works: label [`CompatLabel::Compatible`].
+    Works,
+    /// Works in part (`issue` says what does not): a known issue that stays
+    /// ticked in the report.
+    Partial,
+    /// Does not work (or has the problem in `issue`): a known issue, unticked.
+    #[default]
+    Broken,
+}
+
+/// An owner-approved entry of `data/known-issues.json` (problems, and since
+/// M5d also mods the owner tested and found working).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KnownIssue {
@@ -93,8 +109,29 @@ pub struct KnownIssue {
     #[serde(default)]
     pub note: Option<String>,
     pub builds: BuildRange,
+    #[serde(default)]
+    pub verdict: Verdict,
     pub issue: String,
     pub source: String,
+}
+
+/// The label a matched entry gives.
+fn verdict_compat(hit: &KnownIssue, hints: Vec<Note>) -> Compat {
+    let mut hints = hints;
+    if let Some(n) = &hit.note {
+        hints.push(Note::new("known_issue_note", &[n]));
+    }
+    let (label, code, default_install) = match hit.verdict {
+        Verdict::Works => (CompatLabel::Compatible, "tested_works", true),
+        Verdict::Partial => (CompatLabel::KnownIssue, "tested_partial", true),
+        Verdict::Broken => (CompatLabel::KnownIssue, "known_issue", false),
+    };
+    Compat {
+        label,
+        reasons: vec![Note::new(code, &[&hit.issue, &hit.source])],
+        hints,
+        default_install,
+    }
 }
 
 #[derive(serde::Deserialize)]
@@ -138,8 +175,12 @@ pub fn hashed_file(rel: &str) -> bool {
 }
 
 /// Files a known issue can name (M4: map files too, so a map shipped as
-/// loose files, an `.oiv` package or a ready pack is found by its map).
-const HASHED_EXTS: [&str; 7] = [".rpf", ".asi", ".dll", ".oiv", ".ymap", ".ybn", ".ytyp"];
+/// loose files, an `.oiv` package or a ready pack is found by its map; M5d:
+/// `.xml`, for whole data files such as `water.xml`). Only files of a listed
+/// size are hashed, so this stays cheap.
+const HASHED_EXTS: [&str; 8] = [
+    ".rpf", ".asi", ".dll", ".oiv", ".ymap", ".ybn", ".ytyp", ".xml",
+];
 
 /// Map files inside a pack that a known issue can name.
 const HASHED_INNER: [&str; 3] = [".ymap", ".ybn", ".ytyp"];
@@ -302,17 +343,7 @@ pub fn evaluate(
             .iter()
             .find(|i| mine.iter().any(|h| h.eq_ignore_ascii_case(&i.sha256)))
         {
-            reasons.push(Note::new("known_issue", &[&hit.issue, &hit.source]));
-            let mut hints = hints;
-            if let Some(n) = &hit.note {
-                hints.push(Note::new("known_issue_note", &[n]));
-            }
-            return Compat {
-                label: CompatLabel::KnownIssue,
-                reasons,
-                hints,
-                default_install: false,
-            };
+            return verdict_compat(hit, hints);
         }
     }
     // Script runtimes.
@@ -486,16 +517,7 @@ pub fn known_issue_for(
     let hit = relevant
         .iter()
         .find(|i| mine.iter().any(|h| h.eq_ignore_ascii_case(&i.sha256)))?;
-    Some(Compat {
-        label: CompatLabel::KnownIssue,
-        reasons: vec![Note::new("known_issue", &[&hit.issue, &hit.source])],
-        hints: hit
-            .note
-            .iter()
-            .map(|n| Note::new("known_issue_note", &[n]))
-            .collect(),
-        default_install: false,
-    })
+    Some(verdict_compat(hit, Vec::new()))
 }
 
 /// File sizes worth hashing; `None` = every size (an entry without size).
@@ -667,6 +689,7 @@ mod tests {
             name: "Some House".into(),
             no_patch: false,
             patch_fixes: false,
+            verdict: Verdict::Broken,
             note: None,
             builds: BuildRange {
                 min: Some(3400),
@@ -757,6 +780,30 @@ mod tests {
             with_compat_patch(c, &o, Some(3889), std::slice::from_ref(&sha)).label,
             CompatLabel::KnownIssue
         );
+    }
+
+    #[test]
+    fn tested_verdicts_give_their_labels() {
+        let sha = "c".repeat(64);
+        let mine = || vec![sha.clone()];
+        let mut e = issue(&sha);
+        e.verdict = Verdict::Works;
+        let c = evaluate(&analysis(false), &[], Some(3889), &[e.clone()], &mine, &[]);
+        assert_eq!(
+            (c.label, c.default_install, c.reasons[0].code.as_str()),
+            (CompatLabel::Compatible, true, "tested_works")
+        );
+        e.verdict = Verdict::Partial;
+        let c = known_issue_for(&[e.clone()], 3889, &|_| vec![sha.clone()]).expect("hit");
+        assert_eq!(
+            (c.label, c.default_install, c.reasons[0].code.as_str()),
+            (CompatLabel::KnownIssue, true, "tested_partial")
+        );
+        // The embedded list parses and holds the M5d entries.
+        let list = known_issues();
+        assert!(list.iter().any(|i| i.verdict == Verdict::Works));
+        assert!(list.iter().any(|i| i.verdict == Verdict::Partial));
+        assert!(hashed_file("Flood/water.xml"));
     }
 
     #[test]

@@ -1119,7 +1119,7 @@ describe("compatibility (M3.5)", () => {
     renderAt("/");
     const rows = await screen.findAllByTestId("mod-report");
     const [first_, second] = rows as [HTMLElement, HTMLElement];
-    expect(within(first_).getByTestId("compat")).toHaveTextContent("Uyumluluk bilinmiyor");
+    expect(within(first_).getByTestId("compat")).toHaveTextContent("Henüz test edilmedi");
     expect(within(first_).getByTestId("compat")).toHaveAttribute(
       "title",
       expect.stringContaining("Yazar build 3095 diyor (sadece bilgi)."),
@@ -1235,6 +1235,86 @@ describe("map packs (M4)", () => {
       "Kendi ayarların korundu: scripts/Doors/Settings.ini",
     );
     expect(done).not.toHaveTextContent("araç");
+  });
+
+  it("the result counts the mods when several kinds were installed (M5d)", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const mapClaim = {
+      handler: "map",
+      kind: "mapAddon" as const,
+      title: "nopool",
+      files: ["Singleplayer/dlc.rpf"],
+      ignored: [],
+      score: 95,
+      evidence: [],
+      warnings: [],
+      infos: [],
+      needs: ["lml"],
+      question: null,
+      blocker: null,
+      detail: {
+        type: "map" as const,
+        dlcName: "nopool",
+        device: "dlc_nopool",
+        ymaps: 1,
+        ytyps: 0,
+        collisions: 1,
+        models: 0,
+        textures: 0,
+        archives: 2,
+        vehicles: false,
+        packRefs: [],
+      },
+    };
+    const mapMod = (id: string, name: string) => ({
+      ...first,
+      cleanName: name,
+      installable: 0,
+      installableScripts: 0,
+      installableMaps: 1,
+      analysis: { ...first.analysis, modId: id, modName: `${name}.zip`, claims: [mapClaim] },
+    });
+    const flood = {
+      ...mapMod("rep1", "Flood"),
+      installableMaps: 0,
+      installableReplaces: 1,
+      analysis: {
+        ...first.analysis,
+        modId: "rep1",
+        modName: "Flood.zip",
+        claims: [
+          {
+            ...mapClaim,
+            handler: "replace",
+            kind: "replace" as const,
+            title: "water.xml",
+            files: ["water.xml"],
+            detail: {
+              type: "replace" as const,
+              category: "data" as const,
+              model: "water.xml",
+              files: [{ rel: "water.xml", target: "water.xml" }],
+              keepInstalled: false,
+            },
+          },
+        ],
+      },
+    };
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      installable: 0,
+      installableMaps: 2,
+      installableReplaces: 1,
+      mods: [mapMod("m1", "Pink Cage"), mapMod("m2", "Police VW"), flood],
+    });
+    api.modsInstall.mockResolvedValue({ txId: "t", packs: [], skipped: [], kept: [] });
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "3 parçayı kur" }));
+    const done = await screen.findByTestId("install-done");
+    expect(done).toHaveTextContent("3 mod kuruldu: 2 harita paketi, 1 değiştirme");
   });
 
   it("a Menyoo placement is a part with a load hint; without Menyoo it is blocked", async () => {
