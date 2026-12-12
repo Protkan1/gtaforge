@@ -284,6 +284,10 @@ packages with `<add>` into base archives (D6, M7), other level files than
   - policevw: built pack plus the replace part `hw1_09_0.ybn`;
   - Pink Cage: the Singleplayer `dlc.rpf` unchanged, with alt:V / RageMP
     left out.
+  - In-game checks: Pink Cage pool → parking lot (313.5, −199.6, 56);
+    policevw Vinewood police station (636, 0, 95) (an earlier message to
+    the owner gave a Vespucci coordinate by mistake, owner correction
+    2026-12-12); flood water level raised.
 - **Owner test rounds** (few tests, combined):
   - **Round 1 (M4 + M5 together, different files):**
     - M4 minimap / pause map texture: Realistic Menu Map,
