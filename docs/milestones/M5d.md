@@ -415,3 +415,25 @@ exactly the 25 GTAForge folders and no test entry.
   `nodes*.ynd` replaced by name (`setup_r1.py paths-ynd`), without bctls.
   - If it crashes: bctls alone.
   - If it passes: bctls added, for one last round.
+
+### 16b. Split, step 2: paths as 274 single files — PASS (2026-12-12)
+
+- **Setup:** the 274 `nodes*.ynd` from the mod's `paths.rpf`, replaced by
+  name (`<FileReplacement>` without a game path).
+- **LML:** all 274 were registered as streaming replacements.
+- **Result:** the game started cleanly. In front of Pink Cage, traffic
+  drives a little faster than normal.
+- **Conclusion:** the contents of `paths.rpf` are fine. The crash came either
+  from replacing the whole archive or from bctls.
+- **Step 3 (installed now):** the 274 `.ynd` stay and bctls is added.
+  - Crash: bctls is the cause.
+  - Pass: replacing the whole archive is the cause. GTAForge then installs
+    mods that replace a whole base-game archive file by file and says so in
+    the report.
+- **Test coordinate for the traffic lights:** Grapeseed, (2700, 4790, 46).
+  It comes from two signal placements in
+  `blaine_county_traffic_signals.ymap`, at (2692.8, 4808.6, 43.4) and
+  (2710.1, 4767.4, 43.4).
+  - **(inference)** How they were read: float triples in the map range,
+    repeating every 128 bytes in the decompressed file. The `.ymap` layout
+    was not decoded.
