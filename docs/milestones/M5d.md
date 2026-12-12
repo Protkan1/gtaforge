@@ -1,8 +1,8 @@
 # M5d — map and world replacements (DRAFT, no code)
 
 Status: **plan approved by the owner, 2026-12-10 (answers in §7); no code yet.
-Owner tests: M3 ✓, M2 partly ✓, M1 closed as an incompatible mod (§9–10);
-next M1' (Pink Cage pool removed), then M4–M8.**
+Owner tests M1–M3 done (§9–11): M3 ✓, M2 partly ✓, M1 closed as an
+incompatible mod, M1' ✓. Next: M5d code (§12), then owner tests M4–M8.**
 
 M5d is the base of **M4.5b** (large map ports such as Liberty City): what
 a port needs besides its own dlcpack are replacements of the game's own
@@ -214,3 +214,32 @@ device `dlc_nopool`, one `RPF_FILE` `x64/nopool.rpf` with
   (`associatedMap` `MO_JIM_L11`), not at startup and not in `GROUP_MAP_SP`.
   Whether story mode applies it is unknown **(not verified)**; if M1' fails,
   the next round adds the change set to `GROUP_STARTUP` in a copy.
+
+Result (owner, 2026-12-12): **M1' PASS.** In the Pink Cage courtyard the
+pool is replaced by a striped parking lot; the player stands everywhere, no
+falling. So:
+
+- Replacing a game `.ymap` (and its `.ybn`, models) works through a dlcpack
+  with an overlay `RPF_FILE`; the author's `dlc.rpf` installed unchanged by
+  LML `<DlcRpf>` is enough (**verified**).
+- The `GROUP_MAP` change set (`MO_JIM_L11`) did not stop the pack in story
+  mode (**verified** for this pack).
+- Mirror Park (M1) is explained by its file names: it ships only `hei_*`
+  map files, the online-map variants of the blocks (the same mod family's
+  FiveM build uses `hei_*`, its SP build plain names). Story mode does not
+  load them, so the mod has no effect there (**inference, consistent with
+  M1 and M1'**).
+- New rule: a map file named `hei_*` gets the report warning "Bu dosyalar
+  çevrim içi harita için; hikâye modunda etkisi olmayabilir" (owner,
+  2026-12-12; A78).
+
+## 12. Install routes for M5d code (from M1–M3, M1')
+
+| Content | Route | Basis |
+|---|---|---|
+| `.ybn` with a game name, loose | LML `<FileReplacement>` by name | M1, M2 log (verified) |
+| New `.ymap` (no game block), loose | generated dlcpack (`dlc.rpf`, one `RPF_FILE`, no overlay) via `<DlcRpf>` | M2b (verified) |
+| Ready `dlc.rpf` that overlays game map files | installed unchanged via `<DlcRpf>` (as M4 packs) | M1' (verified) |
+| Level files (`water.xml`) | LML `<FileReplacement>` with `<GamePath>update:/common/data/levels/gta5/<name>` | M3 (verified) |
+| Loose game-named `.ymap` | not verified; generated dlcpack with an overlay `RPF_FILE` is the candidate (M1 had only `hei_*` files, so it proved nothing) | open |
+| `hei_*` map files | warning (A78), still installed | owner |

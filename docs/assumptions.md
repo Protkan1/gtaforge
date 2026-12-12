@@ -1397,10 +1397,11 @@ From M5d round A (`docs/milestones/M5d.md` §9), LML 0.4 on Legacy 3889:
 - **Verified:** `water.xml` by `<GamePath>update:/common/data/levels/gta5/water.xml`.
   Several `<GamePath>` tags with one `<FilePath>` are treated as a duplicate
   and only the first is used (use `allowDuplicate="true"` for more).
-- **Open:** replacing a game `.ymap` is not shown yet: the M1 mod was
-  closed as incompatible after three rounds (by name, overlay dlcpack,
-  overlay dlcpack loaded last). The next mod (Pink Cage pool removed, a
-  ready `dlc.rpf`) decides it. Round A note: a `.ymap` by name did not take effect (M1). Unknown whether the
+- **Verified (M1'):** replacing game `.ymap`/`.ybn`/models through a ready
+  `dlc.rpf` with an overlay `RPF_FILE`, installed unchanged via `<DlcRpf>`
+  ("Pink Cage motel pool removed"). A `GROUP_MAP`-only change set did not
+  stop it in story mode. The M1 mod was closed as incompatible: it ships
+  only `hei_*` files (A78). Round A note: a `.ymap` by name did not take effect (M1). Unknown whether the
   `hei_*` names are wrong for story mode or LML's name lookup misses the
   archive. A loose new `.ymap` as an LML add-on streaming file is not placed
   in the world (M2).
@@ -1415,3 +1416,14 @@ From M5d round A (`docs/milestones/M5d.md` §9), LML 0.4 on Legacy 3889:
   layout of the working Burgershot pack) and without overlay for new maps.
   If it passes, M5d installs `.ymap` replacements and loose new `.ymap`s as a
   generated dlcpack, and `.ybn` by name.
+
+## A78 — `hei_*` map files are online-map variants · D (owner) / inference (2026-12-12)
+
+Map files whose name starts with `hei_` (`.ymap`, `.ybn`) are the variants
+of base map blocks used by the online map. Basis: the "Pink Cage" mod ships
+plain names in its story mode `dlc.rpf` and `hei_*` names in its FiveM
+build; the M1 mod (only `hei_*` files) had no effect in story mode in three
+rounds, M1' (plain names) worked (`docs/milestones/M5d.md` §9–11). Not
+verified by documentation. Owner decision: when an archive has `hei_*` map
+files, the report warns "Bu dosyalar çevrim içi harita için; hikâye
+modunda etkisi olmayabilir"; the files are still installed.
