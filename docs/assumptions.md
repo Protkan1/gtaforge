@@ -1446,3 +1446,20 @@ M3). Game-named loose `.ymap` also go into the built pack with an overlay
 `RPF_FILE` (**not verified**: M1' proves the overlay with a ready pack, M2b
 the built pack with a new `.ymap`); the report says so. New `.ytyp`
 archetypes in the built pack: **not verified**, the report says so.
+
+## A80 — A whole base-game archive is installed file by file · V (owner test, 2026-12-12)
+
+M5d round 1:
+
+- **Whole archive:** the Road Fix mod's own `paths.rpf` (unencrypted, 274
+  `nodes*.ynd`), installed by LML as the whole archive at
+  `update:/x64/levels/gta5/paths.rpf`, crashed the game on the story mode
+  loading screen (`ERR_GEN_ZLIB_2`).
+- **File by file:** the same 274 files, each replaced by name, work.
+- **Rule:** GTAForge never installs a copy of a base-game archive whole. It
+  opens it (unencrypted only, rule 4) and installs the entries one by one,
+  by name. The report says so: "Bu mod oyunun bütün bir arşivini
+  değiştiriyor; güvenli olması için dosyaları tek tek kurulacak".
+- **Archive names:** the list `replace::WHOLE_ARCHIVES` holds only
+  `paths.rpf` with `.ynd`, which is verified. Other archive names are added
+  only after an owner test.

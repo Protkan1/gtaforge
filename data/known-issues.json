@@ -98,6 +98,19 @@
       "issue": "Oyunda test edildi: duraklatma haritası genişliyor",
       "note": "Eski, düşük çözünürlüklü dokular; haritanın doğu kısmı siyah (modun kendi dokuları)",
       "source": "Owner test M5d round 1 split, Legacy 3889, 2026-12-12"
+    },
+    {
+      "sha256": "5cdc097ac640d1c4a9f0cb5ace3eaad6d58afff638fc43af45e9021f7cfbe301",
+      "size": 2262528,
+      "name": "GTAV Road Fix / Faster AI Traffic (2026), Main File paths.rpf",
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "verdict": "works",
+      "issue": "Oyunda test edildi: trafik biraz daha hızlı; dosyalar tek tek kurulursa çalışıyor (bütün arşiv olarak oyun çöküyordu, GTAForge tek tek kurar)",
+      "source": "Owner test M5d round 1 split, Legacy 3889, 2026-12-12 (whole archive: ERR_GEN_ZLIB_2; 274 nodes*.ynd by name: works)"
     }
   ]
 }

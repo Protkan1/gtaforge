@@ -303,6 +303,35 @@ fn sound_awc_files_are_taken_out_of_the_archive_with_their_audio_path() {
     );
 }
 
+/// M5d round 1 (A80): a whole `paths.rpf` is never installed as the
+/// archive (the game crashed); its `nodes*.ynd` go in one by one, by name.
+#[test]
+fn a_whole_paths_archive_is_installed_file_by_file() {
+    let e = env();
+    let mut b = gtaforge_core::rpf::Builder::new();
+    b.add_file("nodes1007.ynd", b"RSC7 nodes a".to_vec())
+        .expect("add");
+    b.add_file("nodes1008.ynd", b"RSC7 nodes b".to_vec())
+        .expect("add");
+    let mut rpf = std::io::Cursor::new(Vec::new());
+    b.write(&mut rpf).expect("write");
+    put(&e.downloads, "Road Fix/Main File/paths.rpf", rpf.get_ref());
+    let m = analyse(&e, "Road Fix", &BTreeMap::new());
+    let c = &m.analysis.claims[0];
+    assert_eq!(c.title, "paths.rpf");
+    assert_eq!(c.infos[0].code, "replace_whole_archive");
+    install(&e, &[m]);
+    let dir = e.game.join("lml/gtaforge_rep_paths");
+    assert_eq!(
+        std::fs::read(dir.join("replace/nodes1008.ynd")).expect("ynd"),
+        b"RSC7 nodes b"
+    );
+    let ix = std::fs::read_to_string(dir.join("install.xml")).expect("install.xml");
+    assert!(ix.contains("<FilePath>replace/nodes1007.ynd</FilePath>"));
+    assert!(!ix.contains("<GamePath>"), "by name: {ix}");
+    assert!(!ix.contains("paths.rpf"), "never the whole archive: {ix}");
+}
+
 #[test]
 fn a_reshade_preset_goes_to_the_root_and_comes_out_again() {
     let e = env();

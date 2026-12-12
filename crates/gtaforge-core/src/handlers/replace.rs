@@ -224,6 +224,43 @@ fn sound_archives(tree: &ModTree) -> Vec<(String, String, Vec<String>)> {
     out
 }
 
+/// Base-game archives a mod may ship whole, and the entries GTAForge takes
+/// out of them to replace one by one, by name (A80). Replacing the whole
+/// archive crashed the game (`ERR_GEN_ZLIB_2`, M5d round 1); the same files
+/// one by one work. Only `paths.rpf` is verified.
+const WHOLE_ARCHIVES: &[(&str, &str)] = &[("paths.rpf", ".ynd")];
+
+/// Unencrypted copies of a base-game archive (`WHOLE_ARCHIVES`): `(rel,
+/// archive name, entry paths)`.
+fn whole_archives(tree: &ModTree) -> Vec<(String, &'static str, Vec<String>)> {
+    let mut out = Vec::new();
+    for f in &tree.files {
+        let name = f.name().to_ascii_lowercase();
+        let Some(&(archive, ext)) = WHOLE_ARCHIVES.iter().find(|(a, _)| *a == name) else {
+            continue;
+        };
+        if !is_open_rpf(f) {
+            continue;
+        }
+        let Ok(file) = std::fs::File::open(tree.path(&f.rel)) else {
+            continue;
+        };
+        let Ok(a) = crate::rpf::Archive::open(file) else {
+            continue;
+        };
+        let entries: Vec<String> = a
+            .list()
+            .iter()
+            .filter(|(_, e)| !e.kind.is_dir() && e.name.to_ascii_lowercase().ends_with(ext))
+            .map(|(_, e)| e.path.clone())
+            .collect();
+        if !entries.is_empty() {
+            out.push((f.rel.clone(), archive, entries));
+        }
+    }
+    out
+}
+
 /// The LML game path of a confirmed data file name (lower case).
 pub fn data_game_path(name: &str) -> Option<&'static str> {
     DATA_FILES
@@ -687,6 +724,48 @@ impl Handler for ReplaceHandler {
                 blocker: None,
                 detail: PartDetail::Replace(Box::new(ReplaceDetail {
                     category: ReplaceCategory::Oiv,
+                    keep_installed: self
+                        .choices
+                        .get(&winner_key(&model))
+                        .is_some_and(|v| v == "keep"),
+                    model,
+                    files,
+                })),
+            });
+        }
+        for (rel, archive, entries) in whole_archives(tree) {
+            let model = archive.trim_end_matches(".rpf").to_string();
+            let files: Vec<ReplaceFile> = entries
+                .iter()
+                .map(|inner| ReplaceFile {
+                    rel: rel.clone(),
+                    target: inner
+                        .rsplit('/')
+                        .next()
+                        .unwrap_or(inner)
+                        .to_ascii_lowercase(),
+                    game_path: None,
+                    inner: Some(inner.clone()),
+                })
+                .collect();
+            claims.push(Claim {
+                handler: self.id().into(),
+                kind: PartKind::Replace,
+                title: archive.to_string(),
+                files: vec![rel.clone()],
+                ignored: vec![],
+                score: 90,
+                evidence: vec![Note::new(
+                    "replace_archive_files",
+                    &[archive, &files.len().to_string()],
+                )],
+                warnings: vec![],
+                infos: vec![Note::new("replace_whole_archive", &[archive])],
+                needs: vec!["lml".into()],
+                question: None,
+                blocker: None,
+                detail: PartDetail::Replace(Box::new(ReplaceDetail {
+                    category: ReplaceCategory::Map,
                     keep_installed: self
                         .choices
                         .get(&winner_key(&model))

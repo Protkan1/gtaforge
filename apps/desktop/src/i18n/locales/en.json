@@ -660,6 +660,7 @@
       "replace_data": "The game's whole data file {{a0}} ({{a1}})",
       "oiv_replace_steps": "OIV package {{a0}}: file replace steps only ({{a1}} files), installed with LML",
       "replace_sound": "Sound archive {{a0}}: {{a1}} sound files (.awc) replaced one by one",
+      "replace_archive_files": "Game archive {{a0}}: its {{a1}} files are replaced one by one, by name",
       "replace_map": "Collision file of the game's {{a0}} map block (replaced by name)",
       "reshade_techniques": "ReShade preset: {{a0}} effects"
     },
@@ -722,6 +723,7 @@
       "menyoo_load_hint": "Installed into menyooStuff\\Spooner. Load it once in game: Menyoo (F8) → Object Spooner → Manage Saved Files → {{a0}} → Load Placements. Menyoo does not load these files by itself.",
       "oiv_map_built": "OIV package: GTAForge builds the {{a0}} map pack from the package's files and installs it in its own LML folder",
       "oiv_dlclist_skipped": "The package's dlclist.xml step is not needed: LML loads {{a0}} itself, no game file changes",
+      "replace_whole_archive": "This mod replaces a whole game archive ({{a0}}); to be safe its files are installed one by one",
       "map_editor_map": "Map Editor map ({{a0}}): supported once its folder is confirmed; not installed for now",
       "map_editor_autoload": "Installed into scripts\\AutoloadMaps; Map Editor loads it when the game starts.",
       "facts_files": "Placed as the author says: {{a0}}",

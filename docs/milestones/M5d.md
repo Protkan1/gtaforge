@@ -437,3 +437,26 @@ exactly the 25 GTAForge folders and no test entry.
   - **(inference)** How they were read: float triples in the map range,
     repeating every 128 bytes in the decompressed file. The `.ymap` layout
     was not decoded.
+
+### 16c. Split, step 3: paths + bctls — PASS; round 1 closed (2026-12-12)
+
+- **Result:** with the 274 `.ynd` and bctls together, the game started
+  cleanly and did not crash.
+- **Cause of the crash (certain):** replacing `paths.rpf` as a whole
+  archive. The same files installed one by one, by name, work (A80).
+- **bctls:** not the cause, but its traffic lights could not be verified in
+  game. At (2700, 4790, 46) there is a highway and no junction is visible:
+  - either the coordinate inference is wrong;
+  - or the `hei_*` files are for the online map (A78).
+  - Recorded as **"not verified"**, with no further test (owner).
+- **Code:**
+  - a copy of `paths.rpf` is opened, and its `nodes*.ynd` become one
+    replace part, by name;
+  - the report says "Bu mod oyunun bütün bir arşivini değiştiriyor; güvenli
+    olması için dosyaları tek tek kurulacak" (A80; test
+    `a_whole_paths_archive_is_installed_file_by_file`).
+- **Known mods list:** Road Fix added as "works (when the files are installed
+  one by one)".
+- **Clean-up:** the test folders were removed with `undo_r1.py`.
+- **Round 1 overall:** M4 (minimap) ✓, M5 (paths) ✓ through the per-file
+  route, bctls unverified.

@@ -660,6 +660,7 @@
       "replace_data": "Oyunun bütün veri dosyası {{a0}} ({{a1}})",
       "oiv_replace_steps": "OIV paketi {{a0}}: yalnızca dosya değiştirme adımları ({{a1}} dosya), LML ile kurulur",
       "replace_sound": "Ses arşivi {{a0}}: {{a1}} ses dosyası (.awc) tek tek değiştirilir",
+      "replace_archive_files": "Oyun arşivi {{a0}}: içindeki {{a1}} dosya tek tek, adıyla değiştirilir",
       "replace_map": "Oyundaki {{a0}} harita bloğunun çarpışma dosyası (adıyla değiştirilir)",
       "reshade_techniques": "ReShade preset'i: {{a0}} efekt"
     },
@@ -722,6 +723,7 @@
       "menyoo_load_hint": "menyooStuff\\Spooner klasörüne kurulur. Oyunda bir kez yükle: Menyoo (F8) → Object Spooner → Manage Saved Files → {{a0}} → Load Placements. Menyoo bu dosyaları kendiliğinden yüklemez.",
       "oiv_map_built": "OIV paketi: GTAForge {{a0}} harita paketini paketin dosyalarından oluşturur ve kendi LML klasörüne kurar",
       "oiv_dlclist_skipped": "Paketin dlclist.xml adımı gerekmiyor: LML {{a0}} paketini kendisi yükler, oyun dosyası değişmez",
+      "replace_whole_archive": "Bu mod oyunun bütün bir arşivini değiştiriyor ({{a0}}); güvenli olması için dosyaları tek tek kurulacak",
       "map_editor_map": "Map Editor haritası ({{a0}}): kurulum yeri doğrulanınca desteklenecek, şimdilik kurulmaz",
       "map_editor_autoload": "scripts\\AutoloadMaps klasörüne kurulur; Map Editor oyun açılınca kendisi yükler.",
       "facts_files": "Yazarın talimatına göre yerleştirilir: {{a0}}",
