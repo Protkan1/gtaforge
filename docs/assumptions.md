@@ -1388,7 +1388,7 @@ değiştiren iki mod varsa en son kurulan kullanılır. İstersen Garaj'dan
 hangisinin kullanılacağını seçebilirsin." Code identifiers may keep
 `winner`. Table in `docs/milestones/M5d.md` §8.
 
-## A77 — How LML loads map replacements · V (in part) / O (2026-12-12)
+## A77 — How LML loads map replacements · V (in part) / O (2026-12-12, rounds A–C)
 
 From M5d round A (`docs/milestones/M5d.md` §9), LML 0.4 on Legacy 3889:
 
@@ -1397,10 +1397,16 @@ From M5d round A (`docs/milestones/M5d.md` §9), LML 0.4 on Legacy 3889:
 - **Verified:** `water.xml` by `<GamePath>update:/common/data/levels/gta5/water.xml`.
   Several `<GamePath>` tags with one `<FilePath>` are treated as a duplicate
   and only the first is used (use `allowDuplicate="true"` for more).
-- **Open:** a `.ymap` by name did not take effect (M1). Unknown whether the
+- **Open:** replacing a game `.ymap` is not shown yet: the M1 mod was
+  closed as incompatible after three rounds (by name, overlay dlcpack,
+  overlay dlcpack loaded last). The next mod (Pink Cage pool removed, a
+  ready `dlc.rpf`) decides it. Round A note: a `.ymap` by name did not take effect (M1). Unknown whether the
   `hei_*` names are wrong for story mode or LML's name lookup misses the
   archive. A loose new `.ymap` as an LML add-on streaming file is not placed
   in the world (M2).
+- **Verified (rounds B, C):** a `.ybn` inside a generated dlcpack (overlay
+  rpf) is loaded; whether it works as collision is not shown (the M2 mod's
+  2019 collision has no interior floor on 3889, by name or in the pack).
 - **Verified (round B):** a new `.ymap` inside a generated dlcpack
   (`<DlcRpf>`, one `RPF_FILE`) is placed in the world (M2b: the police
   station interior appeared).

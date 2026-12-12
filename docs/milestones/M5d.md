@@ -1,13 +1,8 @@
 # M5d — map and world replacements (DRAFT, no code)
 
 Status: **plan approved by the owner, 2026-12-10 (answers in §7); no code yet.
-Next: owner tests M1–M3 (§5).**
-Builds on M4 (map add-ons, the "type F" refusal `map_replacement`), M4.5
-(large ports: needs N4–N9, §5 of `M5.md`), M5a/M5b (LML
-`FileReplacement` by name and by game path, one used mod per file,
-conflicts, Garage), A58 (name-only replacements), A62/A63 (data files
-and game updates). Labels as in `M5.md`: **(verified)**, **(not
-verified)**, **(inference)**, **(test)**.
+Owner tests: M3 ✓, M2 partly ✓, M1 closed as an incompatible mod (§9–10);
+next M1' (Pink Cage pool removed), then M4–M8.**
 
 M5d is the base of **M4.5b** (large map ports such as Liberty City): what
 a port needs besides its own dlcpack are replacements of the game's own
@@ -137,7 +132,7 @@ Builder]" 1.1 (M2), "GTA V Flood Mod" 1.1.1, preset "12m Flood, Calm" (M3).
 | Test | Install | In game | LML log (summarised) |
 |---|---|---|---|
 | M3 | `water.xml` by `<GamePath>`, two paths given | **PASS**: Vespucci beach flooded | Two `<GamePath>` tags with one `<FilePath>` count as a duplicate; LML used only the first, `update:/common/data/levels/gta5/water.xml`, and logged it as a full replacement. So the update path works (**verified**); `common:/` was not tried |
-| M1 | 6 `hei_id2_*.ymap` + 4 `id2_*.ybn` by name | **FAIL**: building foundations still there; the player falls through the ground | Each `.ybn` was registered as a replacement right after the game opened its archive (`indust_02/id2_21_g.rpf`, `id2_rdb.rpf`), so the collision **was** replaced (this mod removes collision). The six `.ymap` files were never matched to a game archive; LML registered them only after all DLCs were loaded, the same way it registers new files |
+| M1 | 6 `hei_id2_*.ymap` + 4 `id2_*.ybn` by name | **FAIL**: building foundations still there. (The player fell because the test point's Z=60 was below the ground, not because of the mod) | Each `.ybn` was registered as a replacement right after the game opened its archive (`indust_02/id2_21_g.rpf`, `id2_rdb.rpf`), so the collision **was** replaced. The six `.ymap` files were never matched to a game archive; LML registered them only after all DLCs were loaded, the same way it registers new files |
 | M2 | `policevw.ymap` as an add-on streaming file, `hw1_09_0.ybn` by name | **FAIL**: empty shell, the player falls | `hw1_09_0.ybn` registered right after `hollywood_01/hw1_09.rpf` opened (replaced). `policevw.ymap` registered as a new streaming file but not shown in game |
 
 Findings:
@@ -168,10 +163,35 @@ Round B result (2026-12-12):
 | Test | In game | LML log (summarised) |
 |---|---|---|
 | M2b | **PARTLY**: the interior (desks, lockers, lights) is there; no floor, the player falls | Both test dlcpacks mounted as extra DLCs after all game DLCs; the inner `m5dpolicevw.rpf` opened. `hw1_09_0.ybn` again replaced by name. The `.ybn`'s bounding box (x 429…666, y −135…33, z 58…141) contains every entity of `policevw.ymap` (x 558…648, y −67…20, z 70…100), so it is the right collision block; it has no floor for this interior on 3889 **(inference: the mod's collision is from 2019; its page has 2024 "no collision" comments)** |
-| M1b | **FAIL**: foundations still there; the player falls through, trees float | `m5dmirror.rpf` opened, last of all packs; no patchday archive of the area was opened after it. The six `.ymap`s carry their own names inside (`hei_id2_21_g…`, parent `hei_id2_21_g`), so they are consistent; still no effect. The `.ybn`s remove ground collision |
+| M1b | **FAIL**: foundations still there (falling: test point below ground, as in round A) | `m5dmirror.rpf` opened, last of all packs; no patchday archive of the area was opened after it. The six `.ymap`s carry their own names inside (`hei_id2_21_g…`, parent `hei_id2_21_g`), so they are consistent; still no effect. |
 
-Round C (prepared): M1c = the six `.ymap`s only (no `.ybn`, so no
-falling), pack order 999; M2c = `hw1_09_0.ybn` moved **into** the
+Round C (prepared): M1c = the six `.ymap`s only (no `.ybn`), pack order
+999; M2c = `hw1_09_0.ybn` moved **into** the
 dlcpack (overlay rpf) to check that collision works from a generated pack
 too, as M5d would install a whole map mod as one pack. If M1c fails, M1
 counts as an incompatible mod and another removal mod is tested.
+
+Correction (owner, 2026-12-12): the falls at Mirror Park in rounds A and B
+came from the test coordinate (Z=60 is below the ground there), not from
+the mod's `.ybn` files; the earlier note "this mod removes collision" was
+wrong. Test coordinates from now on give Z 2–3 m above the ground.
+
+Round C result (2026-12-12):
+
+| Test | In game | Verdict |
+|---|---|---|
+| M1c | foundations and materials still there | **M1 closed: incompatible mod.** Its `hei_id2_*` `.ymap`s have no effect on 3889 by name (A) or in an overlay dlcpack loaded last (B, C). Its page and archive do not match (the page names a `deletemirrorpark.ymap` the archive does not have); most comments say it does not work. Replaced by "Pink Cage motel pool removed" (M1') |
+| M2c | at (636, 0, 95) the furniture is there (desks, map board, lockers); the player cannot stand and falls straight through, also with the `.ybn` inside the pack | **M2: `.ymap` via dlcpack ✓; the mod is partly incompatible because of its own collision.** Its 2019 `hw1_09_0.ybn` replaces the right block (log, bounding box) but has no interior floor on 3889 **(inference)** |
+
+What M5d keeps from M1–M3:
+
+- `.ybn` by name: works (LML replaces it when the game opens its archive).
+- A new `.ymap`: only through a generated dlcpack (`<DlcRpf>`, `RPF_FILE`);
+  a loose LML streaming file is not placed.
+- `.ybn` inside a generated dlcpack (overlay rpf): loads; this mod's
+  collision itself is the problem, so the route is not disproved
+  **(not verified with a good collision file)**.
+- `.ymap` replacing a game map block: not shown yet (M1 incompatible);
+  M1' decides it.
+- Level files by game path: `water.xml` via
+  `update:/common/data/levels/gta5/water.xml` works (M3).
