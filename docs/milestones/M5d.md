@@ -265,3 +265,38 @@ files"):
 Not in this step: minimap / pause map (D5, M4), paths (D4, M5), `.oiv` map
 packages with `<add>` into base archives (D6, M7), other level files than
 `water.xml` (their game paths are not verified).
+
+## 14. Open items (2026-12-12, after the code push)
+
+**Not verified in game** (the report marks both, A79):
+
+1. A loose `.ymap` named after a base block, installed into the pack
+   GTAForge builds (overlay `RPF_FILE`). M1' proves the overlay only with a
+   ready pack, and M2b proves the built pack only with a new `.ymap`.
+2. New `.ytyp` archetypes loaded through the built pack.
+
+**Next steps:**
+
+- **App test of the M5d code** (owner): drop these into GTAForge and check
+  the report, install, game, and removal:
+  - `M3 Flood 12m (water.xml test).zip` (in `<WORK_DIR>\m5d`): data part,
+    update path;
+  - policevw: built pack plus the replace part `hw1_09_0.ybn`;
+  - Pink Cage: the Singleplayer `dlc.rpf` unchanged, with alt:V / RageMP
+    left out.
+- **Owner test rounds** (few tests, combined):
+  - **Round 1 (M4 + M5 together, different files):**
+    - M4 minimap / pause map texture: Realistic Menu Map,
+      `gta5-mods.com/misc/expanded-pause-map`;
+    - M5 traffic paths (`paths.rpf`): Faster AI Traffic,
+      `gta5-mods.com/misc/gta-v-road-fix`.
+    - Inspect both archives first. GTAForge has no route for either yet:
+      the minimap is a frontend texture, and paths are level files whose
+      game path is not verified. They become tests D5 and D4.
+  - **Round 2 (M8):** Grapeseed Revamped [YMAP],
+    `gta5-mods.com/maps/grapeseed-revamped-ymap`. This measures the two
+    unverified routes above.
+  - **Round 3 (M6 + M7):** GTA V Remastered: Enhanced and an `.oiv` map
+    package that adds into base archives. **The links are still open:** no
+    reliable page has been found yet, so search again before round 3.
+- Test coordinates: Z 2–3 m above the ground.
