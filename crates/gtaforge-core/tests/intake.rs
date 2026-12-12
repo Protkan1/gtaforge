@@ -632,3 +632,86 @@ fn real_large_rar_progress_is_steady() {
         "back"
     );
 }
+
+/// Zip with a chosen compression per entry.
+fn zip_with(entries: &[(&str, &[u8], zip::CompressionMethod)]) -> Vec<u8> {
+    let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    for (name, data, method) in entries {
+        w.start_file(
+            *name,
+            zip::write::SimpleFileOptions::default().compression_method(*method),
+        )
+        .expect("start");
+        w.write_all(data).expect("write");
+    }
+    w.finish().expect("finish").into_inner()
+}
+
+/// Owner, 2026-12-12 (NVE): the archives inside an archive count in the
+/// estimate, read from their own listings without unpacking where they are
+/// stored uncompressed (deeper levels too), else by their own size; the
+/// import fits the budget made from that total.
+#[test]
+fn nested_archives_count_in_the_estimate_and_the_budget() {
+    use zip::CompressionMethod::{Deflated, Stored};
+    let t = tempfile::tempdir().expect("tmp");
+    let deeper = zip_with(&[("deep.bin", &[1u8; 3000], Stored)]);
+    let part_one = zip_with(&[
+        ("content/a.rpf", &[2u8; 5000], Stored),
+        ("content/deeper.zip", &deeper, Stored),
+    ]);
+    // Not very compressible, so the ratio check lets it through.
+    let noise: Vec<u8> = (0..7000u32)
+        .map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8)
+        .collect();
+    let part_two = zip_with(&[("content/b.rpf", &noise, Deflated)]);
+    let z = t.path().join("pack.zip");
+    write(
+        &z,
+        &zip_with(&[
+            ("1. Part One.oiv", &part_one, Stored),
+            ("2. Part Two.oiv", &part_two, Deflated),
+            ("readme.txt", b"hello", Deflated),
+        ]),
+    );
+    let est = w(gtaforge_core::intake::estimate)(&z).expect("estimate");
+    let outer = (part_one.len() + part_two.len() + 5) as u64;
+    assert_eq!(est.unpacked, outer);
+    // Part one listed in place (5000 + its zip), its zip listed too (3000);
+    // part two is compressed: its own size stands for it.
+    let one = 5000 + deeper.len() as u64 + 3000;
+    assert_eq!(est.nested, one + part_two.len() as u64);
+    assert_eq!(est.nested_count, 3);
+    assert!(!est.nested_exact);
+    assert_eq!(est.budget(), outer + est.nested);
+    let imp = import(
+        &z,
+        &t.path().join("st"),
+        IntakeLimits::for_estimate(est.budget()),
+    )
+    .expect("import");
+    assert!(imp.files.iter().any(|f| f.rel.ends_with("deep.bin")));
+}
+
+/// The larger budget does not weaken the bomb check: a highly compressed
+/// file inside a nested archive is still refused by its ratio.
+#[test]
+fn a_bomb_inside_a_nested_archive_is_still_refused() {
+    use zip::CompressionMethod::{Deflated, Stored};
+    let t = tempfile::tempdir().expect("tmp");
+    let bomb = zip_with(&[("zeros.bin", &vec![0u8; 8 << 20], Deflated)]);
+    let z = t.path().join("outer.zip");
+    write(&z, &zip_with(&[("inner.oiv", &bomb, Stored)]));
+    let est = w(gtaforge_core::intake::estimate)(&z).expect("estimate");
+    assert!(est.nested >= 8 << 20, "listed in place: {est:?}");
+    assert!(est.nested_exact);
+    let r = import(
+        &z,
+        &t.path().join("st"),
+        IntakeLimits::for_estimate(est.budget()),
+    );
+    assert!(
+        matches!(&r, Err(IntakeError::Archive(ArchiveError::TooLarge(_)))),
+        "{r:?}"
+    );
+}

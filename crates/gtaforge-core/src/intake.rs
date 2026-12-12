@@ -177,18 +177,20 @@ pub fn sniff_archive(path: &Path) -> io::Result<Option<SourceKind>> {
     let mut head = [0u8; 8];
     let mut f = fs::File::open(path)?;
     let n = read_up_to(&mut f, &mut head)?;
-    let head = &head[..n];
-    Ok(
-        if head.starts_with(b"PK\x03\x04") || head.starts_with(b"PK\x05\x06") {
-            Some(SourceKind::Zip)
-        } else if head.starts_with(&[0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C]) {
-            Some(SourceKind::SevenZip)
-        } else if head.starts_with(b"Rar!\x1A\x07") {
-            Some(SourceKind::Rar)
-        } else {
-            None
-        },
-    )
+    Ok(sniff_head(&head[..n]))
+}
+
+/// The archive kind of the first bytes of a file, if any.
+fn sniff_head(head: &[u8]) -> Option<SourceKind> {
+    if head.starts_with(b"PK\x03\x04") || head.starts_with(b"PK\x05\x06") {
+        Some(SourceKind::Zip)
+    } else if head.starts_with(&[0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C]) {
+        Some(SourceKind::SevenZip)
+    } else if head.starts_with(b"Rar!\x1A\x07") {
+        Some(SourceKind::Rar)
+    } else {
+        None
+    }
 }
 
 fn read_up_to(r: &mut impl Read, buf: &mut [u8]) -> io::Result<usize> {
@@ -215,15 +217,31 @@ pub struct Estimate {
     /// Size on disk (all parts).
     pub packed: u64,
     /// Size of the listed content. Archives inside the archive count with
-    /// their packed size.
+    /// their packed size here; their content is in `nested`.
     pub unpacked: u64,
     pub entries: usize,
+    /// Content of the archives inside the archive, which are unpacked too
+    /// (owner, 2026-12-12: NVE's three `.oiv` packages). Read from their
+    /// own listings without unpacking where they are stored uncompressed in
+    /// a zip; otherwise their packed size stands for it (an estimate).
+    pub nested: u64,
+    /// Number of archives inside the archive.
+    pub nested_count: usize,
+    /// True when every nested size was read from a listing.
+    pub nested_exact: bool,
 }
 
 impl Estimate {
+    /// What unpacking needs at most: the content plus the content of the
+    /// archives inside (a nested archive is unpacked next to itself before
+    /// it is deleted). The safety budget and the space check use this.
+    pub fn budget(&self) -> u64 {
+        self.unpacked.saturating_add(self.nested)
+    }
+
     /// Needs the user's confirmation before unpacking (A44).
     pub fn needs_confirmation(&self) -> bool {
-        self.unpacked > CONFIRM_ABOVE
+        self.budget() > CONFIRM_ABOVE
     }
 }
 
@@ -341,7 +359,17 @@ impl Source {
 pub fn estimate(dropped: &Path) -> Result<Estimate, IntakeError> {
     let src = Source::resolve(dropped)?;
     let (unpacked, entries) = listing(&src)?;
+    let nested = if src.kind == SourceKind::Zip && !src.is_split() {
+        let r = io::BufReader::new(fs::File::open(&src.path)?);
+        let mut zip = zip::ZipArchive::new(r).map_err(|e| ArchiveError::Invalid(e.to_string()))?;
+        zip_nested(&mut zip, &src.path, 0, 1)?
+    } else {
+        Nested::default()
+    };
     Ok(Estimate {
+        nested: nested.bytes,
+        nested_count: nested.count,
+        nested_exact: nested.exact,
         parts: src.set.as_ref().map_or(1, |s| s.parts.len()),
         packed: src.packed()?,
         path: src.path,
@@ -363,11 +391,12 @@ fn listing(src: &Source) -> Result<(u64, usize), IntakeError> {
         SourceKind::Zip => {
             if src.is_split() {
                 let r = io::BufReader::new(src.split_reader()?);
-                zip_listing(zip::ZipArchive::new(r).map_err(|_| src.missing())?)?
+                zip_listing(&mut zip::ZipArchive::new(r).map_err(|_| src.missing())?)?
             } else {
                 let r = io::BufReader::new(fs::File::open(&src.path)?);
                 zip_listing(
-                    zip::ZipArchive::new(r).map_err(|e| ArchiveError::Invalid(e.to_string()))?,
+                    &mut zip::ZipArchive::new(r)
+                        .map_err(|e| ArchiveError::Invalid(e.to_string()))?,
                 )?
             }
         }
@@ -425,8 +454,139 @@ fn rar_listing_here(src: &Source) -> Result<(u64, usize), IntakeError> {
     Ok((sum, n))
 }
 
+/// Archives inside an archive, as [`estimate`] sees them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Nested {
+    bytes: u64,
+    count: usize,
+    exact: bool,
+}
+
+impl Default for Nested {
+    fn default() -> Self {
+        Self {
+            bytes: 0,
+            count: 0,
+            exact: true,
+        }
+    }
+}
+
+/// A window of a file: the bytes of a zip entry stored without
+/// compression, readable as a zip of its own.
+struct Window {
+    file: fs::File,
+    start: u64,
+    len: u64,
+    pos: u64,
+}
+
+impl Read for Window {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let left = self.len.saturating_sub(self.pos);
+        let want = usize::try_from(left).unwrap_or(usize::MAX).min(buf.len());
+        if want == 0 {
+            return Ok(0);
+        }
+        self.file.seek(io::SeekFrom::Start(self.start + self.pos))?;
+        let n = self.file.read(&mut buf[..want])?;
+        self.pos += n as u64;
+        Ok(n)
+    }
+}
+
+impl Seek for Window {
+    fn seek(&mut self, to: io::SeekFrom) -> io::Result<u64> {
+        let next = match to {
+            io::SeekFrom::Start(n) => i128::from(n),
+            io::SeekFrom::End(d) => i128::from(self.len) + i128::from(d),
+            io::SeekFrom::Current(d) => i128::from(self.pos) + i128::from(d),
+        };
+        if next < 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "seek before start",
+            ));
+        }
+        self.pos = u64::try_from(next).unwrap_or(u64::MAX);
+        Ok(self.pos)
+    }
+}
+
+/// Content of the archives inside a zip, without unpacking: each entry's
+/// first bytes say whether it is an archive (the same test the unpacker
+/// uses). A zip stored uncompressed is listed in place, its own nested
+/// archives too (up to the unpack depth); any other archive counts with
+/// its own size. `base` is the offset of this zip in `path`.
+fn zip_nested<R: Read + Seek>(
+    zip: &mut zip::ZipArchive<R>,
+    path: &Path,
+    base: u64,
+    depth: u32,
+) -> Result<Nested, IntakeError> {
+    let mut out = Nested::default();
+    for i in 0..zip.len() {
+        let (name, size, stored, start) = {
+            let Ok(e) = zip.by_index_raw(i) else { continue };
+            if e.is_dir() {
+                continue;
+            }
+            (
+                e.name()
+                    .map(std::borrow::Cow::into_owned)
+                    .unwrap_or_default(),
+                e.size(),
+                e.compression() == zip::CompressionMethod::Stored,
+                e.data_start(),
+            )
+        };
+        if is_zip_document(Path::new(&name)) {
+            continue;
+        }
+        let mut head = [0u8; 8];
+        let n = match zip.by_index(i) {
+            Ok(mut e) => read_up_to(&mut e, &mut head).unwrap_or(0),
+            Err(_) => continue,
+        };
+        let Some(kind) = sniff_head(&head[..n]) else {
+            continue;
+        };
+        out.count += 1;
+        let listed = match (kind, stored, start) {
+            (SourceKind::Zip, true, Some(start)) if depth <= IntakeLimits::default().max_depth => {
+                let window = Window {
+                    file: fs::File::open(path)?,
+                    start: base + start,
+                    len: size,
+                    pos: 0,
+                };
+                zip::ZipArchive::new(io::BufReader::new(window))
+                    .ok()
+                    .and_then(|mut inner| {
+                        let (bytes, _) = zip_listing(&mut inner).ok()?;
+                        let deeper = zip_nested(&mut inner, path, base + start, depth + 1).ok()?;
+                        Some((bytes, deeper))
+                    })
+            }
+            _ => None,
+        };
+        match listed {
+            Some((bytes, deeper)) => {
+                out.bytes = out.bytes.saturating_add(bytes).saturating_add(deeper.bytes);
+                out.count += deeper.count;
+                out.exact &= deeper.exact;
+            }
+            None => {
+                out.bytes = out.bytes.saturating_add(size);
+                out.exact = false;
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// Content size and file count from a zip's central directory.
-fn zip_listing<R: Read + Seek>(mut zip: zip::ZipArchive<R>) -> Result<(u64, usize), IntakeError> {
+fn zip_listing<R: Read + Seek>(zip: &mut zip::ZipArchive<R>) -> Result<(u64, usize), IntakeError> {
     let mut sum = 0u64;
     let mut n = 0;
     for i in 0..zip.len() {

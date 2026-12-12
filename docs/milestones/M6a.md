@@ -1,0 +1,166 @@
+# M6a — NaturalVision Evolved install
+
+Status: **plan for the owner, 2026-12-12. No code until the owner approves.**
+
+Order changed by the owner on 2026-12-12: M6a comes next, then M4.5b, then
+the rest of M6 (Redux, add-on peds / weapons / sounds, …). NVE is popular
+and must install.
+
+Test material: the owner's download "NaturalVision Evolved - Single Player
+Package.zip" (November 2026 update, 14.85 GB) in the Windows Downloads
+folder. It is read from there and never moved.
+
+## 1. What the package asks for (measured, M5d §21 and the report)
+
+The package has 53 `.oiv` packages:
+
+- Parts One, Two and Three of the main install;
+- 23 optional add-ons, most with an INSTALL and an UNINSTALL package;
+- one uninstaller.
+
+The M5 report counts their steps (all packages together):
+
+| Kind of step | Count | NVE examples |
+|---|---|---|
+| New DLC packs (`update/x64/dlcpacks/*/dlc.rpf`) | 22 | `NVE`, `NVE_2`, `NVE_3`, `NVE_vehicles`, … (Part 2 and 3 are only this) |
+| Text inserts | 2 files | `dlclist.xml` (15 `<Item>dlcpacks:/…</Item>`), `gameconfig.xml` (an add-on) |
+| Whole game archives | 31 | `*_metadata.rpf` (base and `dlc_patch/mpheist`), `cloudhats/v_clouds.rpf` |
+| Files inside the game's own DLC packs | 26 packs | `mpheist`, `mpbiker`, `mpchristmas2017`, … |
+| Loose data files | 197 | `.meta`, `.xml`, `.dat`, `.ymt`, shaders `.fxc`, `.ypt`, `.bik` in `update.rpf`, `update2.rpf`, `ptfx_hi.rpf` |
+| Code files in the game root | 12 | `NVE.asi`, `NVE.bin`, DLSS / FSR / XeSS DLLs, `dinput8.dll`, `GTAV.HeapAdjuster.asi` |
+| Launchers | 2 | `GTAV - RPH Launcher - … .bat` |
+| Deletes | 52 | `d3d11.dll`, `dxgi.dll`, `d3d12.dll`, older NVE `.asi`, `reshade-shaders` files |
+
+## 2. Rules that shape the plan
+
+- **Never change an original game file.** `dlclist.xml`, `gameconfig.xml`
+  and every target above live inside `update.rpf`, `update2.rpf` or other
+  game archives. GTAForge does not edit them. It lets LML replace or add
+  them at load time, as today (M5 §0).
+- **The journal is the only writer.** Every step is undoable with Geri Al.
+- **Nothing from the package is run.** That includes the `.bat` files and
+  any installer.
+- **Whole archives are never installed whole** (A80). They are installed
+  file by file, by name or by game path.
+- **No guessing** (rule 5). Every route that has not been verified gets a
+  numbered assumption and a game test before it counts as done. The open
+  ones are A81–A84 (section 5).
+
+## 3. Features, in build order
+
+Each step ends with tests on made-up fixtures, then a dry run of the real
+NVE package. The report must show the right plan for NVE, and nothing is
+installed until the game tests.
+
+1. **OIV engine.** Read every step of an `assembly.xml` into one plan
+   (today two partial readers exist: the map subset A39 and the name-only
+   replacements). Each step becomes a planned GTAForge action, or a clear
+   "not supported" line. This is the base for every later step. Public OIV
+   documentation only (clean room).
+2. **New DLC packs.** `add …/dlcpacks/X/dlc.rpf` goes to an LML
+   `<DlcRpf>`, as today for map packs (A39). The `dlclist.xml` text inserts
+   that enable those packs are **turned into these registrations**, not
+   written into `dlclist.xml` (A81, which needs the owner's OK). Load order
+   follows the package: Part One, then Two, then Three.
+3. **Loose data files by game path.** The OIV gives each file's exact
+   target, for example `update:/common/data/…` or `update2.rpf`. GTAForge
+   installs it as an LML `FileReplacement` with that `GamePath`; `water.xml`
+   (M3) already works this way. Shaders (`.fxc`), `ptfx_hi.rpf` and
+   `update2.rpf` targets are not verified (A83).
+4. **Whole archives, generalised.** A80 is extended from `paths.rpf` to
+   any game archive an OIV replaces: open it (unencrypted only) and install
+   each entry. The same metadata archive names exist in the base game and
+   in `dlc_patch/mpheist`, so entries go by game path, not by name, so that
+   the right copy is replaced (A82).
+5. **Files inside the game's own DLC packs** (`mpheist` and others), by
+   LML game path inside the pack. The path form for a base DLC pack is not
+   verified (A82).
+6. **Root code files.** `.asi`, `.dll` and `.bin` go to the game root
+   through the journal (existing ASI rules, M3). `dinput8.dll` and
+   `GTAV.HeapAdjuster.asi` are dependencies GTAForge already knows: if the
+   user has them, the user's copy is kept and the report says so. The
+   DLSS / FSR / XeSS DLLs are installed as mod files (never run by
+   GTAForge).
+7. **Delete steps.** Nothing is deleted. Each file that exists is moved
+   aside through the journal (backed up, then removed), like the ReShade
+   move (A72, A75). Geri Al puts it back. The report lists every file and
+   says why (for example "eski ReShade dosyası: NVE kendi ReShade
+   ayarlarını kullanıyor"). Files that are not there are skipped quietly.
+   Protected originals are refused (policy).
+8. **Launchers.** `.bat` files are not installed and never run. The report
+   adds one line on what they would do (start the game through RAGE Plugin
+   Hook) and that it is not needed.
+9. **Optional add-ons in the report.**
+   - Each add-on becomes a tick box, off by default. Its INSTALL package
+     is used; its UNINSTALL package is not needed, because Geri Al undoes
+     it.
+   - Variants that exclude each other become one choice: trash density ×
+     3, night vision green / white, sounds with or without vanilla sirens.
+   - Add-ons that write into NVE's own packs (`dlcpacks/NVE/dlc.rpf` and
+     others) are layered on top of NVE's pack with LML game paths. Undo
+     then removes the layer only.
+   - The "Gameconfig for Vehicle Mods" add-on is replaced by GTAForge's
+     managed gameconfig (A32), and the report says so.
+   - The "Sounds Pack" replaces whole audio archives. It stays not
+     supported in M6a unless A84 is verified.
+10. **Report, finish screen, Garage.**
+    - NVE shows as one mod with its parts and chosen add-ons.
+    - Sizes (about 15 GB in the store, hard-linked on the game's disk).
+    - The moved-aside files.
+    - Uninstall restores everything.
+
+## 4. Game tests (owner, NVE itself)
+
+| Test | What | Pass |
+|---|---|---|
+| T1 | Main install (Parts 1–3), no add-ons | Story mode loads; NVE weather and lighting visible at a fixed spot (coordinates given at test time); 10 minutes of driving, no crash |
+| T2 | Geri Al of T1 | Game as before; the moved-aside files are back; `lml` clean |
+| T3 | Simple add-ons: White Street Lights, Darker Nights, Parallax Roads | Each change visible; no crash |
+| T4 | Add-ons that write into NVE's packs, plus one variant choice: High-Quality Weapon Decals, Brighter Emergency Lights, trash density | Visible; switching the variant works |
+| T5 | Coexistence with the current setup (about 500 cars, maps, ReShade, managed gameconfig) | Loads and plays; the car limit is still managed |
+
+**Estimate:** 5 game tests, plus 2–3 bisect tests if T1 crashes, as in
+M5d round 1 where one whole archive was the cause.
+
+## 5. Open assumptions (owner decisions, `docs/assumptions.md`)
+
+- **A81:** NVE's `dlclist.xml` inserts are not written. Each listed pack
+  is registered with LML `<DlcRpf>` instead (A39 has worked this way for
+  map packs). Owner OK needed, because the owner's list said "dlclist.xml
+  metin ekleme".
+- **A82:** files inside base DLC packs and the two copies of the
+  metadata archives are replaced by LML game path. The exact path form is
+  verified in T1; until then, not verified.
+- **A83:** shaders (`.fxc`), `update2.rpf` and `ptfx_hi.rpf` entries by
+  LML game path. Verified in T1.
+- **A84:** whole audio archives (Sounds Pack) by LML. Out of M6a unless a
+  test passes.
+
+## 6. Risks
+
+- **A whole-archive crash** like `ERR_GEN_ZLIB_2` (A80). Mitigation: file
+  by file, by game path; bisect parts if T1 fails.
+- **LML path forms for base DLC packs or shaders do not work** (A82, A83).
+  Mitigation: those parts are refused with a clear note and the rest is
+  installed only if the owner agrees. NVE without them may look wrong, so
+  ask first.
+- **Size:** about 15 GB in the store plus hard links. The report and the
+  Doctor show it (sizes feature). Analysis takes about 90 s with progress.
+- **Load order and conflicts** with installed replace mods (for example
+  another timecycle). The existing conflict rules apply (A76 wording).
+- **Updates of NVE:** a new package replaces the old install as one
+  undoable step. Later.
+- **Clean room:** OIV format from public documentation only. Sources are
+  listed in this file when used.
+
+## 7. Done when
+
+- The NVE report shows every step mapped to a planned action or a clear
+  reason.
+- T1–T5 pass, and Geri Al restores the game.
+- Tests:
+  - core: the OIV plan, each step kind, move-aside and restore, add-on
+    choices;
+  - UI: the add-on boxes, variants, moved-aside list, sizes;
+  - fault injection on the new write paths.
+- Docs updated: this file, `handlers.md`, roadmap, A81–A84.

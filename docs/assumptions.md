@@ -1470,3 +1470,33 @@ M5d round 1:
 - **Archive names:** the list `replace::WHOLE_ARCHIVES` holds only
   `paths.rpf` with `.ynd`, which is verified. Other archive names are added
   only after an owner test.
+
+## A81 — NVE's `dlclist.xml` inserts become LML pack registrations · O (owner, M6a plan, 2026-12-12)
+
+NVE Part One inserts 15 `<Item>dlcpacks:/…</Item>` lines into
+`update.rpf/common/data/dlclist.xml`. That file is inside an original game
+archive, and the decision is "no `dlclist.xml` / `update.rpf` editing".
+GTAForge does not write the lines. It registers each listed pack with LML
+`<DlcRpf>` instead, the route that already loads map packs without
+`dlclist.xml` (A39). **Needs the owner's OK** before M6a code.
+
+## A82 — Files inside base DLC packs and the second copy of metadata archives go by LML game path · O (M6a, 2026-12-12)
+
+NVE replaces files inside the game's own DLC packs (`mpheist` and others)
+and the same `*_metadata.rpf` names exist both in the base game and in
+`dlc_patch/mpheist`. GTAForge installs these by full game path, not by
+name. The exact LML path form is **not verified**; it is checked in M6a
+test T1.
+
+## A83 — Shaders, `update2.rpf` and `ptfx_hi.rpf` entries by LML game path · O (M6a, 2026-12-12)
+
+NVE writes `.fxc` shaders and files inside `update2.rpf` and
+`ptfx_hi.rpf`. GTAForge installs them as LML replacements by game path.
+**Not verified**; checked in M6a test T1.
+
+## A84 — Whole audio archives (NVE Sounds Pack) · O (M6a, 2026-12-12)
+
+The optional Sounds Pack replaces `x64/audio/sfx/*.rpf`. These audio
+archives are encrypted in the game (rule 4). The add-on stays not
+supported in M6a unless a test shows LML takes the add-on's own archive
+as is.

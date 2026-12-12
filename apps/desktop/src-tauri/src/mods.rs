@@ -611,6 +611,11 @@ pub struct PrecheckItem {
     pub parts: usize,
     pub packed: u64,
     pub unpacked: u64,
+    /// Content of the archives inside, unpacked too (owner, 2026-12-12).
+    pub nested: u64,
+    pub nested_count: usize,
+    /// Every nested size read from a listing (else partly estimated).
+    pub nested_exact: bool,
     pub needs_confirm: bool,
     pub code: Option<String>,
     pub message: Option<String>,
@@ -651,6 +656,9 @@ pub(crate) fn precheck(state: &AppState, paths: Vec<String>) -> Precheck {
                 parts: e.parts,
                 packed: e.packed,
                 unpacked: e.unpacked,
+                nested: e.nested,
+                nested_count: e.nested_count,
+                nested_exact: e.nested_exact,
                 code: None,
                 message: None,
             },
@@ -663,6 +671,9 @@ pub(crate) fn precheck(state: &AppState, paths: Vec<String>) -> Precheck {
                 parts: 1,
                 packed: 0,
                 unpacked: 0,
+                nested: 0,
+                nested_count: 0,
+                nested_exact: true,
                 needs_confirm: false,
                 code: Some(err.code().to_string()),
                 message: Some(err.to_string()),
@@ -676,7 +687,13 @@ pub(crate) fn precheck(state: &AppState, paths: Vec<String>) -> Precheck {
         .unwrap_or(&store)
         .to_path_buf();
     let store_free = SystemProbes.free_bytes(&probe);
-    let needed = items.iter().map(|i| i.unpacked).sum::<u64>() + intake::SPACE_MARGIN;
+    // The content and the archives inside it: unpacking needs both at its
+    // peak (owner, 2026-12-12).
+    let needed = items
+        .iter()
+        .map(|i| i.unpacked.saturating_add(i.nested))
+        .sum::<u64>()
+        + intake::SPACE_MARGIN;
     let large = items.iter().any(|i| i.needs_confirm);
     let game = lock(&state.game).clone();
     let same_disk_suggestion = game.filter(|_| large).and_then(|g| {
@@ -890,10 +907,12 @@ fn unpack_checked(
     if est.needs_confirmation() && !confirmed.contains(&p.to_lowercase()) {
         return Err((
             "E_INTAKE_NEEDS_CONFIRM".into(),
-            format!("{}: {} bytes, not confirmed", est.name, est.unpacked),
+            format!("{}: {} bytes, not confirmed", est.name, est.budget()),
         ));
     }
-    let need = est.unpacked + intake::SPACE_MARGIN;
+    // Checked before anything is unpacked: the content, the archives
+    // inside it, and the margin.
+    let need = est.budget() + intake::SPACE_MARGIN;
     if let Some(free) = SystemProbes.free_bytes(store)
         && free < need
     {
@@ -906,7 +925,9 @@ fn unpack_checked(
     intake::import_with_progress(
         Path::new(p),
         store,
-        IntakeLimits::for_estimate(est.unpacked),
+        // The safety budget covers the archives inside as well; the ratio
+        // and depth checks are unchanged.
+        IntakeLimits::for_estimate(est.budget()),
         &state.cancel,
         &|phase, done| {
             let mut l = lock(&last);

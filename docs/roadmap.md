@@ -86,7 +86,7 @@ installed without a manual mapping (A30).
 | Loose `.ymap` / `.ytyp` | ✅ | M5d | a pack GTAForge builds (`dlc.rpf`, one overlay `RPF_FILE`, `<DlcRpf>`); new `.ymap` verified (M5d M2b); new `.ytyp` archetypes verified (M5d loose Pink Cage test, A79) |
 | Map replacement (game map files, `x64*.rpf`) | ✅ | M5d | ready `dlc.rpf` that overlays game blocks: as shipped (verified, M1'); loose game-named `.ybn`: LML by name (verified, A77); loose game-named `.ymap`: into the built pack with overlay (verified, A79); a whole base archive such as `paths.rpf`: file by file (A80); block names: `crate::map_names` (A79); `hei_*` files warned (A78) |
 | Map pack inside an `.oiv` (built from loose files) | ✅ | M4 | `assembly.xml` subset (A39) → pack built by GTAForge, own LML folder |
-| Large map port (e.g. GTA IV city) | ⏳ | M4.5 | M4.5a done (size, multi-part, store, links, encrypted packs by layout); replacements in M4.5b after M5; converter never run by GTAForge |
+| Large map port (e.g. GTA IV city) | ⏳ | M4.5 | M4.5a done (size, multi-part, store, links, encrypted packs by layout); replacements in M4.5b after M6a; converter never run by GTAForge |
 | Placements turned into our own `.ymap` | ⏳ | later | Menyoo / Map Editor `.xml` → a generated map pack, so no trainer is needed to load them (needs binary `.ymap` writing, clean-room) |
 | Spatial overlap of two maps | ⏳ | later | needs binary `.ymap` reading |
 
@@ -96,7 +96,7 @@ installed without a manual mapping (A30).
 |---|---|---|---|
 | Graphics presets: ReShade (`dxgi.dll`/`d3d11.dll` + `.ini` + shaders) | ✅ | M5c | preset `.ini` → root, becomes the start preset; ReShade's own DLL → `ReShade.asi` with the End key (A72, A75); missing shaders and heavy effects in the report; never shaders |
 | ENB (`d3d11.dll` + `enbseries/`) | ❌ | Backlog | does not work on Legacy 3889: the game loads `d3d11.dll` only from System32 (A73) |
-| Visual overhauls (timecycle, visualsettings, weather; e.g. large packs) | ⏳ | M5 | game data file names → LML `FileReplacement` |
+| Visual overhauls (timecycle, visualsettings, weather; e.g. large packs) | ⏳ | M6a | game data file names → LML `FileReplacement` |
 | Texture packs (roads, HD textures, vegetation) | ⏳ | M5 | game texture names → LML `FileReplacement` |
 | Sound replacements (gunshots, ambient, radio replace) | ⏳ | M5 | game audio names → LML `FileReplacement` |
 | Add-on radio stations | ⏳ | M6 | audio dlc pack → own LML pack (+ script if it ships one) |
@@ -104,7 +104,7 @@ installed without a manual mapping (A30).
 | Loading screens, HUD / fonts | ⏳ | M5 | frontend file names → LML `FileReplacement` |
 | Traffic / population / spawn edits (`popgroups`, `vehiclemodelsets`) | ⏳ | M5 | data replace → LML |
 | Limit adjusters (Heap Adjuster, Packfile Limit Adjuster), gameconfig | ✅ | M1 / M2 | Dependencies screen; gameconfig managed (A32) |
-| `.oiv` packages (any type inside) | ⏳ | M6 | `assembly.xml` read (public docs only) → mapped to our own plans; never run |
+| `.oiv` packages (any type inside) | ⏳ | M6a (NVE) / M6 | `assembly.xml` read (public docs only) → mapped to our own plans; never run |
 | Save games | explained only | never (owner, 2026-12-01) | not installed (target outside the game folder); the report explains it |
 | GTAForge mod packs (`.gfpack`) | ⏳ | M7 | manifest + sha256 → one-click install |
 
@@ -122,13 +122,15 @@ installed without a manual mapping (A30).
 |---|---|
 | M4 | Maps, houses, garages, interiors (types A–C; D after the owner's test); A35 exception for cars other mods read from; F and Menyoo XML detected only |
 | M4.5 | Large map port (GTA IV city) |
-| M5 | Replace mods through LML `FileReplacement`: vehicles, liveries, weapons, peds, clothes, textures, sounds, visuals, HUD, map replacements; ReShade / ENB |
-| M6 | Add-on peds, clothes, weapons, sounds, radio; ELS cars; `.oiv` packages |
+| M5 | ✅ **Done 2026-12-12.** Replace mods through LML `FileReplacement`: vehicles, liveries, weapons, peds, clothes, textures, sounds, visuals, HUD, map replacements; ReShade (ENB to backlog, A73). Types still marked ⏳ M5 in the tables above move to the rest of M6. **M5 final:** NaturalVision Evolved inspected (M5d §21–23); GTAForge refuses it correctly today and the report says why, by kind of step |
+| M6a | **NaturalVision Evolved install** (owner, 2026-12-12; next): plan in `docs/milestones/M6a.md`, open assumptions A81–A84, 5 game tests with NVE itself |
+| M4.5b | Replacements of a large map port, minimap (after M6a) |
+| M6 (rest) | After M4.5b: add-on peds, clothes, weapons, sounds, radio; ELS cars; other `.oiv` packages (XML edit steps); the replace types still marked M5 above; **GTA 5 Redux test** |
 | M6.5 | RAGE Plugin Hook plugins and LSPDFR (with their callouts) |
 | M7 | `.gfpack` mod packs |
 | M8 | Polish and release |
 | M9 | **Enhanced support** (owner, 2026-12-12; asked as "M8", numbered M9 because M8 is polish and release; starts only when Legacy is fully done; note only, no code). First step is research with sources current at that time: which mod types work on Enhanced unchanged (vehicles, maps, textures, sounds, handling), which need another install path or format, and which do not work (ASI / script mods built for Legacy). Goal: install file mods on Enhanced too; for script mods, suggest the Enhanced build when one exists, otherwise say plainly "Enhanced'de çalışmaz" |
-| Backlog | crash / problem mark in the Garage; Launcher 7002.1 hint; spatial map overlap; a "save game" note in the report (detect `SGTA5*` files); data files whose newest copy is in a patchday pack (A62); merge two mods' `handling.meta` (and similar) per entry, for users with hundreds of car mods (A64); entry-level data changes via LML `FileEntryReplacement` once the type names are confirmed (B4, A67); ENB presets, blocked on Legacy because the game loads `d3d11.dll` only from System32 (A73); **M5 final test**: NaturalVision Evolved (Legacy, razedmods.com, November 2026 update); **GTA 5 Redux moved to the M6 test** (owner, 2026-12-12): its `.oiv` has XML edit steps, which GTAForge refuses today, and no trustworthy source is confirmed (gta5redux.com claims v1.21 for 3889, but its authorship is unclear; ModDB has 1.3 from 2018). Test it with M6 `.oiv` XML support once a reliable source is clear |
+| Backlog | crash / problem mark in the Garage; Launcher 7002.1 hint; spatial map overlap; a "save game" note in the report (detect `SGTA5*` files); data files whose newest copy is in a patchday pack (A62); merge two mods' `handling.meta` (and similar) per entry, for users with hundreds of car mods (A64); entry-level data changes via LML `FileEntryReplacement` once the type names are confirmed (B4, A67); ENB presets, blocked on Legacy because the game loads `d3d11.dll` only from System32 (A73); **M5 final test done**: NaturalVision Evolved inspected and refused with a clear reason (2026-12-12); its install is M6a; **GTA 5 Redux moved to the M6 test** (owner, 2026-12-12): its `.oiv` has XML edit steps, which GTAForge refuses today, and no trustworthy source is confirmed (gta5redux.com claims v1.21 for 3889, but its authorship is unclear; ModDB has 1.3 from 2018). Test it with M6 `.oiv` XML support once a reliable source is clear |
 
 ## Next (owner, 2026-12-01)
 

@@ -155,7 +155,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | File | What |
 |---|---|
 | `docs/architecture.md` | Module map, current state, history |
-| `docs/assumptions.md` | Every assumption and decision (A1–A80); status D/V/O/X |
+| `docs/assumptions.md` | Every assumption and decision (A1–A84); status D/V/O/X |
 | `docs/rpf-format.md` | Clean-room rules, disclosure, sources, RPF roadmap (a)/(b)/(c) |
 | `docs/rpf-options.md` | RPF-b research: LML can load dlcpacks and replace gameconfig without touching update.rpf; owner test plan T1–T8 |
 | `docs/dependencies.md` | Dependencies screen rules and states |
@@ -172,6 +172,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | `docs/compatibility.md` | Game build ↔ mod compatibility (M3.5, done) |
 | `docs/milestones/M5.md` | M5 draft: replace and graphics mods via LML, conflicts, ReShade/ENB, M4.5b prep, open questions |
 | `docs/milestones/M5c.md` | M5c (closed 2026-12-10): ReShade presets, ReShade as ASI, ENB to backlog |
+| `docs/milestones/M6a.md` | M6a plan: NaturalVision Evolved install (feature order, risks, game tests T1–T5, A81–A84); waits for the owner's approval |
 | `docs/milestones/M5d.md` | M5d (map part closed 2026-12-12): map and world replacements (ymap/ytyp/ybn, `water.xml`, `paths.rpf` file by file, minimap), Liberty City preparation; shader step open for M6/M7 |
 
 ## Current state (2026-11-30)

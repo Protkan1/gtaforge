@@ -504,6 +504,50 @@ describe("install screen", () => {
     expect(within(row).queryByRole("button", { name: /eşleştir/i })).not.toBeInTheDocument();
   });
 
+  it("an OIV install package (NVE) says why nothing is installed, by kind of step", async () => {
+    api.modsPickFolder.mockResolvedValue(["C:\\Mods\\NVE"]);
+    api.modsAnalyze.mockResolvedValue({
+      ...report,
+      mods: [
+        {
+          analysis: {
+            ...(report.mods[0]?.analysis ?? ({} as never)),
+            claims: [],
+            unclaimed: [],
+            readmes: [],
+            infos: [
+              { code: "oiv_package_unsupported", args: ["53"] },
+              { code: "oiv_kind_text_edit", args: ["dlclist.xml, gameconfig.xml"] },
+              { code: "oiv_kind_whole_archive", args: ["31"] },
+              { code: "oiv_kind_delete", args: ["52"] },
+            ],
+          },
+          readmes: [],
+          cleanName: "NaturalVision Evolved - Single Player Package",
+          displayName: null,
+          thumbnail: null,
+          mapped: {},
+        },
+      ],
+      conflicts: [],
+      installable: 0,
+      installableScripts: 0,
+    });
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Klasör seç/ }));
+    const row = await screen.findByTestId("mod-report");
+    expect(within(row).getByTestId("unsupported-kind")).toHaveTextContent(
+      "OIV kurulum paketi: GTAForge bunu henüz kuramıyor (M6a)",
+    );
+    fireEvent.click(within(row).getByRole("button", { expanded: false, name: /NaturalVision/ }));
+    expect(within(row).getByText(/53 paket\). GTAForge bunu bugün kuramıyor/)).toBeInTheDocument();
+    expect(
+      within(row).getByText(/metin dosyalarına satır ekleme \(dlclist.xml/),
+    ).toBeInTheDocument();
+    expect(within(row).getByText(/bütün arşivlerini değiştirme \(31 arşiv\)/)).toBeInTheDocument();
+    expect(within(row).getByText(/dosya silme \(52\)/)).toBeInTheDocument();
+  });
+
   it("the shutter shows real install progress and opens when done", async () => {
     let progress: (p: unknown) => void = () => undefined;
     api.onInstallProgress.mockImplementation((h: unknown) => {
@@ -2668,6 +2712,32 @@ describe("large mods (M4.5a)", () => {
       expect(api.modsAnalyze).toHaveBeenCalledWith(["port.part1.rar"], ["port.part1.rar"]);
     });
     expect(screen.queryByTestId("large-mod-dialog")).not.toBeInTheDocument();
+  });
+
+  it("the large-mod question counts the packages inside the archive (NVE)", async () => {
+    api.modsPickFiles.mockResolvedValue(["nve.zip"]);
+    const base = bigCheck();
+    api.modsPrecheck.mockResolvedValue({
+      ...base,
+      items: base.items.map((i) => ({
+        ...i,
+        name: "NaturalVision Evolved.zip",
+        parts: 1,
+        unpacked: 15 * GB,
+        nested: 15 * GB,
+        nestedCount: 54,
+        nestedExact: false,
+      })),
+      needed: 31 * GB,
+    });
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const body = await screen.findByTestId("large-mod-dialog");
+    expect(body).toHaveTextContent("30 GB");
+    expect(within(body).getByTestId("large-nested")).toHaveTextContent(
+      "dış arşiv 15 GB + içindeki 54 paket ~15 GB (bazıları sıkıştırılmış, yaklaşık)",
+    );
+    expect(body).toHaveTextContent("31 GB");
   });
 
   it("without enough space nothing can be confirmed; cancel analyses nothing", async () => {

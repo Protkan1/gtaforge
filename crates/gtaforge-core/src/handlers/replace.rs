@@ -415,6 +415,101 @@ fn oiv_steps(tree: &ModTree, dir: &str) -> Result<Vec<(String, String)>, String>
     Ok(out)
 }
 
+/// The kinds of steps of an `.oiv` package, each with the targets it
+/// touches (for counting). Kinds are note codes `oiv_kind_*`.
+fn oiv_step_kinds(tree: &ModTree, dir: &str, out: &mut BTreeMap<&'static str, BTreeSet<String>>) {
+    let Ok(text) = tree.read_text(&in_dir(dir, "assembly.xml"), 1 << 20) else {
+        return;
+    };
+    let Ok(doc) = crate::xmldom::parse(text.trim_start_matches('\u{feff}')) else {
+        return;
+    };
+    let Some(content) = doc.child("content") else {
+        return;
+    };
+    fn walk(
+        el: &crate::xmldom::Element,
+        archive: &str,
+        out: &mut BTreeMap<&'static str, BTreeSet<String>>,
+    ) {
+        for c in &el.children {
+            let mut put = |k: &'static str, v: String| {
+                out.entry(k).or_default().insert(v.to_ascii_lowercase());
+            };
+            match c.name.as_str() {
+                "archive" => {
+                    let p = slash(c.attr("path").unwrap_or_default());
+                    let inside = if archive.is_empty() {
+                        p.trim_matches('/').to_string()
+                    } else {
+                        format!("{archive}/{}", p.trim_matches('/'))
+                    };
+                    walk(c, &inside, out);
+                }
+                "text" | "xml" => {
+                    let p = slash(c.attr("path").unwrap_or_default());
+                    let name = p.rsplit('/').next().unwrap_or_default().to_string();
+                    put("oiv_kind_text_edit", name);
+                }
+                "delete" => put("oiv_kind_delete", slash(c.text.trim())),
+                "add" => {
+                    let dest = slash(c.text.trim());
+                    let name = dest
+                        .rsplit('/')
+                        .next()
+                        .unwrap_or_default()
+                        .to_ascii_lowercase();
+                    let ext = name.rsplit_once('.').map(|(_, e)| e).unwrap_or_default();
+                    let full = if archive.is_empty() {
+                        dest.clone()
+                    } else {
+                        format!("{archive}/{dest}")
+                    };
+                    let lower_archive = archive.to_ascii_lowercase();
+                    let kind = match ext {
+                        "rpf" if name == "dlc.rpf" => "oiv_kind_new_pack",
+                        "rpf" => "oiv_kind_whole_archive",
+                        "asi" | "dll" | "bin" => "oiv_kind_code",
+                        "bat" | "cmd" | "exe" => "oiv_kind_launcher",
+                        _ if lower_archive.contains("dlcpacks/") => "oiv_kind_base_pack",
+                        "meta" | "xml" | "dat" | "ymt" | "fxc" | "ypt" | "sps" | "list" | "ipl"
+                        | "bik" => "oiv_kind_data",
+                        _ => continue,
+                    };
+                    let key = if kind == "oiv_kind_base_pack" {
+                        lower_archive
+                    } else {
+                        full
+                    };
+                    put(kind, key);
+                }
+                _ => {}
+            }
+        }
+    }
+    walk(content, "", out);
+}
+
+/// Whether an `.oiv` package adds map files (`.ymap` / `.ytyp`), which
+/// makes it the map handler's (A39).
+fn oiv_adds_map_files(tree: &ModTree, dir: &str) -> bool {
+    tree.read_text(&in_dir(dir, "assembly.xml"), 1 << 20)
+        .map(|t| {
+            let t = t.to_ascii_lowercase();
+            t.contains(".ymap<") || t.contains(".ytyp<")
+        })
+        .unwrap_or(false)
+}
+
+/// Up to three names, then "…".
+fn short_names(items: &BTreeSet<String>) -> String {
+    let mut v: Vec<&str> = items.iter().map(String::as_str).take(3).collect();
+    if items.len() > 3 {
+        v.push("…");
+    }
+    v.join(", ")
+}
+
 /// The (category, model) a file name replaces, if the name proves it.
 /// Pause map / minimap textures: the names LML matched to game files in
 /// M5d round 1 (Minimap Expansion Mod, owner test passed). One part,
@@ -872,15 +967,36 @@ impl Handler for ReplaceHandler {
         if !enc.is_empty() {
             out.push(Note::new("sound_encrypted", &[&enc.join(", ")]));
         }
+        // `.oiv` packages GTAForge cannot install: one note for all of them
+        // and one line per kind of step they need, in plain words (owner,
+        // M5 close 2026-12-12: NVE has dozens of packages; one line per
+        // package did not say why).
+        let mut packages = 0usize;
+        let mut kinds: BTreeMap<&'static str, BTreeSet<String>> = BTreeMap::new();
         for dir in oiv_dirs(tree) {
-            // Map packages (a dlc pack, A39) are the map handler's.
+            // Map packages (a dlc pack with map files, A39) are the map
+            // handler's; other packages that start inside a dlc pack are not
+            // (NVE's add-ons: they were left out of every note).
             if let Err(step) = oiv_steps(tree, &dir)
-                && !slash(&step).to_ascii_lowercase().contains("dlcpacks/")
+                && !(slash(&step).to_ascii_lowercase().contains("dlcpacks/")
+                    && oiv_adds_map_files(tree, &dir))
             {
-                out.push(Note::new(
-                    "oiv_step_unsupported",
-                    &[&oiv_name(tree, &dir), &step],
-                ));
+                packages += 1;
+                oiv_step_kinds(tree, &dir, &mut kinds);
+            }
+        }
+        if packages > 0 {
+            out.push(Note::new(
+                "oiv_package_unsupported",
+                &[&packages.to_string()],
+            ));
+            for (kind, items) in &kinds {
+                let arg = if *kind == "oiv_kind_text_edit" {
+                    short_names(items)
+                } else {
+                    items.len().to_string()
+                };
+                out.push(Note::new(kind, &[&arg]));
             }
         }
         out
@@ -1190,7 +1306,10 @@ mod tests {
         assert!(handler().detect(&tree).is_empty());
         assert_eq!(
             handler().notes(&tree),
-            [Note::new("oiv_step_unsupported", &["tune", "xml"])]
+            [
+                Note::new("oiv_package_unsupported", &["1"]),
+                Note::new("oiv_kind_text_edit", &["handling.meta"]),
+            ]
         );
         // A map package (dlc pack, A39) is the map handler's: no note here.
         let map = br#"<package><content>
@@ -1198,6 +1317,72 @@ mod tests {
   </content></package>"#;
         let (_t, tree) = disk_tree(&[("Map.oiv/assembly.xml", map)]);
         assert!(handler().notes(&tree).is_empty());
+        // A package that writes textures into a dlc pack is not a map
+        // package: it is explained, not left out.
+        let decals = br#"<package><content>
+    <archive path="update\x64\dlcpacks\somepack\dlc.rpf" type="RPF7"><archive path="x64\data.rpf" type="RPF7"><add source="d.ytd">d.ytd</add></archive></archive>
+  </content></package>"#;
+        let (_t, tree) = disk_tree(&[("Decals.oiv/assembly.xml", decals)]);
+        assert_eq!(
+            handler().notes(&tree),
+            [
+                Note::new("oiv_package_unsupported", &["1"]),
+                Note::new("oiv_kind_base_pack", &["1"]),
+            ]
+        );
+    }
+
+    /// M5 close (owner, 2026-12-12): a large OIV install package (NVE-like,
+    /// made-up names) gets one note for all packages and one line per kind
+    /// of step it needs, counted.
+    #[test]
+    fn an_oiv_install_package_is_explained_by_kind_of_step() {
+        let one = br#"<package><content>
+    <archive path="update\update.rpf" type="RPF7">
+      <text path="common\data\dlclist.xml"><insert where="Before" line="*x*">a</insert></text>
+      <add source="mod\a.rpf">x64\levels\gta5\_citye\a_metadata.rpf</add>
+      <add source="mod\clouds.rpf">x64\levels\gta5\cloudhats\v_clouds.rpf</add>
+      <add source="mod\timecycle.xml">common\data\timecycle\w_clear.xml</add>
+      <add source="mod\new\dlc.rpf">update\x64\dlcpacks\fake_one\dlc.rpf</add>
+      <archive path="update\x64\dlcpacks\mpheist\dlc.rpf" type="RPF7">
+        <add source="mod\p.ytd">x64\data\p.ytd</add>
+      </archive>
+    </archive>
+    <add source="mod\Fake.asi">Fake.asi</add>
+    <add source="mod\fake_dlss.dll">fake_dlss.dll</add>
+    <add source="mod\launch.bat">Start Fake.bat</add>
+    <delete>d3d11.dll</delete>
+    <delete>dxgi.dll</delete>
+  </content></package>"#;
+        let two = br#"<package><content>
+    <archive path="update\update.rpf" type="RPF7">
+      <add source="mod\dlc.rpf">update\x64\dlcpacks\fake_two\dlc.rpf</add>
+    </archive>
+  </content></package>"#;
+        let (_t, tree) = disk_tree(&[
+            ("1. Part One.oiv/assembly.xml", one),
+            ("2. Part Two.oiv/assembly.xml", two),
+        ]);
+        assert!(handler().detect(&tree).is_empty());
+        let notes = handler().notes(&tree);
+        let got: Vec<(&str, &str)> = notes
+            .iter()
+            .map(|n| (n.code.as_str(), n.args.first().map_or("", String::as_str)))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("oiv_package_unsupported", "2"),
+                ("oiv_kind_base_pack", "1"),
+                ("oiv_kind_code", "2"),
+                ("oiv_kind_data", "1"),
+                ("oiv_kind_delete", "2"),
+                ("oiv_kind_launcher", "1"),
+                ("oiv_kind_new_pack", "2"),
+                ("oiv_kind_text_edit", "dlclist.xml"),
+                ("oiv_kind_whole_archive", "2"),
+            ]
+        );
     }
 
     #[test]

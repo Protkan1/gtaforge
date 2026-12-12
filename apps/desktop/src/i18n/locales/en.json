@@ -80,7 +80,9 @@
       "sameDisk": "The mod store is on another disk than the game. On the game's disk, large files are linked into the game instead of copied and take no extra space. Suggested: {{path}}",
       "moveStore": "Go to store settings",
       "confirm": "Unpack and analyse",
-      "failed": "Could not read: {{name}}"
+      "failed": "Could not read: {{name}}",
+      "split": "outer archive {{outer}} + {{count}} packages inside {{nested}}",
+      "splitApprox": "outer archive {{outer}} + {{count}} packages inside ~{{nested}} (some compressed, approximate)"
     },
     "doneMods_one": "{{count}} mod installed: {{kinds}}",
     "doneMods_other": "{{count}} mods installed: {{kinds}}",
@@ -696,7 +698,7 @@
       "foreign_kept": "Existing files are kept, this part is not installed: {{a0}}",
       "menyoo_missing": "Menyoo is not installed; install Menyoo from Dependencies first ({{a0}})",
       "placement_exists": "{{a0}} already exists and GTAForge did not install it; it is not overwritten",
-      "oiv_other_steps": "This OIV package does more than build a map pack ({{a0}}); OIV support comes in M6",
+      "oiv_other_steps": "This OIV package does more than build a map pack ({{a0}}); OIV support comes in M6a",
       "oiv_source_missing": "Files missing in the OIV package: {{a0}}",
       "oiv_large_resource": "Holds files of 16 MiB or more ({{a0}}); GTAForge does not build packs with them (A19)",
       "map_loose_duplicate": "Map files with the same name in different folders ({{a0}}); unclear which one to install",
@@ -731,11 +733,19 @@
       "library_newer_in_batch": "{{a0}}: the newer {{a2}} in this batch is installed instead of this mod's {{a1}}",
       "ped_components_unsupported": "Character component files ({{a0}}) are not supported yet: their names do not say which character of the game they belong to.",
       "data_file_unsupported": "{{a0}} is not supported yet: its game path is not confirmed, it is not installed",
-      "oiv_step_unsupported": "OIV package {{a0}} is not installed: the step \"{{a1}}\" is not supported yet (only file replace steps are)",
       "sound_unsupported": "Sound files ({{a0}}) cannot be installed: it is not known which sound archive they belong to. There is no need to map these files by hand.",
       "sound_encrypted": "Encrypted sound archive ({{a0}}) cannot be installed: GTAForge does not open encrypted archives. The sounds in it stay as they are.",
       "reshade_auto_asi": "ReShade will be set up automatically so it runs on this game version (installed as ReShade.asi, menu key End)",
-      "reshade_binary_kept": "The archive's ReShade is not installed: the game already has ReShade"
+      "reshade_binary_kept": "The archive's ReShade is not installed: the game already has ReShade",
+      "oiv_package_unsupported": "This is an OIV install package ({{a0}} packages). GTAForge cannot install it today, so none of its files are installed. Install support comes in M6a. Steps the package asks for that GTAForge cannot do yet:",
+      "oiv_kind_text_edit": "Adding lines to game text files ({{a0}})",
+      "oiv_kind_whole_archive": "Replacing whole game archives ({{a0}} archives)",
+      "oiv_kind_base_pack": "Writing files into the game’s own DLC packs ({{a0}} packs)",
+      "oiv_kind_data": "Loose game data files: .meta, .xml, .dat, .ymt, shaders ({{a0}} files)",
+      "oiv_kind_code": ".asi / .dll code files in the game folder ({{a0}} files)",
+      "oiv_kind_launcher": "Launchers (.bat; GTAForge never runs them) ({{a0}})",
+      "oiv_kind_new_pack": "New DLC packs ({{a0}})",
+      "oiv_kind_delete": "Deleting files from the game folder ({{a0}})"
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -815,7 +825,8 @@
     "setting": "Setting to know: {{key}} = {{value}} (suggested: {{suggested}}) — {{about}}. After installing you can change it in the Garage with one click.",
     "unsupportedKind": {
       "sound_unsupported": "Sound files: their archive is not known",
-      "sound_encrypted": "Encrypted sound archive: cannot be installed"
+      "sound_encrypted": "Encrypted sound archive: cannot be installed",
+      "oiv_package_unsupported": "OIV install package: GTAForge cannot install it yet (M6a)"
     },
     "installSize": "{{size}} installed"
   },

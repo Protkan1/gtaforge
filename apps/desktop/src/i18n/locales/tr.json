@@ -80,7 +80,9 @@
       "sameDisk": "Mağaza oyunla farklı bir diskte. Oyunun diskine taşırsan büyük dosyalar oyuna kopyalanmaz, bağlanır ve iki kat yer kaplamaz. Öneri: {{path}}",
       "moveStore": "Mağaza ayarlarına git",
       "confirm": "Aç ve analiz et",
-      "failed": "Okunamadı: {{name}}"
+      "failed": "Okunamadı: {{name}}",
+      "split": "dış arşiv {{outer}} + içindeki {{count}} paket {{nested}}",
+      "splitApprox": "dış arşiv {{outer}} + içindeki {{count}} paket ~{{nested}} (bazıları sıkıştırılmış, yaklaşık)"
     },
     "doneMods_one": "{{count}} mod kuruldu: {{kinds}}",
     "doneMods_other": "{{count}} mod kuruldu: {{kinds}}",
@@ -696,7 +698,7 @@
       "foreign_kept": "Mevcut dosyalar korunuyor, bu parça kurulmayacak: {{a0}}",
       "menyoo_missing": "Menyoo kurulu değil; önce Bağımlılıklar'dan Menyoo'yu kur ({{a0}})",
       "placement_exists": "{{a0}} zaten var ve GTAForge kurmadı; üzerine yazılmaz",
-      "oiv_other_steps": "Bu OIV paketi harita paketi oluşturmaktan başka adımlar da içeriyor ({{a0}}); OIV desteği M6'da gelecek",
+      "oiv_other_steps": "Bu OIV paketi harita paketi oluşturmaktan başka adımlar da içeriyor ({{a0}}); OIV desteği M6a'da gelecek",
       "oiv_source_missing": "OIV paketinde dosyalar eksik: {{a0}}",
       "oiv_large_resource": "16 MiB üstü dosya içeriyor ({{a0}}); GTAForge bunları içeren paket oluşturmaz (A19)",
       "map_loose_duplicate": "Aynı adlı harita dosyaları farklı klasörlerde ({{a0}}); hangisinin kurulacağı belli değil",
@@ -731,11 +733,19 @@
       "library_newer_in_batch": "{{a0}}: bu modun getirdiği {{a1}} yerine partideki daha yeni {{a2}} kurulur",
       "ped_components_unsupported": "Karakter parça dosyaları ({{a0}}) henüz desteklenmiyor: adlarından oyundaki hangi karakterin dosyası olduğu anlaşılamıyor.",
       "data_file_unsupported": "{{a0}} henüz desteklenmiyor: oyundaki yolu doğrulanmadı, kurulmaz",
-      "oiv_step_unsupported": "OIV paketi {{a0}} kurulmaz: \"{{a1}}\" adımı henüz desteklenmiyor (yalnızca dosya değiştirme adımları desteklenir)",
       "sound_unsupported": "Ses dosyaları ({{a0}}) kurulamıyor: hangi ses arşivine ait oldukları bilinmiyor. Bu dosyaları elle eşleştirmen gerekmiyor.",
       "sound_encrypted": "Şifreli ses arşivi ({{a0}}) kurulamaz: GTAForge şifreli arşivleri açmaz. Bu arşivdeki sesler değişmez.",
       "reshade_auto_asi": "ReShade bu oyun sürümünde çalışsın diye otomatik ayarlanacak (ReShade.asi olarak kurulur, menü tuşu End)",
-      "reshade_binary_kept": "Arşivdeki ReShade kurulmaz: oyunda zaten ReShade var"
+      "reshade_binary_kept": "Arşivdeki ReShade kurulmaz: oyunda zaten ReShade var",
+      "oiv_package_unsupported": "Bu bir OIV kurulum paketi ({{a0}} paket). GTAForge bunu bugün kuramıyor, bu yüzden hiçbir dosyası kurulmaz. Kurulum desteği M6a’da gelecek. Paketin istediği ve GTAForge’un henüz yapamadığı adımlar:",
+      "oiv_kind_text_edit": "Oyunun metin dosyalarına satır ekleme ({{a0}})",
+      "oiv_kind_whole_archive": "Oyunun bütün arşivlerini değiştirme ({{a0}} arşiv)",
+      "oiv_kind_base_pack": "Oyunun kendi DLC paketlerinin içine dosya yazma ({{a0}} paket)",
+      "oiv_kind_data": "Gevşek oyun veri dosyaları: .meta, .xml, .dat, .ymt, gölgelendirici ({{a0}} dosya)",
+      "oiv_kind_code": "Oyun klasörüne .asi / .dll kod dosyaları ({{a0}} dosya)",
+      "oiv_kind_launcher": "Başlatıcılar (.bat; GTAForge bunları hiçbir zaman çalıştırmaz) ({{a0}})",
+      "oiv_kind_new_pack": "Yeni DLC paketleri ({{a0}})",
+      "oiv_kind_delete": "Oyun klasöründen dosya silme ({{a0}})"
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -815,7 +825,8 @@
     "setting": "Bilmen gereken ayar: {{key}} = {{value}} (öneri: {{suggested}}) — {{about}}. Kurduktan sonra Garaj'dan tek tıkla değiştirebilirsin.",
     "unsupportedKind": {
       "sound_unsupported": "Ses dosyaları: hangi arşive ait oldukları bilinmiyor",
-      "sound_encrypted": "Şifreli ses arşivi: kurulamaz"
+      "sound_encrypted": "Şifreli ses arşivi: kurulamaz",
+      "oiv_package_unsupported": "OIV kurulum paketi: GTAForge bunu henüz kuramıyor (M6a)"
     },
     "installSize": "Kurulunca {{size}}"
   },

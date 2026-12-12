@@ -660,3 +660,49 @@ analysis.
   - count nested archive listings in the estimate;
   - do not unpack a nested archive that is itself a large package;
   - or keep the refusal until M6 handles NVE.
+
+## 23. NVE budget decided, M5 closed (owner, 2026-12-12)
+
+**Budget (owner's choice: count nested archives in the estimate).**
+- Before the analysis, `intake::estimate` lists the nested archives in the
+  zip's headers, without unpacking them:
+  - a stored nested zip is listed in place, and so are zips inside it,
+    down to the depth limit;
+  - a deflated nested zip, or an `.rpf` / `.oiv` file, counts with its own
+    size, and the estimate is marked "approximate".
+- The budget is the outer content plus the nested content.
+  - The confirmed limit (A44) is set from this budget, so the size cap
+    plus 2 GiB, the ratio limit and the depth limit still apply.
+  - A bomb inside a nested archive is still refused (test).
+- The large-mod dialog shows the split: "dış arşiv 15 GB + içindeki 54
+  paket ~15 GB".
+- The free-space check before the analysis uses the same total.
+- NVE measures 14.85 GB outer plus 14.88 GB nested (54 archives), which
+  takes 0.07 s to read.
+
+**Refusal reason.** An `.oiv` install package that GTAForge cannot install
+now gets one note for all its packages ("Bu bir OIV kurulum paketi (53
+paket). GTAForge bunu bugün kuramıyor …"). Below it comes one line per kind
+of step it needs, with counts:
+
+| Kind of step | NVE count |
+|---|---|
+| new DLC packs | 22 |
+| text inserts | `dlclist.xml`, `gameconfig.xml` |
+| whole game archives | 31 |
+| files inside the game's own DLC packs | 26 packs |
+| loose data files | 197 |
+| `.asi` / `.dll` code | 12 |
+| launchers (never run) | 2 |
+| deletes | 52 |
+
+The mod's row shows "OIV kurulum paketi: GTAForge bunu henüz kuramıyor
+(M6a)". Before, each package got its own technical line, and packages that
+start inside a DLC pack got no line at all.
+
+The counts were checked on NVE's own 53 install scripts, read from the
+zip into a scratch folder.
+
+**M5 closed (2026-12-12).** M5 final = NVE inspected and refused with a
+clear reason. Its install is M6a (`docs/milestones/M6a.md`). Then come
+M4.5b and the rest of M6 (Redux). Roadmap updated.

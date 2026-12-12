@@ -54,7 +54,16 @@ export function LargeModDialog({
             {large.map((i) => (
               <li key={i.path} className="flex flex-wrap items-baseline gap-x-2">
                 <span className="min-w-0 truncate font-medium">{i.name}</span>
-                <span className="tabular-nums">{formatBytes(i.unpacked)}</span>
+                <span className="tabular-nums">{formatBytes(i.unpacked + (i.nested ?? 0))}</span>
+                {(i.nested ?? 0) > 0 && (
+                  <span className="w-full text-xs text-muted-foreground" data-testid="large-nested">
+                    {t(i.nestedExact ? "install.large.split" : "install.large.splitApprox", {
+                      outer: formatBytes(i.unpacked),
+                      nested: formatBytes(i.nested ?? 0),
+                      count: i.nestedCount ?? 0,
+                    })}
+                  </span>
+                )}
                 {i.parts > 1 && (
                   <span className="text-xs text-muted-foreground">
                     {t("install.large.parts", { count: i.parts })}

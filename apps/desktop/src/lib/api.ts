@@ -89,6 +89,11 @@ export interface PrecheckItem {
   parts: number;
   packed: number;
   unpacked: number;
+  /** Content of the archives inside, unpacked too. */
+  nested?: number;
+  nestedCount?: number;
+  /** Every nested size read from a listing (else partly estimated). */
+  nestedExact?: boolean;
   needsConfirm: boolean;
   code: string | null;
   message: string | null;
