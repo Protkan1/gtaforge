@@ -126,3 +126,39 @@ Code identifiers may keep `winner`.
 | The mod whose file the game uses | "Oyunda bu kullanılıyor" | "The game uses this" |
 | A mod whose file another mod replaces | "Devre dışı — bunun yerine [mod adı] kullanılıyor" | "Disabled — [mod name] is used instead" |
 | The rule | "Aynı dosyayı değiştiren iki mod varsa en son kurulan kullanılır. İstersen Garaj'dan hangisinin kullanılacağını seçebilirsin." | "If two mods change the same file, the one installed last is used. You can choose which one is used in the Garage." |
+
+## 9. Owner tests, round A (2026-12-12)
+
+Setup: three LML folders by hand (`<WORK_DIR>\m5d`, backup of
+`lml\mods.xml`), all three in one game start. Mods: "Cleaned Up Mirror
+Park [YMAP]" 1.0 (M1), "Vinewood Police Station Interior [YMAP/Map
+Builder]" 1.1 (M2), "GTA V Flood Mod" 1.1.1, preset "12m Flood, Calm" (M3).
+
+| Test | Install | In game | LML log (summarised) |
+|---|---|---|---|
+| M3 | `water.xml` by `<GamePath>`, two paths given | **PASS**: Vespucci beach flooded | Two `<GamePath>` tags with one `<FilePath>` count as a duplicate; LML used only the first, `update:/common/data/levels/gta5/water.xml`, and logged it as a full replacement. So the update path works (**verified**); `common:/` was not tried |
+| M1 | 6 `hei_id2_*.ymap` + 4 `id2_*.ybn` by name | **FAIL**: building foundations still there; the player falls through the ground | Each `.ybn` was registered as a replacement right after the game opened its archive (`indust_02/id2_21_g.rpf`, `id2_rdb.rpf`), so the collision **was** replaced (this mod removes collision). The six `.ymap` files were never matched to a game archive; LML registered them only after all DLCs were loaded, the same way it registers new files |
+| M2 | `policevw.ymap` as an add-on streaming file, `hw1_09_0.ybn` by name | **FAIL**: empty shell, the player falls | `hw1_09_0.ybn` registered right after `hollywood_01/hw1_09.rpf` opened (replaced). `policevw.ymap` registered as a new streaming file but not shown in game |
+
+Findings:
+
+- Replacing a map file **by name works for `.ybn`** (verified, 5 files). The
+  owner's hypothesis "names do not work for map files, paths do" does not
+  hold for collision.
+- **A `.ymap` by name did not work here.** Either the `hei_*` names of this
+  mod are not the names the story mode map uses in the area, or LML's name
+  lookup does not reach the archive that holds them **(not verified)**. A
+  `.ymap` loose in LML as an add-on streaming file is not placed in the
+  world (M2).
+- The working Burgershot map pack (M4) replaces base map files with `hei_*`
+  `.ymap`s inside its own `dlc.rpf` (an `RPF_FILE` with `overlay="true"`).
+  That is the route tested in round B (A77).
+
+## 10. Owner tests, round B (prepared 2026-12-12)
+
+- M1b: the six `.ymap` files in a small dlcpack (`dlc.rpf`, one
+  `RPF_FILE` `x64/levels/gta5/m5dmirror.rpf`, `overlay="true"`), loaded by
+  LML `<DlcRpf>`; the `.ybn` files stay name-only replacements.
+- M2b: `policevw.ymap` in a small dlcpack (`m5dpolicevw.rpf`, no overlay,
+  it is a new file); `hw1_09_0.ybn` stays name-only.
+- M3 unchanged.

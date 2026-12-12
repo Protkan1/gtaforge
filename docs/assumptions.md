@@ -1387,3 +1387,22 @@ dışı — bunun yerine [mod adı] kullanılıyor"; the rule: "Aynı dosyayı
 değiştiren iki mod varsa en son kurulan kullanılır. İstersen Garaj'dan
 hangisinin kullanılacağını seçebilirsin." Code identifiers may keep
 `winner`. Table in `docs/milestones/M5d.md` §8.
+
+## A77 — How LML loads map replacements · V (in part) / O (2026-12-12)
+
+From M5d round A (`docs/milestones/M5d.md` §9), LML 0.4 on Legacy 3889:
+
+- **Verified:** a `.ybn` (static collision) replaces the game file by name;
+  LML registers it when the game opens the archive that holds it.
+- **Verified:** `water.xml` by `<GamePath>update:/common/data/levels/gta5/water.xml`.
+  Several `<GamePath>` tags with one `<FilePath>` are treated as a duplicate
+  and only the first is used (use `allowDuplicate="true"` for more).
+- **Open:** a `.ymap` by name did not take effect (M1). Unknown whether the
+  `hei_*` names are wrong for story mode or LML's name lookup misses the
+  archive. A loose new `.ymap` as an LML add-on streaming file is not placed
+  in the world (M2).
+- **Under test (round B):** `.ymap` files inside a small dlcpack loaded by
+  `<DlcRpf>`, as an `RPF_FILE` with `overlay="true"` for replacements (the
+  layout of the working Burgershot pack) and without overlay for new maps.
+  If it passes, M5d installs `.ymap` replacements and loose new `.ymap`s as a
+  generated dlcpack, and `.ybn` by name.
