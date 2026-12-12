@@ -162,3 +162,16 @@ Findings:
 - M2b: `policevw.ymap` in a small dlcpack (`m5dpolicevw.rpf`, no overlay,
   it is a new file); `hw1_09_0.ybn` stays name-only.
 - M3 unchanged.
+
+Round B result (2026-12-12):
+
+| Test | In game | LML log (summarised) |
+|---|---|---|
+| M2b | **PARTLY**: the interior (desks, lockers, lights) is there; no floor, the player falls | Both test dlcpacks mounted as extra DLCs after all game DLCs; the inner `m5dpolicevw.rpf` opened. `hw1_09_0.ybn` again replaced by name. The `.ybn`'s bounding box (x 429…666, y −135…33, z 58…141) contains every entity of `policevw.ymap` (x 558…648, y −67…20, z 70…100), so it is the right collision block; it has no floor for this interior on 3889 **(inference: the mod's collision is from 2019; its page has 2024 "no collision" comments)** |
+| M1b | **FAIL**: foundations still there; the player falls through, trees float | `m5dmirror.rpf` opened, last of all packs; no patchday archive of the area was opened after it. The six `.ymap`s carry their own names inside (`hei_id2_21_g…`, parent `hei_id2_21_g`), so they are consistent; still no effect. The `.ybn`s remove ground collision |
+
+Round C (prepared): M1c = the six `.ymap`s only (no `.ybn`, so no
+falling), pack order 999; M2c = `hw1_09_0.ybn` moved **into** the
+dlcpack (overlay rpf) to check that collision works from a generated pack
+too, as M5d would install a whole map mod as one pack. If M1c fails, M1
+counts as an incompatible mod and another removal mod is tested.

@@ -1401,7 +1401,10 @@ From M5d round A (`docs/milestones/M5d.md` §9), LML 0.4 on Legacy 3889:
   `hei_*` names are wrong for story mode or LML's name lookup misses the
   archive. A loose new `.ymap` as an LML add-on streaming file is not placed
   in the world (M2).
-- **Under test (round B):** `.ymap` files inside a small dlcpack loaded by
+- **Verified (round B):** a new `.ymap` inside a generated dlcpack
+  (`<DlcRpf>`, one `RPF_FILE`) is placed in the world (M2b: the police
+  station interior appeared).
+- **Under test (round B/C):** `.ymap` files inside a small dlcpack loaded by
   `<DlcRpf>`, as an `RPF_FILE` with `overlay="true"` for replacements (the
   layout of the working Burgershot pack) and without overlay for new maps.
   If it passes, M5d installs `.ymap` replacements and loose new `.ymap`s as a
