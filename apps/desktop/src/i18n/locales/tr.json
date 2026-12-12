@@ -259,7 +259,7 @@
         "risky": "{{count}} kurulu mod bu oyun sürümünde riskli görünüyor; Garaj’da işaretli."
       },
       "dataFiles": {
-        "afterUpdate": "Oyun {{from}} → {{to}} güncellendi. {{count}} bütün veri dosyası eski sürüm için yapılmış olabilir: {{files}}. Sorun görürsen bu modları Garaj’da kapat."
+        "afterUpdate": "Oyun {{from}} → {{to}} güncellendi. {{count}} bütün veri dosyası ya da harita dosyası eski sürüm için yapılmış olabilir: {{files}}. Sorun görürsen bu modları Garaj’da kapat."
       },
       "disabledMods": {
         "stored": "{{count}} mod devre dışı; saklanan kopyalar {{size}} yer kaplıyor."
@@ -558,6 +558,7 @@
       "variant_fivem": "FiveM sürümü",
       "variant_replace": "Replace sürümü (ileride)",
       "variant_enhanced": "Enhanced sürümü",
+      "variant_server": "Sunucu sürümü (alt:V / RageMP)",
       "other_platform": "başka bir platform için ({{a0}})",
       "debug_symbols": "hata ayıklama dosyası",
       "developer_docs": "geliştirici belgesi",
@@ -644,6 +645,7 @@
       "replace_data": "Oyunun bütün veri dosyası {{a0}} ({{a1}})",
       "oiv_replace_steps": "OIV paketi {{a0}}: yalnızca dosya değiştirme adımları ({{a1}} dosya), LML ile kurulur",
       "replace_sound": "Ses arşivi {{a0}}: {{a1}} ses dosyası (.awc) tek tek değiştirilir",
+      "replace_map": "Oyundaki {{a0}} harita bloğunun çarpışma dosyası (adıyla değiştirilir)",
       "reshade_techniques": "ReShade preset'i: {{a0}} efekt"
     },
     "warning": {
@@ -659,6 +661,8 @@
       "audio_unknown": "{{a0}}: motor sesi \"{{a1}}\" ne modda ne oyunda bulunan bir araç adı; ses çalışmayabilir",
       "pack_unchecked": "Paket şifreli; GTAForge içini okuyamaz. Olduğu gibi kendi LML paketi olarak kurulur, ama çakışma, sınır ve harita kontrolleri bu paket için yapılmadı: {{a0}}",
       "data_file_build": "{{a0}} bütün bir oyun dosyası: başka bir oyun sürümü için yapılmış olabilir; oyun güncellenince yeni eklenen kayıtlar (ör. yeni silahlar) bozulabilir",
+      "map_online_variant": "Bu dosyalar çevrim içi harita için; hikâye modunda etkisi olmayabilir ({{a0}})",
+      "map_online_variant_count": "Paketteki {{a0}} harita dosyası çevrim içi harita için (hei_); hikâye modunda etkisi olmayabilir",
       "reshade_heavy": "Ağır efektler (FPS'i belirgin düşürebilir): {{a0}}",
       "reshade_missing_shaders": "Bu shader dosyaları sende yok, ReShade bu efektleri atlar: {{a0}}. ReShade kurulumunda bunları içeren shader paketlerini seç.",
       "reshade_not_installed": "ReShade kurulu değil; preset ReShade'i resmi kurulumla kurana kadar çalışmaz.",
@@ -676,6 +680,7 @@
       "oiv_other_steps": "Bu OIV paketi harita paketi oluşturmaktan başka adımlar da içeriyor ({{a0}}); OIV desteği M6'da gelecek",
       "oiv_source_missing": "OIV paketinde dosyalar eksik: {{a0}}",
       "oiv_large_resource": "16 MiB üstü dosya içeriyor ({{a0}}); GTAForge bunları içeren paket oluşturmaz (A19)",
+      "map_loose_duplicate": "Aynı adlı harita dosyaları farklı klasörlerde ({{a0}}); hangisinin kurulacağı belli değil",
       "mapeditor_missing": "Map Editor kurulu değil; Map Editor'ı da bu partiye ekle ya da önce onu kur ({{a0}})",
       "reshade_preset_exists": "{{a0}} oyun klasöründe zaten var; üzerine yazılmaz"
     },
@@ -693,8 +698,10 @@
       "compat_patch_forbidden": "{{a0}}: yazarı dosyalarının değiştirilmesine izin vermiyor; uyumluluk yaması önerilmez.",
       "map_own_pack": "{{a0}} kendi adıyla ayrı bir LML paketi olarak kurulur (birleştirilmez)",
       "map_with_vehicles": "{{a0}} araç da içeriyor; paketin tamamı olduğu gibi kurulur",
-      "map_replacement": "Bu mod oyunun kendi harita dosyalarını değiştiriyor; M5’te desteklenecek ({{a0}})",
-      "loose_map_wait": "Gevşek harita dosyaları ({{a0}}): nasıl yükleneceği test edilince desteklenecek; şimdilik kurulmaz",
+      "loose_map_wait": "Yalnızca çarpışma dosyaları ({{a0}}): oyundaki bir harita bloğuna ait değiller ve yanlarında yerleşim (.ymap) yok; kurulmaz",
+      "map_loose_built": "GTAForge gevşek harita dosyalarından {{a0}} paketini oluşturur ve kendi LML klasörüne kurar",
+      "map_loose_replace_unverified": "Oyundaki harita bloklarının yerine geçen yerleşimler ({{a0}}): bu kurulum yolu henüz oyunda doğrulanmadı",
+      "map_loose_archetypes": "{{a0}} arşetip (.ytyp) dosyası: yeni nesnelerin bu yolla yüklenmesi henüz oyunda doğrulanmadı",
       "menyoo_map": "Menyoo içinden yüklenir, şimdilik kurulmaz ({{a0}})",
       "merge_kept_apart": "Birleştirilmeden kendi paketiyle kurulur: paketin yükleme sırası veya dosya türleri birleşik pakette korunamıyor ({{a0}})",
       "menyoo_load_hint": "menyooStuff\\Spooner klasörüne kurulur. Oyunda bir kez yükle: Menyoo (F8) → Object Spooner → Manage Saved Files → {{a0}} → Load Placements. Menyoo bu dosyaları kendiliğinden yüklemez.",
@@ -940,7 +947,8 @@
       "ped": "Karakter",
       "data": "Veri dosyası",
       "oiv": "OIV paketi",
-      "sound": "Ses"
+      "sound": "Ses",
+      "map": "Harita"
     },
     "winner": "Oyunda bu kullanılıyor",
     "makeWinner": "Oyunda bunu kullan",

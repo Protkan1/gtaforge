@@ -276,12 +276,19 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
             .flatten();
         let limits_managed = gtaforge_core::gameconfig::managed(&lock(&state.db));
         let gameconfig_source = limits_can_manage(state, &game);
-        // Installed whole data files, listed after a game update (A63).
+        // Installed whole data files and map collision replacements, listed after
+        // a game update (A63, M5d E6).
         let data_files: Vec<String> =
             gtaforge_core::replace_install::installed_replaces(&lock(&state.db))
                 .unwrap_or_default()
                 .into_iter()
-                .filter(|r| r.category == gtaforge_core::handlers::replace::ReplaceCategory::Data)
+                .filter(|r| {
+                    matches!(
+                        r.category,
+                        gtaforge_core::handlers::replace::ReplaceCategory::Data
+                            | gtaforge_core::handlers::replace::ReplaceCategory::Map
+                    )
+                })
                 .map(|r| format!("{} ({})", r.model, r.mod_name))
                 .collect();
         let checks = doctor::run(

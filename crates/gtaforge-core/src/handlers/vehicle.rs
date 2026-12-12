@@ -152,6 +152,7 @@ pub(crate) fn variant_roots(tree: &ModTree) -> Vec<(String, &'static str)> {
                 "fivem" => "variant_fivem",
                 "replace" => "variant_replace",
                 "enhanced" => "variant_enhanced",
+                "altv" | "alt-v" | "alt_v" | "ragemp" | "rage mp" | "rage-mp" => "variant_server",
                 _ => continue,
             };
             add(parts[..=i].join("/"), code);
@@ -159,6 +160,10 @@ pub(crate) fn variant_roots(tree: &ModTree) -> Vec<(String, &'static str)> {
         let n = f.name().to_ascii_lowercase();
         if n == "fxmanifest.lua" || n == "__resource.lua" {
             add(f.dir().to_string(), "variant_fivem");
+        }
+        // alt:V resources (`resource.cfg`, `stream.cfg`).
+        if n == "resource.cfg" || n == "stream.cfg" {
+            add(f.dir().to_string(), "variant_server");
         }
     }
     out

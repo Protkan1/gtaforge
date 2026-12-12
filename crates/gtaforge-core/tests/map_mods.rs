@@ -313,38 +313,198 @@ fn a_car_pack_another_mod_reads_from_keeps_its_own_name() {
     assert_eq!(a.parts[0].pack.as_deref(), Some("gfveh001"));
 }
 
+/// Like [`analyse`], with the replace handler too (M5d: game-named
+/// collision files are replace parts).
+fn analyse_all(e: &Env, folder: &str) -> BatchMod {
+    let imp = import(&e.downloads.join(folder), &e.store, IntakeLimits::default()).expect("import");
+    let tree = ModTree::from_import(&imp).expect("tree");
+    let v = VehicleHandler::default();
+    let m = MapHandler::default();
+    let r = gtaforge_core::handlers::replace::ReplaceHandler::default();
+    let analysis = engine::analyze(&[&v as &dyn Handler, &m, &r], &tree);
+    BatchMod {
+        tree,
+        analysis,
+        mapped: Default::default(),
+    }
+}
+
 #[test]
-fn loose_map_files_are_explained_not_installed() {
+fn loose_map_files_become_a_built_pack_and_game_collision_a_replace_part() {
+    let e = env();
+    put(&e.downloads, "Police/policevw.ymap", &rsc(2, b"placements"));
+    put(
+        &e.downloads,
+        "Police/policevw_desk.ydr",
+        &rsc(165, b"model"),
+    );
+    put(&e.downloads, "Police/hw1_09_0.ybn", &rsc(43, b"bounds"));
+    let m = analyse_all(&e, "Police");
+    let claims = &m.analysis.claims;
+    assert_eq!(claims.len(), 2, "{claims:#?}");
+    let map = claims.iter().find(|c| c.handler == "map").expect("map");
+    assert_eq!(map.kind, PartKind::MapAddon);
+    assert_eq!(map.files, ["policevw.ymap", "policevw_desk.ydr"]);
+    assert!(map.blocker.is_none() && map.warnings.is_empty());
+    assert!(codes(&map.infos).contains(&"map_loose_built"));
+    let PartDetail::Map(d) = &map.detail else {
+        panic!("map detail")
+    };
+    assert!(d.generated);
+    let name = d.dlc_name.clone().expect("name");
+    assert!(name.starts_with("gfmap_policevw_"), "{name}");
+    let rep = claims
+        .iter()
+        .find(|c| c.handler == "replace")
+        .expect("replace");
+    let PartDetail::Replace(r) = &rep.detail else {
+        panic!("replace detail")
+    };
+    assert_eq!(r.category.as_str(), "map");
+    assert_eq!(r.model, "hw1_09_0");
+    assert_eq!(r.files[0].target, "hw1_09_0.ybn");
+    assert_eq!(r.files[0].game_path, None, "by name (A77)");
+
+    let journal = Journal::new(&e.db, &e.backups);
+    let before = walk(&e.game);
+    let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &[m], &[], 10).expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    let folder = e.game.join(format!("lml/gtaforge_{name}"));
+    let ix = std::fs::read_to_string(folder.join("install.xml")).expect("xml");
+    assert!(ix.contains("<DlcRpf>dlc.rpf</DlcRpf>"));
+    let f = std::fs::File::open(folder.join("dlc.rpf")).expect("pack");
+    let mut a = gtaforge_core::rpf::Archive::open(f).expect("open");
+    let mut files = std::collections::BTreeMap::new();
+    gtaforge_core::vehicle_pack::read_tree(&mut a, "", &mut files).expect("tree");
+    let inner = format!("x64/levels/gta5/{name}.rpf");
+    assert_eq!(
+        files
+            .get(&format!("{inner}/policevw.ymap"))
+            .map(Vec::as_slice),
+        Some(rsc(2, b"placements").as_slice())
+    );
+    assert!(files.contains_key(&format!("{inner}/policevw_desk.ydr")));
+    assert!(
+        !files.keys().any(|k| k.ends_with(".ybn")),
+        "{:?}",
+        files.keys()
+    );
+    let content = String::from_utf8(files["content.xml"].clone()).expect("utf8");
+    assert!(content.contains(&format!(
+        "<filename>dlc_{name}:/%PLATFORM%/levels/gta5/{name}.rpf</filename>"
+    )));
+    assert!(content.contains(r#"<overlay value="true" />"#));
+    let setup = String::from_utf8(files["setup2.xml"].clone()).expect("utf8");
+    assert!(setup.contains(&format!("<deviceName>dlc_{name}</deviceName>")));
+    assert!(setup.contains("GROUP_STARTUP"));
+    let list = mod_install::installed(&e.db).expect("list");
+    assert_eq!(list.len(), 1);
+    let kinds: Vec<&str> = list[0].parts.iter().map(|p| p.kind.as_str()).collect();
+    assert!(kinds.contains(&"map"), "{kinds:?}");
+    for m in list {
+        let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &m.id).expect("plan");
+        mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    }
+    assert_eq!(walk(&e.game), before, "game folder as before");
+}
+
+#[test]
+fn online_map_variants_warn_and_game_named_placements_are_noted() {
+    let e = env();
+    put(&e.downloads, "Mirror/hei_id2_21_g.ymap", &rsc(2, b"p"));
+    put(
+        &e.downloads,
+        "Mirror/hei_id2_21_g_strm_0.ymap",
+        &rsc(2, b"p"),
+    );
+    put(&e.downloads, "Mirror/id2_21_g_0.ybn", &rsc(43, b"b"));
+    put(&e.downloads, "Mirror/hei_id2_rdb_3.ybn", &rsc(43, b"b"));
+    let m = analyse_all(&e, "Mirror");
+    let map = m
+        .analysis
+        .claims
+        .iter()
+        .find(|c| c.handler == "map")
+        .expect("map");
+    assert_eq!(codes(&map.warnings), ["map_online_variant"]);
+    assert!(codes(&map.infos).contains(&"map_loose_replace_unverified"));
+    let reps: Vec<(&str, Vec<&str>)> = m
+        .analysis
+        .claims
+        .iter()
+        .filter(|c| c.handler == "replace")
+        .map(|c| (c.title.as_str(), codes(&c.warnings)))
+        .collect();
+    assert_eq!(
+        reps,
+        [
+            ("hei_id2_rdb_3", vec!["map_online_variant"]),
+            ("id2_21_g_0", vec![])
+        ]
+    );
+}
+
+#[test]
+fn loose_collision_alone_waits_and_server_builds_are_left_out() {
+    let e = env();
+    put(&e.downloads, "Loose/newplace_0.ybn", &rsc(43, b"b"));
+    let m = analyse_all(&e, "Loose");
+    assert!(m.analysis.claims.is_empty(), "{:#?}", m.analysis.claims);
+    assert_eq!(codes(&m.analysis.infos), ["loose_map_wait"]);
+
+    // A mod with a story mode pack and alt:V / RageMP copies (Pink Cage).
+    put(
+        &e.downloads,
+        "Pool/Singleplayer/dlc.rpf",
+        &map_pack("nopool", None, None),
+    );
+    put(
+        &e.downloads,
+        "Pool/RageMP/dlc.rpf",
+        &map_pack("nopool", None, None),
+    );
+    put(&e.downloads, "Pool/AltV/pool/resource.cfg", b"type: dlc");
+    put(
+        &e.downloads,
+        "Pool/AltV/pool/stream/hw1_16_strm_0.ymap",
+        &rsc(2, b"p"),
+    );
+    put(
+        &e.downloads,
+        "Pool/AltV/pool/stream/hw1_16_0.ybn",
+        &rsc(43, b"b"),
+    );
+    let m = analyse_all(&e, "Pool");
+    let claims = &m.analysis.claims;
+    assert_eq!(claims.len(), 1, "{claims:#?}");
+    assert_eq!(claims[0].files, ["Singleplayer/dlc.rpf"]);
+    assert!(claims[0].question.is_none());
+    assert!(
+        claims[0]
+            .ignored
+            .iter()
+            .any(|i| i.reason.code == "variant_server")
+    );
+}
+
+#[test]
+fn water_xml_is_a_data_file_by_its_game_path() {
     let e = env();
     put(
         &e.downloads,
-        "Replace/x64i.rpf/levels/gta5/hills/area.ymap",
-        &rsc(2, b"p"),
+        "Flood/water.xml",
+        b"<?xml version=\"1.0\"?>\n<WaterData><WaterQuads /></WaterData>",
     );
-    put(&e.downloads, "Loose/maps/newplace.ymap", &rsc(2, b"p"));
-    put(&e.downloads, "Loose/maps/newplace.ytyp", &rsc(2, b"a"));
-    put(&e.downloads, "Readme Replace/area.ymap", &rsc(2, b"p"));
-    put(
-        &e.downloads,
-        "Readme Replace/readme.txt",
-        b"Open OpenIV, go to x64q.rpf and replace the file.",
-    );
-    let notes = |f: &str| {
-        let m = analyse(&e, f);
-        assert!(
-            m.analysis.claims.is_empty(),
-            "{f}: {:#?}",
-            m.analysis.claims
-        );
-        m.analysis
-            .infos
-            .iter()
-            .map(|n| n.code.clone())
-            .collect::<Vec<_>>()
+    let m = analyse_all(&e, "Flood");
+    let c = &m.analysis.claims[0];
+    let PartDetail::Replace(r) = &c.detail else {
+        panic!("replace")
     };
-    assert_eq!(notes("Replace"), ["map_replacement"]);
-    assert_eq!(notes("Loose"), ["loose_map_wait"]);
-    assert_eq!(notes("Readme Replace"), ["map_replacement"]);
+    assert_eq!(r.category.as_str(), "data");
+    assert_eq!(
+        r.files[0].game_path.as_deref(),
+        Some("update:/common/data/levels/gta5/water.xml")
+    );
 }
 
 #[test]

@@ -31,6 +31,7 @@ pub mod kept_settings;
 pub mod limits;
 pub mod lml;
 pub mod logging;
+pub mod map_names;
 pub mod mask;
 pub mod mod_facts;
 pub mod mod_install;

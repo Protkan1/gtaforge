@@ -40,6 +40,8 @@ pub enum ReplaceCategory {
     Oiv,
     /// The `.awc` files of a sound archive (M5b B1, R7b).
     Sound,
+    /// A base map block's collision (`.ybn`), by name (M5d, A77/A79).
+    Map,
 }
 
 impl ReplaceCategory {
@@ -51,6 +53,7 @@ impl ReplaceCategory {
             Self::Data => "data",
             Self::Oiv => "oiv",
             Self::Sound => "sound",
+            Self::Map => "map",
         }
     }
 
@@ -62,6 +65,7 @@ impl ReplaceCategory {
             "data" => Some(Self::Data),
             "oiv" => Some(Self::Oiv),
             "sound" => Some(Self::Sound),
+            "map" => Some(Self::Map),
             _ => None,
         }
     }
@@ -134,6 +138,12 @@ pub const DATA_FILES: &[(&str, &str, &str)] = &[
         "weapons.meta",
         "CWeaponInfoBlob",
         "update:/common/data/ai/weapons.meta",
+    ),
+    // M5d M3 (A77).
+    (
+        "water.xml",
+        "WaterData",
+        "update:/common/data/levels/gta5/water.xml",
     ),
 ];
 
@@ -416,6 +426,15 @@ pub fn match_name(name: &str) -> Option<(ReplaceCategory, String)> {
     None
 }
 
+/// A loose `.ybn` named after a base map block: a collision replacement by
+/// name (verified, A77). Its model is the file's stem.
+fn match_map_collision(name: &str) -> Option<(ReplaceCategory, String)> {
+    let lower = name.to_ascii_lowercase();
+    let (stem, ext) = lower.rsplit_once('.')?;
+    (ext == "ybn" && crate::map_names::is_game_map_name(&lower))
+        .then(|| (ReplaceCategory::Map, stem.to_string()))
+}
+
 fn is_resource(f: &ModFile) -> bool {
     matches!(f.kind, FileKind::Resource { .. })
 }
@@ -479,7 +498,7 @@ impl Handler for ReplaceHandler {
                 continue;
             }
             let found = if is_resource(f) {
-                match_name(f.name())
+                match_name(f.name()).or_else(|| match_map_collision(f.name()))
             } else if pack {
                 None
             } else {
@@ -589,14 +608,19 @@ impl Handler for ReplaceHandler {
                         "replace_data",
                         &[&model, data_game_path(&model).unwrap_or_default()],
                     )
+                } else if cat == ReplaceCategory::Map {
+                    Note::new("replace_map", &[&model])
                 } else {
                     Note::new("replace_name", &[cat.as_str(), &model])
                 }],
-                // A whole data file may be made for another game build (A53, A63).
-                warnings: if cat == ReplaceCategory::Data {
-                    vec![Note::new("data_file_build", &[&model])]
-                } else {
-                    vec![]
+                warnings: match cat {
+                    // A whole data file may be made for another game build (A53, A63).
+                    ReplaceCategory::Data => vec![Note::new("data_file_build", &[&model])],
+                    // Online-map variant: maybe no effect in story mode (A78).
+                    ReplaceCategory::Map if crate::map_names::is_online_variant(&model) => {
+                        vec![Note::new("map_online_variant", &[&model])]
+                    }
+                    _ => vec![],
                 },
                 infos: vec![],
                 needs: vec!["lml".into()],

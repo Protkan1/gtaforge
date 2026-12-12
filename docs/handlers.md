@@ -117,6 +117,30 @@ Proof from the files (`pe_facts`), never from names alone:
 - A35 exception: a car pack whose name another mod reads from
   (`dlc_<name>:/`) is installed unchanged under its own name, not merged.
 
+### Loose map files (M5d, A79)
+
+`crate::map_names` holds the area prefixes of the base map blocks
+(`hw1`, `id2`, …, from LML's log of the archives the game opens). Loose
+files outside packs, `.oiv` folders and server builds (FiveM, alt:V,
+RageMP: `variant_fivem` / `variant_server`):
+
+- `.ybn` named after a block (after an optional `hei_` / `hi@`): a replace
+  part, category `map`, LML `<FileReplacement>` by name (A77);
+- `.ymap`, `.ytyp`, other `.ybn`, and `.ydr`/`.ydd`/`.yft`/`.ytd` next to a
+  placement (not base vehicle / weapon / ped names): one pack GTAForge
+  builds (`MapDetail.generated`, `gfmap_<first placement>_<6 hex>`), files
+  in `x64/levels/gta5/<name>.rpf`, generated `content.xml` (one overlay
+  `RPF_FILE`, enabled in `GROUP_STARTUP`) and `setup2.xml`; checked with
+  `verify_built_pack` before install. Notes: `map_loose_built`,
+  `map_loose_replace_unverified` (game-named `.ymap`),
+  `map_loose_archetypes` (`.ytyp`); blocker `map_loose_duplicate`;
+- collision files alone, not named after a block: `loose_map_wait`.
+
+`hei_*` map files get the warning `map_online_variant` (loose) or
+`map_online_variant_count` (inside a pack), never a lower score (A78).
+`water.xml` (root `WaterData`) is a data file at
+`update:/common/data/levels/gta5/water.xml` (M5d M3).
+
 ## Replace handler (`handlers/replace.rs`, M5a)
 
 Claims loose resources (RSC7 header) whose **file name** is the name of a

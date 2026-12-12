@@ -771,7 +771,12 @@ pub fn prepare_install_with(
                     m.tree.path(&md.rel)
                 } else {
                     let out = work.join(format!("oiv-{}-{i}.rpf", mods.len()));
-                    crate::handlers::map::build_oiv_pack(&m.tree, &md.build, &out)?;
+                    if md.generated {
+                        // Loose map files (M5d, A79).
+                        crate::handlers::map::build_loose_pack(&m.tree, md, &out)?;
+                    } else {
+                        crate::handlers::map::build_oiv_pack(&m.tree, &md.build, &out)?;
+                    }
                     // Never install a built pack that does not match the
                     // package's recipe (owner, M4 H6).
                     crate::handlers::map::verify_built_pack(&m.tree, &md.build, &out)

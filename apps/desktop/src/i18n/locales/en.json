@@ -259,7 +259,7 @@
         "risky": "{{count}} installed mods look risky on this game version; marked in the Garage."
       },
       "dataFiles": {
-        "afterUpdate": "The game was updated {{from}} → {{to}}. {{count}} whole data files may be made for the old build: {{files}}. If you see problems, disable these mods in the Garage."
+        "afterUpdate": "The game was updated {{from}} → {{to}}. {{count}} whole data files or map files may be made for the old build: {{files}}. If you see problems, disable these mods in the Garage."
       },
       "disabledMods": {
         "stored": "{{count}} mods disabled; their stored copies take {{size}}."
@@ -558,6 +558,7 @@
       "variant_fivem": "FiveM build",
       "variant_replace": "Replace build (later)",
       "variant_enhanced": "Enhanced build",
+      "variant_server": "Server build (alt:V / RageMP)",
       "other_platform": "for another platform ({{a0}})",
       "debug_symbols": "debug symbols",
       "developer_docs": "developer documentation",
@@ -644,6 +645,7 @@
       "replace_data": "The game's whole data file {{a0}} ({{a1}})",
       "oiv_replace_steps": "OIV package {{a0}}: file replace steps only ({{a1}} files), installed with LML",
       "replace_sound": "Sound archive {{a0}}: {{a1}} sound files (.awc) replaced one by one",
+      "replace_map": "Collision file of the game's {{a0}} map block (replaced by name)",
       "reshade_techniques": "ReShade preset: {{a0}} effects"
     },
     "warning": {
@@ -659,6 +661,8 @@
       "audio_unknown": "{{a0}}: engine sound \"{{a1}}\" is neither in the mod nor a base-game car; the sound may not work",
       "pack_unchecked": "The pack is encrypted; GTAForge cannot read it. It is installed unchanged as its own LML pack, but no conflict, limit or map checks were done for it: {{a0}}",
       "data_file_build": "{{a0}} is a whole game file: it may be made for another game build; after a game update newer entries (e.g. new weapons) may break",
+      "map_online_variant": "These files are for the online map; they may have no effect in story mode ({{a0}})",
+      "map_online_variant_count": "{{a0}} map files in the pack are for the online map (hei_); they may have no effect in story mode",
       "reshade_heavy": "Heavy effects (can lower FPS noticeably): {{a0}}",
       "reshade_missing_shaders": "You do not have these shader files, so ReShade skips those effects: {{a0}}. Pick the shader packages that contain them in the ReShade setup.",
       "reshade_not_installed": "ReShade is not installed; the preset does nothing until ReShade is installed with its official setup.",
@@ -676,6 +680,7 @@
       "oiv_other_steps": "This OIV package does more than build a map pack ({{a0}}); OIV support comes in M6",
       "oiv_source_missing": "Files missing in the OIV package: {{a0}}",
       "oiv_large_resource": "Holds files of 16 MiB or more ({{a0}}); GTAForge does not build packs with them (A19)",
+      "map_loose_duplicate": "Map files with the same name in different folders ({{a0}}); unclear which one to install",
       "mapeditor_missing": "Map Editor is not installed; add Map Editor to this batch or install it first ({{a0}})",
       "reshade_preset_exists": "{{a0}} is already in the game folder; it is not overwritten"
     },
@@ -693,8 +698,10 @@
       "compat_patch_forbidden": "{{a0}}: the author does not allow changes to their files; the compatibility patch is not offered.",
       "map_own_pack": "{{a0}} is installed as its own LML pack under its own name (not merged)",
       "map_with_vehicles": "{{a0}} also holds cars; the whole pack is installed as shipped",
-      "map_replacement": "This mod changes the game's own map files; supported in M5 ({{a0}})",
-      "loose_map_wait": "Loose map files ({{a0}}): supported once loading them is tested; not installed for now",
+      "loose_map_wait": "Collision files only ({{a0}}): they belong to no game map block and come without placements (.ymap); not installed",
+      "map_loose_built": "GTAForge builds the {{a0}} pack from the loose map files and installs it in its own LML folder",
+      "map_loose_replace_unverified": "Placements that replace game map blocks ({{a0}}): this install route is not verified in game yet",
+      "map_loose_archetypes": "{{a0}} archetype (.ytyp) files: loading new objects this way is not verified in game yet",
       "menyoo_map": "Loaded from inside Menyoo, not installed for now ({{a0}})",
       "merge_kept_apart": "Installed as shipped in its own pack: its load order or file types cannot be kept in a merged pack ({{a0}})",
       "menyoo_load_hint": "Installed into menyooStuff\\Spooner. Load it once in game: Menyoo (F8) → Object Spooner → Manage Saved Files → {{a0}} → Load Placements. Menyoo does not load these files by itself.",
@@ -940,7 +947,8 @@
       "ped": "Character",
       "data": "Data file",
       "oiv": "OIV package",
-      "sound": "Sound"
+      "sound": "Sound",
+      "map": "Map"
     },
     "winner": "The game uses this",
     "makeWinner": "Use this in the game",

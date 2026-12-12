@@ -2,7 +2,8 @@
 
 Status: **plan approved by the owner, 2026-12-10 (answers in §7); no code yet.
 Owner tests M1–M3 done (§9–11): M3 ✓, M2 partly ✓, M1 closed as an
-incompatible mod, M1' ✓. Next: M5d code (§12), then owner tests M4–M8.**
+incompatible mod, M1' ✓. Code for these routes done (§13, 2026-12-12);
+next: app test, then owner tests M4–M8.**
 
 M5d is the base of **M4.5b** (large map ports such as Liberty City): what
 a port needs besides its own dlcpack are replacements of the game's own
@@ -243,3 +244,24 @@ falling. So:
 | Level files (`water.xml`) | LML `<FileReplacement>` with `<GamePath>update:/common/data/levels/gta5/<name>` | M3 (verified) |
 | Loose game-named `.ymap` | not verified; generated dlcpack with an overlay `RPF_FILE` is the candidate (M1 had only `hei_*` files, so it proved nothing) | open |
 | `hei_*` map files | warning (A78), still installed | owner |
+
+## 13. Code (2026-12-12)
+
+What the routes of §12 became (details in `docs/handlers.md`, "Loose map
+files"):
+
+- `crate::map_names`: base map block prefixes (A79) and the `hei_` check.
+- Replace handler: category `map` for a loose `.ybn` named after a block,
+  by name; `water.xml` (root `WaterData`) as a data file by game path.
+- Map handler: loose `.ymap` / `.ytyp` (+ new collision, models, textures
+  next to them) become one pack GTAForge builds and checks before install;
+  ready `dlc.rpf` packs unchanged (M4). FiveM, alt:V and RageMP copies are
+  left out.
+- Report: `hei_*` warning (A78); "not verified" notes for game-named loose
+  `.ymap` and for new `.ytyp`.
+- Doctor: map collision replacements are listed with the data files after a
+  game update (E6).
+
+Not in this step: minimap / pause map (D5, M4), paths (D4, M5), `.oiv` map
+packages with `<add>` into base archives (D6, M7), other level files than
+`water.xml` (their game paths are not verified).

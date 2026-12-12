@@ -6,10 +6,15 @@
 //!   installed unchanged as its own LML pack, keeps its own device name and
 //!   is never merged (owner answer 1). A pack with cars **and** map files is
 //!   a map pack too (the vehicle handler leaves it alone).
-//! - Loose map files are not installed yet (owner answer 4): files under a
-//!   folder named like a game archive (`x64i.rpf/…`, `update.rpf/…`) or a
-//!   readme that says to put them into one are a *map replacement* (type F,
-//!   M5); other loose map files wait for the owner's test (type D).
+//! - Loose map files (M5d, A79): placements (`.ymap`), archetypes
+//!   (`.ytyp`), new collision and the models / textures next to them go into
+//!   a small pack GTAForge builds (`dlc.rpf` with one overlay `RPF_FILE`,
+//!   loaded by LML `<DlcRpf>`; a new `.ymap` verified in M5d M2b). A
+//!   collision file named after a base map block (`crate::map_names`) is a
+//!   replace part by name instead (replace handler, verified A77). A loose
+//!   `.ymap` named after a base block also goes into the pack (overlay); that
+//!   one is not verified yet (report note). `hei_*` files get a warning
+//!   (A78).
 //! - Menyoo placements (`SpoonerPlacements` `.xml`, type E) are installed
 //!   into `menyooStuff/Spooner/` (owner, 2026-12-01; A38): Menyoo loads them
 //!   from its menu, it has no documented autoload. Map Editor `.xml` (root
@@ -72,6 +77,13 @@ pub struct MapDetail {
     /// The pack is encrypted: nothing inside it was read (A48).
     #[serde(default)]
     pub unchecked: bool,
+    /// GTAForge builds this pack from loose map files and writes its
+    /// `content.xml` / `setup2.xml` itself (M5d, A79); `build` lists the files.
+    #[serde(default)]
+    pub generated: bool,
+    /// Online-map variants (`hei_*` map files, A78) in the pack.
+    #[serde(default)]
+    pub online: u32,
 }
 
 /// One file of a pack GTAForge builds (A39).
@@ -167,6 +179,13 @@ impl Handler for MapHandler {
                 cands.push((group_key(d), f.dir().to_string(), c));
             }
         }
+        if let Some(c) = loose_claim(tree, &skip) {
+            let dir = c.files[0]
+                .rsplit_once('/')
+                .map_or("", |(d, _)| d)
+                .to_string();
+            cands.push((group_key_of(&c), dir, c));
+        }
         for (dir, c) in oiv_claims(tree) {
             if skip(&dir) {
                 continue;
@@ -261,16 +280,232 @@ impl Handler for MapHandler {
             .filter(|f| LOOSE_MAP_EXTS.contains(&ext_of(&f.rel).as_str()))
             .filter(|f| !packs.iter().any(|d| under(&f.rel, d)))
             .collect();
-        if !loose.is_empty() {
-            let names = short_list(loose.iter().map(|f| f.name()));
-            if loose.iter().any(|f| in_game_archive_folder(&f.rel)) || readme_says_replace(tree) {
-                out.push(Note::new("map_replacement", &[&names]));
-            } else {
-                out.push(Note::new("loose_map_wait", &[&names]));
-            }
+        // Loose map files no part takes: collision files only, neither named
+        // after a base map block nor next to a placement (M5d).
+        let left: Vec<&&ModFile> = loose
+            .iter()
+            .filter(|f| !crate::map_names::is_game_map_name(f.name()))
+            .collect();
+        if !left.is_empty() && !loose.iter().any(|f| is_placement_ext(&f.rel)) {
+            let names = short_list(left.iter().map(|f| f.name()));
+            out.push(Note::new("loose_map_wait", &[&names]));
         }
         out
     }
+}
+
+fn group_key_of(c: &Claim) -> String {
+    match &c.detail {
+        PartDetail::Map(d) => group_key(d),
+        _ => c.title.clone(),
+    }
+}
+
+/// `.ymap` / `.ytyp`: the files that make a loose map (M5d).
+fn is_placement_ext(rel: &str) -> bool {
+    matches!(ext_of(rel).as_str(), "ymap" | "ytyp")
+}
+
+/// Model and texture files that may belong to a loose map.
+const LOOSE_MODEL_EXTS: [&str; 4] = ["ydr", "ydd", "yft", "ytd"];
+
+/// The pack name of a loose map: `gfmap_<first placement>_<6 hex>`, the hex
+/// from the file names so two mods with one first file still differ.
+fn loose_pack_name(files: &[&ModFile]) -> String {
+    let first = files
+        .iter()
+        .filter(|f| is_placement_ext(&f.rel))
+        .map(|f| f.name().to_ascii_lowercase())
+        .min()
+        .unwrap_or_default();
+    let stem: String = first
+        .rsplit_once('.')
+        .map_or(first.as_str(), |(s, _)| s)
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .take(24)
+        .collect();
+    let mut names: Vec<String> = files
+        .iter()
+        .map(|f| f.name().to_ascii_lowercase())
+        .collect();
+    names.sort();
+    let h = crate::hash::sha256_bytes(names.join("\n").as_bytes());
+    format!("gfmap_{stem}_{}", &h[..6])
+}
+
+/// The pack GTAForge builds from a mod's loose map files (M5d, A79).
+fn loose_claim(tree: &ModTree, skip: &dyn Fn(&str) -> bool) -> Option<Claim> {
+    let packs: Vec<String> = tree
+        .files
+        .iter()
+        .filter(|f| f.name().eq_ignore_ascii_case("dlc.rpf"))
+        .map(|f| f.dir().to_string())
+        .chain(oiv_dirs(tree))
+        .collect();
+    let free = |f: &&ModFile| {
+        !skip(&f.rel)
+            && !packs.iter().any(|d| under(&f.rel, d))
+            && matches!(f.kind, FileKind::Resource { .. })
+    };
+    let placements: Vec<&ModFile> = tree
+        .files
+        .iter()
+        .filter(free)
+        .filter(|f| is_placement_ext(&f.rel))
+        .collect();
+    if placements.is_empty() {
+        return None;
+    }
+    let dirs: BTreeSet<&str> = placements.iter().map(|f| f.dir()).collect();
+    let mut files: Vec<&ModFile> = tree
+        .files
+        .iter()
+        .filter(free)
+        .filter(|f| {
+            let ext = ext_of(&f.rel);
+            match ext.as_str() {
+                "ymap" | "ytyp" => true,
+                // Collision named after a base block: a replace part (A77).
+                "ybn" => !crate::map_names::is_game_map_name(f.name()),
+                e if LOOSE_MODEL_EXTS.contains(&e) => {
+                    dirs.contains(f.dir())
+                        && crate::handlers::replace::match_name(f.name()).is_none()
+                }
+                _ => false,
+            }
+        })
+        .collect();
+    files.sort_by(|a, b| a.rel.cmp(&b.rel));
+    let name = loose_pack_name(&files);
+    let inner = format!("x64/levels/gta5/{name}.rpf");
+    let mut d = MapDetail {
+        rel: files[0].rel.clone(),
+        dlc_name: Some(name.clone()),
+        device: Some(format!("dlc_{name}")),
+        archives: 2,
+        generated: true,
+        ..MapDetail::default()
+    };
+    let mut seen: BTreeMap<String, &str> = BTreeMap::new();
+    let mut dupes = Vec::new();
+    for f in &files {
+        let n = f.name().to_ascii_lowercase();
+        if let Some(other) = seen.insert(n.clone(), f.rel.as_str()) {
+            dupes.push(format!("{other}, {}", f.rel));
+        }
+        match ext_of(&n).as_str() {
+            "ymap" => d.ymaps += 1,
+            "ytyp" => d.ytyps += 1,
+            "ybn" => d.collisions += 1,
+            "ydr" | "ydd" | "yft" => d.models += 1,
+            "ytd" => d.textures += 1,
+            _ => {}
+        }
+        if crate::map_names::is_online_variant(&n) {
+            d.online += 1;
+        }
+        d.build.push(BuildEntry {
+            path: format!("{inner}/{}", f.name()),
+            source: f.rel.clone(),
+        });
+    }
+    let large: Vec<&str> = files
+        .iter()
+        .filter(|f| f.size >= u64::from(crate::rpf::format::SIZE24_MAX))
+        .map(|f| f.name())
+        .collect();
+    let blocker = if !dupes.is_empty() {
+        Some(Note::new("map_loose_duplicate", &[&dupes.join("; ")]))
+    } else if !large.is_empty() {
+        Some(Note::new(
+            "oiv_large_resource",
+            &[&short_list(large.into_iter())],
+        ))
+    } else {
+        None
+    };
+    let mut infos = vec![Note::new("map_loose_built", &[&name])];
+    let replaced: Vec<&str> = files
+        .iter()
+        .filter(|f| ext_of(&f.rel) == "ymap" && crate::map_names::is_game_map_name(f.name()))
+        .map(|f| f.name())
+        .collect();
+    if !replaced.is_empty() {
+        infos.push(Note::new(
+            "map_loose_replace_unverified",
+            &[&short_list(replaced.into_iter())],
+        ));
+    }
+    if d.ytyps > 0 {
+        infos.push(Note::new("map_loose_archetypes", &[&d.ytyps.to_string()]));
+    }
+    let mut warnings = Vec::new();
+    if d.online > 0 {
+        let online: Vec<&str> = files
+            .iter()
+            .filter(|f| crate::map_names::is_online_variant(f.name()))
+            .map(|f| f.name())
+            .collect();
+        warnings.push(Note::new(
+            "map_online_variant",
+            &[&short_list(online.into_iter())],
+        ));
+    }
+    let title = files
+        .iter()
+        .find(|f| is_placement_ext(&f.rel))
+        .map_or_else(|| name.clone(), |f| f.name().to_string());
+    Some(Claim {
+        handler: "map".into(),
+        kind: PartKind::MapAddon,
+        title,
+        files: files.iter().map(|f| f.rel.clone()).collect(),
+        ignored: Vec::new(),
+        score: SCORE_PACK,
+        evidence: vec![Note::new(
+            "map_files_found",
+            &[&d.ymaps.to_string(), &d.ytyps.to_string()],
+        )],
+        warnings,
+        infos,
+        needs: vec!["lml".into()],
+        question: None,
+        blocker,
+        detail: PartDetail::Map(Box::new(d)),
+    })
+}
+
+/// `content.xml` of a pack GTAForge builds from loose map files: one
+/// overlay `RPF_FILE`, enabled at startup (the layout of M5d rounds B/C).
+pub fn loose_content_xml(name: &str) -> String {
+    let f = format!("dlc_{name}:/%PLATFORM%/levels/gta5/{name}.rpf");
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<CDataFileMgr__ContentsOfDataFileXml>\n  <disabledFiles />\n  <includedXmlFiles />\n  <includedDataFiles />\n  <dataFiles>\n    <Item>\n      <filename>{f}</filename>\n      <fileType>RPF_FILE</fileType>\n      <overlay value=\"true\" />\n      <disabled value=\"true\" />\n      <persistent value=\"true\" />\n    </Item>\n  </dataFiles>\n  <contentChangeSets>\n    <Item>\n      <changeSetName>{name}_AUTOGEN</changeSetName>\n      <mapChangeSetData />\n      <filesToInvalidate />\n      <filesToDisable />\n      <filesToEnable>\n        <Item>{f}</Item>\n      </filesToEnable>\n      <txdToLoad />\n      <txdToUnload />\n      <residentResources />\n      <unregisterResources />\n      <requiresLoadingScreen value=\"false\" />\n    </Item>\n  </contentChangeSets>\n  <patchFiles />\n</CDataFileMgr__ContentsOfDataFileXml>\n"
+    )
+}
+
+/// `setup2.xml` of a pack GTAForge builds from loose map files.
+pub fn loose_setup2_xml(name: &str) -> String {
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<SSetupData>\n  <deviceName>dlc_{name}</deviceName>\n  <datFile>content.xml</datFile>\n  <timeStamp>00/00/0000 00:00</timeStamp>\n  <nameHash>{name}</nameHash>\n  <contentChangeSets />\n  <contentChangeSetGroups>\n    <Item>\n      <NameHash>GROUP_STARTUP</NameHash>\n      <ContentChangeSets>\n        <Item>{name}_AUTOGEN</Item>\n      </ContentChangeSets>\n    </Item>\n  </contentChangeSetGroups>\n  <startupScript />\n  <scriptCallstackSize value=\"0\" />\n  <type>EXTRACONTENT_COMPAT_PACK</type>\n  <order value=\"70\" />\n  <minorOrder value=\"0\" />\n  <isLevelPack value=\"false\" />\n  <dependencyPackHash />\n  <requiredVersion />\n  <subPackCount value=\"0\" />\n</SSetupData>\n"
+    )
+}
+
+/// Builds the pack of a loose map (M5d): its files plus the generated
+/// `content.xml` and `setup2.xml`.
+pub fn build_loose_pack(
+    tree: &ModTree,
+    d: &MapDetail,
+    out: &std::path::Path,
+) -> Result<(), crate::rpf::Error> {
+    let name = d.dlc_name.clone().unwrap_or_default();
+    let mut b = builder_for(tree, &d.build, "")?;
+    b.add_file("content.xml", loose_content_xml(&name).into_bytes())?;
+    b.add_file("setup2.xml", loose_setup2_xml(&name).into_bytes())?;
+    let mut f = std::fs::File::create(out)?;
+    b.write(&mut f)?;
+    Ok(())
 }
 
 fn group_key(d: &MapDetail) -> String {
@@ -830,6 +1065,11 @@ fn scan<R: Read + Seek>(a: &mut Archive<R>, d: &mut MapDetail, nesting: u32) {
         .map(|(id, e)| (id, e.name.to_ascii_lowercase(), e.kind))
         .collect();
     for (id, name, kind) in items {
+        if crate::map_names::is_online_variant(&name)
+            && matches!(ext_of(&name).as_str(), "ymap" | "ybn")
+        {
+            d.online += 1;
+        }
         match ext_of(&name).as_str() {
             "ymap" => d.ymaps += 1,
             "ytyp" => d.ytyps += 1,
@@ -881,6 +1121,13 @@ fn claim_of(f: &ModFile, d: MapDetail) -> Claim {
     } else {
         SCORE_INCOMPLETE
     };
+    // Online-map variants (A78): a warning that does not lower the score.
+    if d.online > 0 {
+        warnings.push(Note::new(
+            "map_online_variant_count",
+            &[&d.online.to_string()],
+        ));
+    }
     Claim {
         handler: "map".into(),
         kind: PartKind::MapAddon,
@@ -909,36 +1156,6 @@ fn ext_of(rel: &str) -> String {
 
 fn under(rel: &str, dir: &str) -> bool {
     dir.is_empty() || rel.starts_with(&format!("{dir}/"))
-}
-
-/// A folder named like a game archive (`x64i.rpf`, `update.rpf`, …): the
-/// files are meant to go into the game's own archives (OpenIV style).
-fn in_game_archive_folder(rel: &str) -> bool {
-    rel.split('/').rev().skip(1).any(|seg| {
-        let s = seg.to_ascii_lowercase();
-        s.ends_with(".rpf") && s != "dlc.rpf"
-    })
-}
-
-/// The author's notes tell the user to put files into a game archive.
-fn readme_says_replace(tree: &ModTree) -> bool {
-    tree.files
-        .iter()
-        .filter(|f| matches!(f.kind, FileKind::Text) && ext_of(&f.rel) == "txt")
-        .filter_map(|f| tree.read_text(&f.rel, 256 << 10).ok())
-        .any(|t| {
-            let t = t.to_ascii_lowercase();
-            names_game_archive(&t)
-                || (t.contains("update.rpf") && (t.contains(".ymap") || t.contains(".ytyp")))
-        })
-}
-
-/// `x64<letter>.rpf` (the game's own archives) somewhere in `text`.
-fn names_game_archive(text: &str) -> bool {
-    text.match_indices("x64").any(|(i, _)| {
-        let rest = &text.as_bytes()[i + 3..];
-        rest.len() >= 5 && rest[0].is_ascii_lowercase() && &rest[1..5] == b".rpf"
-    })
 }
 
 fn short_list<'a>(names: impl Iterator<Item = &'a str>) -> String {

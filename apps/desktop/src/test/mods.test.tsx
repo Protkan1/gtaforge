@@ -1202,7 +1202,7 @@ describe("map packs (M4)", () => {
         modName: "Hills Fix.zip",
         claims: [],
         unclaimed: ["x64i.rpf/levels/gta5/hills/area.ymap"],
-        infos: [{ code: "map_replacement", args: ["area.ymap"] }],
+        infos: [{ code: "loose_map_wait", args: ["area.ybn"] }],
       },
     };
     api.modsCurrent.mockResolvedValue({
@@ -1225,7 +1225,7 @@ describe("map packs (M4)", () => {
     const rep = rows[1] as HTMLElement;
     fireEvent.click(within(rep).getByRole("button", { expanded: false, name: /Hills Fix/ }));
     expect(rep).toHaveTextContent(
-      "Bu mod oyunun kendi harita dosyalarını değiştiriyor; M5’te desteklenecek (area.ymap)",
+      "Yalnızca çarpışma dosyaları (area.ybn): oyundaki bir harita bloğuna ait değiller ve yanlarında yerleşim (.ymap) yok; kurulmaz",
     );
     expect(screen.getByTestId("summary-bar")).toHaveTextContent("1 harita parçası");
     fireEvent.click(screen.getByRole("button", { name: "1 parçayı kur" }));

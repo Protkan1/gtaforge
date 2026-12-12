@@ -83,8 +83,8 @@ installed without a manual mapping (A30).
 | Add-on map / props pack (`dlc.rpf`) | ✅ | M4 | map content in `content.xml` → own LML pack, never merged |
 | MLO interior add-on | ✅ | M4 | as above (interior files) |
 | House / garage mod (script + map) | ✅ | M4 | M3 handler + map handler, one mod |
-| Loose `.ymap` / `.ytyp` | ⏳ | M4 (after owner test) | A36-style owner test first |
-| Map replacement (game map files, `x64*.rpf`) | ⏳ | detected in M4, installed M5 | refused in M4: "Bu mod oyunun kendi harita dosyalarını değiştiriyor; M5'te desteklenecek" |
+| Loose `.ymap` / `.ytyp` | ✅ | M5d | a pack GTAForge builds (`dlc.rpf`, one overlay `RPF_FILE`, `<DlcRpf>`); new `.ymap` verified (M5d M2b); new `.ytyp` archetypes not verified yet (report note) |
+| Map replacement (game map files, `x64*.rpf`) | ✅ / ⏳ | M5d | ready `dlc.rpf` that overlays game blocks: as shipped (verified, M1'); loose game-named `.ybn`: LML by name (verified, A77); loose game-named `.ymap`: into the built pack with overlay (not verified, report note); block names: `crate::map_names` (A79); `hei_*` files warned (A78) |
 | Map pack inside an `.oiv` (built from loose files) | ✅ | M4 | `assembly.xml` subset (A39) → pack built by GTAForge, own LML folder |
 | Large map port (e.g. GTA IV city) | ⏳ | M4.5 | M4.5a done (size, multi-part, store, links, encrypted packs by layout); replacements in M4.5b after M5; converter never run by GTAForge |
 | Placements turned into our own `.ymap` | ⏳ | later | Menyoo / Map Editor `.xml` → a generated map pack, so no trainer is needed to load them (needs binary `.ymap` writing, clean-room) |
@@ -126,7 +126,7 @@ installed without a manual mapping (A30).
 | M6.5 | RAGE Plugin Hook plugins and LSPDFR (with their callouts) |
 | M7 | `.gfpack` mod packs |
 | M8 | Polish and release |
-| Backlog | report warning for `hei_*` map files (online-map variants, no effect in story mode; A78, planned with M5d code); crash / problem mark in the Garage; Launcher 7002.1 hint; spatial map overlap; a "save game" note in the report (detect `SGTA5*` files); data files whose newest copy is in a patchday pack (A62); merge two mods' `handling.meta` (and similar) per entry, for users with hundreds of car mods (A64); entry-level data changes via LML `FileEntryReplacement` once the type names are confirmed (B4, A67); ENB presets, blocked on Legacy because the game loads `d3d11.dll` only from System32 (A73); **M5 final test**: NaturalVision Evolved (free public beta, Legacy) and GTA 5 Redux (`.oiv` with XML edit steps, not updated since 2017) |
+| Backlog | crash / problem mark in the Garage; Launcher 7002.1 hint; spatial map overlap; a "save game" note in the report (detect `SGTA5*` files); data files whose newest copy is in a patchday pack (A62); merge two mods' `handling.meta` (and similar) per entry, for users with hundreds of car mods (A64); entry-level data changes via LML `FileEntryReplacement` once the type names are confirmed (B4, A67); ENB presets, blocked on Legacy because the game loads `d3d11.dll` only from System32 (A73); **M5 final test**: NaturalVision Evolved (free public beta, Legacy) and GTA 5 Redux (`.oiv` with XML edit steps, not updated since 2017) |
 
 ## Next (owner, 2026-12-01)
 

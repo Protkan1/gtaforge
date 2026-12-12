@@ -1427,3 +1427,22 @@ rounds, M1' (plain names) worked (`docs/milestones/M5d.md` §9–11). Not
 verified by documentation. Owner decision: when an archive has `hei_*` map
 files, the report warns "Bu dosyalar çevrim içi harita için; hikâye
 modunda etkisi olmayabilir"; the files are still installed.
+
+## A79 — Which loose map files are game files, and how they are installed · D (owner routes) / inference (2026-12-12)
+
+A loose map file is taken as a base-game file when its name (after an
+optional `hei_` or `hi@`) starts with a base map block prefix
+(`crate::map_names::BLOCK_PREFIXES`, from LML's log of the archives the
+game opened under `levels/gta5/_citye`, `_cityw`, `_hills` on the test
+machine; nothing read from game archives). Any other name is a new file.
+This replaces the planned per-mod question of M5d §7 Q2 for map files: no
+name is left unknown **(inference: a new map whose author picked a block
+prefix would be taken as a replacement)**.
+
+Routes (owner, 2026-12-12, from M1–M3 and M1'): game-named `.ybn` by name
+(verified); new `.ymap` in a pack GTAForge builds (verified M2b); ready
+`dlc.rpf` as shipped (verified M1'); `water.xml` by update path (verified
+M3). Game-named loose `.ymap` also go into the built pack with an overlay
+`RPF_FILE` (**not verified**: M1' proves the overlay with a ready pack, M2b
+the built pack with a new `.ymap`); the report says so. New `.ytyp`
+archetypes in the built pack: **not verified**, the report says so.
