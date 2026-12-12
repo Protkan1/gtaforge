@@ -543,3 +543,68 @@ the test measures both routes at once.
   - Not verified: bctls traffic lights.
   - Open for M6/M7: the Remastered shader step (`default.fxc`).
 - **Next: M5 final test** with NaturalVision Evolved and GTA 5 Redux.
+
+## 20. M5 final test scope (owner, 2026-12-12)
+
+- **M5 final test:** NaturalVision Evolved only (Legacy, razedmods.com,
+  "November 2026 Update").
+- **GTA 5 Redux moved to the M6 test.** GTAForge refuses its `.oiv` XML
+  edit steps today. Its source is also unclear: gta5redux.com claims v1.21
+  for build 3889, but its authorship is not confirmed, and ModDB only has
+  1.3 from 2018. It is tested together with M6 `.oiv` XML support, once a
+  reliable source is clear.
+
+## 21. M5 final test: NaturalVision Evolved (November 2026) — GTAForge cannot install it today (2026-12-12)
+
+**Package:** "NaturalVision Evolved - Single Player Package.zip", 14.85 GB,
+176 entries. The main install is three `.oiv` packages, about 11 GB in all.
+The rest:
+
+- 23 optional add-ons, each its own `.oiv`;
+- ReShade shaders and `dxgi.asi`;
+- an uninstaller `.oiv`.
+
+**What the three main packages do** (`assembly.xml`, read without
+extracting):
+
+- **New packs** (Part Two and Three are only this): `NVE`, `NVE_2`,
+  `NVE_3`, `NVE_carcols`, `NVE_vehicles`, … as
+  `update/x64/dlcpacks/*/dlc.rpf`. The largest are about 3.7, 3.5 and
+  1.9 GB. They are enabled by 15 `dlclist.xml` text inserts.
+  - This part fits GTAForge's own-pack route (LML `<DlcRpf>`; `dlclist.xml`
+    is not needed, A39). Whether each pack loads that way is not tested.
+- **Whole base-game archives** in `update.rpf`: 20 `*_metadata.rpf` (base
+  and `dlc_patch/mpheist`) and `cloudhats/v_clouds.rpf`.
+  - A80 only allows `paths.rpf`, so this is not supported.
+- **Files inside base DLC packs** (`mpheist`, `mpbiker`, …, about 15
+  `dlc.rpf`) and in `update2.rpf` and `ptfx_hi.rpf`.
+  - Not supported.
+- **Loose game data files:** about 69 `.meta`, 69 `.xml`, 10 `.dat`,
+  27 `.ymt`, 10 shaders (`.fxc`), `.ytd`, `.ypt`, a `.bik` video.
+  - Only a few of these names have a confirmed game path (A63), so most are
+    not supported.
+- **Root code files:** `NVE.asi`, `NVE.bin`, `dinput8.dll`,
+  `GTAV.HeapAdjuster.asi`, and the DLSS / FSR / XeSS libraries.
+  - The `dinput8.dll` and Heap Adjuster here are copies of user
+    dependencies.
+- **Two `.bat` launchers.** GTAForge never installs or runs these.
+- **11 deletes in the game folder,** among them `d3d11.dll`, `dxgi.dll`,
+  `d3d12.dll` and `reshade-shaders` files. These are the user's own files
+  (for example ReShade), and GTAForge never deletes them.
+
+**Today's result:** the `.oiv` has steps other than a map pack or model
+files (`text`/`insert`, `delete`, data files, archives), so the report
+refuses it (`oiv_other_steps`). Nothing would be installed.
+
+**Size and time if it were dropped anyway:**
+
+- the archive is 14.85 GB and asks for the >2 GB confirmation (A44);
+- unpacking it into the store copies about 15 GB, and the nested `.oiv`
+  packages may be unpacked as well;
+- on the test machine this is bound by disk speed and takes minutes.
+- These figures are an estimate (not measured).
+
+**Proposal:** the NVE install belongs to M6 (`.oiv` with text edits, data
+files, archives inside base packs, a decision on deletes), like Redux. The
+M5 final test is then closed as "analysed, refused correctly". The owner
+decides.
