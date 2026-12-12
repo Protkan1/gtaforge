@@ -460,3 +460,16 @@ exactly the 25 GTAForge folders and no test entry.
 - **Clean-up:** the test folders were removed with `undo_r1.py`.
 - **Round 1 overall:** M4 (minimap) ✓, M5 (paths) ✓ through the per-file
   route, bctls unverified.
+
+### 17. Round 2 candidate Grapeseed Revamped — no test (2026-12-12)
+
+- **Archive contents:** a FiveM resource (`__resource.lua`) and one
+  `GrapeseedRevamp.ymap.xml`. That is the text (XML) form of a `.ymap`,
+  which a map editor converts. There is no binary `.ymap` and no `.ytyp`.
+- **Why no test:** it measures neither of the two unverified routes (a
+  game-named loose `.ymap`, a new `.ytyp`). GTAForge does not convert XML
+  map files, and the folder is a FiveM build in any case.
+- **Next candidate:** GTA V Remastered: Enhanced (Larcius, 6.0-SP). Its
+  page and changelog mention `.ytyp` files and edits to existing
+  placements, so it may cover both routes and the planned M6 test at once.
+  The archive must be inspected before a test.
