@@ -187,7 +187,18 @@ impl Analysis {
 /// Runs every handler on `tree` and resolves the claims.
 pub fn analyze(handlers: &[&dyn Handler], tree: &ModTree) -> Analysis {
     let mut claims: Vec<Claim> = handlers.iter().flat_map(|h| h.detect(tree)).collect();
+    keep_oiv_files_whole(tree, &mut claims);
     let infos: Vec<Note> = handlers.iter().flat_map(|h| h.notes(tree)).collect();
+    // A mod with an OIV install package GTAForge cannot install is not
+    // installed in pieces either (NVE's own ReShade files and `dxgi.asi`
+    // next to its packages make no sense alone; M6a, owner 2026-12-12).
+    if infos.iter().any(|n| n.code == OIV_PACKAGE_UNSUPPORTED) {
+        for c in &mut claims {
+            if c.blocker.is_none() {
+                c.blocker = Some(Note::new("oiv_package_part", &[]));
+            }
+        }
+    }
     claims.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| a.title.cmp(&b.title)));
 
     let mut owners: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
@@ -239,6 +250,41 @@ pub fn analyze(handlers: &[&dyn Handler], tree: &ModTree) -> Analysis {
     }
 }
 
+/// Note code of a mod's `.oiv` install package GTAForge cannot install.
+pub const OIV_PACKAGE_UNSUPPORTED: &str = "oiv_package_unsupported";
+
+/// An `.oiv` package is installed as a whole or not at all (M6a, owner
+/// 2026-12-12): the NVE report offered 20 of its pieces as separate mods
+/// (its `.asi` files, its DLC packs as add-on cars with renamed models, a
+/// ReShade preset). Only claims built from the package's own
+/// `assembly.xml` may take files inside its folder: the claim lists that
+/// file, or its evidence is an `oiv_*` note. Every other claim that
+/// touches the folder is dropped; the files stay with the package.
+fn keep_oiv_files_whole(tree: &ModTree, claims: &mut Vec<Claim>) {
+    let dirs = tree.oiv_dirs();
+    if dirs.is_empty() {
+        return;
+    }
+    let inside = |rel: &str| {
+        let lower = rel.to_ascii_lowercase();
+        dirs.iter().any(|d| {
+            d.is_empty() || {
+                let d = d.to_ascii_lowercase();
+                lower.starts_with(&d) && lower[d.len()..].starts_with('/')
+            }
+        })
+    };
+    claims.retain(|c| {
+        let from_package = c.evidence.iter().any(|n| n.code.starts_with("oiv_"))
+            || c.files.iter().any(|f| {
+                f.rsplit('/')
+                    .next()
+                    .is_some_and(|n| n.eq_ignore_ascii_case("assembly.xml"))
+            });
+        from_package || !c.files.iter().any(|f| inside(f))
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -288,6 +334,63 @@ mod tests {
                 detail: PartDetail::None,
             }]
         }
+    }
+
+    /// M6a (owner, 2026-12-12): files inside an `.oiv` package are never
+    /// claimed piece by piece (NVE's `.asi`, DLC packs, presets).
+    #[test]
+    fn files_inside_an_oiv_package_are_not_claimed_piece_by_piece() {
+        let xml = || FileKind::Xml {
+            root: "package".into(),
+        };
+        let t = tree(&[
+            ("Big.oiv/assembly.xml", xml()),
+            ("Big.oiv/content/mod/Fake.asi", FileKind::Other),
+            ("Big.oivx/content/x.asi", FileKind::Other),
+            ("car/dlc.rpf", FileKind::Other),
+        ]);
+        let a = analyze(
+            &[
+                &Prefix("script", "Big.oiv/content/", 95),
+                &Prefix("other", "Big.oivx/", 95),
+                &Prefix("veh", "car/", 95),
+            ],
+            &t,
+        );
+        let titles: Vec<&str> = a.claims.iter().map(|c| c.handler.as_str()).collect();
+        assert_eq!(titles, ["other", "veh"], "only the package's own claim may");
+        assert!(
+            a.unclaimed
+                .contains(&"Big.oiv/content/mod/Fake.asi".to_string())
+        );
+        // A claim built from the package's assembly.xml keeps its files.
+        let a = analyze(&[&Prefix("map", "Big.oiv/", 95)], &t);
+        assert_eq!(a.claims.len(), 1);
+    }
+
+    /// A mod whose OIV package cannot be installed installs nothing else.
+    #[test]
+    fn an_unsupported_oiv_package_blocks_the_rest_of_the_mod() {
+        struct Refuse;
+        impl Handler for Refuse {
+            fn id(&self) -> &'static str {
+                "replace"
+            }
+            fn detect(&self, _t: &ModTree) -> Vec<Claim> {
+                Vec::new()
+            }
+            fn notes(&self, _t: &ModTree) -> Vec<Note> {
+                vec![Note::new(OIV_PACKAGE_UNSUPPORTED, &["1"])]
+            }
+        }
+        let t = tree(&[("files/preset.ini", FileKind::Other)]);
+        let a = analyze(&[&Prefix("reshade", "files/", 95), &Refuse], &t);
+        assert_eq!(
+            a.claims[0].blocker,
+            Some(Note::new("oiv_package_part", &[]))
+        );
+        let a = analyze(&[&Prefix("reshade", "files/", 95)], &t);
+        assert_eq!(a.claims[0].blocker, None);
     }
 
     #[test]

@@ -703,7 +703,8 @@
       "oiv_large_resource": "16 MiB üstü dosya içeriyor ({{a0}}); GTAForge bunları içeren paket oluşturmaz (A19)",
       "map_loose_duplicate": "Aynı adlı harita dosyaları farklı klasörlerde ({{a0}}); hangisinin kurulacağı belli değil",
       "mapeditor_missing": "Map Editor kurulu değil; Map Editor'ı da bu partiye ekle ya da önce onu kur ({{a0}})",
-      "reshade_preset_exists": "{{a0}} oyun klasöründe zaten var; üzerine yazılmaz"
+      "reshade_preset_exists": "{{a0}} oyun klasöründe zaten var; üzerine yazılmaz",
+      "oiv_package_part": "Bu parça modun OIV kurulum paketine bağlı. Paket kurulamadığı için bu parça da kurulmaz; mod bir bütün olarak kurulur (M6a)."
     },
     "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)",
     "info": {

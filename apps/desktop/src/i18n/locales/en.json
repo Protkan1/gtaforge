@@ -703,7 +703,8 @@
       "oiv_large_resource": "Holds files of 16 MiB or more ({{a0}}); GTAForge does not build packs with them (A19)",
       "map_loose_duplicate": "Map files with the same name in different folders ({{a0}}); unclear which one to install",
       "mapeditor_missing": "Map Editor is not installed; add Map Editor to this batch or install it first ({{a0}})",
-      "reshade_preset_exists": "{{a0}} is already in the game folder; it is not overwritten"
+      "reshade_preset_exists": "{{a0}} is already in the game folder; it is not overwritten",
+      "oiv_package_part": "This part belongs with the mod’s OIV install package. The package cannot be installed, so this part is not installed either; the mod installs as a whole (M6a)."
     },
     "ignoredSummary": "{{count}} unused files (other variants)",
     "info": {

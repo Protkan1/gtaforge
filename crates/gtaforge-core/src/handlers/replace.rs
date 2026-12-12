@@ -329,18 +329,8 @@ fn in_dir(dir: &str, rel: &str) -> String {
     }
 }
 
-/// Folders of `.oiv` packages: `.../x.oiv/assembly.xml`, or a dropped
-/// `.oiv` file (its `assembly.xml` at the root, root element `package`).
 fn oiv_dirs(tree: &ModTree) -> Vec<String> {
-    tree.files
-        .iter()
-        .filter(|f| {
-            f.name().eq_ignore_ascii_case("assembly.xml")
-                && (f.dir().to_ascii_lowercase().ends_with(".oiv")
-                    || matches!(&f.kind, FileKind::Xml { root } if root == "package"))
-        })
-        .map(|f| f.dir().to_string())
-        .collect()
+    tree.oiv_dirs()
 }
 
 fn slash(p: &str) -> String {
@@ -943,6 +933,13 @@ impl Handler for ReplaceHandler {
     }
 
     fn notes(&self, tree: &ModTree) -> Vec<Note> {
+        // An OIV install package GTAForge cannot install explains the whole
+        // mod; notes about single files inside it (its sounds, ped parts)
+        // would only be noise (NVE, 2026-12-12).
+        let oiv = oiv_package_notes(tree);
+        if !oiv.is_empty() {
+            return oiv;
+        }
         let mut out: Vec<Note> = ped_component_dirs(tree)
             .iter()
             .map(|p| Note::new("ped_components_unsupported", &[p]))
@@ -967,10 +964,17 @@ impl Handler for ReplaceHandler {
         if !enc.is_empty() {
             out.push(Note::new("sound_encrypted", &[&enc.join(", ")]));
         }
-        // `.oiv` packages GTAForge cannot install: one note for all of them
-        // and one line per kind of step they need, in plain words (owner,
-        // M5 close 2026-12-12: NVE has dozens of packages; one line per
-        // package did not say why).
+        out
+    }
+}
+
+/// `.oiv` packages GTAForge cannot install: one note for all of them and
+/// one line per kind of step they need, in plain words (owner, M5 close
+/// 2026-12-12: NVE has dozens of packages; one line per package did not
+/// say why). Empty when every package is installable.
+fn oiv_package_notes(tree: &ModTree) -> Vec<Note> {
+    let mut out = Vec::new();
+    {
         let mut packages = 0usize;
         let mut kinds: BTreeMap<&'static str, BTreeSet<String>> = BTreeMap::new();
         for dir in oiv_dirs(tree) {
@@ -987,7 +991,7 @@ impl Handler for ReplaceHandler {
         }
         if packages > 0 {
             out.push(Note::new(
-                "oiv_package_unsupported",
+                crate::engine::OIV_PACKAGE_UNSUPPORTED,
                 &[&packages.to_string()],
             ));
             for (kind, items) in &kinds {
@@ -999,8 +1003,8 @@ impl Handler for ReplaceHandler {
                 out.push(Note::new(kind, &[&arg]));
             }
         }
-        out
     }
+    out
 }
 
 #[cfg(test)]

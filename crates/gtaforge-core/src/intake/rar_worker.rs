@@ -66,6 +66,7 @@ pub(super) fn unpack(src: &Source, dest: &Path, budget: &mut Budget) -> Result<(
         "max_ratio": l.max_ratio,
         "rar_stream_above": budget.rar_stream_above,
         "total": budget.total,
+        "written": budget.written,
         "entries": budget.entries,
     });
     let progress = budget.progress;
@@ -73,8 +74,9 @@ pub(super) fn unpack(src: &Source, dest: &Path, budget: &mut Budget) -> Result<(
         progress(Phase::Unpacking, n);
     })?;
     budget.total = num(&ok, "total")?;
+    budget.written = num(&ok, "written")?;
     budget.entries = usize::try_from(num(&ok, "entries")?).unwrap_or(usize::MAX);
-    progress(Phase::Unpacking, budget.total);
+    progress(Phase::Unpacking, budget.written);
     Ok(())
 }
 
@@ -269,11 +271,12 @@ fn serve(req: &Value) -> Result<Value, IntakeError> {
                 rar_stream_above: n("rar_stream_above"),
                 entries: usize::try_from(n("entries")).unwrap_or(usize::MAX),
                 total: n("total"),
+                written: n("written"),
                 cancel: &cancel,
                 progress: &progress,
             };
             unpack_rar_here(&src, Path::new(&s("dest")), &mut budget)?;
-            Ok(json!({"total": budget.total, "entries": budget.entries}))
+            Ok(json!({"total": budget.total, "written": budget.written, "entries": budget.entries}))
         }
         other => Err(ArchiveError::Invalid(format!("RAR worker: unknown op {other:?}")).into()),
     }

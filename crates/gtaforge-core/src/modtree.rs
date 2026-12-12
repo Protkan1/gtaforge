@@ -179,6 +179,25 @@ impl ModTree {
 
     /// The author's notes: text files named like a readme, and any `.txt`,
     /// `.md` or `.nfo` file (these are never installed).
+    /// Folders of `.oiv` packages: `.../x.oiv/assembly.xml`, or a dropped
+    /// `.oiv` file (its `assembly.xml` at the root, root element `package`;
+    /// folder `""`).
+    pub fn oiv_dirs(&self) -> Vec<String> {
+        let mut dirs: Vec<String> = self
+            .files
+            .iter()
+            .filter(|f| {
+                f.name().eq_ignore_ascii_case("assembly.xml")
+                    && (f.dir().to_ascii_lowercase().ends_with(".oiv")
+                        || matches!(&f.kind, FileKind::Xml { root } if root == "package"))
+            })
+            .map(|f| f.dir().to_string())
+            .collect();
+        dirs.sort();
+        dirs.dedup();
+        dirs
+    }
+
     pub fn readmes(&self) -> Vec<&ModFile> {
         self.files
             .iter()

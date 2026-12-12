@@ -1,6 +1,9 @@
 # M6a — NaturalVision Evolved install
 
-Status: **plan for the owner, 2026-12-12. No code until the owner approves.**
+Status: **approved by the owner 2026-12-12; coding started.** A81 decided
+(no `dlclist.xml` edit, LML `<DlcRpf>`), A84 decided (Sounds Pack out of
+M6a). Before each game test the owner gets one short step (what to drop,
+where to look; Z 2–3 m above the ground).
 
 Order changed by the owner on 2026-12-12: M6a comes next, then M4.5b, then
 the rest of M6 (Redux, add-on peds / weapons / sounds, …). NVE is popular
@@ -164,3 +167,29 @@ M5d round 1 where one whole archive was the cause.
   - UI: the add-on boxes, variants, moved-aside list, sizes;
   - fault injection on the new write paths.
 - Docs updated: this file, `handlers.md`, roadmap, A81–A84.
+
+## 8. Log
+
+**2026-12-12, app check before coding (owner's request).**
+- With the new budget (outer archive plus nested packages, about 30 GB),
+  the NVE analysis runs to the end in the app: 205–288 s, with the byte
+  count shown going only up (it used to drop when a nested archive was
+  replaced by its content; fixed).
+- The first full report was wrong. It offered 20 pieces of NVE as
+  separate mods:
+  - the `.asi` files;
+  - its DLC packs, as add-on cars with renamed models (`mule3` →
+    `mule3_2`);
+  - its ReShade preset.
+
+  Nothing was installed.
+- **Fixed** (`engine::keep_oiv_files_whole`): files inside an `.oiv`
+  folder can only be taken by a claim built from that package's
+  `assembly.xml`.
+- **Also fixed:** a mod with an OIV package GTAForge cannot install is
+  not installed in pieces either. NVE's own ReShade files (`dxgi.asi`,
+  `NVE.ini`, shaders, outside the packages) get the blocker
+  `oiv_package_part`. Notes about single files inside the packages
+  (sounds, ped parts) are left out; the package note explains the mod.
+- The report now says "Kurulamaz · Kurulacak bir şey yok", followed by
+  the package note and one line per kind of step.

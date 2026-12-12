@@ -725,6 +725,9 @@ struct Budget<'c> {
     rar_stream_above: u64,
     entries: usize,
     total: u64,
+    /// Every byte written so far, never lowered (progress only; `total`
+    /// drops when a nested archive is replaced by its content).
+    written: u64,
     cancel: &'c AtomicBool,
     progress: &'c (dyn Fn(Phase, u64) + Sync),
 }
@@ -740,6 +743,7 @@ impl<'c> Budget<'c> {
             rar_stream_above: limits.rar_stream_above,
             entries: 0,
             total: 0,
+            written: 0,
             cancel,
             progress,
         }
@@ -789,7 +793,7 @@ impl<'c> Budget<'c> {
             }
             w.write_all(&buf[..n])?;
             written += n as u64;
-            (self.progress)(Phase::Unpacking, self.total + written);
+            (self.progress)(Phase::Unpacking, self.written + written);
             if self.cancel.load(Ordering::Relaxed) {
                 drop(w);
                 let _ = fs::remove_file(target);
@@ -803,6 +807,7 @@ impl<'c> Budget<'c> {
             return Err(ArchiveError::TooLarge(format!("{name}: file or total size limit")).into());
         }
         self.total += written;
+        self.written += written;
         Ok(written)
     }
 }
@@ -1026,7 +1031,7 @@ fn unpack_rar_here(src: &Source, dest: &Path, budget: &mut Budget) -> Result<(),
             fs::create_dir_all(parent)?;
         }
         let done = AtomicBool::new(false);
-        let base = budget.total;
+        let base = budget.written;
         let progress = budget.progress;
         let next = std::thread::scope(|s| {
             s.spawn(|| {
@@ -1049,7 +1054,8 @@ fn unpack_rar_here(src: &Source, dest: &Path, budget: &mut Budget) -> Result<(),
             return Err(ArchiveError::TooLarge(format!("{raw}: more data than declared")).into());
         }
         budget.total += written;
-        progress(Phase::Unpacking, budget.total);
+        budget.written += written;
+        progress(Phase::Unpacking, budget.written);
         open = next;
     }
     Ok(())

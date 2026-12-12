@@ -684,13 +684,27 @@ fn nested_archives_count_in_the_estimate_and_the_budget() {
     assert_eq!(est.nested_count, 3);
     assert!(!est.nested_exact);
     assert_eq!(est.budget(), outer + est.nested);
-    let imp = import(
+    // The byte count shown never goes back, even when a nested archive is
+    // replaced by its content (the NVE strip went 18 → 15 → 17 GB).
+    let seen = std::sync::Mutex::new(Vec::new());
+    let imp = w(gtaforge_core::intake::import_with_progress)(
         &z,
         &t.path().join("st"),
         IntakeLimits::for_estimate(est.budget()),
+        &std::sync::atomic::AtomicBool::new(false),
+        &|ph, n| {
+            if ph == Phase::Unpacking {
+                seen.lock().expect("lock").push(n);
+            }
+        },
     )
     .expect("import");
     assert!(imp.files.iter().any(|f| f.rel.ends_with("deep.bin")));
+    let seen = seen.into_inner().expect("seen");
+    assert!(
+        seen.windows(2).all(|w| w[0] <= w[1]),
+        "never goes back: {seen:?}"
+    );
 }
 
 /// The larger budget does not weaken the bomb check: a highly compressed
