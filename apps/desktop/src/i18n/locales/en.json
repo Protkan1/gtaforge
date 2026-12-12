@@ -96,13 +96,17 @@
       "replaces_one": "{{count}} replacement",
       "replaces_other": "{{count}} replacements",
       "presets_one": "{{count}} visual preset",
-      "presets_other": "{{count}} visual presets"
+      "presets_other": "{{count}} visual presets",
+      "oiv_one": "{{count}} OIV package",
+      "oiv_other": "{{count}} OIV packages"
     },
     "testHintPresets": "Open the ReShade menu in game with End.",
     "doneReplaces_one": "{{count}} replacement installed",
     "doneReplaces_other": "{{count}} replacements installed",
     "donePresets_one": "{{count}} visual preset installed — press End in the game to open the ReShade menu",
-    "donePresets_other": "{{count}} visual presets installed — press End in the game to open the ReShade menu"
+    "donePresets_other": "{{count}} visual presets installed — press End in the game to open the ReShade menu",
+    "doneOiv_one": "{{count}} OIV package installed",
+    "doneOiv_other": "{{count}} OIV packages installed"
   },
   "installed": {
     "title": "Garage",
@@ -189,7 +193,8 @@
     "settingApplied": "{{key}} changed (through the journal; can be undone).",
     "settingReset": "{{key}} is back to the mod's own value.",
     "confirmReplace": "The game's original {{models}} comes back; if another mod replaces the same file, that one is used. Done through the journal.",
-    "confirmOther": "The mod's files are removed from the game; other mods stay. Done through the journal."
+    "confirmOther": "The mod's files are removed from the game; other mods stay. Done through the journal.",
+    "oivPackage": "{{title}} · OIV package (LML packs, file replacements and game-folder files)"
   },
   "packs": {
     "title": "Mod Packs",
@@ -583,7 +588,8 @@
       "developer_docs": "developer documentation",
       "developer_package": "developer package",
       "variant_other_copy": "another copy ({{a0}})",
-      "reshade_binary": "{{a0}} is not installed: GTAForge does not install ReShade; use its official setup"
+      "reshade_binary": "{{a0}} is not installed: GTAForge does not install ReShade; use its official setup",
+      "oiv_file_unused": "A file of the OIV package that is not installed"
     },
     "unclaimed": "{{count}} unrecognised files will not be installed:",
     "nothingRecognised": "Nothing installable was recognised in this mod.",
@@ -667,7 +673,8 @@
       "replace_archive_files": "Game archive {{a0}}: its {{a1}} files are replaced one by one, by name",
       "replace_map": "Collision file of the game's {{a0}} map block (replaced by name)",
       "replace_minimap": "Pause map and minimap textures ({{a0}} files), replaced by name",
-      "reshade_techniques": "ReShade preset: {{a0}} effects"
+      "reshade_techniques": "ReShade preset: {{a0}} effects",
+      "oiv_package_plan": "{{a0}} new DLC packs, {{a1}} file replacements ({{a2}} by game path), {{a3}} game-folder files"
     },
     "warning": {
       "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
@@ -687,7 +694,11 @@
       "reshade_heavy": "Heavy effects (can lower FPS noticeably): {{a0}}",
       "reshade_missing_shaders": "You do not have these shader files, so ReShade skips those effects: {{a0}}. Pick the shader packages that contain them in the ReShade setup.",
       "reshade_not_installed": "ReShade is not installed; the preset does nothing until ReShade is installed with its official setup.",
-      "reshade_no_loader": "The archive's ReShade is not installed: the ASI loader (dinput8.dll) is missing. Install ASI Loader from the Dependencies screen first."
+      "reshade_no_loader": "The archive's ReShade is not installed: the ASI loader (dinput8.dll) is missing. Install ASI Loader from the Dependencies screen first.",
+      "oiv_skip_same_name": "{{a0}} files are not installed: several different files share one name and their place in the game cannot be found by name alone (no guessing): {{a1}}",
+      "oiv_skip_archive": "{{a0}} archives are not installed: they cannot be opened or hold another archive: {{a1}}",
+      "oiv_skip_audio": "{{a0}} sound files are not installed: the game’s sound archives are encrypted (A84): {{a1}}",
+      "oiv_skip_missing": "{{a0}} files are missing from the package: {{a1}}"
     },
     "blocker": {
       "pack_encrypted": "Pack is encrypted and cannot be installed: {{a0}}",
@@ -704,7 +715,8 @@
       "map_loose_duplicate": "Map files with the same name in different folders ({{a0}}); unclear which one to install",
       "mapeditor_missing": "Map Editor is not installed; add Map Editor to this batch or install it first ({{a0}})",
       "reshade_preset_exists": "{{a0}} is already in the game folder; it is not overwritten",
-      "oiv_package_part": "This part belongs with the mod’s OIV install package. The package cannot be installed, so this part is not installed either; the mod installs as a whole (M6a)."
+      "oiv_package_part": "This part belongs with the mod’s OIV install package. The package cannot be installed, so this part is not installed either; the mod installs as a whole (M6a).",
+      "oiv_companion_later": "These files come next to the OIV package. For now GTAForge installs only the package itself; these are not installed."
     },
     "ignoredSummary": "{{count}} unused files (other variants)",
     "info": {
@@ -746,7 +758,13 @@
       "oiv_kind_code": ".asi / .dll code files in the game folder ({{a0}} files)",
       "oiv_kind_launcher": "Launchers (.bat; GTAForge never runs them) ({{a0}})",
       "oiv_kind_new_pack": "New DLC packs ({{a0}})",
-      "oiv_kind_delete": "Deleting files from the game folder ({{a0}})"
+      "oiv_kind_delete": "Deleting files from the game folder ({{a0}})",
+      "oiv_dlclist_as_lml": "The package wants to add {{a0}} lines to dlclist.xml. GTAForge never touches dlclist.xml; these packs load through LML (no game file changes).",
+      "oiv_registered_elsewhere": "{{a0}} added to dlclist.xml belong to the other parts of the same mod; they are installed with them.",
+      "oiv_launcher_unused": "Launcher \"{{a0}}\" is not installed and GTAForge never runs it. Start the game as usual.",
+      "oiv_deletes_set_aside": "The package wants to delete: {{a0}}. GTAForge does not delete: files in the game folder are backed up and set aside, and Geri Al or uninstall puts them back. Files in folders GTAForge may not change stay as they are.",
+      "oiv_optional_later": "The mod has {{a0}} optional add-on packages. They are not installed for now; a later M6a step makes them selectable in the report.",
+      "oiv_uninstall_unused": "The mod’s {{a0}} uninstall packages are not used: Geri Al and uninstall undo the install."
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -779,7 +797,8 @@
       "menyooPlacement": "a Menyoo placement file",
       "mapEditorPlacement": "a Map Editor map",
       "replace": "Replacement",
-      "reShadePreset": "ReShade preset"
+      "reShadePreset": "ReShade preset",
+      "oivPackage": "OIV package"
     },
     "runtime": {
       "scriptHookV": "Runs on Script Hook V; goes into the game folder.",
@@ -873,7 +892,9 @@
     "presets_one": "{{count}} visual preset",
     "presets_other": "{{count}} visual presets",
     "total": "Total: {{size}}",
-    "free": "Free on disk: {{size}}"
+    "free": "Free on disk: {{size}}",
+    "oiv_one": "{{count}} OIV package",
+    "oiv_other": "{{count}} OIV packages"
   },
   "shutter": {
     "starting": "Starting the install…",

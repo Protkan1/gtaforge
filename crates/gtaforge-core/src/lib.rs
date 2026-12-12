@@ -39,6 +39,7 @@ pub mod mod_install;
 pub mod mods_folder;
 pub mod modtree;
 pub mod multipart;
+pub mod oiv;
 pub mod paths;
 pub mod pe_facts;
 pub mod policy;

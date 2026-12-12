@@ -1,0 +1,348 @@
+//! OIV install packages (M6a) into a fake game folder: new packs through
+//! LML `<DlcRpf>`, replacements by game path and by name, a whole archive
+//! file by file, game-root files with their data folder and `.bin`
+//! companion (A34, A85), deletes set aside and put back, uninstall, and a
+//! failing write. Made-up package names only.
+
+use std::path::{Path, PathBuf};
+
+use gtaforge_core::db::Db;
+use gtaforge_core::engine::{self, Handler, PartKind};
+use gtaforge_core::intake::{IntakeLimits, import};
+use gtaforge_core::journal::{Journal, JournalError, Stage};
+use gtaforge_core::mod_install::{self, BatchMod};
+use gtaforge_core::modtree::ModTree;
+
+fn put(root: &Path, rel: &str, data: &[u8]) {
+    let p = root.join(rel);
+    std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+    std::fs::write(p, data).expect("write");
+}
+
+const MODS_XML: &str = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<ModsManager>\r\n  <Mods>\r\n  </Mods>\r\n  <LoadOrder>\r\n  </LoadOrder>\r\n</ModsManager>\r\n";
+
+struct Env {
+    _t: tempfile::TempDir,
+    game: PathBuf,
+    store: PathBuf,
+    work: PathBuf,
+    backups: PathBuf,
+    downloads: PathBuf,
+    db: Db,
+}
+
+fn env() -> Env {
+    let t = tempfile::tempdir().expect("tmp");
+    let root = t.path().to_path_buf();
+    let game = root.join("game");
+    put(&game, "GTA5.exe", b"MZ");
+    put(&game, "lml/mods.xml", MODS_XML.as_bytes());
+    // Files the package deletes; the user's own ASI loader stays.
+    put(&game, "d3d11.dll", b"user d3d11");
+    put(&game, "dinput8.dll", b"user loader");
+    Env {
+        game,
+        store: root.join("store"),
+        work: root.join("work"),
+        backups: root.join("backups"),
+        downloads: root.join("downloads"),
+        db: Db::open_in_memory().expect("db"),
+        _t: t,
+    }
+}
+
+fn rpf(files: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut b = gtaforge_core::rpf::Builder::new();
+    for (name, data) in files {
+        b.add_file(name, data.to_vec()).expect("add");
+    }
+    let mut out = std::io::Cursor::new(Vec::new());
+    b.write(&mut out).expect("write");
+    out.into_inner()
+}
+
+const ASSEMBLY: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<package version="2.1" target="Five">
+<metadata><name>Fake Visuals - Part One</name></metadata>
+<content>
+<archive path="update\update.rpf" createIfNotExist="True" type="RPF7">
+<add source="mod\clouds.xml">\common\data\clouds.xml</add>
+<add source="mod\area_metadata.rpf">\x64\levels\gta5\_citye\area_01\area_metadata.rpf</add>
+</archive>
+<archive path="update\update.rpf" createIfNotExist="False" type="RPF7">
+<text path="common\data\dlclist.xml" createIfNotExist="False">
+<insert where="Before" line="*&lt;/Paths&gt;*" condition="Mask">		&lt;Item&gt;dlcpacks:/FAKE_one/&lt;/Item&gt;</insert>
+</text>
+</archive>
+<archive path="x64e.rpf" createIfNotExist="True" type="RPF7">
+<archive path="\levels\gta5\vehicles.rpf" createIfNotExist="True" type="RPF7">
+<add source="mod\vehshare.ytd">vehshare.ytd</add>
+</archive>
+</archive>
+<add source="mod\FAKE_one\dlc.rpf">update\x64\dlcpacks\FAKE_one\dlc.rpf</add>
+<add source="mod\GTAV\FakeVis.asi">FakeVis.asi</add>
+<add source="mod\GTAV\FakeVis.bin">FakeVis.bin</add>
+<add source="mod\GTAV\Lib\x.dll">FakeVis\Libraries\x.dll</add>
+<add source="mod\GTAV\dinput8.dll">dinput8.dll</add>
+<add source="mod\Start.bat">Start FakeVis.bat</add>
+<delete>d3d11.dll</delete>
+<delete>dxgi.dll</delete>
+<delete>\old-shaders\</delete>
+</content>
+</package>"#;
+
+fn fake_package(e: &Env) {
+    let p = "Fake Visuals/files/1. Fake Visuals - PART ONE.oiv";
+    put(
+        &e.downloads,
+        &format!("{p}/assembly.xml"),
+        ASSEMBLY.as_bytes(),
+    );
+    put(
+        &e.downloads,
+        &format!("{p}/content/mod/clouds.xml"),
+        b"<clouds/>",
+    );
+    put(
+        &e.downloads,
+        &format!("{p}/content/mod/area_metadata.rpf"),
+        &rpf(&[("area_lights.ymap", b"RSC7 lights")]),
+    );
+    put(
+        &e.downloads,
+        &format!("{p}/content/mod/vehshare.ytd"),
+        b"RSC7 tex",
+    );
+    put(
+        &e.downloads,
+        &format!("{p}/content/mod/FAKE_one/dlc.rpf"),
+        &rpf(&[("setup2.xml", b"<SSetupData/>")]),
+    );
+    put(
+        &e.downloads,
+        &format!("{p}/content/mod/GTAV/FakeVis.asi"),
+        b"MZ asi",
+    );
+    put(
+        &e.downloads,
+        &format!("{p}/content/mod/GTAV/FakeVis.bin"),
+        b"bin",
+    );
+    put(
+        &e.downloads,
+        &format!("{p}/content/mod/GTAV/Lib/x.dll"),
+        b"MZ dll",
+    );
+    put(
+        &e.downloads,
+        &format!("{p}/content/mod/GTAV/dinput8.dll"),
+        b"MZ ldr",
+    );
+    put(
+        &e.downloads,
+        &format!("{p}/content/mod/Start.bat"),
+        b"start",
+    );
+    // NVE-style add-ons and uninstaller: listed, not installed.
+    let opt = "Fake Visuals/files/Optional Add-Ons/1. Darker/INSTALL - Darker.oiv";
+    put(
+        &e.downloads,
+        &format!("{opt}/assembly.xml"),
+        ASSEMBLY.as_bytes(),
+    );
+    let un = "Fake Visuals/files/Fake Uninstaller/UNINSTALL - Fake.oiv";
+    put(
+        &e.downloads,
+        &format!("{un}/assembly.xml"),
+        ASSEMBLY.as_bytes(),
+    );
+    // The package's own ReShade next to it (NVE's `dxgi.asi` + preset).
+    put(
+        &e.downloads,
+        "Fake Visuals/files/ReShade Shaders/FakeVis.ini",
+        b"[GENERAL]\r\nTechniques=Fake@Fake.fx\r\n",
+    );
+}
+
+fn analyse(e: &Env, folder: &str) -> BatchMod {
+    let imp = import(&e.downloads.join(folder), &e.store, IntakeLimits::default()).expect("import");
+    let tree = ModTree::from_import(&imp).expect("tree");
+    let hs = gtaforge_core::handlers::all();
+    let refs: Vec<&dyn Handler> = hs.iter().map(AsRef::as_ref).collect();
+    BatchMod {
+        analysis: engine::analyze(&refs, &tree),
+        tree,
+        mapped: Default::default(),
+    }
+}
+
+fn read(e: &Env, rel: &str) -> String {
+    String::from_utf8_lossy(&std::fs::read(e.game.join(rel)).unwrap_or_default()).into_owned()
+}
+
+#[test]
+fn an_oiv_package_installs_as_one_part_and_comes_out_again() {
+    let e = env();
+    fake_package(&e);
+    let m = analyse(&e, "Fake Visuals");
+    let oiv: Vec<_> = m
+        .analysis
+        .claims
+        .iter()
+        .filter(|c| c.kind == PartKind::OivPackage)
+        .collect();
+    assert_eq!(
+        oiv.len(),
+        1,
+        "only the main package: {:?}",
+        m.analysis.claims
+    );
+    assert_eq!(oiv[0].title, "Fake Visuals - Part One");
+    assert!(oiv[0].blocker.is_none());
+    let codes: Vec<&str> = m.analysis.infos.iter().map(|n| n.code.as_str()).collect();
+    assert!(codes.contains(&"oiv_optional_later"), "{codes:?}");
+    assert!(codes.contains(&"oiv_uninstall_unused"), "{codes:?}");
+    assert!(
+        !codes.contains(&"oiv_package_unsupported"),
+        "installable now: {codes:?}"
+    );
+
+    let journal = Journal::new(&e.db, &e.backups);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, std::slice::from_ref(&m), &[], 10)
+            .expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+
+    // The new pack: its own LML folder with `<DlcRpf>` (A39, A81); nothing
+    // writes dlclist.xml.
+    let pack = "lml/gtaforge_fake_one";
+    assert!(e.game.join(pack).join("dlc.rpf").is_file());
+    assert!(read(&e, &format!("{pack}/install.xml")).contains("<DlcRpf>dlc.rpf</DlcRpf>"));
+    assert!(!e.game.join("update").exists());
+    // Replacements: by game path in update.rpf, by name elsewhere, a whole
+    // archive file by file (A80, A85).
+    let files = "lml/gtaforge_fake_visuals_-_part_one_files";
+    let ix = read(&e, &format!("{files}/install.xml"));
+    let lml: Vec<String> = std::fs::read_dir(e.game.join("lml"))
+        .expect("lml")
+        .map(|d| d.expect("entry").file_name().to_string_lossy().into_owned())
+        .collect();
+    assert!(!ix.is_empty(), "{lml:?}");
+    assert!(
+        ix.contains("<GamePath>update:/common/data/clouds.xml</GamePath>"),
+        "{ix}"
+    );
+    assert!(ix.contains("<FilePath>replace/update/common/data/clouds.xml</FilePath>"));
+    assert!(ix.contains("<FilePath>replace/vehshare.ytd</FilePath>"));
+    assert!(ix.contains("<FilePath>replace/area_lights.ymap</FilePath>"));
+    assert!(!ix.contains("area_metadata.rpf"), "never the whole archive");
+    assert_eq!(
+        read(&e, &format!("{files}/replace/area_lights.ymap")),
+        "RSC7 lights"
+    );
+    // Game-root files with the data folder (A34) and the `.bin` (A85); the
+    // user's ASI loader is kept; the launcher is never installed.
+    assert_eq!(read(&e, "FakeVis.asi"), "MZ asi");
+    assert_eq!(read(&e, "FakeVis.bin"), "bin");
+    assert_eq!(read(&e, "FakeVis/Libraries/x.dll"), "MZ dll");
+    assert_eq!(read(&e, "dinput8.dll"), "user loader");
+    assert!(!e.game.join("Start FakeVis.bat").exists());
+    // Deletes: set aside (d3d11.dll was there), missing ones skipped.
+    assert!(!e.game.join("d3d11.dll").exists());
+
+    let id = mod_install::installed(&e.db)
+        .expect("list")
+        .into_iter()
+        .find(|x| x.name == "Fake Visuals")
+        .expect("installed")
+        .id;
+    let journal = Journal::new(&e.db, &e.backups);
+    let u = mod_install::prepare_uninstall_many(
+        &e.db,
+        &e.game,
+        &e.work,
+        &e.backups,
+        std::slice::from_ref(&id),
+        &|_, _| {},
+    )
+    .expect("prepare uninstall");
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, u).expect("uninstall");
+    assert_eq!(read(&e, "d3d11.dll"), "user d3d11", "put back");
+    assert_eq!(read(&e, "dinput8.dll"), "user loader");
+    for gone in ["FakeVis.asi", "FakeVis.bin", "FakeVis", pack, files] {
+        assert!(!e.game.join(gone).exists(), "{gone} left behind");
+    }
+}
+
+#[test]
+fn a_failing_oiv_install_changes_nothing() {
+    let e = env();
+    fake_package(&e);
+    let m = analyse(&e, "Fake Visuals");
+    let journal = Journal::new(&e.db, &e.backups);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, std::slice::from_ref(&m), &[], 10)
+            .expect("prepare");
+    let last = p.plan.ops.len() - 1;
+    let fault = move |i: usize, s: Stage| {
+        if i == last && s == Stage::AfterStep {
+            Err(std::io::Error::other("injected"))
+        } else {
+            Ok(())
+        }
+    };
+    let r = mod_install::commit_install_with(
+        &e.db,
+        |plan| journal.apply_with_faults(&e.game, plan, &fault),
+        p,
+    );
+    assert!(
+        matches!(
+            r,
+            Err(mod_install::InstallError::Journal(JournalError::Io { .. }))
+        ),
+        "{r:?}"
+    );
+    assert_eq!(read(&e, "d3d11.dll"), "user d3d11");
+    assert!(!e.game.join("FakeVis.asi").exists());
+    assert!(!e.game.join("FakeVis.bin").exists());
+    assert!(!e.game.join("lml/gtaforge_fake_one").exists());
+    assert!(mod_install::installed(&e.db).expect("list").is_empty());
+}
+
+#[test]
+fn the_package_s_own_reshade_files_wait_for_the_package() {
+    let e = env();
+    fake_package(&e);
+    let m = analyse(&e, "Fake Visuals");
+    for c in &m.analysis.claims {
+        if c.kind != PartKind::OivPackage {
+            assert_eq!(
+                c.blocker.as_ref().map(|b| b.code.as_str()),
+                Some("oiv_companion_later"),
+                "{}",
+                c.title
+            );
+        }
+    }
+}
+
+/// A85: a root `.bin` alone (no `.asi` of its name) is still refused.
+#[test]
+fn a_root_bin_without_its_asi_is_refused() {
+    let e = env();
+    let src = e.work.join("x.bin");
+    put(&e.work, "x.bin", b"bin");
+    let journal = Journal::new(&e.db, &e.backups);
+    let plan = gtaforge_core::journal::Plan {
+        kind: "test".into(),
+        label: "bin".into(),
+        ops: vec![gtaforge_core::journal::Op::Put {
+            rel: "Other.bin".into(),
+            source: src,
+            expected_replace: false,
+        }],
+        data_folders: Vec::new(),
+    };
+    assert!(journal.apply(&e.game, &plan).is_err());
+}

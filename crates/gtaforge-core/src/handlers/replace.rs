@@ -333,6 +333,12 @@ fn oiv_dirs(tree: &ModTree) -> Vec<String> {
     tree.oiv_dirs()
 }
 
+/// Whether this handler installs the `.oiv` package in `dir` (every step a
+/// replacement in a base-game archive, M5).
+pub(crate) fn replace_package(tree: &ModTree, dir: &str) -> bool {
+    oiv_steps(tree, dir).is_ok()
+}
+
 fn slash(p: &str) -> String {
     p.replace('\\', "/")
 }
@@ -940,6 +946,31 @@ impl Handler for ReplaceHandler {
         if !oiv.is_empty() {
             return oiv;
         }
+        // Files inside `.oiv` packages belong to the package (M6a): only
+        // the files around them get these notes.
+        let outside;
+        let tree = if tree.oiv_dirs().is_empty() {
+            tree
+        } else {
+            let dirs: Vec<String> = tree
+                .oiv_dirs()
+                .iter()
+                .map(|d| format!("{}/", d.to_ascii_lowercase()))
+                .collect();
+            let files = tree
+                .files
+                .iter()
+                .filter(|f| {
+                    let lower = f.rel.to_ascii_lowercase();
+                    !dirs
+                        .iter()
+                        .any(|d| d == "/" || lower.starts_with(d.as_str()))
+                })
+                .cloned()
+                .collect();
+            outside = ModTree::from_files(&tree.id, &tree.name, &tree.root, files);
+            &outside
+        };
         let mut out: Vec<Note> = ped_component_dirs(tree)
             .iter()
             .map(|p| Note::new("ped_components_unsupported", &[p]))
@@ -981,6 +1012,13 @@ fn oiv_package_notes(tree: &ModTree) -> Vec<Note> {
             // Map packages (a dlc pack with map files, A39) are the map
             // handler's; other packages that start inside a dlc pack are not
             // (NVE's add-ons: they were left out of every note).
+            // Add-ons and uninstallers follow their main package; packages
+            // the OIV handler installs need no note (M6a).
+            if crate::oiv::role(&dir) != crate::oiv::Role::Main
+                || crate::oiv::installable(tree, &dir)
+            {
+                continue;
+            }
             if let Err(step) = oiv_steps(tree, &dir)
                 && !(slash(&step).to_ascii_lowercase().contains("dlcpacks/")
                     && oiv_adds_map_files(tree, &dir))

@@ -96,13 +96,17 @@
       "replaces_one": "{{count}} değiştirme",
       "replaces_other": "{{count}} değiştirme",
       "presets_one": "{{count}} görsel preset",
-      "presets_other": "{{count}} görsel preset"
+      "presets_other": "{{count}} görsel preset",
+      "oiv_one": "{{count}} OIV paketi",
+      "oiv_other": "{{count}} OIV paketi"
     },
     "testHintPresets": "ReShade menüsünü oyunda End ile aç.",
     "doneReplaces_one": "{{count}} değiştirme kuruldu",
     "doneReplaces_other": "{{count}} değiştirme kuruldu",
     "donePresets_one": "{{count}} görsel preset kuruldu — oyunda End ile ReShade menüsünü aç",
-    "donePresets_other": "{{count}} görsel preset kuruldu — oyunda End ile ReShade menüsünü aç"
+    "donePresets_other": "{{count}} görsel preset kuruldu — oyunda End ile ReShade menüsünü aç",
+    "doneOiv_one": "{{count}} OIV paketi kuruldu",
+    "doneOiv_other": "{{count}} OIV paketi kuruldu"
   },
   "installed": {
     "title": "Garaj",
@@ -189,7 +193,8 @@
     "settingApplied": "{{key}} değiştirildi (journal ile; geri alınabilir).",
     "settingReset": "{{key}} modun kendi değerine döndü.",
     "confirmReplace": "Oyundaki orijinal {{models}} geri gelir; başka bir mod aynı dosyayı değiştiriyorsa o kullanılır. İşlem journal ile yapılır.",
-    "confirmOther": "Modun dosyaları oyundan kaldırılır; diğer modlar kalır. İşlem journal ile yapılır."
+    "confirmOther": "Modun dosyaları oyundan kaldırılır; diğer modlar kalır. İşlem journal ile yapılır.",
+    "oivPackage": "{{title}} · OIV paketi (LML paketleri, dosya değişimleri ve oyun klasörü dosyaları)"
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -583,7 +588,8 @@
       "developer_docs": "geliştirici belgesi",
       "developer_package": "geliştirici paketi",
       "variant_other_copy": "başka bir kopya ({{a0}})",
-      "reshade_binary": "{{a0}} kurulmaz: ReShade'i GTAForge kurmaz, resmi kurulumla kur"
+      "reshade_binary": "{{a0}} kurulmaz: ReShade'i GTAForge kurmaz, resmi kurulumla kur",
+      "oiv_file_unused": "OIV paketinin kurulmayan dosyası"
     },
     "unclaimed": "Tanınmayan {{count}} dosya kurulmayacak:",
     "nothingRecognised": "Bu modda kurulabilecek bir şey tanınmadı.",
@@ -667,7 +673,8 @@
       "replace_archive_files": "Oyun arşivi {{a0}}: içindeki {{a1}} dosya tek tek, adıyla değiştirilir",
       "replace_map": "Oyundaki {{a0}} harita bloğunun çarpışma dosyası (adıyla değiştirilir)",
       "replace_minimap": "Harita ve mini harita dokuları ({{a0}} dosya), adıyla değiştirilir",
-      "reshade_techniques": "ReShade preset'i: {{a0}} efekt"
+      "reshade_techniques": "ReShade preset'i: {{a0}} efekt",
+      "oiv_package_plan": "{{a0}} yeni DLC paketi, {{a1}} dosya değişimi ({{a2}} tanesi oyun yoluyla), {{a3}} oyun klasörü dosyası"
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -687,7 +694,11 @@
       "reshade_heavy": "Ağır efektler (FPS'i belirgin düşürebilir): {{a0}}",
       "reshade_missing_shaders": "Bu shader dosyaları sende yok, ReShade bu efektleri atlar: {{a0}}. ReShade kurulumunda bunları içeren shader paketlerini seç.",
       "reshade_not_installed": "ReShade kurulu değil; preset ReShade'i resmi kurulumla kurana kadar çalışmaz.",
-      "reshade_no_loader": "Arşivdeki ReShade kurulmaz: ASI yükleyici (dinput8.dll) yok. Önce Bağımlılıklar'dan ASI Loader'ı kur."
+      "reshade_no_loader": "Arşivdeki ReShade kurulmaz: ASI yükleyici (dinput8.dll) yok. Önce Bağımlılıklar'dan ASI Loader'ı kur.",
+      "oiv_skip_same_name": "{{a0}} dosya kurulmaz: aynı adla birden çok farklı dosya var ve oyundaki yerleri yalnızca adlarıyla bulunamıyor (tahmin yapılmaz): {{a1}}",
+      "oiv_skip_archive": "{{a0}} arşiv kurulmaz: açılamıyor ya da içinde başka arşiv var: {{a1}}",
+      "oiv_skip_audio": "{{a0}} ses dosyası kurulmaz: oyunun ses arşivleri şifreli (A84): {{a1}}",
+      "oiv_skip_missing": "{{a0}} dosya pakette yok: {{a1}}"
     },
     "blocker": {
       "pack_encrypted": "Paket şifreli, kurulamaz: {{a0}}",
@@ -704,7 +715,8 @@
       "map_loose_duplicate": "Aynı adlı harita dosyaları farklı klasörlerde ({{a0}}); hangisinin kurulacağı belli değil",
       "mapeditor_missing": "Map Editor kurulu değil; Map Editor'ı da bu partiye ekle ya da önce onu kur ({{a0}})",
       "reshade_preset_exists": "{{a0}} oyun klasöründe zaten var; üzerine yazılmaz",
-      "oiv_package_part": "Bu parça modun OIV kurulum paketine bağlı. Paket kurulamadığı için bu parça da kurulmaz; mod bir bütün olarak kurulur (M6a)."
+      "oiv_package_part": "Bu parça modun OIV kurulum paketine bağlı. Paket kurulamadığı için bu parça da kurulmaz; mod bir bütün olarak kurulur (M6a).",
+      "oiv_companion_later": "Bu dosyalar OIV paketinin yanında geliyor. GTAForge şimdilik yalnızca paketin kendisini kurar; bunlar kurulmaz."
     },
     "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)",
     "info": {
@@ -746,7 +758,13 @@
       "oiv_kind_code": "Oyun klasörüne .asi / .dll kod dosyaları ({{a0}} dosya)",
       "oiv_kind_launcher": "Başlatıcılar (.bat; GTAForge bunları hiçbir zaman çalıştırmaz) ({{a0}})",
       "oiv_kind_new_pack": "Yeni DLC paketleri ({{a0}})",
-      "oiv_kind_delete": "Oyun klasöründen dosya silme ({{a0}})"
+      "oiv_kind_delete": "Oyun klasöründen dosya silme ({{a0}})",
+      "oiv_dlclist_as_lml": "Paket dlclist.xml dosyasına {{a0}} satır eklemek istiyor. GTAForge dlclist.xml’e dokunmaz; bu paketler LML ile yüklenir (oyun dosyası değişmez).",
+      "oiv_registered_elsewhere": "dlclist.xml’e eklenen {{a0}} bu paketin değil, aynı modun diğer parçalarının paketleri; onlarla birlikte kurulur.",
+      "oiv_launcher_unused": "Başlatıcı \"{{a0}}\" kurulmaz ve GTAForge onu hiçbir zaman çalıştırmaz. Oyunu her zamanki gibi başlatman yeterli.",
+      "oiv_deletes_set_aside": "Paket şu dosyaları silmek istiyor: {{a0}}. GTAForge silmez: oyun klasöründe olanları yedekleyip kenara alır, Geri Al ve kaldırma onları geri koyar. GTAForge’un dokunamadığı klasörlerdeki dosyalar olduğu gibi kalır.",
+      "oiv_optional_later": "Modun {{a0}} isteğe bağlı eklenti paketi var. Bunlar şimdilik kurulmaz; M6a’nın sonraki adımında raporda seçilebilecek.",
+      "oiv_uninstall_unused": "Modun {{a0}} kaldırma paketi kullanılmaz: kurulumu Geri Al ve kaldırma geri alır."
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -779,7 +797,8 @@
       "menyooPlacement": "Menyoo yerleşimi",
       "mapEditorPlacement": "Map Editor haritası",
       "replace": "Değiştirme (replace)",
-      "reShadePreset": "ReShade preset'i"
+      "reShadePreset": "ReShade preset'i",
+      "oivPackage": "OIV paketi"
     },
     "runtime": {
       "scriptHookV": "Script Hook V ile çalışır; oyun klasörüne kurulur.",
@@ -873,7 +892,9 @@
     "presets_one": "{{count}} görsel preset",
     "presets_other": "{{count}} görsel preset",
     "total": "Toplam: {{size}}",
-    "free": "Diskte boş: {{size}}"
+    "free": "Diskte boş: {{size}}",
+    "oiv_one": "{{count}} OIV paketi",
+    "oiv_other": "{{count}} OIV paketi"
   },
   "shutter": {
     "starting": "Kurulum başlıyor…",

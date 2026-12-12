@@ -342,7 +342,8 @@ fn conflict_parts(state: &AppState, batch: &[BatchMod]) -> CmdResult<ConflictPar
                     | PartDetail::Script(_)
                     | PartDetail::Placement(_)
                     | PartDetail::Replace(_)
-                    | PartDetail::ReShade(_) => None,
+                    | PartDetail::ReShade(_)
+                    | PartDetail::Oiv(_) => None,
                 })
         })
         .map(|(k, v)| (k, *v))

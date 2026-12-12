@@ -88,6 +88,9 @@ pub enum PartKind {
     /// `<FileReplacement>`).
     Replace,
     ReShadePreset,
+    /// An OIV install package installed as a whole (M6a): new packs via LML
+    /// `<DlcRpf>`, replacements, game-root files, files set aside.
+    OivPackage,
 }
 
 /// One handler's claim on part of a mod.
@@ -129,6 +132,7 @@ pub enum PartDetail {
     Placement(Box<crate::handlers::map::PlacementDetail>),
     Replace(Box<crate::handlers::replace::ReplaceDetail>),
     ReShade(Box<crate::handlers::reshade_preset::ReShadeDetail>),
+    Oiv(Box<crate::oiv::Package>),
 }
 
 /// A mod type GTAForge can recognise.
@@ -196,6 +200,14 @@ pub fn analyze(handlers: &[&dyn Handler], tree: &ModTree) -> Analysis {
         for c in &mut claims {
             if c.blocker.is_none() {
                 c.blocker = Some(Note::new("oiv_package_part", &[]));
+            }
+        }
+    } else if claims.iter().any(|c| c.kind == PartKind::OivPackage) {
+        // Files that come next to an installed OIV package (NVE's own
+        // ReShade, `dxgi.asi`) are not installed on their own in M6a.
+        for c in &mut claims {
+            if c.kind != PartKind::OivPackage && c.blocker.is_none() {
+                c.blocker = Some(Note::new("oiv_companion_later", &[]));
             }
         }
     }

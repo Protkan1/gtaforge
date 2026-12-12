@@ -1,0 +1,626 @@
+//! OIV install packages as GTAForge plans (M6a).
+//!
+//! An `.oiv` package is a zip with an `assembly.xml` and a `content/`
+//! folder. GTAForge never runs it and never edits a game archive. Each step
+//! of `assembly.xml` becomes something GTAForge does through LML and the
+//! journal, or a clear "not supported" line:
+//!
+//! - `add …/dlcpacks/<pack>/dlc.rpf` (at the top) → a new DLC pack,
+//!   registered with LML `<DlcRpf>` (A39, A81);
+//! - `text` inserts of `dlcpacks:/<pack>/` into `dlclist.xml` → the same
+//!   registration, never a `dlclist.xml` edit (A81);
+//! - `add` into `update\update.rpf` → an LML replacement by game path
+//!   `update:/…` (A62 for `common/data`; other folders A83);
+//! - `add` of a whole archive (`*.rpf`) → its files one by one (A80);
+//! - `add` into any other archive → an LML replacement by file name, only
+//!   when that name is used once in the package (A85);
+//! - `add` at the top that is not a pack → a game-root file (`.bat` files
+//!   are never installed nor run);
+//! - `delete` → the file is set aside through the journal (backed up,
+//!   removed, back with Geri Al); outside the folders GTAForge may change,
+//!   it is left alone and listed.
+//!
+//! Only `assembly.xml` text is read here; the format follows the packages
+//! themselves (element names and attributes as they appear). Clean room: no
+//! OIV tool's code was used.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::modtree::{FileKind, ModTree, RpfEncryption};
+use crate::xmldom;
+
+/// Largest `assembly.xml` read.
+const MAX_ASSEMBLY: u64 = 4 << 20;
+
+/// Where an LML replacement points.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase", tag = "kind", content = "value")]
+pub enum Target {
+    /// LML `<GamePath>`, e.g. `update:/common/data/clouds.xml`.
+    GamePath(String),
+    /// No game path: LML matches the file name.
+    ByName(String),
+}
+
+impl Target {
+    /// The file name the replacement carries.
+    pub fn file_name(&self) -> &str {
+        match self {
+            Target::GamePath(p) | Target::ByName(p) => p.rsplit('/').next().unwrap_or(p),
+        }
+    }
+}
+
+/// One file GTAForge installs through LML.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Replacement {
+    /// File in the mod (`ModFile::rel`).
+    pub source: String,
+    /// Entry inside `source` when `source` is a whole archive (A80).
+    pub inner: Option<String>,
+    pub target: Target,
+    /// Where the package puts it, for the report (`update.rpf/common/…`).
+    pub shown: String,
+}
+
+/// A new DLC pack of the package.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewPack {
+    /// Pack folder name as the package names it (`NVE_lights`).
+    pub name: String,
+    pub source: String,
+}
+
+/// A file the package puts in the game folder.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RootFile {
+    pub source: String,
+    /// Path below the game folder (`NVE.asi`, `NVE/Libraries/x.dll`).
+    pub dest: String,
+}
+
+/// A package step GTAForge does not do, in words for the report.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Skipped {
+    /// Note code: `oiv_skip_*`.
+    pub code: String,
+    pub what: String,
+}
+
+/// Everything one `.oiv` package asks for, as GTAForge will do it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Package {
+    /// Folder of the package in the mod (`…/Part One.oiv`).
+    pub dir: String,
+    /// `<metadata><name>`, else the folder name.
+    pub title: String,
+    pub packs: Vec<NewPack>,
+    /// Packs the package enables in `dlclist.xml` (A81: registered, never
+    /// written).
+    pub registered: Vec<String>,
+    pub replacements: Vec<Replacement>,
+    pub root_files: Vec<RootFile>,
+    /// Launchers (`.bat`): never installed, never run.
+    pub launchers: Vec<String>,
+    /// Paths below the game folder the package deletes.
+    pub deletes: Vec<String>,
+    pub skipped: Vec<Skipped>,
+}
+
+impl Package {
+    /// Skipped steps the package cannot work without: edits inside game
+    /// files (XML, text other than `dlclist.xml`), unknown steps, writes of
+    /// whole game archives outside a pack. A package with one of them is
+    /// not installed (Redux-style XML edits stay for the rest of M6).
+    pub fn blocking(&self) -> Vec<&Skipped> {
+        self.skipped
+            .iter()
+            .filter(|s| {
+                matches!(
+                    s.code.as_str(),
+                    "oiv_skip_xml" | "oiv_skip_text" | "oiv_skip_step" | "oiv_skip_game_archive"
+                )
+            })
+            .collect()
+    }
+
+    /// Whether the package changes nothing GTAForge can do.
+    pub fn is_empty(&self) -> bool {
+        self.packs.is_empty()
+            && self.replacements.is_empty()
+            && self.root_files.is_empty()
+            && self.deletes.is_empty()
+    }
+}
+
+/// What a package is for, from where it sits in the mod.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    /// The install itself.
+    Main,
+    /// An add-on the user may add (a folder named `Optional…` above it).
+    Optional,
+    /// The author's uninstaller (its folder or file name starts with
+    /// `UNINSTALL`): never used, Geri Al undoes an install.
+    Uninstall,
+}
+
+/// The role of the package in `dir` (folder names only).
+pub fn role(dir: &str) -> Role {
+    let parts: Vec<String> = dir.split('/').map(str::to_ascii_lowercase).collect();
+    if parts
+        .iter()
+        .any(|p| p.starts_with("uninstall") || p.contains(" uninstall"))
+    {
+        return Role::Uninstall;
+    }
+    if parts[..parts.len().saturating_sub(1)]
+        .iter()
+        .any(|p| p.contains("optional"))
+    {
+        return Role::Optional;
+    }
+    Role::Main
+}
+
+/// Whether GTAForge can install the package in `dir` (M6a).
+pub fn installable(tree: &ModTree, dir: &str) -> bool {
+    read(tree, dir).is_some_and(|p| !p.is_empty() && p.blocking().is_empty())
+}
+
+fn slash(p: &str) -> String {
+    p.replace('\\', "/").trim_matches('/').to_string()
+}
+
+/// `update/x64/dlcpacks/<name>/dlc.rpf` → `name`.
+fn new_pack_name(dest: &str) -> Option<String> {
+    let lower = dest.to_ascii_lowercase();
+    let rest = lower.strip_prefix("update/x64/dlcpacks/")?;
+    let (name, file) = rest.split_once('/')?;
+    (file == "dlc.rpf" && !name.is_empty()).then(|| dest[20..20 + name.len()].to_string())
+}
+
+/// `<Item>dlcpacks:/NVE/</Item>` → `NVE`.
+fn dlclist_pack(text: &str) -> Option<String> {
+    let lower = text.to_ascii_lowercase();
+    let start = lower.find("dlcpacks:/")? + "dlcpacks:/".len();
+    let rest = &text[start..];
+    let name: String = rest
+        .chars()
+        .take_while(|c| *c != '/' && *c != '<' && !c.is_whitespace())
+        .collect();
+    (!name.is_empty()).then_some(name)
+}
+
+/// One `add`, before names are checked across the package.
+struct RawAdd {
+    source: String,
+    chain: Vec<String>,
+    dest: String,
+}
+
+/// Reads the package in `dir` (`dir/assembly.xml`, files in
+/// `dir/content/`). `None` when `assembly.xml` is missing or not an OIV.
+pub fn read(tree: &ModTree, dir: &str) -> Option<Package> {
+    let rel = if dir.is_empty() {
+        "assembly.xml".to_string()
+    } else {
+        format!("{dir}/assembly.xml")
+    };
+    let text = tree.read_text(&rel, MAX_ASSEMBLY).ok()?;
+    let doc = xmldom::parse(text.trim_start_matches('\u{feff}')).ok()?;
+    if doc.name != "package" {
+        return None;
+    }
+    let content = doc.child("content")?;
+    let base = if dir.is_empty() {
+        "content".to_string()
+    } else {
+        format!("{dir}/content")
+    };
+    let title = doc
+        .text_at("metadata/name")
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| {
+            let last = dir.rsplit('/').next().unwrap_or(dir);
+            last.strip_suffix(".oiv")
+                .or_else(|| last.strip_suffix(".OIV"))
+                .unwrap_or(last)
+                .to_string()
+        });
+    let mut pkg = Package {
+        dir: dir.to_string(),
+        title,
+        ..Package::default()
+    };
+    let mut adds = Vec::new();
+    walk(content, &[], &base, &mut adds, &mut pkg);
+    place(tree, adds, &mut pkg);
+    pkg.registered.sort();
+    pkg.registered.dedup();
+    pkg.skipped.sort();
+    pkg.skipped.dedup();
+    Some(pkg)
+}
+
+fn walk(
+    el: &xmldom::Element,
+    chain: &[String],
+    base: &str,
+    adds: &mut Vec<RawAdd>,
+    pkg: &mut Package,
+) {
+    for c in &el.children {
+        match c.name.as_str() {
+            "archive" => {
+                let mut next = chain.to_vec();
+                next.push(slash(c.attr("path").unwrap_or_default()));
+                walk(c, &next, base, adds, pkg);
+            }
+            "add" => {
+                let Some(src) = c.attr("source") else {
+                    pkg.skipped.push(skip("oiv_skip_step", "add"));
+                    continue;
+                };
+                adds.push(RawAdd {
+                    source: format!("{base}/{}", slash(src)),
+                    chain: chain.to_vec(),
+                    dest: slash(c.text.trim()),
+                });
+            }
+            "text" => {
+                let path = slash(c.attr("path").unwrap_or_default());
+                let is_dlclist = path.to_ascii_lowercase().ends_with("dlclist.xml");
+                for ins in &c.children {
+                    match dlclist_pack(&ins.text) {
+                        Some(p) if is_dlclist && ins.name == "insert" => pkg.registered.push(p),
+                        _ => pkg.skipped.push(skip("oiv_skip_text", &path)),
+                    }
+                }
+            }
+            "xml" => {
+                let path = slash(c.attr("path").unwrap_or_default());
+                pkg.skipped.push(skip("oiv_skip_xml", &path));
+            }
+            "delete" => {
+                let p = slash(c.text.trim());
+                if !p.is_empty() {
+                    pkg.deletes.push(p);
+                }
+            }
+            n => pkg.skipped.push(skip("oiv_skip_step", n)),
+        }
+    }
+}
+
+fn skip(code: &str, what: &str) -> Skipped {
+    Skipped {
+        code: code.into(),
+        what: what.into(),
+    }
+}
+
+/// Audio archives of the base game are encrypted (rule 4); their sound
+/// files are not installed (A84).
+fn is_audio_archive(chain: &[String]) -> bool {
+    chain
+        .first()
+        .is_some_and(|a| a.to_ascii_lowercase().starts_with("x64/audio/"))
+}
+
+/// Turns the `add` steps into packs, root files and replacements.
+fn place(tree: &ModTree, adds: Vec<RawAdd>, pkg: &mut Package) {
+    // (target, source, inner, shown) before the name check.
+    let mut planned: Vec<Replacement> = Vec::new();
+    for a in adds {
+        let shown = if a.chain.is_empty() {
+            a.dest.clone()
+        } else {
+            format!("{}/{}", a.chain.join("/"), a.dest)
+        };
+        if tree.get(&a.source).is_none() {
+            pkg.skipped.push(skip("oiv_skip_missing", &a.source));
+            continue;
+        }
+        let lower = a.dest.to_ascii_lowercase();
+        if a.chain.is_empty() {
+            if let Some(name) = new_pack_name(&a.dest) {
+                pkg.packs.push(NewPack {
+                    name,
+                    source: a.source,
+                });
+            } else if lower.ends_with(".bat") || lower.ends_with(".cmd") || lower.ends_with(".exe")
+            {
+                pkg.launchers.push(a.dest);
+            } else if lower.starts_with("update/") || lower.ends_with(".rpf") {
+                pkg.skipped.push(skip("oiv_skip_game_archive", &a.dest));
+            } else {
+                pkg.root_files.push(RootFile {
+                    source: a.source,
+                    dest: a.dest,
+                });
+            }
+            continue;
+        }
+        if is_audio_archive(&a.chain) || lower.contains("audio/") && lower.ends_with(".awc") {
+            pkg.skipped.push(skip("oiv_skip_audio", &shown));
+            continue;
+        }
+        if lower.ends_with(".rpf") {
+            whole_archive(tree, &a.source, &shown, &mut planned, pkg);
+            continue;
+        }
+        let in_update = a.chain.len() == 1 && a.chain[0].eq_ignore_ascii_case("update/update.rpf");
+        let target = if in_update {
+            Target::GamePath(format!("update:/{}", a.dest))
+        } else {
+            Target::ByName(
+                a.dest
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or(&a.dest)
+                    .to_ascii_lowercase(),
+            )
+        };
+        planned.push(Replacement {
+            source: a.source,
+            inner: None,
+            target,
+            shown,
+        });
+    }
+    // One replacement per target; a name LML would match is used only when
+    // the package means one file by it (A85).
+    let mut by_target: BTreeMap<Target, Vec<Replacement>> = BTreeMap::new();
+    for r in planned {
+        by_target.entry(r.target.clone()).or_default().push(r);
+    }
+    let game_path_names: BTreeSet<String> = by_target
+        .keys()
+        .filter(|t| matches!(t, Target::GamePath(_)))
+        .map(|t| t.file_name().to_ascii_lowercase())
+        .collect();
+    for (target, list) in by_target {
+        let sources: BTreeSet<(&str, Option<&str>)> = list
+            .iter()
+            .map(|r| (r.source.as_str(), r.inner.as_deref()))
+            .collect();
+        let first = list[0].clone();
+        match &target {
+            Target::ByName(name) if sources.len() > 1 => {
+                pkg.skipped.push(skip(
+                    "oiv_skip_same_name",
+                    &format!("{name} ({})", list.len()),
+                ));
+            }
+            Target::ByName(name) if game_path_names.contains(name) => {
+                pkg.skipped.push(skip("oiv_skip_same_name", &first.shown));
+            }
+            Target::GamePath(_) if sources.len() > 1 => {
+                pkg.skipped.push(skip("oiv_skip_same_name", &first.shown));
+            }
+            _ => pkg.replacements.push(first),
+        }
+    }
+}
+
+/// A whole archive the package adds: its files one by one, by name (A80).
+fn whole_archive(
+    tree: &ModTree,
+    source: &str,
+    shown: &str,
+    planned: &mut Vec<Replacement>,
+    pkg: &mut Package,
+) {
+    let open = tree.get(source).is_some_and(|f| {
+        matches!(
+            f.kind,
+            FileKind::Rpf {
+                encryption: RpfEncryption::Open | RpfEncryption::None
+            }
+        )
+    });
+    let archive = open
+        .then(|| std::fs::File::open(tree.path(source)).ok())
+        .flatten()
+        .and_then(|f| crate::rpf::Archive::open(f).ok());
+    let Some(a) = archive else {
+        pkg.skipped.push(skip("oiv_skip_archive", shown));
+        return;
+    };
+    for (_, e) in a.list() {
+        if e.kind.is_dir() {
+            continue;
+        }
+        if e.name.to_ascii_lowercase().ends_with(".rpf") {
+            pkg.skipped
+                .push(skip("oiv_skip_archive", &format!("{shown}/{}", e.path)));
+            continue;
+        }
+        planned.push(Replacement {
+            source: source.to_string(),
+            inner: Some(e.path.clone()),
+            target: Target::ByName(e.name.to_ascii_lowercase()),
+            shown: format!("{shown}/{}", e.path),
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::modtree::ModFile;
+
+    fn tree(files: &[(&str, FileKind)], asm: &str) -> (tempfile::TempDir, ModTree) {
+        let t = tempfile::tempdir().expect("tmp");
+        let mut list = Vec::new();
+        std::fs::create_dir_all(t.path().join("P.oiv")).expect("dir");
+        std::fs::write(t.path().join("P.oiv/assembly.xml"), asm).expect("asm");
+        list.push(ModFile {
+            rel: "P.oiv/assembly.xml".into(),
+            size: asm.len() as u64,
+            kind: FileKind::Xml {
+                root: "package".into(),
+            },
+        });
+        for (rel, kind) in files {
+            let p = t.path().join(rel);
+            std::fs::create_dir_all(p.parent().expect("parent")).expect("dir");
+            std::fs::write(&p, b"x").expect("file");
+            list.push(ModFile {
+                rel: (*rel).into(),
+                size: 1,
+                kind: kind.clone(),
+            });
+        }
+        let tree = ModTree::from_files("id", "mod", t.path(), list);
+        (t, tree)
+    }
+
+    #[test]
+    fn steps_become_packs_registrations_replacements_and_root_files() {
+        let asm = r#"<package><metadata><name>Fake Part One</name></metadata><content>
+  <archive path="update\update.rpf" type="RPF7">
+    <add source="mod\clouds.xml">\common\data\clouds.xml</add>
+    <add source="mod\a.ymt">\x64\data\a.ymt</add>
+    <text path="common\data\dlclist.xml"><insert where="Before" line="*x*">&lt;Item&gt;dlcpacks:/fake_one/&lt;/Item&gt;</insert></text>
+  </archive>
+  <archive path="x64e.rpf" type="RPF7">
+    <archive path="\levels\gta5\vehicles.rpf" type="RPF7"><add source="mod\vehshare.ytd">vehshare.ytd</add></archive>
+  </archive>
+  <archive path="update\x64\dlcpacks\patchday1\dlc.rpf" type="RPF7">
+    <archive path="\x64\levels\gta5\vehicles.rpf" type="RPF7"><add source="mod\vehshare.ytd">vehshare.ytd</add></archive>
+  </archive>
+  <add source="mod\fake_one\dlc.rpf">update\x64\dlcpacks\fake_one\dlc.rpf</add>
+  <add source="mod\Fake.asi">Fake.asi</add>
+  <add source="mod\Lib\x.dll">Fake\Libraries\x.dll</add>
+  <add source="mod\go.bat">Start Fake.bat</add>
+  <delete>d3d11.dll</delete>
+  <delete>\old-shaders\</delete>
+</content></package>"#;
+        let o = FileKind::Other;
+        let (_t, tree) = tree(
+            &[
+                ("P.oiv/content/mod/clouds.xml", o.clone()),
+                ("P.oiv/content/mod/a.ymt", o.clone()),
+                ("P.oiv/content/mod/vehshare.ytd", o.clone()),
+                ("P.oiv/content/mod/fake_one/dlc.rpf", o.clone()),
+                ("P.oiv/content/mod/Fake.asi", o.clone()),
+                ("P.oiv/content/mod/Lib/x.dll", o.clone()),
+                ("P.oiv/content/mod/go.bat", o),
+            ],
+            asm,
+        );
+        let p = read(&tree, "P.oiv").expect("package");
+        assert_eq!(p.title, "Fake Part One");
+        assert_eq!(p.packs.len(), 1);
+        assert_eq!(p.packs[0].name, "fake_one");
+        assert_eq!(p.registered, ["fake_one"]);
+        let targets: Vec<&Target> = p.replacements.iter().map(|r| &r.target).collect();
+        assert_eq!(
+            targets,
+            [
+                &Target::GamePath("update:/common/data/clouds.xml".into()),
+                &Target::GamePath("update:/x64/data/a.ymt".into()),
+                // Written to two archives from one source: once, by name.
+                &Target::ByName("vehshare.ytd".into()),
+            ]
+        );
+        let roots: Vec<&str> = p.root_files.iter().map(|r| r.dest.as_str()).collect();
+        assert_eq!(roots, ["Fake.asi", "Fake/Libraries/x.dll"]);
+        assert_eq!(p.launchers, ["Start Fake.bat"]);
+        assert_eq!(p.deletes, ["d3d11.dll", "old-shaders"]);
+        assert!(p.skipped.is_empty(), "{:?}", p.skipped);
+    }
+
+    #[test]
+    fn one_name_for_different_files_is_not_guessed() {
+        let asm = r#"<package><content>
+  <archive path="update\update2.rpf" type="RPF7">
+    <add source="mod\hq\v.fxc">\common\shaders\win32_40_final\v.fxc</add>
+    <add source="mod\lq\v.fxc">\common\shaders\win32_40_lq_final\v.fxc</add>
+  </archive>
+  <archive path="update\update.rpf" type="RPF7">
+    <add source="mod\d.fxc">\common\shaders\win32_40_final\default.fxc</add>
+  </archive>
+  <archive path="update\update2.rpf" type="RPF7">
+    <add source="mod\d2.fxc">\common\shaders\win32_40_final\default.fxc</add>
+  </archive>
+  <archive path="x64\audio\sfx\WEAPONS_PLAYER.rpf" type="RPF7"><add source="mod\a.awc">a.awc</add></archive>
+  <archive path="update\update.rpf" type="RPF7">
+    <xml path="common\data\gameconfig.xml"><replace xpath="/x">y</replace></xml>
+  </archive>
+</content></package>"#;
+        let o = FileKind::Other;
+        let (_t, tree) = tree(
+            &[
+                ("P.oiv/content/mod/hq/v.fxc", o.clone()),
+                ("P.oiv/content/mod/lq/v.fxc", o.clone()),
+                ("P.oiv/content/mod/d.fxc", o.clone()),
+                ("P.oiv/content/mod/d2.fxc", o.clone()),
+                ("P.oiv/content/mod/a.awc", o),
+            ],
+            asm,
+        );
+        let p = read(&tree, "P.oiv").expect("package");
+        let targets: Vec<&Target> = p.replacements.iter().map(|r| &r.target).collect();
+        assert_eq!(
+            targets,
+            [&Target::GamePath(
+                "update:/common/shaders/win32_40_final/default.fxc".into()
+            )]
+        );
+        let codes: Vec<(&str, &str)> = p
+            .skipped
+            .iter()
+            .map(|s| (s.code.as_str(), s.what.as_str()))
+            .collect();
+        assert_eq!(
+            codes,
+            [
+                ("oiv_skip_audio", "x64/audio/sfx/WEAPONS_PLAYER.rpf/a.awc"),
+                (
+                    "oiv_skip_same_name",
+                    "update/update2.rpf/common/shaders/win32_40_final/default.fxc"
+                ),
+                ("oiv_skip_same_name", "v.fxc (2)"),
+                ("oiv_skip_xml", "common/data/gameconfig.xml"),
+            ]
+        );
+    }
+
+    #[test]
+    fn roles_come_from_folder_names() {
+        assert_eq!(role("files/1. Part One.oiv"), Role::Main);
+        assert_eq!(
+            role("files/Optional Add-Ons/2. Darker/INSTALL - Darker.oiv"),
+            Role::Optional
+        );
+        assert_eq!(
+            role("files/Optional Add-Ons/2. Darker/UNINSTALL - Darker.oiv"),
+            Role::Uninstall
+        );
+        assert_eq!(
+            role("files/Fake Uninstaller/UNINSTALL - Fake.oiv"),
+            Role::Uninstall
+        );
+        assert_eq!(role("Optional.oiv"), Role::Main);
+    }
+
+    #[test]
+    fn a_missing_source_is_listed_not_guessed() {
+        let asm = r#"<package><content>
+  <add source="mod\gone.asi">Gone.asi</add>
+</content></package>"#;
+        let (_t, tree) = tree(&[], asm);
+        let p = read(&tree, "P.oiv").expect("package");
+        assert!(p.is_empty());
+        assert_eq!(p.skipped[0].code, "oiv_skip_missing");
+    }
+}

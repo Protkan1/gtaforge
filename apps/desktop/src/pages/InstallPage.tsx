@@ -157,7 +157,12 @@ function SummaryBar({
       n + m.analysis.claims.filter((c) => c.detail.type === "reShade" && c.blocker === null).length,
     0,
   );
-  const others = scripts + maps + replaces + presets;
+  const oivs = picked.reduce(
+    (n, m) =>
+      n + m.analysis.claims.filter((c) => c.detail.type === "oiv" && c.blocker === null).length,
+    0,
+  );
+  const others = scripts + maps + replaces + presets + oivs;
   const files = report.mapped;
   return (
     <div
@@ -172,6 +177,7 @@ function SummaryBar({
             maps > 0 ? t("summary.maps", { count: maps }) : null,
             replaces > 0 ? t("summary.replaces", { count: replaces }) : null,
             presets > 0 ? t("summary.presets", { count: presets }) : null,
+            oivs > 0 ? t("summary.oiv", { count: oivs }) : null,
           ]
             .filter((p): p is string => p !== null)
             .join(" · ")}
@@ -273,6 +279,9 @@ function InstalledCards({
     m.analysis.claims.some((c) => c.detail.type === "replace" && c.blocker === null);
   const isPreset = (m: ModReport) =>
     m.analysis.claims.some((c) => c.detail.type === "reShade" && c.blocker === null);
+  // M6a: OIV install packages (NVE) are counted as packages, never cars.
+  const isOiv = (m: ModReport) =>
+    m.analysis.claims.some((c) => c.detail.type === "oiv" && c.blocker === null);
   const maps = shown.filter(isMap).length;
   const scripts = shown.filter((m) => !isMap(m) && isScript(m)).length;
   // M5a: replace-only mods are not cars (no pack, no plate to spawn).
@@ -283,7 +292,8 @@ function InstalledCards({
   const presets = shown.filter(
     (m) => !isMap(m) && !isScript(m) && !isCar(m) && !isReplace(m) && isPreset(m),
   ).length;
-  const cars = shown.length - scripts - maps - replaces - presets;
+  const oivMods = shown.filter(isOiv);
+  const cars = shown.length - scripts - maps - replaces - presets - oivMods.length;
   // Parts, like the report: a map mod's collision replacements count too
   // (owner, M5d loose Pink Cage test).
   const countParts = (pred: (c: ModReport["analysis"]["claims"][number]) => boolean) =>
@@ -293,6 +303,7 @@ function InstalledCards({
     );
   const mapParts = countParts((c) => c.detail.type === "map" || c.detail.type === "placement");
   const replaceParts = countParts((c) => c.detail.type === "replace");
+  const oivParts = countParts((c) => c.detail.type === "oiv");
   const parts = [
     cars === 0
       ? null
@@ -303,6 +314,7 @@ function InstalledCards({
     mapParts > 0 ? t("install.doneMaps", { count: mapParts }) : null,
     replaceParts > 0 ? t("install.doneReplaces", { count: replaceParts }) : null,
     presets > 0 ? t("install.donePresets", { count: presets }) : null,
+    oivParts > 0 ? t("install.doneOiv", { count: oivParts }) : null,
   ].filter((p): p is string => p !== null);
   // Several kinds: the number of mods first (owner, M5d app test), then each
   // kind in short.
@@ -312,6 +324,7 @@ function InstalledCards({
     mapParts > 0 ? t("install.doneShort.maps", { count: mapParts }) : null,
     replaceParts > 0 ? t("install.doneShort.replaces", { count: replaceParts }) : null,
     presets > 0 ? t("install.doneShort.presets", { count: presets }) : null,
+    oivParts > 0 ? t("install.doneShort.oiv", { count: oivParts }) : null,
   ].filter((p): p is string => p !== null);
   const title =
     kinds.length > 1

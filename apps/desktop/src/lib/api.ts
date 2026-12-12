@@ -247,7 +247,8 @@ export interface Claim {
     | "menyooPlacement"
     | "mapEditorPlacement"
     | "replace"
-    | "reShadePreset";
+    | "reShadePreset"
+    | "oivPackage";
   title: string;
   files: string[];
   ignored: { rel: string; reason: Note }[];
@@ -325,6 +326,24 @@ export interface Claim {
         heavy: string[];
         missing: string[];
         binary?: string | null;
+      }
+    | {
+        /** An OIV install package installed as a whole (M6a). */
+        type: "oiv";
+        dir: string;
+        title: string;
+        packs: { name: string; source: string }[];
+        registered: string[];
+        replacements: {
+          source: string;
+          inner: string | null;
+          target: { kind: "gamePath" | "byName"; value: string };
+          shown: string;
+        }[];
+        rootFiles: { source: string; dest: string }[];
+        launchers: string[];
+        deletes: string[];
+        skipped: { code: string; what: string }[];
       };
 }
 

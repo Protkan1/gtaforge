@@ -131,11 +131,13 @@ function DetailsPanel({
             <dt className="text-muted-foreground">
               {p.kind.startsWith("script")
                 ? t(`installed.scriptKind.${p.kind}`, { title: p.title })
-                : p.title === "manual"
-                  ? t("installed.manualFiles")
-                  : p.pack
-                    ? t("installed.inPack", { pack: p.pack })
-                    : t("installed.separate")}
+                : p.kind === "oivPackage"
+                  ? t("installed.oivPackage", { title: p.title })
+                  : p.title === "manual"
+                    ? t("installed.manualFiles")
+                    : p.pack
+                      ? t("installed.inPack", { pack: p.pack })
+                      : t("installed.separate")}
             </dt>
             {p.kind.startsWith("script") ? (
               <dd>

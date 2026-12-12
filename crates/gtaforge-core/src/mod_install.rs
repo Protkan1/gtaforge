@@ -835,6 +835,31 @@ pub fn prepare_install_with(
                 row.parts.push(part);
                 continue;
             }
+            if let PartDetail::Oiv(pkg) = &claim.detail {
+                let (skip, _) = changes_for(&key, resolutions);
+                if skip
+                    || claim.blocker.is_some()
+                    || claim.question.is_some()
+                    || claim.score < CONFIDENT
+                {
+                    skipped.push(format!("{}: {}", m.analysis.mod_name, claim.title));
+                    continue;
+                }
+                let part = plan_oiv_part(
+                    game_root,
+                    &work,
+                    &m.tree,
+                    i,
+                    claim,
+                    pkg,
+                    &mut folders_used,
+                    &mut mapped_targets,
+                    &mut data_folders,
+                    &mut ops,
+                )?;
+                row.parts.push(part);
+                continue;
+            }
             if let PartDetail::Replace(rd) = &claim.detail {
                 let (skip, _) = changes_for(&key, resolutions);
                 if skip
@@ -1154,6 +1179,159 @@ fn replace_order(
         ops.push(op);
     }
     Ok(())
+}
+
+/// The journal steps of an OIV package (M6a): one LML folder per new pack
+/// (`<DlcRpf>`, A39, A81), one LML folder with every replacement, the
+/// game-root files, and the files the package deletes, set aside (backed
+/// up and removed; Geri Al and uninstall put them back).
+#[allow(clippy::too_many_arguments)]
+fn plan_oiv_part(
+    game_root: &Path,
+    work: &Path,
+    tree: &ModTree,
+    index: usize,
+    claim: &crate::engine::Claim,
+    pkg: &crate::oiv::Package,
+    folders_used: &mut BTreeSet<String>,
+    mapped_targets: &mut BTreeSet<String>,
+    data_folders: &mut Vec<String>,
+    ops: &mut Vec<Op>,
+) -> Result<PartRow, InstallError> {
+    let mut part = PartRow::new(index, &claim.title, "oivPackage");
+    // New packs, in the package's order (Part One before Part Two).
+    let mut first_folder = None;
+    for pack in &pkg.packs {
+        let mut p = PartRow::new(index, &pack.name, "map");
+        own_pack(
+            game_root,
+            work,
+            folders_used,
+            &pack.name,
+            &tree.path(&pack.source),
+            ops,
+            &mut p,
+        )?;
+        first_folder = first_folder.or(p.folder.clone());
+        part.files.extend(p.files);
+    }
+    // Replacements: one folder; game-path files mirror their path so two
+    // files of one name never meet.
+    if !pkg.replacements.is_empty() {
+        let name = format!("{FOLDER_PREFIX}{}_files", safe_folder_name(&claim.title));
+        let mut folder_name = name.clone();
+        while folders_used.contains(&format!("lml/{folder_name}").to_ascii_lowercase())
+            || game_root.join("lml").join(&folder_name).exists()
+        {
+            folder_name.push('_');
+        }
+        let folder = format!("lml/{folder_name}");
+        folders_used.insert(folder.to_ascii_lowercase());
+        let mut entries = Vec::new();
+        let mut archives: BTreeMap<String, Archive<fs::File>> = BTreeMap::new();
+        for r in &pkg.replacements {
+            let (file, game_path) = match &r.target {
+                crate::oiv::Target::GamePath(gp) => {
+                    let mirror = gp.replacen(":/", "/", 1);
+                    (mirror, Some(gp.clone()))
+                }
+                crate::oiv::Target::ByName(n) => (n.clone(), None),
+            };
+            let rel = format!("{folder}/replace/{file}");
+            let source = match &r.inner {
+                Some(inner) => {
+                    let a = match archives.entry(r.source.clone()) {
+                        std::collections::btree_map::Entry::Occupied(e) => e.into_mut(),
+                        std::collections::btree_map::Entry::Vacant(e) => {
+                            e.insert(Archive::open(fs::File::open(tree.path(&r.source))?)?)
+                        }
+                    };
+                    let out = work.join(&folder_name).join("replace").join(&file);
+                    fs::create_dir_all(out.parent().unwrap_or(work))?;
+                    fs::write(&out, a.read_path(inner)?)?;
+                    out
+                }
+                None => tree.path(&r.source),
+            };
+            ops.push(Op::Put {
+                rel: rel.clone(),
+                source,
+                expected_replace: false,
+            });
+            part.files.push(rel);
+            entries.push((file, game_path));
+        }
+        let install = work.join(&folder_name).join("install.xml");
+        fs::create_dir_all(install.parent().unwrap_or(work))?;
+        fs::write(
+            &install,
+            crate::replace_install::install_xml(&claim.title, &entries),
+        )?;
+        ops.push(Op::Put {
+            rel: format!("{folder}/install.xml"),
+            source: install,
+            expected_replace: false,
+        });
+        part.files.push(format!("{folder}/install.xml"));
+        first_folder = first_folder.or(Some(folder));
+    }
+    // Game-root files. A file the user already has is kept (an ASI loader,
+    // Heap Adjuster); folders below the root follow A34: only next to an
+    // `.asi` of the package whose name the folder starts with.
+    let asi_stems: Vec<String> = pkg
+        .root_files
+        .iter()
+        .filter(|f| !f.dest.contains('/'))
+        .filter_map(|f| {
+            let lower = f.dest.to_ascii_lowercase();
+            lower.strip_suffix(".asi").map(str::to_string)
+        })
+        .collect();
+    for f in &pkg.root_files {
+        let dest = crate::policy::rel_path(&f.dest)
+            .map_err(|e| InstallError::Corrupt(format!("{}: {e}", f.dest)))?;
+        if game_root.join(dest.as_str()).exists() {
+            continue;
+        }
+        if let Some((first, _)) = dest.as_str().split_once('/') {
+            let lower = first.to_ascii_lowercase();
+            if !asi_stems.iter().any(|s| lower.starts_with(s.as_str()))
+                || !crate::policy::data_folder_ok(first)
+            {
+                continue;
+            }
+            if !data_folders.iter().any(|d| d.eq_ignore_ascii_case(first)) {
+                data_folders.push(first.to_string());
+            }
+        }
+        if !mapped_targets.insert(dest.as_str().to_ascii_lowercase()) {
+            return Err(InstallError::MapClash(dest.to_string()));
+        }
+        ops.push(Op::Put {
+            rel: dest.to_string(),
+            source: tree.path(&f.source),
+            expected_replace: false,
+        });
+        part.files.push(dest.to_string());
+    }
+    // Deletes: set aside, never lost. Only files GTAForge may change.
+    for d in &pkg.deletes {
+        let Ok(rel) = crate::policy::rel_path(d) else {
+            continue;
+        };
+        let path = game_root.join(rel.as_str());
+        if !path.is_file() || crate::policy::check_write(&rel, true, true).is_err() {
+            continue;
+        }
+        let sha = crate::hash::sha256_file(&path)?;
+        ops.push(Op::Remove {
+            rel: rel.to_string(),
+        });
+        part.files.push(rel.to_string());
+        part.replaced.push((rel.to_string(), sha));
+    }
+    part.folder = first_folder.or_else(|| Some(".".into()));
+    Ok(part)
 }
 
 fn loose_install_xml(name: &str) -> String {
@@ -1578,6 +1756,7 @@ fn plan_script_part(
         PartKind::MapEditorPlacement => "mapEditorPlacement",
         PartKind::Replace => "replace",
         PartKind::ReShadePreset => "reshadePreset",
+        PartKind::OivPackage => "oivPackage",
     };
     let library = claim.kind == PartKind::ScriptLibrary;
     let replace = claim.evidence.iter().any(|n| n.code == "foreign_replace");
@@ -2258,6 +2437,18 @@ pub fn prepare_uninstall_many(
                 }
             }
             removed_folders.push(folder.clone());
+            // An OIV package writes several LML folders (M6a).
+            if p.kind == "oivPackage" {
+                for f in &p.files {
+                    let mut it = f.splitn(3, '/');
+                    if let (Some("lml"), Some(name), Some(_)) = (it.next(), it.next(), it.next()) {
+                        let folder = format!("lml/{name}");
+                        if !removed_folders.contains(&folder) {
+                            removed_folders.push(folder);
+                        }
+                    }
+                }
+            }
         }
     }
     // ReShade presets (M5c): when ReShade starts with a preset that goes,

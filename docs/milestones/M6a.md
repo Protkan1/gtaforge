@@ -193,3 +193,19 @@ M5d round 1 where one whole archive was the cause.
   (sounds, ped parts) are left out; the package note explains the mod.
 - The report now says "Kurulamaz · Kurulacak bir şey yok", followed by
   the package note and one line per kind of step.
+
+**2026-12-12, OIV install (coding).**
+- New: `oiv.rs` (reader, mapping), `handlers/oiv.rs` (one claim per main
+  package), `mod_install::plan_oiv_part` (journal steps), uninstall of
+  every LML folder of the part, the root `.bin` rule (A85, proposed).
+- Dry run on the real NVE tree (fake game folder, nothing written to the
+  game): 3 parts (Part One, Two, Three), 1766 file steps, 16 LML folders
+  (13 + 2 packs, 1 folder of replacements), root files `NVE.asi`,
+  `NVE.bin`, DLSS/FSR/XeSS libraries, data folder `NVE`; the existing ASI
+  loader and Heap Adjuster are kept. Left out with a warning: 20 copies of
+  `_manifest.ymf` and a few same-name shaders and data files
+  (`oiv_skip_same_name`), `v_clouds.rpf` (holds another archive).
+- Tests: `tests/oiv_install.rs` (install, uninstall with the set-aside
+  file back, failing write changes nothing, companion files wait, `.bin`
+  alone refused) and the handler/reader unit tests.
+- Open before T1: the owner's answer on A85.

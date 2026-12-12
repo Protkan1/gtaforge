@@ -110,6 +110,19 @@ Proof from the files (`pe_facts`), never from names alone:
 - OIV packages whose only steps build `update\x64\dlcpacks\<name>\dlc.rpf`
   (and list it in `dlclist.xml`) become a map pack GTAForge builds
   (`MapDetail::build`, `build_oiv_pack`, A39); other steps block.
+- **`oiv` (M6a)** takes a whole OIV install package (`oiv.rs` reads
+  `assembly.xml`) when the replace and map handlers do not: one claim of
+  kind `OivPackage`, all its files, detail `PartDetail::Oiv`. New packs →
+  own LML folders with `<DlcRpf>` (A81); `dlclist.xml` inserts → only
+  counted; `update.rpf` files → LML replace with game path; files of other
+  archives → by name, only when the name is unique (A85); whole `*.rpf`
+  replacements → file by file (A80); root files → game root, existing ones
+  kept, subfolders as A34 data folders, `.bin` next to its `.asi` (A85);
+  deletes → set aside; audio archives → skipped (A84). XML edit steps,
+  text edits other than `dlclist.xml` and nested game archives block the
+  package (`oiv_skip_*`). Folders named `Uninstall…` are never used;
+  folders under `Optional…` are listed for a later step. Other files of
+  the mod next to the package get `oiv_companion_later`.
 - Not installed, explained as mod notes: loose map files under a folder
   named like a game archive, or with a readme naming `x64?.rpf`
   (`map_replacement`, M5); other loose map files (`loose_map_wait`, after

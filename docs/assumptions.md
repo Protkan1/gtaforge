@@ -1501,3 +1501,32 @@ The optional Sounds Pack replaces `x64/audio/sfx/*.rpf`. These audio
 archives are encrypted in the game (rule 4). **Decided by the owner
 (2026-12-12):** the Sounds Pack stays out of M6a; the report lists it as
 not supported.
+
+## A85 — OIV steps GTAForge maps by itself (M6a) · O (proposed 2026-12-12, waits for the owner)
+
+Two rules NVE needs that no earlier decision covers:
+
+1. **A file inside a game archive other than `update.rpf`** (for example
+   `x64e.rpf` → `levels/gta5/vehicles.rpf` → `vehshare.ytd`) is installed
+   through LML **by name only** (`<FilePath>` without `<GamePath>`). This is
+   only done when the name stands for one file: when one package gives two
+   different files the same name, or a name is also used by a game-path
+   target, the file is left out and listed (`oiv_skip_same_name`; no
+   guessing). Files of `update/update.rpf` get their game path
+   (`update:/…`, A82/A83 forms still to be confirmed in T1).
+2. **A game-root `.bin` file** is allowed only when an `.asi` of the same
+   name is in the game folder or in the same plan (`NVE.bin` next to
+   `NVE.asi`). The overwrite rule still holds. `policy.rs` is unchanged;
+   the journal checks this per plan (`journal::asi_companion`).
+
+Also in this step (from the M6a plan, no new assumption):
+- deletes are set aside, never deleted: allowed root files are backed up
+  and removed, uninstall puts them back; files in folders GTAForge may not
+  change (`nve-shaders`, `reshade-shaders`) stay;
+- files the user already has in the game root (an ASI loader, Heap
+  Adjuster) are kept, not replaced;
+- folders below the root only as A34 data folders (named after an `.asi`
+  of the package: `NVE/Libraries/…`);
+- launchers (`.bat`) are never installed or run;
+- optional add-ons and uninstall packages are listed, not installed (add-ons
+  become selectable in a later M6a step).

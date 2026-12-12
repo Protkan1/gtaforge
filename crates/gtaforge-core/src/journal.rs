@@ -442,7 +442,17 @@ impl<'a> Journal<'a> {
                     "folder steps need a folder below an allowed area: {rel}"
                 )));
             }
-            check_write(&rel, exists, expected)?;
+            if asi_companion(game_root, plan, &rel) {
+                // A85: `<name>.bin` next to `<name>.asi`; the overwrite
+                // rule still holds.
+                if exists && !expected {
+                    return Err(
+                        crate::policy::PolicyError::UnexpectedOverwrite(rel.to_string()).into(),
+                    );
+                }
+            } else {
+                check_write(&rel, exists, expected)?;
+            }
             if let Op::Put { source, .. } = op
                 && !source.is_file()
             {
@@ -882,6 +892,28 @@ impl<'a> Journal<'a> {
             .query_row("SELECT state FROM tx WHERE id = ?1", [tx], |r| r.get(0))
             .optional()?)
     }
+}
+
+/// A85 (M6a, NVE): a game-root `.bin` file is allowed when an `.asi` of the
+/// same name is in the game folder or written / removed by the same plan
+/// (`NVE.bin` next to `NVE.asi`).
+fn asi_companion(game_root: &Path, plan: &Plan, rel: &RelPath) -> bool {
+    if !rel.is_root_file() {
+        return false;
+    }
+    let lower = rel.as_str().to_ascii_lowercase();
+    let Some(stem) = lower.strip_suffix(".bin") else {
+        return false;
+    };
+    if stem.is_empty() || stem.contains('.') {
+        return false;
+    }
+    let asi = format!("{stem}.asi");
+    game_root.join(&asi).is_file()
+        || plan.ops.iter().any(|o| match o {
+            Op::Put { rel, .. } | Op::Remove { rel } => rel.eq_ignore_ascii_case(&asi),
+            _ => false,
+        })
 }
 
 /// After a committed plan, removes folders its `Remove` steps left empty

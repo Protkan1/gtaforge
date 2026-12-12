@@ -186,7 +186,7 @@ impl Handler for MapHandler {
             cands.push((group_key_of(&c), dir, c));
         }
         for (dir, c) in oiv_claims(tree) {
-            if skip(&dir) {
+            if skip(&dir) || left_to_oiv(tree, &dir, &c) {
                 continue;
             }
             if let PartDetail::Map(d) = &c.detail {
@@ -581,6 +581,24 @@ fn map_editor_claim(tree: &ModTree, f: &ModFile) -> Option<Claim> {
 }
 
 // ------------------------------------------------------------------ OIV (A39)
+
+/// A map package with other steps: the OIV handler installs it as a whole
+/// (M6a), or it is an add-on / uninstaller of such a package; either way
+/// it is not a map part.
+fn left_to_oiv(tree: &ModTree, dir: &str, c: &Claim) -> bool {
+    c.blocker
+        .as_ref()
+        .is_some_and(|b| b.code == "oiv_other_steps")
+        && (crate::oiv::role(dir) != crate::oiv::Role::Main || crate::oiv::installable(tree, dir))
+}
+
+/// Whether the map handler installs the `.oiv` package in `dir` as a map
+/// pack (A39).
+pub(crate) fn map_package(tree: &ModTree, dir: &str) -> bool {
+    oiv_claims(tree)
+        .iter()
+        .any(|(d, c)| d == dir && !left_to_oiv(tree, d, c))
+}
 
 /// Folders of extracted `.oiv` packages (`.../x.oiv/assembly.xml`).
 fn oiv_dirs(tree: &ModTree) -> Vec<String> {

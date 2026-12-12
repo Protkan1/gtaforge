@@ -4,6 +4,7 @@
 //! base-game vehicles, weapons and peds (M5a).
 
 pub mod map;
+pub mod oiv;
 pub mod replace;
 pub mod reshade_preset;
 pub mod script;
@@ -39,5 +40,6 @@ pub fn with_answers(answers: &std::collections::BTreeMap<String, String>) -> Vec
         }),
         Box::new(map::MapHandler { choices: variants }),
         Box::new(reshade_preset::ReShadeHandler),
+        Box::new(oiv::OivHandler),
     ]
 }
