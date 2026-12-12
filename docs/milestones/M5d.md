@@ -335,3 +335,67 @@ packages with `<add>` into base archives (D6, M7), other level files than
     (online-map files);
   - the finish screen first gives the number of mods when several kinds
     were installed ("3 mod kuruldu: 2 harita paketi, 1 değiştirme").
+
+## 16. Round 1 (M4 + M5 together, 2026-12-12) — FAIL, being split up
+
+**Setup:** three LML test folders at once (outside GTAForge, `setup_r1.py`
+in `<WORK_DIR>\m5d`):
+
+- Minimap Expansion Mod (RODEBLUR, 2016): 13 `minimap*.ytd` replaced by
+  name;
+- Road Fix (2026): the whole `paths.rpf` at
+  `update:/x64/levels/gta5/paths.rpf`;
+- its `bctls` traffic-light pack (`dlc.rpf` as shipped,
+  `EXTRACONTENT_LEVEL_PACK`, order 2, with `hei_cs2_*` and `lr_cs4/cs6_*`
+  placements).
+
+**Result:** the game crashed on the story mode loading screen with
+`ERR_GEN_ZLIB_2` ("Failed zlib call").
+
+**Logs** (saved outside the repo, summarised):
+
+- LML took all three. The 13 textures were registered as streaming
+  replacements. `paths.rpf` was registered as a full replacement, and the
+  game opened the replaced archive. The bctls pack was loaded and its two
+  inner archives opened.
+- The log ends about 15 s later, right after the last DLC metadata archive.
+  On a good start, the next step opens the base level metadata archives
+  (`_cityw`, `_citye`, `_hills`), so the crash came where the game starts
+  streaming level data.
+- **No log names the file that failed.**
+
+**Files checked (outside the game):**
+
+- every resource of the three parts has an intact `RSC7` header and its
+  data decompresses completely:
+  - 13 `.ytd` (version 13);
+  - 274 `nodes*.ynd` (version 1);
+  - 7 `.ymap` (version 2).
+- So no file is plainly corrupt. Whether the declared sizes in the header
+  flags match is not checked (no documented size rule in the repo yet).
+
+**Undo:** `undo_r1.py`. Afterwards the LML folder and `mods.xml` hold
+exactly the 25 GTAForge folders and no test entry.
+
+**Next (split up, owner):**
+
+1. Minimap only (installed now).
+2. If that passes: the paths as 274 `nodes*.ynd` replaced by name, instead
+   of the whole archive (`setup_r1.py paths-ynd`).
+3. Then bctls alone, if still needed.
+
+**What this means for GTAForge (evaluation, decided after the split):**
+
+- A mod that replaces a whole base-game archive (here `paths.rpf` in
+  `update.rpf`) swaps every file in it for the author's copy, which may
+  come from another game build. GTAForge cannot compare it with the game's
+  own archive: that one is encrypted (rule 4).
+- A cheap check before install can catch broken archives: every resource
+  must decompress and keep its header. The files of this round would have
+  passed it, so it does not explain this crash.
+- If step 2 works and the whole archive was the cause, the better route is
+  to install the archive's files one by one, by name (as with the `.ybn`
+  files, A77), never the whole archive. The report would then warn: "Bu mod
+  oyunun bütün bir arşivini değiştiriyor; dosyaları tek tek kurulur."
+- If the minimap textures are the cause: a warning for old replacements of
+  frontend textures (2016 files on build 3889).
