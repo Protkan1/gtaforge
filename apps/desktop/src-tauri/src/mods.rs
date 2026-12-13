@@ -1944,8 +1944,9 @@ pub async fn mods_reshade_build(app: AppHandle, id: String, use_build: bool) -> 
         let game = current_game(state)?;
         let db = lock(&state.db);
         let backups = crate::commands::backups(&db, state);
+        let work = state.paths.build_dir().join("reshade-build");
         let Some(p) =
-            mod_install::prepare_reshade_build(&db, &game.root, &backups, &id, use_build)?
+            mod_install::prepare_reshade_build(&db, &game.root, &work, &backups, &id, use_build)?
         else {
             return Ok(());
         };

@@ -1356,7 +1356,7 @@ fn plan_oiv_part(
     // otherwise only recorded as offered, so the Garage can switch later.
     if let Some(b) = &pkg.reshade_build {
         if b.used {
-            use_reshade_build(game_root, &tree.path(&b.source), &mut part, ops)?;
+            use_reshade_build(game_root, work, &tree.path(&b.source), &mut part, ops)?;
             if let Some(c) = part.changes.iter().find(|c| c.kind == RESHADE_BUILD_CHANGE)
                 && !mapped_targets.insert(c.to.to_ascii_lowercase())
             {
@@ -1381,6 +1381,9 @@ pub const RESHADE_BUILD_CHANGE: &str = "reshadeBuild";
 /// Change kind of an OIV part whose package offers a ReShade build that
 /// is not used; `to` is the build's file in the mod.
 pub const RESHADE_BUILD_OFFERED: &str = "reshadeBuildOffered";
+/// Change kind of the user's `ReShade.ini` `[ADDON] DisabledAddons` set as
+/// the package's build wants it: `from` the user's value, `to` the new one.
+pub const RESHADE_INI_ADDONS: &str = "reshadeIniAddons";
 
 /// Puts the package's ReShade build in under **its own file name** and
 /// sets the user's ReShade aside (backed up; removal puts it back). The
@@ -1388,6 +1391,7 @@ pub const RESHADE_BUILD_OFFERED: &str = "reshadeBuildOffered";
 /// which the ASI loader loads before `NVE.asi` (A92, owner test).
 fn use_reshade_build(
     game_root: &Path,
+    work: &Path,
     source: &Path,
     part: &mut PartRow,
     ops: &mut Vec<Op>,
@@ -1449,7 +1453,72 @@ fn use_reshade_build(
         from: set_aside.join(","),
         to: rel,
     });
+    // The add-ons the package's own `ReShade.ini` turns off (NVE: "Generic
+    // Depth") are turned off in the user's `ReShade.ini` too, so the build
+    // runs as its authors set it up; the user's value comes back with the
+    // user's ReShade (A92, A93).
+    let theirs = source
+        .parent()
+        .map(|d| d.join(crate::reshade::INI_NAME))
+        .filter(|p| p.is_file())
+        .map(|p| fs::read(p).map(|b| String::from_utf8_lossy(&b).into_owned()))
+        .transpose()?
+        .and_then(|t| crate::reshade::ini_get(&t, "ADDON", "DisabledAddons"))
+        .unwrap_or_default();
+    let ini_path = game_root.join(crate::reshade::INI_NAME);
+    if !theirs.trim().is_empty() && ini_path.is_file() {
+        let text = String::from_utf8_lossy(&fs::read(&ini_path)?).into_owned();
+        let old = crate::reshade::ini_get(&text, "ADDON", "DisabledAddons").unwrap_or_default();
+        let new = crate::reshade::merge_list(&old, &theirs);
+        if !new.eq_ignore_ascii_case(&old) {
+            fs::create_dir_all(work)?;
+            let src = work.join("ReShade.addons.ini");
+            fs::write(
+                &src,
+                crate::reshade::ini_set(&text, "ADDON", "DisabledAddons", &new),
+            )?;
+            ops.push(Op::Put {
+                rel: crate::reshade::INI_NAME.into(),
+                source: src,
+                expected_replace: true,
+            });
+            part.changes.retain(|c| c.kind != RESHADE_INI_ADDONS);
+            part.changes.push(AppliedChange {
+                kind: RESHADE_INI_ADDONS.into(),
+                from: old,
+                to: new,
+            });
+        }
+    }
     Ok(())
+}
+
+/// `ReShade.ini` with the user's `DisabledAddons` back, when this part
+/// changed it: the file to write, or `None`.
+fn reshade_addons_back(
+    game_root: &Path,
+    work: &Path,
+    part: &PartRow,
+) -> Result<Option<Op>, InstallError> {
+    let Some(c) = part.changes.iter().find(|c| c.kind == RESHADE_INI_ADDONS) else {
+        return Ok(None);
+    };
+    let ini_path = game_root.join(crate::reshade::INI_NAME);
+    if !ini_path.is_file() {
+        return Ok(None);
+    }
+    let text = String::from_utf8_lossy(&fs::read(&ini_path)?).into_owned();
+    fs::create_dir_all(work)?;
+    let src = work.join("ReShade.addons-back.ini");
+    fs::write(
+        &src,
+        crate::reshade::ini_set(&text, "ADDON", "DisabledAddons", &c.from),
+    )?;
+    Ok(Some(Op::Put {
+        rel: crate::reshade::INI_NAME.into(),
+        source: src,
+        expected_replace: true,
+    }))
 }
 
 /// Whether an installed mod can switch its package's ReShade build in the
@@ -1488,6 +1557,7 @@ pub struct PreparedReShadeSwitch {
 pub fn prepare_reshade_build(
     db: &Db,
     game_root: &Path,
+    work: &Path,
     backups: &Path,
     mod_id: &str,
     use_build: bool,
@@ -1508,8 +1578,12 @@ pub fn prepare_reshade_build(
         let tree = ModTree::from_dir(mod_id, &name, &store)?;
         let source = crate::handlers::oiv::reshade_build(&tree)
             .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: build not in the store")))?;
-        use_reshade_build(game_root, &tree.path(&source), &mut part, &mut ops)?;
+        use_reshade_build(game_root, work, &tree.path(&source), &mut part, &mut ops)?;
     } else {
+        if let Some(op) = reshade_addons_back(game_root, work, &part)? {
+            ops.push(op);
+        }
+        part.changes.retain(|c| c.kind != RESHADE_INI_ADDONS);
         let change = part
             .changes
             .iter()
@@ -2537,36 +2611,50 @@ fn reshade_preset_back(
             Some((p.files.first()?.as_str(), c.from.as_str()))
         })
         .collect();
+    // A92: the user's `DisabledAddons` comes back with the package.
+    let addons = parts
+        .iter()
+        .find_map(|p| p.changes.iter().find(|c| c.kind == RESHADE_INI_ADDONS))
+        .map(|c| c.from.clone());
     let ini_path = game_root.join(INI_NAME);
-    if gone.is_empty() || !ini_path.is_file() {
+    if (gone.is_empty() && addons.is_none()) || !ini_path.is_file() {
         return Ok(None);
     }
-    let text = String::from_utf8_lossy(&fs::read(&ini_path)?).into_owned();
+    let mut text = String::from_utf8_lossy(&fs::read(&ini_path)?).into_owned();
+    let mut changed = false;
+    if let Some(old) = addons {
+        text = crate::reshade::ini_set(&text, "ADDON", "DisabledAddons", &old);
+        changed = true;
+    }
     let current = crate::reshade::preset_path(&text).unwrap_or_default();
     let is_gone = |v: &str| {
         let name = preset_file_name(v);
         gone.iter().any(|(f, _)| f.eq_ignore_ascii_case(name))
     };
-    if !is_gone(&current) {
+    if !gone.is_empty() && is_gone(&current) {
+        let exists = |v: &str| {
+            let abs = Path::new(v);
+            if abs.is_absolute() {
+                abs.is_file()
+            } else {
+                game_root
+                    .join(v.trim_start_matches(".\\").replace('\\', "/"))
+                    .is_file()
+            }
+        };
+        let back = gone
+            .iter()
+            .map(|(_, from)| *from)
+            .find(|from| !from.is_empty() && !is_gone(from) && exists(from))
+            .unwrap_or(DEFAULT_PRESET);
+        text = crate::reshade::set_preset_path(&text, back);
+        changed = true;
+    }
+    if !changed {
         return Ok(None);
     }
-    let exists = |v: &str| {
-        let abs = Path::new(v);
-        if abs.is_absolute() {
-            abs.is_file()
-        } else {
-            game_root
-                .join(v.trim_start_matches(".\\").replace('\\', "/"))
-                .is_file()
-        }
-    };
-    let back = gone
-        .iter()
-        .map(|(_, from)| *from)
-        .find(|from| !from.is_empty() && !is_gone(from) && exists(from))
-        .unwrap_or(DEFAULT_PRESET);
     let src = work.join(INI_NAME);
-    fs::write(&src, crate::reshade::set_preset_path(&text, back))?;
+    fs::write(&src, text)?;
     Ok(Some(Op::Put {
         rel: INI_NAME.into(),
         source: src,

@@ -1699,3 +1699,34 @@ backup instead. The choice can be switched in the Garage both ways
 without a re-install (`mod_install::prepare_reshade_build`); an install
 made the older way shows as "off" and is put right by switching it on.
 
+
+## A93 — Black screen after the intro with NVE's add-on active · O
+
+**Owner test 3 (2026-12-13).** The Garage switch put NVE's build in place as
+`dxgi.asi`. The game showed the intro video and then hung on a black screen.
+The ReShade FPS counter froze and the GPU load stayed low; the owner closed
+the game after about four minutes.
+
+**What the logs show.**
+- Only one ReShade loaded: `dxgi.asi`, as the first plugin.
+- NVE's add-on registered and started DLSS without errors.
+- On its first start the add-on changed the game's Frame Scaling in
+  `settings.xml` to 2/3.
+- The log simply stops after the last textures load. It records no error
+  and no crash.
+- The previous start ran fine. The only differences from it:
+  1. NVE's add-on is now active;
+  2. the user's `ReShade.ini` still turns on the "Generic Depth" add-on,
+     which NVE's own `ReShade.ini` turns off;
+  3. in-game MSAA 4x and reflection MSAA 4x are still on, which NVE's
+     README says must be off.
+
+**Decision (GTAForge side).** When the package's own build is used, the add-ons
+that the package's `ReShade.ini` turns off (`[ADDON] DisabledAddons`) are also
+turned off in the user's `ReShade.ini`. This is recorded as a
+`reshadeIniAddons` change, and the user's value comes back when the switch is
+turned off or the mod is removed.
+
+**Open.** It is not known which of the three differences caused the hang.
+Owner test 4 runs with the add-on change only. If the game still hangs, the
+next step is in-game MSAA off. GTAForge does not write `settings.xml`.

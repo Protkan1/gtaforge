@@ -199,6 +199,112 @@ pub fn preset_path(ini: &str) -> Option<String> {
 }
 
 /// `ini` with `[GENERAL] PresetPath=value` (line replaced or added).
+/// `[section] key` of a ReShade ini, when it is there.
+pub fn ini_get(ini: &str, section: &str, key: &str) -> Option<String> {
+    let want = format!("[{section}]");
+    let mut inside = false;
+    for l in ini.lines() {
+        let t = l.trim();
+        if t.starts_with('[') && t.ends_with(']') {
+            inside = t.eq_ignore_ascii_case(&want);
+        } else if inside
+            && let Some((k, v)) = t.split_once('=')
+            && k.trim().eq_ignore_ascii_case(key)
+        {
+            return Some(v.trim().to_string());
+        }
+    }
+    None
+}
+
+/// The ini with `[section] key=value` set (the line replaced, or added at
+/// the end of the section, or a new section at the end).
+pub fn ini_set(ini: &str, section: &str, key: &str, value: &str) -> String {
+    let nl = if ini.contains("\r\n") { "\r\n" } else { "\n" };
+    let want = format!("[{section}]");
+    let line = format!("{key}={value}");
+    let mut lines: Vec<String> = ini.lines().map(str::to_string).collect();
+    let mut inside = false;
+    let mut end_of_section = None;
+    for (i, l) in lines.iter().enumerate() {
+        let t = l.trim();
+        if t.starts_with('[') && t.ends_with(']') {
+            inside = t.eq_ignore_ascii_case(&want);
+            if inside {
+                end_of_section = Some(i + 1);
+            }
+        } else if inside {
+            if t.split_once('=')
+                .is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case(key))
+            {
+                lines[i] = line;
+                return lines.join(nl) + nl;
+            }
+            if !t.is_empty() {
+                end_of_section = Some(i + 1);
+            }
+        }
+    }
+    match end_of_section {
+        Some(i) => lines.insert(i, line),
+        None => {
+            if lines.last().is_some_and(|l| !l.trim().is_empty()) {
+                lines.push(String::new());
+            }
+            lines.push(want);
+            lines.push(line);
+        }
+    }
+    lines.join(nl) + nl
+}
+
+/// Comma lists joined without repeats (ReShade's `DisabledAddons`).
+pub fn merge_list(a: &str, b: &str) -> String {
+    let mut out: Vec<String> = Vec::new();
+    for item in a.split(',').chain(b.split(',')) {
+        let item = item.trim();
+        if !item.is_empty() && !out.iter().any(|o| o.eq_ignore_ascii_case(item)) {
+            out.push(item.to_string());
+        }
+    }
+    out.join(",")
+}
+
+#[cfg(test)]
+mod ini_tests {
+    use super::*;
+
+    #[test]
+    fn sets_and_reads_a_key_in_its_section() {
+        let ini =
+            "[ADDON]\r\nAddonPath=\r\nDisabledAddons=\r\n\r\n[GENERAL]\r\nPresetPath=.\\a.ini\r\n";
+        let out = ini_set(ini, "ADDON", "DisabledAddons", "Generic Depth");
+        assert_eq!(
+            ini_get(&out, "ADDON", "DisabledAddons").as_deref(),
+            Some("Generic Depth")
+        );
+        assert_eq!(
+            ini_get(&out, "GENERAL", "PresetPath").as_deref(),
+            Some(".\\a.ini")
+        );
+        assert!(out.contains("\r\n"));
+        let added = ini_set("[GENERAL]\nPresetPath=x\n", "ADDON", "DisabledAddons", "A");
+        assert_eq!(
+            added,
+            "[GENERAL]\nPresetPath=x\n\n[ADDON]\nDisabledAddons=A\n"
+        );
+        let in_section = ini_set(
+            "[ADDON]\nAddonPath=\n\n[X]\n",
+            "ADDON",
+            "DisabledAddons",
+            "A",
+        );
+        assert_eq!(in_section, "[ADDON]\nAddonPath=\nDisabledAddons=A\n\n[X]\n");
+        assert_eq!(merge_list("A, B", "b,C"), "A,B,C");
+        assert_eq!(merge_list("", ""), "");
+    }
+}
+
 pub fn set_preset_path(ini: &str, value: &str) -> String {
     let nl = if ini.contains("\r\n") { "\r\n" } else { "\n" };
     let mut lines: Vec<String> = ini.lines().map(str::to_string).collect();

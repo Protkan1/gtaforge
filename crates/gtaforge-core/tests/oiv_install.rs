@@ -195,6 +195,12 @@ fn fake_package(e: &Env) {
         "Fake Visuals/files/ReShade Shaders/dxgi.asi",
         &marker,
     );
+    // The package's own ReShade.ini turns an add-on off (NVE: Generic Depth).
+    put(
+        &e.downloads,
+        "Fake Visuals/files/ReShade Shaders/ReShade.ini",
+        b"[ADDON]\r\nDisabledAddons=Generic Depth\r\n",
+    );
     put(
         &e.downloads,
         "Fake Visuals/files/ReShade Shaders/reshade-shaders/Shaders/Fake.fx",
@@ -561,7 +567,7 @@ fn install_plain(e: &Env) -> String {
 
 fn switch(e: &Env, id: &str, on: bool) {
     let journal = Journal::new(&e.db, &e.backups);
-    let p = mod_install::prepare_reshade_build(&e.db, &e.game, &e.backups, id, on)
+    let p = mod_install::prepare_reshade_build(&e.db, &e.game, &e.work, &e.backups, id, on)
         .expect("prepare switch")
         .expect("a change");
     mod_install::commit_reshade_build(&e.db, |plan| journal.apply(&e.game, plan), p)
@@ -599,18 +605,25 @@ fn the_reshade_build_is_switched_after_install() {
     let e = env();
     fake_package(&e);
     let user = user_reshade(&e);
+    let user_ini = "[ADDON]\r\nDisabledAddons=\r\n\r\n[GENERAL]\r\nPresetPath=.\\Mine.ini\r\n";
+    put(&e.game, "ReShade.ini", user_ini.as_bytes());
+    let disabled = |e: &Env| {
+        gtaforge_core::reshade::ini_get(&read(e, "ReShade.ini"), "ADDON", "DisabledAddons")
+            .unwrap_or_default()
+    };
     let id = install_plain(&e);
     assert_eq!(
         mod_install::reshade_build_choice(&e.db, &id).expect("choice"),
         Some(false)
     );
     assert!(
-        mod_install::prepare_reshade_build(&e.db, &e.game, &e.backups, &id, false)
+        mod_install::prepare_reshade_build(&e.db, &e.game, &e.work, &e.backups, &id, false)
             .expect("same")
             .is_none(),
         "already the user's"
     );
 
+    let preset_before = gtaforge_core::reshade::preset_path(&read(&e, "ReShade.ini"));
     switch(&e, &id, true);
     assert_eq!(
         mod_install::reshade_build_choice(&e.db, &id).expect("choice"),
@@ -618,6 +631,12 @@ fn the_reshade_build_is_switched_after_install() {
     );
     assert!(e.game.join("dxgi.asi").is_file());
     assert!(!e.game.join("ReShade.asi").exists());
+    assert_eq!(disabled(&e), "Generic Depth", "as the package's ini wants");
+    assert_eq!(
+        gtaforge_core::reshade::preset_path(&read(&e, "ReShade.ini")),
+        preset_before,
+        "the rest of the ini stays"
+    );
 
     switch(&e, &id, false);
     assert_eq!(
@@ -629,14 +648,17 @@ fn the_reshade_build_is_switched_after_install() {
         std::fs::read(e.game.join("ReShade.asi")).expect("asi"),
         user
     );
+    assert_eq!(disabled(&e), "", "the user's value is back");
 
     switch(&e, &id, true);
+    assert_eq!(disabled(&e), "Generic Depth");
     uninstall(&e, &id);
     assert!(!e.game.join("dxgi.asi").exists());
     assert_eq!(
         std::fs::read(e.game.join("ReShade.asi")).expect("asi"),
         user
     );
+    assert_eq!(disabled(&e), "", "removal puts the user's value back");
 }
 
 /// An install from before the build kept its name (the build written over
