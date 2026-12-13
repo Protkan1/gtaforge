@@ -1502,7 +1502,10 @@ archives are encrypted in the game (rule 4). **Decided by the owner
 (2026-12-12):** the Sounds Pack stays out of M6a; the report lists it as
 not supported.
 
-## A85 — OIV steps GTAForge maps by itself (M6a) · O (proposed 2026-12-12, waits for the owner)
+## A85 — OIV steps GTAForge maps by itself (M6a) · D (owner, 2026-12-13)
+
+**Decided by the owner (2026-12-13):** go ahead with the proposal, since
+every step is journaled and undone by Geri Al and uninstall.
 
 Two rules NVE needs that no earlier decision covers:
 

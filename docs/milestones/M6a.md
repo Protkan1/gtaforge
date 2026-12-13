@@ -208,4 +208,5 @@ M5d round 1 where one whole archive was the cause.
 - Tests: `tests/oiv_install.rs` (install, uninstall with the set-aside
   file back, failing write changes nothing, companion files wait, `.bin`
   alone refused) and the handler/reader unit tests.
-- Open before T1: the owner's answer on A85.
+- A85 decided by the owner on 2026-12-13 (reversible, so the proposal
+  stands).
