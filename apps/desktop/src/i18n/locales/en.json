@@ -100,7 +100,9 @@
       "presets_one": "{{count}} visual preset",
       "presets_other": "{{count}} visual presets",
       "oiv_one": "{{count}} OIV package",
-      "oiv_other": "{{count}} OIV packages"
+      "oiv_other": "{{count}} OIV packages",
+      "addons_one": "{{count}} add-on",
+      "addons_other": "{{count}} add-ons"
     },
     "testHintPresets": "Open the ReShade menu in game with End.",
     "doneReplaces_one": "{{count}} replacement installed",
@@ -113,7 +115,10 @@
     "backgroundAnalysis": "Analysis running… ({{done}}/{{total}})",
     "backgroundInstall": "Install running…",
     "msaaWas": "The game’s MSAA was turned off (it was {{was}}). The old value comes back when the mod is removed or with Geri Al.",
-    "upscalerTip": "For FPS: End → NVE → Graphics → DLSS. DLSS is added to this game from outside, so 2x is the advised Frame Generation; 3x–4x can add input lag and image errors. NVE’s menu has no Reflex option. Do not change settings while ReShade shows “Compiling”."
+    "upscalerTip": "For FPS: End → NVE → Graphics → DLSS. DLSS is added to this game from outside, so 2x is the advised Frame Generation; 3x–4x can add input lag and image errors. NVE’s menu has no Reflex option. Do not change settings while ReShade shows “Compiling”.",
+    "doneAddons_one": "{{count}} add-on installed",
+    "doneAddons_other": "{{count}} add-ons installed",
+    "doneAddonList": "Add-ons installed: {{names}}. You can switch them in the Garage."
   },
   "installed": {
     "title": "Garage",
@@ -879,7 +884,10 @@
     "oivReShadeBuild": "Use the mod’s own ReShade build ({{file}}) — the mod’s own tab in the ReShade menu (DLSS/FSR in NVE) only shows with it. Your ReShade is backed up and comes back when the mod is removed.",
     "oivReShadeBuildOn": "Chosen: the mod’s build ({{file}}) is installed in place of your ReShade. Yours is backed up and comes back on removal or Geri Al. Your menu key stays.",
     "oivMsaa": "The mod’s document ({{document}}) asks for in-game MSAA off. Tick to have GTAForge turn MSAA and reflection MSAA off (settings.xml is backed up).",
-    "oivMsaaOn": "Chosen: in-game MSAA and reflection MSAA will be turned off — the mod’s document ({{document}}) asks for it. settings.xml is backed up; the old value comes back on removal or Geri Al."
+    "oivMsaaOn": "Chosen: in-game MSAA and reflection MSAA will be turned off — the mod’s document ({{document}}) asks for it. settings.xml is backed up; the old value comes back on removal or Geri Al.",
+    "details": "Details",
+    "detailsWarnings_one": "{{count}} warning",
+    "detailsWarnings_other": "{{count}} warnings"
   },
   "mods": {
     "changeImage": "Change picture"
@@ -1098,7 +1106,10 @@
       "oiv_addon_empty": "Nothing GTAForge can install.",
       "oiv_addon_blocked": "Has steps GTAForge does not do; not installable.",
       "oiv_addon_gameconfig": "Not installed: GTAForge manages the gameconfig itself."
-    }
+    },
+    "search": "Search add-ons",
+    "onlyTicked": "Ticked only ({{count}})",
+    "none": "No add-on matches your search."
   },
   "addonText": {
     "performance_boost": "Raises FPS by cutting light effects and draw distance.",

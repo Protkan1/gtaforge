@@ -1379,6 +1379,40 @@ pub(crate) fn answer(
             gtaforge_core::answers::save(&lock(&state.db), &mod_id, &k, Some("off"))?;
         }
     }
+    // M6a: an add-on tick changes nothing the handlers detect, so the
+    // analysis is changed in place; analysing a large mod again (NVE) made
+    // every click slow (owner, T3+T4).
+    let addon_variant = |d: &str| {
+        format!(
+            "{}{}",
+            gtaforge_core::answers::VARIANT,
+            gtaforge_core::oiv::addon_key(d)
+        )
+    };
+    let addon = m.analysis.claims.iter().find_map(|c| match &c.detail {
+        PartDetail::Oiv(p) => p
+            .addons
+            .iter()
+            .find(|a| key == addon_variant(&a.dir))
+            .map(|a| (a.dir.clone(), a.conflicts.clone())),
+        _ => None,
+    });
+    if let Some((dir, conflicts)) = addon {
+        let on = value == "on";
+        for c in &mut m.analysis.claims {
+            if let PartDetail::Oiv(p) = &mut c.detail {
+                for a in &mut p.addons {
+                    if a.dir == dir {
+                        a.selected = on;
+                    } else if on && conflicts.contains(&a.dir) {
+                        a.selected = false;
+                    }
+                }
+            }
+        }
+        tracing::info!(mod_id = %mod_id, %key, %value, "add-on ticked");
+        return batch_report(state, &thumbs, &batch, Vec::new());
+    }
     let mut analysis = analyse(state, &m.tree);
     let mapped = mappings_for(state, &m.tree, &mut analysis);
     m.analysis = analysis;

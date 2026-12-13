@@ -1096,7 +1096,17 @@ pub fn prepare_install_with(
         }
         mods.push(row);
     }
-    if let Some((_, text)) = reshade_ini {
+    if let Some((_, mut text)) = reshade_ini {
+        // A package's ReShade build turned add-ons off in `ReShade.ini`
+        // earlier in this plan (A93): keep that, then write the file once.
+        let is_ini = |o: &Op| matches!(o, Op::Put { rel, .. } if rel.eq_ignore_ascii_case(crate::reshade::INI_NAME));
+        if let Some(Op::Put { source, .. }) = ops.iter().rfind(|o| is_ini(o)) {
+            let earlier = String::from_utf8_lossy(&fs::read(source)?).into_owned();
+            if let Some(v) = crate::reshade::ini_get(&earlier, "ADDON", "DisabledAddons") {
+                text = crate::reshade::ini_set(&text, "ADDON", "DisabledAddons", &v);
+            }
+        }
+        ops.retain(|o| !is_ini(o));
         let src = work.join(crate::reshade::INI_NAME);
         fs::write(&src, text)?;
         ops.push(Op::Put {
@@ -1806,7 +1816,15 @@ fn use_reshade_build(
         .unwrap_or_default();
     let ini_path = game_root.join(crate::reshade::INI_NAME);
     if !theirs.trim().is_empty() && ini_path.is_file() {
-        let text = String::from_utf8_lossy(&fs::read(&ini_path)?).into_owned();
+        // Build on a `ReShade.ini` step already in this plan, if any.
+        let planned = ops.iter().rev().find_map(|o| match o {
+            Op::Put { rel, source, .. } if rel.eq_ignore_ascii_case(crate::reshade::INI_NAME) => {
+                Some(source.clone())
+            }
+            _ => None,
+        });
+        let text = String::from_utf8_lossy(&fs::read(planned.as_deref().unwrap_or(&ini_path))?)
+            .into_owned();
         let old = crate::reshade::ini_get(&text, "ADDON", "DisabledAddons").unwrap_or_default();
         let new = crate::reshade::merge_list(&old, &theirs);
         if !new.eq_ignore_ascii_case(&old) {

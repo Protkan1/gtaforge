@@ -1170,10 +1170,18 @@ describe("install screen", () => {
     expect(addons).toHaveTextContent("Trash Modifier — bir tanesini seç");
     expect(addons).toHaveTextContent("Çöp yoğunluğu: daha fazla çöp.");
     expect(addons).toHaveTextContent("Gameconfig'i GTAForge kendisi yönettiği için kurulmaz.");
-    const boxes = within(addons).getAllByRole("checkbox", { hidden: true });
-    expect(boxes[1]).toBeChecked();
-    expect(boxes[2]).toBeDisabled();
-    fireEvent.click(boxes[0] as HTMLElement);
+    const boxes = () =>
+      within(addons)
+        .getAllByTestId("oiv-addon")
+        .map((l) => within(l).getByRole("checkbox", { hidden: true }));
+    expect(boxes()[1]).toBeChecked();
+    expect(boxes()[2]).toBeDisabled();
+    // The choices come first; notes and warnings are under "Ayrıntılar".
+    expect(within(row).getByTestId("report-details")).not.toHaveAttribute("open");
+    fireEvent.click(boxes()[0] as HTMLElement);
+    // At once, without waiting for the app: the variant goes off.
+    expect(boxes()[0]).toBeChecked();
+    expect(boxes()[1]).not.toBeChecked();
     await waitFor(() => {
       expect(api.modsAnswer).toHaveBeenCalledWith(
         "fv",
@@ -1181,11 +1189,19 @@ describe("install screen", () => {
         "on",
       );
     });
-    // The finish screen: MSAA's old value and the upscaler tip.
+    // Search and "ticked only".
+    const search = within(addons).getByRole("searchbox", { hidden: true });
+    fireEvent.change(search, { target: { value: "gameconfig" } });
+    expect(within(addons).getAllByTestId("oiv-addon")).toHaveLength(1);
+    fireEvent.change(search, { target: { value: "" } });
+    fireEvent.click(within(addons).getByLabelText(/Yalnızca seçilenler/));
+    expect(within(addons).getAllByTestId("oiv-addon")).toHaveLength(1);
+    // The finish screen: MSAA's old value, the upscaler tip, the add-ons;
+    // the package's own ReShade build is not a part "left out".
     api.modsInstall.mockResolvedValue({
       txId: "tx1",
       packs: [],
-      skipped: [],
+      skipped: [`${first.analysis.modName}: NVE ReShade`],
       kept: [],
       msaaWas: "4,4",
     });
@@ -1193,6 +1209,12 @@ describe("install screen", () => {
     expect(await screen.findByTestId("msaa-was")).toHaveTextContent("önceki: 4 / 4");
     expect(screen.getByTestId("upscaler-tip")).toHaveTextContent("Frame Generation’da 2x");
     expect(screen.getByTestId("upscaler-tip")).toHaveTextContent("Reflex");
+    expect(screen.getByTestId("done-addons")).toHaveTextContent(
+      "Kurulan eklentiler: Remove All Trash",
+    );
+    expect(screen.getByTestId("install-done")).toHaveTextContent("1 eklenti");
+    expect(screen.queryByTestId("left-out")).toBeNull();
+    expect(screen.queryByText(/Bilerek kurulmadı/)).toBeNull();
   });
 
   it("keeps an analysis that ends on another page, with its install button", async () => {
@@ -2770,7 +2792,9 @@ describe("installed screen", () => {
     renderAt("/installed");
     const list = await screen.findByTestId("garage-addons");
     expect(list).toHaveTextContent("Sokak lambalarını beyaz ışıklı yapar.");
-    fireEvent.click(within(list).getByRole("checkbox", { hidden: true }));
+    fireEvent.click(
+      within(within(list).getByTestId("oiv-addon")).getByRole("checkbox", { hidden: true }),
+    );
     await waitFor(() => {
       expect(api.modsOivAddon).toHaveBeenCalledWith(
         first.id,

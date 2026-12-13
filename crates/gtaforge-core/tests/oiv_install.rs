@@ -465,6 +465,15 @@ fn the_package_s_reshade_build_replaces_the_user_s_only_when_chosen() {
     let mut user = marker.clone();
     user.extend_from_slice(b" user 6.8");
     put(&e.game, "ReShade.asi", &user);
+    put(
+        &e.game,
+        "ReShade.ini",
+        b"[ADDON]\r\nDisabledAddons=\r\n\r\n[GENERAL]\r\nPresetPath=.\\Mine.ini\r\n",
+    );
+    put(&e.game, "Mine.ini", b"[GENERAL]\r\n");
+    let ini = |e: &Env, key: &str, section: &str| {
+        gtaforge_core::reshade::ini_get(&read(e, "ReShade.ini"), section, key).unwrap_or_default()
+    };
     let imp = import(
         &e.downloads.join("Fake Visuals"),
         &e.store,
@@ -525,6 +534,10 @@ fn the_package_s_reshade_build_replaces_the_user_s_only_when_chosen() {
         "the package's build is in"
     );
     assert!(!e.game.join("ReShade.asi").exists(), "no second ReShade");
+    // The preset and the build both change ReShade.ini in one install: both
+    // changes are in it (T3+T4: the preset step undid Generic Depth off).
+    assert_eq!(ini(&e, "DisabledAddons", "ADDON"), "Generic Depth");
+    assert_eq!(ini(&e, "PresetPath", "GENERAL"), ".\\FakeVis.ini");
 
     let id = mod_install::installed(&e.db)
         .expect("list")
@@ -548,6 +561,8 @@ fn the_package_s_reshade_build_replaces_the_user_s_only_when_chosen() {
         "the user's ReShade is back"
     );
     assert!(!e.game.join("dxgi.asi").exists());
+    assert_eq!(ini(&e, "DisabledAddons", "ADDON"), "");
+    assert_eq!(ini(&e, "PresetPath", "GENERAL"), ".\\Mine.ini");
 }
 
 fn install_plain(e: &Env) -> String {

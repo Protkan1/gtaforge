@@ -401,3 +401,34 @@ Lights, Darker Nights, Parallax Roads and More Trash Density (an add-on
 that writes into NVE's packs). Check the street lights and the roads at
 night, and the trash in an alley. T5 follows when this passes.
 
+### T3+T4, first run — black screen after the intro (owner 2026-12-13)
+
+**Seen.** NVE was installed again with four add-ons and its own ReShade
+build. Twice the game stopped on a black screen after the intro, as in
+A93 before its fix.
+
+**Cause (found from the journal, not the add-ons).** In one install, both
+the preset step and the ReShade build step change `ReShade.ini`. Each built
+its file from the copy on disk, so the preset step, which ran last, wrote
+`DisabledAddons=` back to empty. Generic Depth was on again, which is the
+A93 black screen. The earlier A93 check switched the build in the Garage,
+a separate step, so it did not show this.
+
+**Fix.** An install now writes `ReShade.ini` once, with both changes
+(`mod_install`, test in `oiv_install.rs`). On the test machine the Garage
+switch was turned off and on again, through the journal; `DisabledAddons`
+is `Generic Depth` again and the add-ons were not touched.
+
+**Also changed after this run.**
+- The finish screen lists the add-ons installed, and no longer shows the
+  package's own ReShade build as "left out on purpose".
+- The report shows the choices first (ReShade build, MSAA, movie,
+  add-ons, conflicts). Notes, warnings and file lists are under a folded
+  "Ayrıntılar" section, with the warning count on it.
+- The add-on list has a search box and a "ticked only" filter.
+- A tick on an add-on no longer analyses the whole mod again; it changes
+  the report in place, and the box changes at once.
+
+NVE's own settings file (`NVE.ini`, Frame Generation and so on) is the
+mod's file: Geri Al removed it and the new install brought NVE's default.
+The owner sets those again in NVE's menu.

@@ -100,7 +100,9 @@
       "presets_one": "{{count}} görsel preset",
       "presets_other": "{{count}} görsel preset",
       "oiv_one": "{{count}} OIV paketi",
-      "oiv_other": "{{count}} OIV paketi"
+      "oiv_other": "{{count}} OIV paketi",
+      "addons_one": "{{count}} eklenti",
+      "addons_other": "{{count}} eklenti"
     },
     "testHintPresets": "ReShade menüsünü oyunda End ile aç.",
     "doneReplaces_one": "{{count}} değiştirme kuruldu",
@@ -113,7 +115,10 @@
     "backgroundAnalysis": "Analiz sürüyor… ({{done}}/{{total}})",
     "backgroundInstall": "Kurulum sürüyor…",
     "msaaWas": "Oyunun MSAA ayarı kapatıldı (önceki: {{was}}). Mod kaldırılınca ya da Geri Al ile eski değer geri gelir.",
-    "upscalerTip": "FPS için: End → NVE → Graphics → DLSS. Bu oyunda DLSS sonradan eklendiği için Frame Generation’da 2x önerilir; 3x–4x gecikme ve görüntü bozulması yapabilir. NVE menüsünde Reflex seçeneği yok. ReShade “Compiling” yazarken ayar değiştirme."
+    "upscalerTip": "FPS için: End → NVE → Graphics → DLSS. Bu oyunda DLSS sonradan eklendiği için Frame Generation’da 2x önerilir; 3x–4x gecikme ve görüntü bozulması yapabilir. NVE menüsünde Reflex seçeneği yok. ReShade “Compiling” yazarken ayar değiştirme.",
+    "doneAddons_one": "{{count}} eklenti kuruldu",
+    "doneAddons_other": "{{count}} eklenti kuruldu",
+    "doneAddonList": "Kurulan eklentiler: {{names}}. Garaj'dan açıp kapatabilirsin."
   },
   "installed": {
     "title": "Garaj",
@@ -879,7 +884,10 @@
     "oivReShadeBuild": "Modun kendi ReShade derlemesini ({{file}}) kullan — modun ReShade menüsündeki kendi sekmesi (NVE’de DLSS/FSR) yalnızca bununla görünür. Senin ReShade’in yedeklenir; mod kaldırılınca geri gelir.",
     "oivReShadeBuildOn": "Seçildi: senin ReShade’inin yerine modun derlemesi ({{file}}) kurulacak. Seninki yedeklenir; mod kaldırılınca ya da Geri Al ile geri gelir. Menü tuşun değişmez.",
     "oivMsaa": "Modun belgesi ({{document}}) oyun içi MSAA’nın kapalı olmasını istiyor. İşaretlersen GTAForge MSAA’yı ve yansıma MSAA’sını kapatır (settings.xml yedeklenir).",
-    "oivMsaaOn": "Seçildi: oyun içi MSAA ve yansıma MSAA’sı kapatılacak — modun belgesi ({{document}}) bunu istiyor. settings.xml yedeklenir; mod kaldırılınca ya da Geri Al ile eski değer geri gelir."
+    "oivMsaaOn": "Seçildi: oyun içi MSAA ve yansıma MSAA’sı kapatılacak — modun belgesi ({{document}}) bunu istiyor. settings.xml yedeklenir; mod kaldırılınca ya da Geri Al ile eski değer geri gelir.",
+    "details": "Ayrıntılar",
+    "detailsWarnings_one": "{{count}} uyarı",
+    "detailsWarnings_other": "{{count}} uyarı"
   },
   "mods": {
     "changeImage": "Resmi değiştir"
@@ -1098,7 +1106,10 @@
       "oiv_addon_empty": "GTAForge'un kurabileceği bir değişiklik yok.",
       "oiv_addon_blocked": "GTAForge'un yapamadığı adımlar içeriyor; kurulamaz.",
       "oiv_addon_gameconfig": "Gameconfig'i GTAForge kendisi yönettiği için kurulmaz."
-    }
+    },
+    "search": "Eklentilerde ara",
+    "onlyTicked": "Yalnızca seçilenler ({{count}})",
+    "none": "Aramana uyan eklenti yok."
   },
   "addonText": {
     "performance_boost": "Işık efektlerini ve çizim mesafesini azaltarak FPS'i artırır.",

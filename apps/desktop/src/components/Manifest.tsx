@@ -386,29 +386,41 @@ function QuestionBox({
   );
 }
 
-function ClaimDetails({
+/** Whether a part has a choice for the user (shown above the details). */
+function hasChoice(c: Claim): boolean {
+  if (c.question !== null) return true;
+  if (c.detail.type === "script" && (c.detail.compatPatch ?? []).length > 0) return true;
+  if (c.detail.type !== "oiv") return false;
+  return (
+    c.detail.movies.length > 0 ||
+    c.detail.reshadeBuild != null ||
+    c.detail.msaaOff != null ||
+    (c.detail.addons ?? []).length > 0
+  );
+}
+
+/** The choices of a part (owner, T3+T4: the report shows the decisions
+ * first; every other line is under "Ayrıntılar"). */
+function ClaimChoices({
   claim,
   onAnswer,
   busy,
+  titled,
 }: {
   claim: Claim;
   onAnswer: AnswerFn | undefined;
   busy: boolean;
+  titled: boolean;
 }) {
-  const { t } = useTranslation();
   const note = useNote();
+  const blocker = claim.blocker && claim.blocker.code !== "foreign_kept";
+  if (!blocker && !hasChoice(claim)) return null;
   return (
-    <div className="space-y-2" data-testid="claim">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="font-medium">{claim.title}</span>
-        <ConfidenceLabel claims={[claim]} />
-      </div>
-      {claim.blocker && (
-        <NoteBox level={claim.blocker.code === "foreign_kept" ? "info" : "blocker"}>
-          {note("blocker", claim.blocker)}
-        </NoteBox>
+    <div className="space-y-2" data-testid="claim-choices">
+      {titled && <p className="font-medium">{claim.title}</p>}
+      {claim.blocker && blocker && (
+        <NoteBox level="blocker">{note("blocker", claim.blocker)}</NoteBox>
       )}
-      {claim.detail.type === "script" && <ScriptFiles claim={claim} />}
       <QuestionBox claim={claim} onAnswer={onAnswer} busy={busy} />
       <CompatPatchBox claim={claim} onAnswer={onAnswer} busy={busy} />
       <OivMovieBox claim={claim} onAnswer={onAnswer} busy={busy} />
@@ -430,6 +442,25 @@ function ClaimDetails({
           />
         </NoteBox>
       )}
+    </div>
+  );
+}
+
+/** Everything else about a part: notes, files left out, why it was
+ * recognised. */
+function ClaimDetails({ claim }: { claim: Claim }) {
+  const { t } = useTranslation();
+  const note = useNote();
+  return (
+    <div className="space-y-2" data-testid="claim">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="font-medium">{claim.title}</span>
+        <ConfidenceLabel claims={[claim]} />
+      </div>
+      {claim.blocker?.code === "foreign_kept" && (
+        <NoteBox level="info">{note("blocker", claim.blocker)}</NoteBox>
+      )}
+      {claim.detail.type === "script" && <ScriptFiles claim={claim} />}
       {claim.warnings.map((n, i) => (
         <NoteBox key={`w${String(i)}`} level="warning">
           {note("warning", n)}
@@ -744,6 +775,7 @@ export function ManifestRow({
   // A known kind GTAForge cannot install yet (sound mods, A66): say so instead
   // of offering to map the files by hand.
   const unsupported = first ? undefined : a.infos.find((n) => UNSUPPORTED_KINDS.has(n.code));
+  const detailWarnings = a.claims.reduce((n, c) => n + c.warnings.length, 0);
   return (
     <motion.li
       initial={{ opacity: 0, y: 6 }}
@@ -865,32 +897,13 @@ export function ManifestRow({
             {a.claims.length === 0 && !unsupported && (
               <NoteBox level="blocker">{t("report.nothingRecognised")}</NoteBox>
             )}
-            {mod.location && (
-              <NoteBox level="info">
-                {t("report.location", { coords: coordsText(mod.location) })}
-              </NoteBox>
-            )}
-            {(mod.settings ?? []).map((s) => (
-              <NoteBox key={`${s.file}-${s.key}`} level="info">
-                {t("report.setting", {
-                  key: s.key,
-                  value: s.current ?? "?",
-                  suggested: s.suggested,
-                  about: t(`settingAbout.${s.about}`),
-                })}
-              </NoteBox>
-            ))}
-            {a.infos.map((n, i) => (
-              <NoteBox key={`mi${String(i)}`} level="info">
-                {note("info", n)}
-              </NoteBox>
-            ))}
             {a.claims.map((c, i) => (
-              <ClaimDetails
+              <ClaimChoices
                 key={`${c.title}-${String(i)}`}
                 claim={c}
                 onAnswer={onAnswer}
                 busy={busy}
+                titled={a.claims.filter((x) => hasChoice(x) || x.blocker !== null).length > 1}
               />
             ))}
             {mine.map((c) => (
@@ -933,21 +946,57 @@ export function ManifestRow({
                 }}
               />
             )}
-            {mod.readmes.length === 1 && mod.readmes[0] && (
-              <Readme rel={mod.readmes[0].rel} text={mod.readmes[0].text} />
-            )}
-            {mod.readmes.length > 1 && (
-              <details className="text-sm" data-testid="readmes">
-                <summary className="cursor-pointer text-muted-foreground select-none hover:text-foreground">
-                  {t("report.readmes", { count: mod.readmes.length })}
-                </summary>
-                <div className="mt-2 space-y-1 pl-4">
-                  {mod.readmes.map((r) => (
-                    <Readme key={r.rel} rel={r.rel} text={r.text} />
-                  ))}
-                </div>
-              </details>
-            )}
+            <details className="text-sm" data-testid="report-details">
+              <summary className="cursor-pointer text-muted-foreground select-none hover:text-foreground">
+                {t("report.details")}
+                {detailWarnings > 0 && (
+                  <span className="text-warning">
+                    {" · "}
+                    {t("report.detailsWarnings", { count: detailWarnings })}
+                  </span>
+                )}
+              </summary>
+              <div className="mt-3 space-y-4">
+                {mod.location && (
+                  <NoteBox level="info">
+                    {t("report.location", { coords: coordsText(mod.location) })}
+                  </NoteBox>
+                )}
+                {(mod.settings ?? []).map((s) => (
+                  <NoteBox key={`${s.file}-${s.key}`} level="info">
+                    {t("report.setting", {
+                      key: s.key,
+                      value: s.current ?? "?",
+                      suggested: s.suggested,
+                      about: t(`settingAbout.${s.about}`),
+                    })}
+                  </NoteBox>
+                ))}
+                {a.infos.map((n, i) => (
+                  <NoteBox key={`mi${String(i)}`} level="info">
+                    {note("info", n)}
+                  </NoteBox>
+                ))}
+                {a.claims.map((c, i) => (
+                  <ClaimDetails key={`${c.title}-${String(i)}`} claim={c} />
+                ))}
+                {mod.readmes.length === 1 && mod.readmes[0] && (
+                  <Readme rel={mod.readmes[0].rel} text={mod.readmes[0].text} />
+                )}
+                {mod.readmes.length > 1 && (
+                  <details className="text-sm" data-testid="readmes">
+                    <summary className="cursor-pointer text-muted-foreground select-none hover:text-foreground">
+                      {t("report.readmes", { count: mod.readmes.length })}
+                    </summary>
+                    <div className="mt-2 space-y-1 pl-4">
+                      {mod.readmes.map((r) => (
+                        <Readme key={r.rel} rel={r.rel} text={r.text} />
+                      ))}
+                    </div>
+                  </details>
+                )}
+              </div>
+            </details>
           </motion.div>
         )}
       </AnimatePresence>

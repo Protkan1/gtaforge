@@ -269,15 +269,31 @@ function InstalledCards({
   const off = useMotionOff();
   const shown = mods.filter((m) => !modBlocked(m));
   // A part left out on purpose says why (T1: it looked like an error).
-  const leftOutWhy = (s: string) => {
+  const leftOutClaim = (s: string) => {
     for (const m of mods) {
       for (const c of m.analysis.claims) {
-        if (`${m.analysis.modName}: ${c.title}` === s && c.blocker !== null)
-          return note("blocker", c.blocker);
+        if (`${m.analysis.modName}: ${c.title}` === s && c.blocker !== null) return c;
       }
     }
     return null;
   };
+  const leftOutWhy = (s: string) => {
+    const c = leftOutClaim(s);
+    return c?.blocker ? note("blocker", c.blocker) : null;
+  };
+  // A package's own ReShade build is the package's choice box, not a part
+  // left out: it is never listed here (owner, T3+T4).
+  const skipped = outcome.skipped.filter(
+    (s) => leftOutClaim(s)?.blocker?.code !== "oiv_reshade_build",
+  );
+  // M6a: the optional add-ons installed with an OIV package.
+  const addons = shown.flatMap((m) =>
+    m.analysis.claims.flatMap((c) =>
+      c.detail.type === "oiv" && c.blocker === null
+        ? (c.detail.addons ?? []).filter((a) => a.selected).map((a) => a.title)
+        : [],
+    ),
+  );
   const isScript = (m: ModReport) =>
     m.analysis.claims.some((c) => c.detail.type === "script" && c.blocker === null);
   const isMap = (m: ModReport) =>
@@ -326,6 +342,7 @@ function InstalledCards({
     replaceParts > 0 ? t("install.doneReplaces", { count: replaceParts }) : null,
     presets > 0 ? t("install.donePresets", { count: presets }) : null,
     oivParts > 0 ? t("install.doneOiv", { count: oivParts }) : null,
+    addons.length > 0 ? t("install.doneAddons", { count: addons.length }) : null,
   ].filter((p): p is string => p !== null);
   // Several kinds: the number of mods first (owner, M5d app test), then each
   // kind in short.
@@ -336,6 +353,7 @@ function InstalledCards({
     replaceParts > 0 ? t("install.doneShort.replaces", { count: replaceParts }) : null,
     presets > 0 ? t("install.doneShort.presets", { count: presets }) : null,
     oivParts > 0 ? t("install.doneShort.oiv", { count: oivParts }) : null,
+    addons.length > 0 ? t("install.doneShort.addons", { count: addons.length }) : null,
   ].filter((p): p is string => p !== null);
   const title =
     kinds.length > 1
@@ -380,7 +398,12 @@ function InstalledCards({
           {t("install.kept", { name: k.replace(/\.(asi|dll)$/i, "") })}
         </p>
       ))}
-      {outcome.skipped.map((s) => {
+      {addons.length > 0 && (
+        <p className="text-sm text-muted-foreground" data-testid="done-addons">
+          {t("install.doneAddonList", { names: addons.join(", ") })}
+        </p>
+      )}
+      {skipped.map((s) => {
         const why = leftOutWhy(s);
         return why === null ? (
           <p key={s} className="text-sm text-warning">
