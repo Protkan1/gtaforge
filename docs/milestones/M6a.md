@@ -346,3 +346,52 @@ starts.
   - there is no Reflex option;
   - do not change settings while ReShade shows "Compiling".
 
+## T2 — Geri Al of NVE, checked on the test machine (2026-12-13)
+
+Before Geri Al, the owner's hand edit of `settings.xml` was undone, and
+MSAA was turned off again with the new Garage switch. That put it under
+A94: a `gameSettings` transaction, with 4,4 remembered.
+
+"Son kurulumu geri al" then listed NVE only and removed it in one
+transaction, followed by a `gameSettings` transaction that set MSAA back
+to 4,4.
+
+The check covered every file the install and the three later ReShade
+switches touched (1,844 paths) against the journal's own records:
+- **Files the install created:** none of the 1,842 is left. The 155
+  folders it created are gone, except for the three below. `lml/` has no
+  NVE folder left.
+- **Files the install replaced** (`ReShade.asi`, `ReShade.ini`):
+  - `ReShade.asi` is byte-for-byte the user's own file again, and
+    `dxgi.asi` and `NVE.asi` are gone;
+  - `ReShade.ini` has the user's `PresetPath` again and an empty
+    `DisabledAddons` (it had none before; ReShade reads both the same).
+- **`settings.xml`:** MSAA and reflection MSAA are back to 4, and the
+  remembered values are cleared.
+- **The database:** no NVE rows are left.
+
+**Not removed, by design.** These are files the game wrote while it ran,
+not files GTAForge installed, so GTAForge leaves them:
+- NVIDIA NGX log files in `NVE/Libraries/DLSS/data/`, which keeps the
+  `NVE/Libraries/DLSS` folders;
+- NGX log files in `data/`;
+- `ReShade2.ini`;
+- the game's Frame Scaling in `settings.xml`. NVE's add-on set it to 2/3
+  on its first start, and its value before NVE is not known.
+
+**Open.** The owner starts the game once after Geri Al.
+
+## T3–T5 (next)
+
+- **T3:** simple add-ons on top of NVE: White Street Lights, Darker
+  Nights, Parallax Roads. Each one should be visible, with no crash.
+- **T4:** add-ons that write into NVE's packs (High-Quality Weapon
+  Decals, Brighter Emergency Lights, trash density), plus one variant
+  choice. Switching the variant must work.
+- **T5:** NVE together with the full current setup (about 500 cars, maps,
+  ReShade, managed gameconfig). The game loads and plays, and the car
+  limit is still managed.
+
+T3 and T4 need the optional add-ons to be selectable. Today they are only
+listed ("oiv_optional_later"), so that M6a step comes before T3.
+
