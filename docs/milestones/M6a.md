@@ -210,3 +210,52 @@ M5d round 1 where one whole archive was the cause.
   alone refused) and the handler/reader unit tests.
 - A85 decided by the owner on 2026-12-13 (reversible, so the proposal
   stands).
+
+**2026-12-13, T1 (owner): NVE installed, the game hangs before the logo.**
+- The install worked: "3 OIV paketi kuruldu". Not installed, as expected:
+  NVE's own ReShade preset and its `dxgi.asi`.
+- The game froze twice on a black screen before the Rockstar logo, then
+  showed "not responding". The owner closed it and did not use Geri Al.
+- Logs (summarised; raw logs stay outside the repo):
+  - The ASI loader loaded every `.asi`, including **two heap adjusters**:
+    NVE's `GTAV.HeapAdjuster.asi` and the one the user already had under
+    another file name. GTAForge kept existing files only by **same name**,
+    so this was missed.
+  - Script Hook V started normally and registered NVE's scripts.
+  - LML parsed every NVE folder without errors.
+  - The last file step before the hang was LML replacing
+    `update:/x64/movies/rockstar_logos.bik` (NVE's logo video).
+  - The user's ReShade (`ReShade.asi`) was loaded together with
+    `NVE.asi`. NVE normally ships its own ReShade build as `dxgi.asi`.
+  - Windows logged only "application hang", with no module.
+- Suspects, not decided (no guessing): NVE.asi with the user's ReShade
+  build; two heap adjusters; the logo video through LML.
+- Bisect step 1 (owner's plan): NVE's ASI part (`NVE.asi`, `NVE.bin`,
+  `GTAV.HeapAdjuster.asi`, DLSS/FSR/XeSS libraries, the `NVE` folder) was
+  set aside with a journaled plan: backed up, removed, verified. It was run
+  by a temporary helper with its own journal in `<WORK_DIR>`, because
+  Claude's shell cannot reach the app's real database. **It must be
+  reverted with the same helper before Geri Al or uninstall in the app.**
+  The DLC and LML part stays in place.
+
+**Gaps seen in T1, to fix later in M6a:**
+1. `v_clouds.rpf` is not installed: it holds another archive, so NVE's
+   clouds are missing.
+2. Eight files are not installed because one name stands for several
+   different files: the shader `update2.rpf/.../default.fxc`,
+   `mpheist/.../vehicles.meta`, `_manifest.ymf` (20 copies), and others.
+   These need their game path (A82/A83 forms).
+3. The "Tanınmayan 713 dosya" line: about 686 of them are files of the 27
+   optional add-on packages and the 23 uninstall packages; about 30 are
+   NVE's ReShade shader folder (`ReShade Shaders/reshade-shaders`). The
+   report should name these groups instead of calling them unrecognised.
+4. The finish screen lists "Kurulmadı: NVE / dxgi.asi" in red, like an
+   error. These were left out on purpose. Say so ("bilerek kurulmadı"),
+   and say it with the actual reason (NVE's ReShade waits for the package
+   step; a ReShade is already installed).
+5. **A same-kind file under another name** (a second heap adjuster) must
+   not be installed next to the user's one. A rule is needed: known
+   tools, recognised by content or name family, are kept once. To be
+   written as an assumption, then asked.
+6. The report's header lists blocked parts ("ReShade preset'i + … + ASI
+   eklentisi olarak tanındı") as if they were installed.
