@@ -30,11 +30,32 @@ pub const KEY_END: u32 = 35;
 /// Whether a DLL is ReShade: its version resource has the UTF-16 string
 /// "crosire's ReShade" (FileDescription, read from 6.8.0 on the test machine).
 pub fn is_reshade(bytes: &[u8]) -> bool {
-    let needle: Vec<u8> = "crosire's ReShade"
-        .encode_utf16()
-        .flat_map(u16::to_le_bytes)
-        .collect();
-    bytes.windows(needle.len()).any(|w| w == needle.as_slice())
+    // Stock builds name the company "crosire's ReShade"; builds made for
+    // a mod (NVE's "ReShade NVE") keep the original file name instead.
+    ["crosire's ReShade", "ReShade64.dll", "ReShade32.dll"]
+        .iter()
+        .any(|text| {
+            let needle: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
+            bytes.windows(needle.len()).any(|w| w == needle.as_slice())
+        })
+}
+
+#[cfg(test)]
+mod is_reshade_tests {
+    #[test]
+    fn a_mod_s_own_build_is_known_by_its_original_file_name() {
+        let utf16 = |t: &str| -> Vec<u8> { t.encode_utf16().flat_map(u16::to_le_bytes).collect() };
+        let mut nve = b"MZ".to_vec();
+        nve.extend(utf16("OriginalFilename"));
+        nve.extend(utf16("ReShade64.dll"));
+        assert!(super::is_reshade(&nve));
+        assert!(super::is_reshade(&utf16("crosire's ReShade")));
+        assert!(
+            !super::is_reshade(b"ReShade64.dll"),
+            "UTF-16 only, as in a version resource"
+        );
+        assert!(!super::is_reshade(&utf16("Some other DLL")));
+    }
 }
 
 fn is_reshade_file(fs: &dyn GameFs, rel: &str) -> bool {

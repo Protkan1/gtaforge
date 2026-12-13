@@ -212,12 +212,12 @@ pub fn analyze(handlers: &[&dyn Handler], tree: &ModTree) -> Analysis {
                 && c.kind != PartKind::ReShadePreset
                 && c.blocker.is_none()
             {
-                let reshade_build = !c.files.is_empty()
-                    && c.files.iter().all(|f| {
-                        std::fs::metadata(tree.path(f)).is_ok_and(|m| m.len() < 64 << 20)
-                            && std::fs::read(tree.path(f))
-                                .is_ok_and(|b| crate::reshade::is_reshade(&b))
-                    });
+                let reshade_build = c.files.iter().any(|f| {
+                    let l = f.to_ascii_lowercase();
+                    (l.ends_with(".asi") || l.ends_with(".dll"))
+                        && std::fs::metadata(tree.path(f)).is_ok_and(|m| m.len() < 64 << 20)
+                        && std::fs::read(tree.path(f)).is_ok_and(|b| crate::reshade::is_reshade(&b))
+                });
                 let code = if reshade_build {
                     "oiv_reshade_build"
                 } else {
