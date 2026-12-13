@@ -137,14 +137,167 @@ pub enum Synced {
     LeftAsUserSet,
 }
 
-/// Brings `settings.xml` in line with the installed mods: MSAA off while
-/// one wants it (the values it had are remembered), the remembered values
-/// back when none does. `apply` runs the journal (root: `dir`).
+/// Brings `settings.xml` in line with the installed mods (A94, A95):
+/// - a mod that may change the game's settings itself gets a copy of the
+///   whole file when it is installed; when it is gone, the fields it names
+///   that differ from that copy get the copy's values back;
+/// - MSAA is off while a mod wants it (the values it had are remembered),
+///   and the remembered values come back when none does.
+///
+/// `apply` runs the journal (root: `dir`).
 pub fn sync(
     db: &Db,
     dir: &Path,
     work: &Path,
-    apply: impl FnOnce(&Path, &Plan) -> Result<String, JournalError>,
+    mut apply: impl FnMut(&Path, &Plan) -> Result<String, JournalError>,
+) -> Result<Synced, crate::mod_install::InstallError> {
+    let mut run = |p: &Plan| apply(dir, p);
+    snapshots(db, dir, work, &mut run)?;
+    sync_msaa(db, dir, work, &mut run)
+}
+
+type Run<'a> = dyn FnMut(&Plan) -> Result<String, JournalError> + 'a;
+
+fn write_settings(
+    work: &Path,
+    text: &str,
+    label: String,
+    run: &mut Run<'_>,
+) -> Result<(), crate::mod_install::InstallError> {
+    std::fs::create_dir_all(work)?;
+    let src = work.join(FILE);
+    std::fs::write(&src, text)?;
+    run(&Plan {
+        kind: KIND.into(),
+        label,
+        ops: vec![Op::Put {
+            rel: FILE.into(),
+            source: src,
+            expected_replace: true,
+        }],
+        data_folders: Vec::new(),
+    })?;
+    Ok(())
+}
+
+/// Change kind on an installed part whose files may change the game's
+/// settings themselves (A95): `from` the fields they name, comma-joined.
+pub const SNAPSHOT_CHANGE: &str = "settingsSnapshot";
+/// Meta key prefix of the copy of `settings.xml` taken for a mod (A95).
+const META_SNAPSHOT: &str = "game_settings.snapshot.";
+
+/// The copy of `settings.xml` kept for a mod (A95).
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+struct Snapshot {
+    fields: Vec<String>,
+    xml: String,
+}
+
+/// A95: the `settings.xml` fields a mod file names, when it names the file
+/// at all (`settings.xml` in ASCII or UTF-16, the fields as `<Name value="`).
+/// `None` when it does not name `settings.xml`.
+pub fn fields_named(bytes: &[u8]) -> Option<Vec<String>> {
+    let wide: Vec<u8> = "settings.xml".bytes().flat_map(|b| [b, 0]).collect();
+    let has = |needle: &[u8]| {
+        bytes
+            .windows(needle.len())
+            .any(|w| w.eq_ignore_ascii_case(needle))
+    };
+    if !has(b"settings.xml") && !has(&wide) {
+        return None;
+    }
+    let mut out: Vec<String> = Vec::new();
+    let pat = b" value=\"";
+    let mut i = 0;
+    while let Some(off) = bytes[i..].windows(pat.len()).position(|w| w == pat) {
+        let end = i + off;
+        let mut start = end;
+        while start > 0 && bytes[start - 1].is_ascii_alphanumeric() {
+            start -= 1;
+        }
+        if start > 0 && bytes[start - 1] == b'<' && start < end {
+            let name = String::from_utf8_lossy(&bytes[start..end]).into_owned();
+            if !out.contains(&name) {
+                out.push(name);
+            }
+        }
+        i = end + pat.len();
+    }
+    Some(out)
+}
+
+/// Takes the copies for newly installed mods, and puts fields back for mods
+/// that are gone.
+fn snapshots(
+    db: &Db,
+    dir: &Path,
+    work: &Path,
+    run: &mut Run<'_>,
+) -> Result<(), crate::mod_install::InstallError> {
+    let path = dir.join(FILE);
+    let installed = crate::mod_install::installed_changes(db, SNAPSHOT_CHANGE)?;
+    let text = std::fs::read(&path)
+        .ok()
+        .map(|b| String::from_utf8_lossy(&b).into_owned());
+    if let Some(text) = &text {
+        for (id, c) in &installed {
+            let key = format!("{META_SNAPSHOT}{id}");
+            if db.get_meta(&key)?.is_none() {
+                let snap = Snapshot {
+                    fields: c
+                        .from
+                        .split(',')
+                        .filter(|f| !f.is_empty())
+                        .map(str::to_string)
+                        .collect(),
+                    xml: text.clone(),
+                };
+                db.set_meta(
+                    &key,
+                    &serde_json::to_string(&snap)
+                        .map_err(|e| crate::mod_install::InstallError::Corrupt(e.to_string()))?,
+                )?;
+            }
+        }
+    }
+    let kept = db.meta_with_prefix(META_SNAPSHOT)?;
+    let mut now = text;
+    let mut restored = Vec::new();
+    for (key, value) in kept {
+        let id = &key[META_SNAPSHOT.len()..];
+        if installed.iter().any(|(i, _)| i == id) {
+            continue;
+        }
+        if let (Some(t), Ok(snap)) = (now.as_mut(), serde_json::from_str::<Snapshot>(&value)) {
+            for f in &snap.fields {
+                if let Some(old) = value_of(&snap.xml, f)
+                    && value_of(t, f).is_some_and(|cur| cur != old)
+                {
+                    *t = with_value(t, f, &old);
+                    restored.push(format!("{f}={old}"));
+                }
+            }
+        }
+        db.delete_meta(&key)?;
+    }
+    if let Some(t) = now
+        && !restored.is_empty()
+    {
+        write_settings(
+            work,
+            &t,
+            format!("settings back: {}", restored.join(", ")),
+            run,
+        )?;
+    }
+    Ok(())
+}
+
+fn sync_msaa(
+    db: &Db,
+    dir: &Path,
+    work: &Path,
+    run: &mut Run<'_>,
 ) -> Result<Synced, crate::mod_install::InstallError> {
     let want = wanted(db)?;
     let before = db.get_meta(META_BEFORE)?;
@@ -162,27 +315,17 @@ pub fn sync(
     let Some(now) = msaa(&text) else {
         return Ok(Synced::Same);
     };
-    let write = |m: &Msaa, apply: &mut dyn FnMut(&Plan) -> Result<String, JournalError>| {
-        std::fs::create_dir_all(work)?;
-        let src = work.join(FILE);
-        std::fs::write(&src, with_msaa(&text, m))?;
-        apply(&Plan {
-            kind: KIND.into(),
-            label: format!("MSAA {},{} -> {},{}", now.0, now.1, m.0, m.1),
-            ops: vec![Op::Put {
-                rel: FILE.into(),
-                source: src,
-                expected_replace: true,
-            }],
-            data_folders: Vec::new(),
-        })?;
-        Ok::<_, crate::mod_install::InstallError>(())
+    let mut write = |m: &Msaa| {
+        write_settings(
+            work,
+            &with_msaa(&text, m),
+            format!("MSAA {},{} -> {},{}", now.0, now.1, m.0, m.1),
+            run,
+        )
     };
-    let mut apply = Some(apply);
-    let mut run = |p: &Plan| (apply.take().expect("one write"))(dir, p);
     match (want, before) {
         (true, None) if !is_off(&now) => {
-            write(&("0".into(), "0".into()), &mut run)?;
+            write(&("0".into(), "0".into()))?;
             db.set_meta(META_BEFORE, &format!("{},{}", now.0, now.1))?;
             Ok(Synced::TurnedOff(now))
         }
@@ -195,7 +338,7 @@ pub fn sync(
                 return Ok(Synced::LeftAsUserSet);
             }
             let back: Msaa = (a.into(), r.into());
-            write(&back, &mut run)?;
+            write(&back)?;
             Ok(Synced::PutBack(back))
         }
         _ => Ok(Synced::Same),
@@ -221,6 +364,18 @@ mod tests {
         assert_eq!(off, XML.replace("value=\"4\"", "value=\"0\""));
         assert!(off.contains("<MSAAFragments value=\"0\" />\r\n"));
         assert_eq!(msaa("<Settings/>"), None);
+    }
+
+    #[test]
+    fn names_the_fields_a_file_that_names_settings_xml_writes() {
+        let bin = b"\0read from settings.xml\0<SamplingMode value=\"\0x<MSAA value=\"\0 value=\"";
+        assert_eq!(
+            fields_named(bin),
+            Some(vec!["SamplingMode".to_string(), "MSAA".to_string()])
+        );
+        let wide: Vec<u8> = "gta5_settings.xml".bytes().flat_map(|b| [b, 0]).collect();
+        assert_eq!(fields_named(&wide), Some(Vec::new()));
+        assert_eq!(fields_named(b"<SamplingMode value=\""), None);
     }
 
     #[test]

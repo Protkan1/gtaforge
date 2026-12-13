@@ -1342,6 +1342,12 @@ pub(crate) fn answer(
                             .contains(&value.as_str())
                             && p.msaa_off.is_some()
                             && key == variant(gtaforge_core::oiv::msaa_key(&p.dir)))
+                        // M6a: an optional add-on, ticked or not.
+                        || (["on", "off"].contains(&value.as_str())
+                            && p.addons.iter().any(|a| {
+                                a.blocked.is_none()
+                                    && key == variant(gtaforge_core::oiv::addon_key(&a.dir))
+                            }))
                 }
                 _ => false,
             }
@@ -1353,6 +1359,26 @@ pub(crate) fn answer(
         ));
     }
     gtaforge_core::answers::save(&lock(&state.db), &mod_id, &key, Some(&value))?;
+    // M6a: ticking an add-on unticks the ones it cannot go with.
+    if value == "on" {
+        let variant = |k: String| format!("{}{k}", gtaforge_core::answers::VARIANT);
+        let others: Vec<String> = m
+            .analysis
+            .claims
+            .iter()
+            .filter_map(|c| match &c.detail {
+                PartDetail::Oiv(p) => Some(p.addons.iter()),
+                _ => None,
+            })
+            .flatten()
+            .filter(|a| key == variant(gtaforge_core::oiv::addon_key(&a.dir)))
+            .flat_map(|a| a.conflicts.iter())
+            .map(|d| variant(gtaforge_core::oiv::addon_key(d)))
+            .collect();
+        for k in others {
+            gtaforge_core::answers::save(&lock(&state.db), &mod_id, &k, Some("off"))?;
+        }
+    }
     let mut analysis = analyse(state, &m.tree);
     let mapped = mappings_for(state, &m.tree, &mut analysis);
     m.analysis = analysis;
@@ -1800,10 +1826,13 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
                 let msaa_off = mod_install::msaa_choice(&lock(&state.db), &m.id)
                     .ok()
                     .flatten();
+                let addons =
+                    mod_install::installed_addons(&lock(&state.db), &m.id).unwrap_or_default();
                 InstalledView {
                     version,
                     reshade_build,
                     msaa_off,
+                    addons,
                     clean_name: presentation::clean_name(&m.name),
                     thumbnail: presentation::thumbnail_url(&thumbs, &m.id),
                     menu_key,
@@ -1819,6 +1848,7 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
                 InstalledView {
                     reshade_build: None,
                     msaa_off: None,
+                    addons: Vec::new(),
                     version: library_version(state, &d.snapshot),
                     clean_name: presentation::clean_name(&d.snapshot.name),
                     thumbnail: presentation::thumbnail_url(&thumbs, &d.snapshot.id),
@@ -1891,6 +1921,8 @@ pub struct InstalledView {
     /// A94: the mod asks for in-game MSAA off; whether GTAForge keeps it
     /// off for it.
     pub msaa_off: Option<bool>,
+    /// M6a: the mod's optional add-ons; `selected` = installed.
+    pub addons: Vec<gtaforge_core::oiv::Addon>,
 }
 
 /// The version of a library-only mod, from its stored copy (M4 close).
@@ -2001,6 +2033,31 @@ pub async fn mods_reshade_build(app: AppHandle, id: String, use_build: bool) -> 
         let journal = Journal::new(&db, backups);
         let tx = mod_install::commit_reshade_build(&db, |plan| journal.apply(&game.root, plan), p)?;
         tracing::info!(%tx, mod_id = %id, use_build, "ReShade build switched");
+        Ok(())
+    })
+    .await
+}
+
+/// Adds or removes an optional add-on of an installed mod (M6a), through
+/// the journal, without a re-install. Adding one removes the installed
+/// add-ons it cannot go with.
+#[tauri::command]
+pub async fn mods_oiv_addon(app: AppHandle, id: String, dir: String, on: bool) -> CmdResult<()> {
+    blocking(app, move |_, state| {
+        ensure_game_closed()?;
+        let game = current_game(state)?;
+        let db = lock(&state.db);
+        let backups = crate::commands::backups(&db, state);
+        let work = state.paths.build_dir().join(format!("oiv-addon-{id}"));
+        let Some(p) =
+            mod_install::prepare_oiv_addon(&db, &game.root, &work, &backups, &id, &dir, on)?
+        else {
+            return Ok(());
+        };
+        let journal = Journal::new(&db, backups).with_links(crate::commands::store(&db, state));
+        let tx = mod_install::commit_oiv_addon(&db, |plan| journal.apply(&game.root, plan), p)?;
+        let _ = std::fs::remove_dir_all(&work);
+        tracing::info!(%tx, mod_id = %id, %dir, on, "add-on switched");
         Ok(())
     })
     .await

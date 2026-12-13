@@ -1771,3 +1771,59 @@ Further notes from the test:
   show the switch as off, because GTAForge did not change MSAA for them.
 - This is the first place GTAForge writes outside the game folder. It is
   limited to this one file and these two values.
+
+## A95 — Settings a mod changes in `settings.xml` by itself · D (owner 2026-12-13)
+
+**Finding (T2).** NVE's `NVE.asi` changes `settings.xml` itself while the
+game runs (it set Frame Scaling, `SamplingMode`). GTAForge did not write
+that change, so Geri Al did not put it back.
+
+**Decision (owner).** For mods that may change `settings.xml` themselves,
+GTAForge keeps a copy of the whole file from the install. When the mod goes
+(removal, Geri Al, disable), the settings the mod changed come back from
+that copy. The report shows an info line.
+
+**How.**
+- A mod "may change it" when one of its game-root `.asi`/`.dll` files names
+  `settings.xml` (ASCII or UTF-16). The fields it may change are the
+  `<Name value="` patterns in that file's bytes (NVE: `SamplingMode`).
+  Nothing in the mod is run.
+- At the next settings sync after the install, GTAForge stores the whole
+  file and the field list in the database (`meta`,
+  `game_settings.snapshot.<mod>`).
+- When the mod is no longer installed, each listed field whose value now
+  differs from the copy gets the copy's value back. All other fields stay
+  as they are, so the user's own changes elsewhere are kept. The write goes
+  through the journal like A94 (`gameSettings`), and the copy is dropped.
+
+**Limit.** GTAForge cannot tell who changed a listed field. If the user
+changed one of those fields on purpose while the mod was installed, that
+value is replaced by the one from before the install too.
+
+## A96 — Optional add-ons of a package · D (owner 2026-12-13)
+
+**Decision (owner).** The optional add-ons of a mod (NVE: 27 packages
+under `Optional Add-Ons/`) are tick boxes in the report, off by default,
+with a short description each. Variants that cannot go together allow one
+choice. In the Garage, an add-on can be added or removed later without
+installing the mod again.
+
+**How.**
+- An add-on is an `INSTALL` package under the optional folder; `UNINSTALL`
+  packages are not offered. Its group is its folder directly below the
+  optional folder (`17. Trash Modifier`).
+- Two add-ons cannot go together when they are in the same group or change
+  the same game file, root file or pack (for example Performance Boost and
+  Darker Nights both change the timecycle files). Ticking one unticks the
+  others.
+- An add-on that only has steps GTAForge does not do, or that replaces the
+  gameconfig (GTAForge manages it, A32), is shown but cannot be ticked.
+- Each ticked add-on is installed as its own part of the mod, in its own
+  LML folders, and goes to the end of LML's `<LoadOrder>`. LML lets the
+  later folder win (A58), so an add-on wins the files it shares with the
+  main package.
+- Garage: adding plans the same steps as the install; removing takes out
+  the add-on's files and puts back what it replaced, and prunes its lines
+  from `mods.xml`. Both go through the journal.
+- The descriptions are GTAForge's own short words from the add-on names;
+  NVE's documents do not describe each add-on.

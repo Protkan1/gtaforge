@@ -207,7 +207,9 @@
     "reshadeBuildOffMsg": "Your ReShade is back; the mod’s build was removed.",
     "msaaOff": "Keep the game’s MSAA off (the mod asks for it). Turning this off brings the old value back.",
     "msaaOffOnMsg": "The game’s MSAA is off; the old value is kept.",
-    "msaaOffOffMsg": "The game’s MSAA is back to its old value."
+    "msaaOffOffMsg": "The game’s MSAA is back to its old value.",
+    "addonOnMsg": "{{name}} added.",
+    "addonOffMsg": "{{name}} removed."
   },
   "packs": {
     "title": "Mod Packs",
@@ -781,10 +783,11 @@
       "oiv_registered_elsewhere": "{{a0}} added to dlclist.xml belong to the other parts of the same mod; they are installed with them.",
       "oiv_launcher_unused": "Launcher \"{{a0}}\" is not installed and GTAForge never runs it. Start the game as usual.",
       "oiv_deletes_set_aside": "The package wants to delete: {{a0}}. GTAForge does not delete: files in the game folder are backed up and set aside, and Geri Al or uninstall puts them back. Files in folders GTAForge may not change stay as they are.",
-      "oiv_optional_later": "The mod has {{a0}} optional add-on packages. They are not installed for now; a later M6a step makes them selectable in the report.",
+      "oiv_optional_listed": "The mod has {{a0}} optional add-on packages; pick them under “Optional add-ons” in the report.",
       "oiv_uninstall_unused": "The mod’s {{a0}} uninstall packages are not used: Geri Al and uninstall undo the install.",
       "oiv_root_kept": "Files already in the game folder are kept; the package’s copy is not installed: {{a0}}.",
       "oiv_tool_kept": "Already installed: {{a0}}. The package’s own copy of the same tool ({{a1}}) is not installed (A90).",
+      "oiv_changes_game_settings": "This mod may change the game’s settings (settings.xml) itself. GTAForge keeps a copy when it installs; when the mod is removed, the settings it changed get their old values back.",
       "oiv_heavy_graphics": "This mod may lower FPS noticeably (it replaces the game’s shaders).",
       "oiv_heavy_graphics_upscaler": "This mod may lower FPS noticeably. For FPS: End → NVE → Graphics → DLSS. DLSS is added to this game from outside, so 2x is the advised Frame Generation; 3x–4x can add input lag and image errors. NVE’s menu has no Reflex option. Do not change settings while ReShade shows “Compiling”."
     },
@@ -1084,5 +1087,46 @@
     "progress_one": "{{count}} folder or file scanned",
     "progress_other": "{{count}} folders and files scanned",
     "loading": "Loading…"
+  },
+  "addons": {
+    "title": "Optional add-ons ({{count}}, {{on}} ticked)",
+    "help": "Tick the add-ons you want. Only one of the variants of a group, and of add-ons that change the same game file, can be ticked; ticking one unticks the other. You can switch them later in the Garage too.",
+    "variants": "{{group}} — pick one:",
+    "conflicts": "Does not go with: {{names}}",
+    "blocked": {
+      "oiv_addon_unreadable": "The package could not be read; not installable.",
+      "oiv_addon_empty": "Nothing GTAForge can install.",
+      "oiv_addon_blocked": "Has steps GTAForge does not do; not installable.",
+      "oiv_addon_gameconfig": "Not installed: GTAForge manages the gameconfig itself."
+    }
+  },
+  "addonText": {
+    "performance_boost": "Raises FPS by cutting light effects and draw distance.",
+    "brighter_emergency_lights": "Brighter police, ambulance and fire truck lights.",
+    "brighter_emergency_lights_performance_boost": "Brighter emergency lights and Performance Boost together.",
+    "parallax_roads_and_pavement_overhaul": "New roads and pavement textures with depth (parallax).",
+    "high_quality_weapon_decals": "Higher-quality bullet and weapon marks.",
+    "naturalvision_sounds_pack": "NVE's sound pack; sirens change too.",
+    "naturalvision_sounds_pack_vanilla_sirens": "NVE's sound pack; the game's own sirens stay.",
+    "extra_vegetation": "More vegetation on the map; can lower FPS noticeably.",
+    "volumetric_headlights": "Volumetric beams for headlights.",
+    "hide_weapon_reticle_and_damage_overlay": "Hides the reticle and the on-screen damage effect.",
+    "naturalvision_cam": "NVE's camera settings (beta).",
+    "night_vision_swap_green_phosphor": "Green phosphor night vision.",
+    "night_vision_swap_white_phosphor": "White phosphor night vision.",
+    "white_street_lights": "White street lights.",
+    "spring_season_pack": "Spring look.",
+    "autumn_season_pack": "Autumn look.",
+    "halloween_content_pack": "Halloween decorations.",
+    "christmas_content_pack": "Christmas decorations.",
+    "snowflakes_lens_effect": "Snowflakes on the screen.",
+    "default_trash_density": "Trash density: the game's default.",
+    "more_trash_density": "Trash density: more trash.",
+    "remove_all_trash": "Trash density: no trash.",
+    "darker_nights": "Darker nights.",
+    "nve_2020_weather_filter": "NVE's 2020 weather and colour filter.",
+    "gameconfig_for_vehicle_mods": "A gameconfig for vehicle mods.",
+    "older_game_version_compatibility_patch": "Compatibility patch for older game versions.",
+    "lspdfr_compatibility_patch": "Compatibility patch for LSPDFR; not needed without LSPDFR."
   }
 }

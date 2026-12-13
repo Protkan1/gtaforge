@@ -246,6 +246,17 @@ impl Db {
         Ok(())
     }
 
+    /// Every `(key, value)` whose key starts with `prefix`.
+    pub fn meta_with_prefix(&self, prefix: &str) -> Result<Vec<(String, String)>, DbError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT key, value FROM meta WHERE substr(key, 1, length(?1)) = ?1 ORDER BY key",
+        )?;
+        let rows = stmt
+            .query_map([prefix], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
     pub fn delete_meta(&self, key: &str) -> Result<(), DbError> {
         self.conn
             .execute("DELETE FROM meta WHERE key = ?1", [key])?;

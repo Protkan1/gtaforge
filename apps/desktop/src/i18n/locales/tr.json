@@ -207,7 +207,9 @@
     "reshadeBuildOffMsg": "Senin ReShade’in geri kondu; modun derlemesi kaldırıldı.",
     "msaaOff": "Oyunun MSAA’sını kapalı tut (mod bunu istiyor). Kapatınca önceki değer geri gelir.",
     "msaaOffOnMsg": "Oyunun MSAA’sı kapatıldı; önceki değer kaydedildi.",
-    "msaaOffOffMsg": "Oyunun MSAA ayarı eski değerine döndü."
+    "msaaOffOffMsg": "Oyunun MSAA ayarı eski değerine döndü.",
+    "addonOnMsg": "{{name}} eklendi.",
+    "addonOffMsg": "{{name}} kaldırıldı."
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -781,10 +783,11 @@
       "oiv_registered_elsewhere": "dlclist.xml’e eklenen {{a0}} bu paketin değil, aynı modun diğer parçalarının paketleri; onlarla birlikte kurulur.",
       "oiv_launcher_unused": "Başlatıcı \"{{a0}}\" kurulmaz ve GTAForge onu hiçbir zaman çalıştırmaz. Oyunu her zamanki gibi başlatman yeterli.",
       "oiv_deletes_set_aside": "Paket şu dosyaları silmek istiyor: {{a0}}. GTAForge silmez: oyun klasöründe olanları yedekleyip kenara alır, Geri Al ve kaldırma onları geri koyar. GTAForge’un dokunamadığı klasörlerdeki dosyalar olduğu gibi kalır.",
-      "oiv_optional_later": "Modun {{a0}} isteğe bağlı eklenti paketi var. Bunlar şimdilik kurulmaz; M6a’nın sonraki adımında raporda seçilebilecek.",
+      "oiv_optional_listed": "Modun {{a0}} isteğe bağlı eklenti paketi var; raporda “İsteğe bağlı eklentiler” altından seçebilirsin.",
       "oiv_uninstall_unused": "Modun {{a0}} kaldırma paketi kullanılmaz: kurulumu Geri Al ve kaldırma geri alır.",
       "oiv_root_kept": "Oyun klasöründe zaten olan dosyalar korunur, paketin kopyası kurulmaz: {{a0}}.",
       "oiv_tool_kept": "Zaten kurulu: {{a0}}. Paketin aynı işi yapan kendi kopyası ({{a1}}) kurulmaz (A90).",
+      "oiv_changes_game_settings": "Bu mod oyun ayarlarını (settings.xml) kendisi değiştirebilir. GTAForge kurulumda dosyanın yedeğini alır; mod kaldırılınca modun değiştirdiği ayarlar eski haline döner.",
       "oiv_heavy_graphics": "Bu mod FPS’i belirgin düşürebilir (oyunun shader’larını değiştiriyor).",
       "oiv_heavy_graphics_upscaler": "Bu mod FPS’i belirgin düşürebilir. FPS için: End → NVE → Graphics → DLSS. Bu oyunda DLSS sonradan eklendiği için Frame Generation’da 2x önerilir; 3x–4x gecikme ve görüntü bozulması yapabilir. NVE menüsünde Reflex seçeneği yok. ReShade “Compiling” yazarken ayar değiştirme."
     },
@@ -1084,5 +1087,46 @@
     "loading": "Yükleniyor…",
     "progress_one": "{{count}} klasör ve dosya tarandı",
     "progress_other": "{{count}} klasör ve dosya tarandı"
+  },
+  "addons": {
+    "title": "İsteğe bağlı eklentiler ({{count}}, {{on}} seçili)",
+    "help": "İstediğin eklentileri işaretle. Aynı gruptaki varyantlardan ve aynı oyun dosyasını değiştiren eklentilerden yalnızca biri seçilebilir; birini işaretleyince diğeri kalkar. Sonradan Garaj'dan da açıp kapatabilirsin.",
+    "variants": "{{group}} — bir tanesini seç:",
+    "conflicts": "Bununla birlikte olmaz: {{names}}",
+    "blocked": {
+      "oiv_addon_unreadable": "Paket okunamadı; kurulamaz.",
+      "oiv_addon_empty": "GTAForge'un kurabileceği bir değişiklik yok.",
+      "oiv_addon_blocked": "GTAForge'un yapamadığı adımlar içeriyor; kurulamaz.",
+      "oiv_addon_gameconfig": "Gameconfig'i GTAForge kendisi yönettiği için kurulmaz."
+    }
+  },
+  "addonText": {
+    "performance_boost": "Işık efektlerini ve çizim mesafesini azaltarak FPS'i artırır.",
+    "brighter_emergency_lights": "Polis, ambulans ve itfaiye ışıklarını daha parlak yapar.",
+    "brighter_emergency_lights_performance_boost": "Daha parlak acil durum ışıkları ve Performance Boost bir arada.",
+    "parallax_roads_and_pavement_overhaul": "Yollara ve kaldırımlara derinlik hissi veren (parallax) yeni dokular.",
+    "high_quality_weapon_decals": "Kurşun ve silah izlerini daha yüksek kaliteli yapar.",
+    "naturalvision_sounds_pack": "NVE'nin ses paketi; sirenler de değişir.",
+    "naturalvision_sounds_pack_vanilla_sirens": "NVE'nin ses paketi; sirenler oyunun orijinali kalır.",
+    "extra_vegetation": "Haritaya ek bitki örtüsü ekler; FPS'i belirgin düşürebilir.",
+    "volumetric_headlights": "Farlara hacimli ışık hüzmesi ekler.",
+    "hide_weapon_reticle_and_damage_overlay": "Nişangâhı ve ekrandaki hasar efektini gizler.",
+    "naturalvision_cam": "NVE'nin kamera ayarları (beta).",
+    "night_vision_swap_green_phosphor": "Gece görüşünü yeşil fosfor görünümüne çevirir.",
+    "night_vision_swap_white_phosphor": "Gece görüşünü beyaz fosfor görünümüne çevirir.",
+    "white_street_lights": "Sokak lambalarını beyaz ışıklı yapar.",
+    "spring_season_pack": "İlkbahar görünümü.",
+    "autumn_season_pack": "Sonbahar görünümü.",
+    "halloween_content_pack": "Cadılar Bayramı süslemeleri.",
+    "christmas_content_pack": "Yılbaşı süslemeleri.",
+    "snowflakes_lens_effect": "Ekranda kar tanesi efekti.",
+    "default_trash_density": "Çöp yoğunluğu: oyunun varsayılanı.",
+    "more_trash_density": "Çöp yoğunluğu: daha fazla çöp.",
+    "remove_all_trash": "Çöp yoğunluğu: tüm çöpleri kaldırır.",
+    "darker_nights": "Geceleri daha karanlık yapar.",
+    "nve_2020_weather_filter": "NVE'nin 2020 sürümündeki hava ve renk filtresi.",
+    "gameconfig_for_vehicle_mods": "Araç modları için gameconfig.",
+    "older_game_version_compatibility_patch": "Eski oyun sürümleri için uyumluluk yaması.",
+    "lspdfr_compatibility_patch": "LSPDFR ile uyumluluk yaması; LSPDFR kullanmıyorsan gerekmez."
   }
 }

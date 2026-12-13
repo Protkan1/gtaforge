@@ -349,6 +349,8 @@ export interface Claim {
         reshadeBuild?: { source: string; used: boolean } | null;
         /** A94: the mod's documents ask for in-game MSAA off. */
         msaaOff?: { document: string; turnOff: boolean } | null;
+        /** M6a: the mod's optional add-ons (first package only). */
+        addons?: OivAddon[];
       };
 }
 
@@ -369,6 +371,23 @@ export const oivMoviesKey = (dir: string) => `variant:oiv:movies:${dir}`;
 /** Answer key of an OIV package's own ReShade build choice (A92). */
 export const oivReShadeBuildKey = (dir: string) => `variant:oiv:reshade_build:${dir}`;
 export const oivMsaaKey = (dir: string) => `variant:oiv:msaa:${dir}`;
+export const oivAddonKey = (dir: string) => `variant:oiv:addon:${dir}`;
+
+/** An optional add-on package of a mod (M6a). */
+export interface OivAddon {
+  dir: string;
+  title: string;
+  /** Short id for texts (`white_street_lights`). */
+  slug: string;
+  /** Its folder below the add-ons folder; one variant per group. */
+  group: string;
+  /** Ticked (report) or installed (Garage). */
+  selected: boolean;
+  /** Add-ons it cannot go with. */
+  conflicts: string[];
+  /** Why GTAForge cannot install it (a note code). */
+  blocked: string | null;
+}
 
 /** Answer key of a file's compatibility patch choice. */
 export const compatPatchKey = (target: string) => `compat_patch:${target.toLowerCase()}`;
@@ -634,6 +653,8 @@ export interface InstalledMod {
   reshadeBuild?: boolean | null;
   /** A94: the mod asks for MSAA off; whether GTAForge keeps it off. */
   msaaOff?: boolean | null;
+  /** M6a: the mod's optional add-ons; `selected` = installed. */
+  addons?: OivAddon[];
   /** Disabled for a while (M3.5): out of the game, stored copy kept. */
   disabled?: boolean;
   /** Why it looks risky on this game build (M3.5). */
@@ -719,6 +740,8 @@ export const api = {
   modsReshadeBuild: (id: string, useBuild: boolean) =>
     call<null>("mods_reshade_build", { id, useBuild }),
   modsMsaaOff: (id: string, off: boolean) => call<string | null>("mods_msaa_off", { id, off }),
+  modsOivAddon: (id: string, dir: string, on: boolean) =>
+    call<null>("mods_oiv_addon", { id, dir, on }),
   modsInstall: (exclude: string[] = []) => call<ModsInstallOutcome>("mods_install", { exclude }),
   modsInstalled: () => call<InstalledMod[]>("mods_installed"),
   diskUsageCached: () => call<DiskUsage | null>("disk_usage_cached"),

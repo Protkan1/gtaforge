@@ -121,6 +121,61 @@ pub struct Package {
     /// it off in `settings.xml` unless the user unticks it.
     #[serde(default)]
     pub msaa_off: Option<MsaaOff>,
+    /// A95: a file the package puts in the game folder names the game's
+    /// `settings.xml`; these are the fields it names. GTAForge keeps a copy
+    /// of the file and puts those fields back when the mod goes.
+    #[serde(default)]
+    pub settings_fields: Option<Vec<String>>,
+    /// The mod's optional add-on packages (M6a), on the first main package
+    /// only: the user ticks the ones to install.
+    #[serde(default)]
+    pub addons: Vec<Addon>,
+}
+
+/// An optional add-on package of a mod (`Optional Add-Ons/…/INSTALL - X.oiv`).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Addon {
+    /// Folder of the package in the mod.
+    pub dir: String,
+    /// The package's name.
+    pub title: String,
+    /// Short id for texts (`white_street_lights`).
+    pub slug: String,
+    /// Its folder below the add-ons folder (`11. White Street Lights`):
+    /// add-ons of one group are variants, one at a time.
+    pub group: String,
+    /// Ticked by the user.
+    pub selected: bool,
+    /// Add-ons that cannot go with it: same group, or a game file both
+    /// change.
+    pub conflicts: Vec<String>,
+    /// Why GTAForge cannot install it (a note code), if so.
+    pub blocked: Option<String>,
+}
+
+/// The answer key (below `answers::VARIANT`) for an optional add-on.
+pub fn addon_key(dir: &str) -> String {
+    format!("oiv:addon:{dir}")
+}
+
+/// What an add-on changes, to find add-ons that cannot go together:
+/// replaced game files, game-root files and new packs (lower case).
+pub fn touches(pkg: &Package) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    for r in &pkg.replacements {
+        out.insert(match &r.target {
+            Target::GamePath(p) => p.to_ascii_lowercase(),
+            Target::ByName(n) => format!("name:{}", n.to_ascii_lowercase()),
+        });
+    }
+    for f in &pkg.root_files {
+        out.insert(format!("root:{}", f.dest.to_ascii_lowercase()));
+    }
+    for p in &pkg.packs {
+        out.insert(format!("pack:{}", p.name.to_ascii_lowercase()));
+    }
+    out
 }
 
 /// A document of the mod asks for in-game MSAA off (A94).

@@ -10,6 +10,7 @@ import { NoteBox } from "@/components/ui/note";
 import {
   compatPatchKey,
   oivMoviesKey,
+  oivAddonKey,
   oivMsaaKey,
   oivReShadeBuildKey,
   type Claim,
@@ -18,6 +19,7 @@ import {
   type ModReport,
   type ReplaceConflict,
 } from "@/lib/api";
+import { OivAddons } from "@/components/OivAddons";
 import { confidenceOf, type ConfidenceLevel } from "@/lib/confidence";
 import {
   claimKindKey,
@@ -412,6 +414,22 @@ function ClaimDetails({
       <OivMovieBox claim={claim} onAnswer={onAnswer} busy={busy} />
       <OivReShadeBuildBox claim={claim} onAnswer={onAnswer} busy={busy} />
       <OivMsaaBox claim={claim} onAnswer={onAnswer} busy={busy} />
+      {claim.detail.type === "oiv" && (claim.detail.addons ?? []).length > 0 && (
+        <NoteBox level="info">
+          <OivAddons
+            addons={claim.detail.addons ?? []}
+            busy={busy}
+            testId="oiv-addons"
+            onToggle={
+              onAnswer
+                ? (a, on) => {
+                    onAnswer(oivAddonKey(a.dir), on ? "on" : "off");
+                  }
+                : undefined
+            }
+          />
+        </NoteBox>
+      )}
       {claim.warnings.map((n, i) => (
         <NoteBox key={`w${String(i)}`} level="warning">
           {note("warning", n)}

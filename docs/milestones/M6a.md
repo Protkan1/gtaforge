@@ -392,6 +392,12 @@ not files GTAForge installed, so GTAForge leaves them:
   ReShade, managed gameconfig). The game loads and plays, and the car
   limit is still managed.
 
-T3 and T4 need the optional add-ons to be selectable. Today they are only
-listed ("oiv_optional_later"), so that M6a step comes before T3.
+The optional add-ons are selectable now (A96): tick boxes in the report,
+and a switch in the Garage. Settings that NVE changes itself come back
+with its removal (A95).
+
+**T3+T4 in one test (owner 2026-12-13).** Install NVE with White Street
+Lights, Darker Nights, Parallax Roads and More Trash Density (an add-on
+that writes into NVE's packs). Check the street lights and the roads at
+night, and the trash in an alley. T5 follows when this passes.
 

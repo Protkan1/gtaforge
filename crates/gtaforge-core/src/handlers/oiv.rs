@@ -39,6 +39,131 @@ pub fn reshade_build(tree: &ModTree) -> Option<String> {
         .map(|f| f.rel.clone())
 }
 
+/// `11. White Street Lights` → `white_street_lights`.
+fn slug(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.ends_with('_') && !out.is_empty() {
+            out.push('_');
+        }
+    }
+    out.trim_end_matches('_').to_string()
+}
+
+/// `INSTALL - Darker Nights.oiv` → `Darker Nights`.
+fn install_name(name: &str) -> String {
+    let stem = name
+        .strip_suffix(".oiv")
+        .or_else(|| name.strip_suffix(".OIV"))
+        .unwrap_or(name);
+    let lower = stem.to_ascii_lowercase();
+    match lower.strip_prefix("install") {
+        Some(rest) => stem[stem.len() - rest.len()..]
+            .trim_start_matches([' ', '-', '_'])
+            .to_string(),
+        None => stem.to_string(),
+    }
+}
+
+/// `12. Spring Season Pack` → `Spring Season Pack`.
+fn without_number(name: &str) -> &str {
+    let t = name.trim_start_matches(|c: char| c.is_ascii_digit());
+    if t.len() == name.len() {
+        return name;
+    }
+    t.trim_start_matches(['.', ' ', '-', ')'])
+}
+
+/// The optional add-ons of the mod, with the user's ticks (M6a).
+pub fn addons(
+    tree: &ModTree,
+    choices: &std::collections::BTreeMap<String, String>,
+) -> Vec<oiv::Addon> {
+    let mut list: Vec<(oiv::Addon, std::collections::BTreeSet<String>)> = Vec::new();
+    for dir in tree.oiv_dirs() {
+        if oiv::role(&dir) != Role::Optional {
+            continue;
+        }
+        let parts: Vec<&str> = dir.split('/').collect();
+        let Some(at) = parts
+            .iter()
+            .position(|p| p.to_ascii_lowercase().contains("optional"))
+        else {
+            continue;
+        };
+        let group = parts.get(at + 1).copied().unwrap_or_default().to_string();
+        let file = parts.last().copied().unwrap_or_default();
+        let parent = parts[parts.len().saturating_sub(2)];
+        let name = install_name(file);
+        // A variant in its own folder named like the group's package
+        // (`… - Vanilla Sirens/INSTALL - … Sounds Pack.oiv`) goes by its folder.
+        let title = if parent != group && name.eq_ignore_ascii_case(without_number(&group)) {
+            parent.to_string()
+        } else {
+            name
+        };
+        let pkg = oiv::read(tree, &dir);
+        let blocked = match &pkg {
+            None => Some("oiv_addon_unreadable"),
+            Some(_) if taken_elsewhere(tree, &dir) => Some("oiv_addon_blocked"),
+            Some(p) if p.is_empty() => Some("oiv_addon_empty"),
+            Some(p) if !p.blocking().is_empty() => Some("oiv_addon_blocked"),
+            // GTAForge manages the gameconfig itself (A32).
+            Some(p)
+                if p.replacements
+                    .iter()
+                    .any(|r| r.target.file_name().eq_ignore_ascii_case("gameconfig.xml")) =>
+            {
+                Some("oiv_addon_gameconfig")
+            }
+            Some(_) => None,
+        };
+        let touches = pkg.as_ref().map(oiv::touches).unwrap_or_default();
+        list.push((
+            oiv::Addon {
+                slug: slug(&title),
+                title,
+                group: group.clone(),
+                selected: blocked.is_none()
+                    && choices
+                        .get(&oiv::addon_key(&dir))
+                        .is_some_and(|v| v == "on"),
+                conflicts: Vec::new(),
+                blocked: blocked.map(str::to_string),
+                dir,
+            },
+            touches,
+        ));
+    }
+    let n = list.len();
+    for i in 0..n {
+        for j in 0..n {
+            if i == j {
+                continue;
+            }
+            let (a, ta) = &list[i];
+            let (b, tb) = &list[j];
+            if a.group == b.group || !ta.is_disjoint(tb) {
+                let d = b.dir.clone();
+                list[i].0.conflicts.push(d);
+            }
+        }
+    }
+    // Two ticked add-ons that cannot go together: the first one stays.
+    let mut chosen: Vec<String> = Vec::new();
+    for (a, _) in &mut list {
+        if a.selected && a.conflicts.iter().any(|c| chosen.contains(c)) {
+            a.selected = false;
+        }
+        if a.selected {
+            chosen.push(a.dir.clone());
+        }
+    }
+    list.into_iter().map(|(a, _)| a).collect()
+}
+
 /// Whether another handler installs the package in `dir`.
 fn taken_elsewhere(tree: &ModTree, dir: &str) -> bool {
     crate::handlers::replace::replace_package(tree, dir)
@@ -76,6 +201,28 @@ impl Handler for OivHandler {
                     .get(&oiv::reshade_build_key(&dir))
                     .is_some_and(|v| v == "use");
                 pkg.reshade_build = Some(oiv::ReShadeBuild { source, used });
+            }
+            // A95: a game-root program that names the game's settings file.
+            pkg.settings_fields = pkg
+                .root_files
+                .iter()
+                .filter(|f| {
+                    let l = f.dest.to_ascii_lowercase();
+                    l.ends_with(".asi") || l.ends_with(".dll")
+                })
+                .filter_map(|f| std::fs::read(tree.path(&f.source)).ok())
+                .filter_map(|b| crate::game_settings::fields_named(&b))
+                .reduce(|mut a, b| {
+                    for f in b {
+                        if !a.contains(&f) {
+                            a.push(f);
+                        }
+                    }
+                    a
+                });
+            // The mod's optional add-ons, ticked one by one (M6a).
+            if out.is_empty() {
+                pkg.addons = addons(tree, &self.choices);
             }
             // A94: the mod's documents ask for in-game MSAA off.
             if out.is_empty()
@@ -131,7 +278,7 @@ impl Handler for OivHandler {
             .count();
         let mut out = Vec::new();
         if optional > 0 {
-            out.push(Note::new("oiv_optional_later", &[&optional.to_string()]));
+            out.push(Note::new("oiv_optional_listed", &[&optional.to_string()]));
         }
         if uninstall > 0 {
             out.push(Note::new("oiv_uninstall_unused", &[&uninstall.to_string()]));
@@ -273,6 +420,9 @@ fn claim(tree: &ModTree, dir: &str, pkg: oiv::Package) -> Claim {
             &[],
         ));
     }
+    if pkg.settings_fields.is_some() {
+        infos.push(Note::new("oiv_changes_game_settings", &[]));
+    }
     let mut warnings = Vec::new();
     if !pkg.movies.is_empty() {
         let list: Vec<&str> = pkg.movies.iter().map(|m| m.shown.as_str()).collect();
@@ -406,7 +556,7 @@ mod tests {
         assert_eq!(
             OivHandler::default().notes(&tree),
             [
-                Note::new("oiv_optional_later", &["1"]),
+                Note::new("oiv_optional_listed", &["1"]),
                 Note::new("oiv_uninstall_unused", &["1"]),
             ]
         );

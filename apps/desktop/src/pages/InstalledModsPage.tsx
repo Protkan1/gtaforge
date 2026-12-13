@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { ActionMenu } from "@/components/ui/menu";
 import { api, type InstalledMod, QK } from "@/lib/api";
+import { OivAddons } from "@/components/OivAddons";
 import { formatBytes } from "@/lib/format";
 import {
   type GarageKind,
@@ -359,6 +360,15 @@ export function InstalledModsPage() {
       void qc.invalidateQueries({ queryKey: QK.installed });
     },
   });
+  // M6a: an optional add-on, added or removed without a re-install.
+  const addon = useMutation({
+    mutationFn: (v: { id: string; dir: string; on: boolean; title: string }) =>
+      api.modsOivAddon(v.id, v.dir, v.on),
+    onSuccess: (_r, v) => {
+      setMessage(t(v.on ? "installed.addonOnMsg" : "installed.addonOffMsg", { name: v.title }));
+      void qc.invalidateQueries({ queryKey: QK.installed });
+    },
+  });
   // A94: in-game MSAA off for a mod that asks for it.
   const msaaOff = useMutation({
     mutationFn: (v: { id: string; on: boolean }) => api.modsMsaaOff(v.id, v.on),
@@ -596,6 +606,22 @@ export function InstalledModsPage() {
                 />
                 <span>{t("installed.msaaOff")}</span>
               </label>
+            )}
+            {(m.addons ?? []).length > 0 && !m.disabled && (
+              <div
+                onClick={(e) => {
+                  e.stopPropagation();
+                }}
+              >
+                <OivAddons
+                  addons={m.addons ?? []}
+                  busy={busy || addon.isPending}
+                  testId="garage-addons"
+                  onToggle={(a, on) => {
+                    addon.mutate({ id: m.id, dir: a.dir, on, title: a.title });
+                  }}
+                />
+              </div>
             )}
             {(m.settings ?? []).map((s) => {
               const on = s.current === s.suggested;

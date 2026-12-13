@@ -254,7 +254,7 @@ fn an_oiv_package_installs_as_one_part_and_comes_out_again() {
     assert_eq!(oiv[0].title, "Fake Visuals - Part One");
     assert!(oiv[0].blocker.is_none());
     let codes: Vec<&str> = m.analysis.infos.iter().map(|n| n.code.as_str()).collect();
-    assert!(codes.contains(&"oiv_optional_later"), "{codes:?}");
+    assert!(codes.contains(&"oiv_optional_listed"), "{codes:?}");
     assert!(codes.contains(&"oiv_uninstall_unused"), "{codes:?}");
     assert!(
         !codes.contains(&"oiv_package_unsupported"),
@@ -978,4 +978,246 @@ fn a_package_installed_before_msaa_choices_is_adopted() {
     assert_eq!(sync(&e), Synced::Same);
     assert!(mod_install::set_msaa_choice(&e.db, &id, true).expect("set"));
     assert_eq!(sync(&e), Synced::TurnedOff(("4".into(), "4".into())));
+}
+
+/// A95: a package whose game-root program names `settings.xml` gets a copy
+/// of the file at install; the fields it names come back when it goes, the
+/// user's other changes stay.
+#[test]
+fn settings_a_mod_changes_itself_come_back_when_it_goes() {
+    let e = env();
+    fake_package(&e);
+    put(
+        &e.downloads,
+        "Fake Visuals/files/1. Fake Visuals - PART ONE.oiv/content/mod/GTAV/FakeVis.asi",
+        b"MZ asi read from settings.xml <SamplingMode value=\"",
+    );
+    let xml = SETTINGS.replace(
+        "<VSync value=\"1\" />",
+        "<VSync value=\"1\" />\r\n    <SamplingMode value=\"0\" />",
+    );
+    put(&settings(&e), "settings.xml", xml.as_bytes());
+    let m = analyse(&e, "Fake Visuals");
+    let oiv = m
+        .analysis
+        .claims
+        .iter()
+        .find(|c| c.kind == PartKind::OivPackage)
+        .expect("package");
+    assert!(
+        oiv.infos
+            .iter()
+            .any(|n| n.code == "oiv_changes_game_settings")
+    );
+    let id = install_plain(&e);
+    sync(&e);
+    // The mod changes Frame Scaling in the game; the user changes VSync.
+    let path = settings(&e).join("settings.xml");
+    let played = xml
+        .replace("<SamplingMode value=\"0\"", "<SamplingMode value=\"2\"")
+        .replace("<VSync value=\"1\"", "<VSync value=\"0\"");
+    put(&settings(&e), "settings.xml", played.as_bytes());
+    sync(&e);
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("s"),
+        played,
+        "nothing while installed"
+    );
+    uninstall(&e, &id);
+    sync(&e);
+    let after = std::fs::read_to_string(&path).expect("s");
+    assert!(
+        after.contains("<SamplingMode value=\"0\""),
+        "the mod's field is back"
+    );
+    assert!(
+        after.contains("<VSync value=\"0\""),
+        "the user's change stays"
+    );
+    assert_eq!(sync(&e), gtaforge_core::game_settings::Synced::Same);
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("s"),
+        after,
+        "once only"
+    );
+}
+
+const ADDON_CLOUDS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<package version="2.0" target="Five"><metadata><name>Brighter Clouds</name></metadata>
+<content><archive path="update\update.rpf" createIfNotExist="True" type="RPF7">
+<add source="mod\clouds.xml">\common\data\clouds.xml</add>
+</archive></content></package>"#;
+
+fn trash_assembly(name: &str) -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<package version="2.0" target="Five"><metadata><name>{name}</name></metadata>
+<content><archive path="x64h.rpf" createIfNotExist="True" type="RPF7">
+<archive path="\levels\gta5\props\roadside\v_rubbish.rpf" createIfNotExist="True" type="RPF7">
+<add source="mod\v_rubbish.ytyp">v_rubbish.ytyp</add>
+</archive></archive></content></package>"#
+    )
+}
+
+/// The fake package with three optional add-ons: one that changes a file
+/// the package changes too, and two variants of one group.
+fn package_with_addons(e: &Env) {
+    fake_package(e);
+    let base = "Fake Visuals/files/Optional Add-Ons";
+    let clouds = format!("{base}/1. Brighter Clouds/INSTALL - Brighter Clouds.oiv");
+    put(
+        &e.downloads,
+        &format!("{clouds}/assembly.xml"),
+        ADDON_CLOUDS.as_bytes(),
+    );
+    put(
+        &e.downloads,
+        &format!("{clouds}/content/mod/clouds.xml"),
+        b"<clouds bright/>",
+    );
+    put(
+        &e.downloads,
+        &format!("{base}/1. Brighter Clouds/UNINSTALL - Brighter Clouds.oiv/assembly.xml"),
+        ADDON_CLOUDS.as_bytes(),
+    );
+    for (v, body) in [("More Trash", "RSC7 more"), ("No Trash", "RSC7 none")] {
+        let d = format!("{base}/2. Trash Modifier/{v}/INSTALL - {v}.oiv");
+        put(
+            &e.downloads,
+            &format!("{d}/assembly.xml"),
+            trash_assembly(v).as_bytes(),
+        );
+        put(
+            &e.downloads,
+            &format!("{d}/content/mod/v_rubbish.ytyp"),
+            body.as_bytes(),
+        );
+    }
+}
+
+fn tick(m: &mut BatchMod, titles: &[&str]) {
+    for c in &mut m.analysis.claims {
+        if let PartDetail::Oiv(p) = &mut c.detail {
+            for a in &mut p.addons {
+                a.selected = titles.contains(&a.title.as_str());
+            }
+        }
+    }
+}
+
+fn addon_switch(e: &Env, id: &str, title: &str, on: bool) {
+    let dir = mod_install::installed_addons(&e.db, id)
+        .expect("addons")
+        .into_iter()
+        .find(|a| a.title == title)
+        .expect("addon")
+        .dir;
+    let journal = Journal::new(&e.db, &e.backups);
+    let p = mod_install::prepare_oiv_addon(
+        &e.db,
+        &e.game,
+        &e.work.join(format!("addon-{title}-{on}")),
+        &e.backups,
+        id,
+        &dir,
+        on,
+    )
+    .expect("prepare")
+    .expect("a change");
+    mod_install::commit_oiv_addon(&e.db, |plan| journal.apply(&e.game, plan), p).expect("commit");
+}
+
+fn rubbish(e: &Env) -> Option<String> {
+    let lml = e.game.join("lml");
+    for d in std::fs::read_dir(&lml).ok()?.flatten() {
+        let p = d.path().join("replace").join("v_rubbish.ytyp");
+        if p.is_file() {
+            return Some(std::fs::read_to_string(p).expect("ytyp"));
+        }
+    }
+    None
+}
+
+#[test]
+fn optional_addons_are_offered_installed_switched_and_removed() {
+    let e = env();
+    package_with_addons(&e);
+    let mut m = analyse(&e, "Fake Visuals");
+    let main = m
+        .analysis
+        .claims
+        .iter()
+        .find(|c| c.kind == PartKind::OivPackage)
+        .expect("package");
+    let PartDetail::Oiv(p) = &main.detail else {
+        panic!("detail")
+    };
+    let titles: Vec<&str> = p.addons.iter().map(|a| a.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        ["Brighter Clouds", "Darker", "More Trash", "No Trash"],
+        "no uninstallers"
+    );
+    assert!(p.addons.iter().all(|a| !a.selected && a.blocked.is_none()));
+    let more = &p.addons[2];
+    assert_eq!(more.slug, "more_trash");
+    assert_eq!(
+        more.conflicts,
+        [p.addons[3].dir.clone()],
+        "variants of one group"
+    );
+    assert!(p.addons[0].conflicts.is_empty());
+
+    tick(&mut m, &["Brighter Clouds", "More Trash"]);
+    let journal = Journal::new(&e.db, &e.backups);
+    let prep =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, std::slice::from_ref(&m), &[], 10)
+            .expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, prep).expect("commit");
+    let id = mod_install::installed(&e.db).expect("list")[0].id.clone();
+    let on: Vec<String> = mod_install::installed_addons(&e.db, &id)
+        .expect("addons")
+        .into_iter()
+        .filter(|a| a.selected)
+        .map(|a| a.title)
+        .collect();
+    assert_eq!(on, ["Brighter Clouds", "More Trash"]);
+    assert_eq!(rubbish(&e).as_deref(), Some("RSC7 more"));
+    // The add-ons come after the package in LML's load order: they win
+    // `clouds.xml`, which both change.
+    let order = gtaforge_core::lml::load_order(&read(&e, "lml/mods.xml"));
+    let last_two: Vec<&str> = order.iter().rev().take(2).map(String::as_str).collect();
+    assert!(
+        last_two.iter().any(|f| f.contains("brighter_clouds")),
+        "{order:?}"
+    );
+    assert!(
+        last_two.iter().any(|f| f.contains("more_trash")),
+        "{order:?}"
+    );
+
+    // Garage: the other variant replaces the first one.
+    addon_switch(&e, &id, "No Trash", true);
+    assert_eq!(rubbish(&e).as_deref(), Some("RSC7 none"));
+    let on: Vec<String> = mod_install::installed_addons(&e.db, &id)
+        .expect("addons")
+        .into_iter()
+        .filter(|a| a.selected)
+        .map(|a| a.title)
+        .collect();
+    assert_eq!(on, ["Brighter Clouds", "No Trash"]);
+    // Off again: its folder and its load-order line go.
+    addon_switch(&e, &id, "No Trash", false);
+    assert_eq!(rubbish(&e), None);
+    let order = gtaforge_core::lml::load_order(&read(&e, "lml/mods.xml"));
+    assert!(!order.iter().any(|f| f.contains("trash")), "{order:?}");
+
+    uninstall(&e, &id);
+    let left: Vec<String> = std::fs::read_dir(e.game.join("lml"))
+        .expect("lml")
+        .flatten()
+        .map(|d| d.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.starts_with("gtaforge_"))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
 }

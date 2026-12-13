@@ -616,6 +616,8 @@ pub fn prepare_install_with(
     // (mod index, part row index, car)
     let mut merged: Vec<(usize, usize, CarFiles)> = Vec::new();
     let mut mapped_targets: BTreeSet<String> = BTreeSet::new();
+    // Add-on folders that go last in LML's load order (M6a).
+    let mut addon_order: Vec<String> = Vec::new();
     // Shared library files already planned in this batch (lower case).
     let mut batch_shared: BTreeSet<String> = BTreeSet::new();
     let libs = library_files(db, game_root, batch)?;
@@ -862,19 +864,48 @@ pub fn prepare_install_with(
                     skipped.push(format!("{}: {}", m.analysis.mod_name, claim.title));
                     continue;
                 }
-                let part = plan_oiv_part(
+                let mut part = plan_oiv_part(
                     game_root,
                     &work,
                     &m.tree,
                     i,
-                    claim,
+                    &claim.title,
                     pkg,
                     &mut folders_used,
                     &mut mapped_targets,
                     &mut data_folders,
                     &mut ops,
                 )?;
+                // M6a: the mod's optional add-ons, each its own part.
+                if !pkg.addons.is_empty() {
+                    part.changes.push(catalog_change(&pkg.addons)?);
+                }
                 row.parts.push(part);
+                for (k, a) in pkg.addons.iter().filter(|a| a.selected).enumerate() {
+                    let Some(apkg) = crate::oiv::read(&m.tree, &a.dir) else {
+                        skipped.push(format!("{}: {}", m.analysis.mod_name, a.title));
+                        continue;
+                    };
+                    let mut ap = plan_oiv_part(
+                        game_root,
+                        &work,
+                        &m.tree,
+                        ADDON_INDEX + k,
+                        &a.title,
+                        &apkg,
+                        &mut folders_used,
+                        &mut mapped_targets,
+                        &mut data_folders,
+                        &mut ops,
+                    )?;
+                    ap.changes.push(AppliedChange {
+                        kind: OIV_ADDON.into(),
+                        from: a.dir.clone(),
+                        to: a.slug.clone(),
+                    });
+                    addon_order.extend(lml_folders(&ap.files));
+                    row.parts.push(ap);
+                }
                 continue;
             }
             if let PartDetail::Replace(rd) = &claim.detail {
@@ -1120,6 +1151,7 @@ pub fn prepare_install_with(
     if !replaces.is_empty() {
         replace_order(db, game_root, &work, &mut mods, &replaces, &mut ops)?;
     }
+    order_addons(game_root, &work, &addon_order, &mut ops)?;
     mods.retain(|m| !m.parts.is_empty() || !m.shared.is_empty());
     if ops.is_empty() {
         let _ = fs::remove_dir_all(&work);
@@ -1198,6 +1230,289 @@ fn replace_order(
     Ok(())
 }
 
+/// Part index of a mod's first optional add-on (M6a); the parts of its
+/// claims come before it.
+const ADDON_INDEX: usize = 1000;
+/// Change kind on an add-on part: `from` its folder in the mod, `to` its
+/// slug.
+pub const OIV_ADDON: &str = "oivAddon";
+/// Change kind on a package part: `from` the mod's add-ons (JSON), for the
+/// Garage.
+pub const OIV_ADDON_CATALOG: &str = "oivAddonCatalog";
+
+fn catalog_change(addons: &[crate::oiv::Addon]) -> Result<AppliedChange, InstallError> {
+    let list: Vec<crate::oiv::Addon> = addons
+        .iter()
+        .map(|a| crate::oiv::Addon {
+            selected: false,
+            ..a.clone()
+        })
+        .collect();
+    Ok(AppliedChange {
+        kind: OIV_ADDON_CATALOG.into(),
+        from: serde_json::to_string(&list).map_err(|e| InstallError::Corrupt(e.to_string()))?,
+        to: String::new(),
+    })
+}
+
+/// The `lml/` folders of a part's files, in order (`lml/x/...` → `x`).
+fn lml_folders(files: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for f in files {
+        let mut it = f.splitn(3, '/');
+        if let (Some("lml"), Some(name), Some(_)) = (it.next(), it.next(), it.next())
+            && !out.iter().any(|o| o.eq_ignore_ascii_case(name))
+        {
+            out.push(name.to_string());
+        }
+    }
+    out
+}
+
+/// Puts add-on folders at the end of LML's `<LoadOrder>` so they win the
+/// files they share with their mod's package (A58: the later one wins).
+/// Builds on a `mods.xml` step already in `ops`, if any.
+fn order_addons(
+    game_root: &Path,
+    work: &Path,
+    folders: &[String],
+    ops: &mut Vec<Op>,
+) -> Result<(), InstallError> {
+    if folders.is_empty() {
+        return Ok(());
+    }
+    let is_mods_xml =
+        |o: &Op| matches!(o, Op::Put { rel, .. } if rel.eq_ignore_ascii_case("lml/mods.xml"));
+    let earlier = ops.iter().rposition(is_mods_xml);
+    let disk = game_root.join("lml").join("mods.xml");
+    let xml = match earlier.map(|i| &ops[i]) {
+        Some(Op::Put { source, .. }) => fs::read_to_string(source)?,
+        _ if disk.is_file() => fs::read_to_string(&disk)?,
+        _ => crate::lml::EMPTY_MODS_XML.to_string(),
+    };
+    let order: Vec<(String, String)> = folders.iter().map(|f| (f.clone(), f.clone())).collect();
+    let out = crate::lml::order_mods_xml(&xml, &order);
+    fs::create_dir_all(work)?;
+    let src = work.join("mods-addons.xml");
+    fs::write(&src, out)?;
+    match earlier {
+        Some(i) => {
+            if let Op::Put { source, .. } = &mut ops[i] {
+                *source = src;
+            }
+        }
+        None => ops.push(Op::Put {
+            rel: "lml/mods.xml".into(),
+            source: src,
+            expected_replace: disk.is_file(),
+        }),
+    }
+    Ok(())
+}
+
+/// The add-ons of an installed mod for the Garage: its catalog, with
+/// `selected` set for the ones installed (M6a).
+pub fn installed_addons(db: &Db, mod_id: &str) -> Result<Vec<crate::oiv::Addon>, InstallError> {
+    let parts = load_parts(db, mod_id)?;
+    let Some(c) = parts
+        .iter()
+        .flat_map(|p| p.changes.iter())
+        .find(|c| c.kind == OIV_ADDON_CATALOG)
+    else {
+        return Ok(Vec::new());
+    };
+    let mut list: Vec<crate::oiv::Addon> =
+        serde_json::from_str(&c.from).map_err(|e| InstallError::Corrupt(e.to_string()))?;
+    let on: Vec<&str> = parts
+        .iter()
+        .flat_map(|p| p.changes.iter())
+        .filter(|c| c.kind == OIV_ADDON)
+        .map(|c| c.from.as_str())
+        .collect();
+    for a in &mut list {
+        a.selected = on.contains(&a.dir.as_str());
+    }
+    Ok(list)
+}
+
+/// Adding or removing one add-on of an installed mod, ready to apply.
+#[derive(Debug)]
+pub struct PreparedAddon {
+    pub plan: Plan,
+    mod_id: String,
+    add: Option<PartRow>,
+    /// Part indexes that go (the add-on, or the ones it cannot go with).
+    pub remove: Vec<usize>,
+}
+
+/// Plans adding (`on`) or removing an optional add-on of an installed mod
+/// without a re-install (M6a). Adding one removes the installed add-ons it
+/// cannot go with. `None` when it already is that way.
+pub fn prepare_oiv_addon(
+    db: &Db,
+    game_root: &Path,
+    work: &Path,
+    backups: &Path,
+    mod_id: &str,
+    dir: &str,
+    on: bool,
+) -> Result<Option<PreparedAddon>, InstallError> {
+    let parts = load_parts(db, mod_id)?;
+    let list = installed_addons(db, mod_id)?;
+    let a = list
+        .iter()
+        .find(|a| a.dir == dir)
+        .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: no add-on {dir}")))?;
+    if a.selected == on {
+        return Ok(None);
+    }
+    if on && let Some(code) = &a.blocked {
+        return Err(InstallError::Corrupt(format!("{dir}: {code}")));
+    }
+    let gone: Vec<&str> = if on {
+        a.conflicts
+            .iter()
+            .filter(|c| list.iter().any(|x| &x.dir == *c && x.selected))
+            .map(String::as_str)
+            .collect()
+    } else {
+        vec![dir]
+    };
+    fs::create_dir_all(work)?;
+    let mut ops = Vec::new();
+    let mut remove = Vec::new();
+    let mut removed_folders: Vec<String> = Vec::new();
+    for d in &gone {
+        let p = parts
+            .iter()
+            .find(|p| {
+                p.changes
+                    .iter()
+                    .any(|c| c.kind == OIV_ADDON && c.from == *d)
+            })
+            .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: add-on {d} not found")))?;
+        for f in &p.files {
+            match p.replaced.iter().find(|(r, _)| r == f) {
+                Some((_, sha)) => ops.push(Op::Put {
+                    rel: f.clone(),
+                    source: backups.join(sha),
+                    expected_replace: true,
+                }),
+                None => ops.push(Op::Remove { rel: f.clone() }),
+            }
+        }
+        removed_folders.extend(lml_folders(&p.files));
+        remove.push(p.index);
+    }
+    let mods_xml = game_root.join("lml").join("mods.xml");
+    if !removed_folders.is_empty() && mods_xml.is_file() {
+        let xml = fs::read_to_string(&mods_xml)?;
+        let pruned = crate::lml::prune_mods_xml(&xml, |f| {
+            !removed_folders.iter().any(|r| r.eq_ignore_ascii_case(f))
+        });
+        if !pruned.removed.is_empty() {
+            let src = work.join("mods-pruned.xml");
+            fs::write(&src, pruned.xml)?;
+            ops.push(Op::Put {
+                rel: "lml/mods.xml".into(),
+                source: src,
+                expected_replace: true,
+            });
+        }
+    }
+    let mut data_folders = Vec::new();
+    let mut add = None;
+    if on {
+        let (name, store) = store_of(db, mod_id)?
+            .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: no store")))?;
+        let tree = ModTree::from_dir(mod_id, &name, &store)?;
+        let pkg = crate::oiv::read(&tree, dir)
+            .ok_or_else(|| InstallError::Corrupt(format!("{dir}: not in the store")))?;
+        let staying = || parts.iter().filter(|p| !remove.contains(&p.index));
+        let mut folders_used: BTreeSet<String> = staying()
+            .flat_map(|p| lml_folders(&p.files))
+            .map(|f| format!("lml/{f}").to_ascii_lowercase())
+            .collect();
+        let mut mapped: BTreeSet<String> = staying()
+            .flat_map(|p| p.files.iter().map(|f| f.to_ascii_lowercase()))
+            .collect();
+        let index = parts
+            .iter()
+            .map(|p| p.index + 1)
+            .max()
+            .unwrap_or(0)
+            .max(ADDON_INDEX);
+        let mut p = plan_oiv_part(
+            game_root,
+            work,
+            &tree,
+            index,
+            &a.title,
+            &pkg,
+            &mut folders_used,
+            &mut mapped,
+            &mut data_folders,
+            &mut ops,
+        )?;
+        p.changes.push(AppliedChange {
+            kind: OIV_ADDON.into(),
+            from: a.dir.clone(),
+            to: a.slug.clone(),
+        });
+        order_addons(game_root, work, &lml_folders(&p.files), &mut ops)?;
+        add = Some(p);
+    }
+    Ok(Some(PreparedAddon {
+        plan: Plan {
+            kind: "oivAddon".into(),
+            label: format!("{} {}", if on { "+" } else { "-" }, a.title),
+            ops,
+            data_folders,
+        },
+        mod_id: mod_id.to_string(),
+        add,
+        remove,
+    }))
+}
+
+/// Applies a prepared add-on change and records it.
+pub fn commit_oiv_addon(
+    db: &Db,
+    apply: impl FnOnce(&Plan) -> Result<String, JournalError>,
+    p: PreparedAddon,
+) -> Result<String, InstallError> {
+    let tx = apply(&p.plan)?;
+    let bad = |e: serde_json::Error| InstallError::Corrupt(e.to_string());
+    let t = db.conn.unchecked_transaction()?;
+    for i in &p.remove {
+        t.execute(
+            "DELETE FROM installed_part WHERE mod_id = ?1 AND part_index = ?2",
+            params![p.mod_id, *i as i64],
+        )?;
+    }
+    if let Some(part) = &p.add {
+        t.execute(
+            "INSERT INTO installed_part (mod_id, part_index, title, detail_json, renames_json, car_key, pack, folder, files_json, kind, replaced_json)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![
+                p.mod_id,
+                part.index as i64,
+                part.title,
+                serde_json::to_string(&part.detail).map_err(bad)?,
+                serde_json::to_string(&part.changes).map_err(bad)?,
+                part.car_key,
+                part.pack,
+                part.folder,
+                serde_json::to_string(&part.files).map_err(bad)?,
+                part.kind,
+                serde_json::to_string(&part.replaced).map_err(bad)?,
+            ],
+        )?;
+    }
+    t.commit()?;
+    Ok(tx)
+}
+
 /// The journal steps of an OIV package (M6a): one LML folder per new pack
 /// (`<DlcRpf>`, A39, A81), one LML folder with every replacement, the
 /// game-root files, and the files the package deletes, set aside (backed
@@ -1208,14 +1523,14 @@ fn plan_oiv_part(
     work: &Path,
     tree: &ModTree,
     index: usize,
-    claim: &crate::engine::Claim,
+    title: &str,
     pkg: &crate::oiv::Package,
     folders_used: &mut BTreeSet<String>,
     mapped_targets: &mut BTreeSet<String>,
     data_folders: &mut Vec<String>,
     ops: &mut Vec<Op>,
 ) -> Result<PartRow, InstallError> {
-    let mut part = PartRow::new(index, &claim.title, "oivPackage");
+    let mut part = PartRow::new(index, title, "oivPackage");
     // New packs, in the package's order (Part One before Part Two).
     let mut first_folder = None;
     for pack in &pkg.packs {
@@ -1235,7 +1550,7 @@ fn plan_oiv_part(
     // Replacements: one folder; game-path files mirror their path so two
     // files of one name never meet.
     if !pkg.replacements.is_empty() {
-        let name = format!("{FOLDER_PREFIX}{}_files", safe_folder_name(&claim.title));
+        let name = format!("{FOLDER_PREFIX}{}_files", safe_folder_name(title));
         let mut folder_name = name.clone();
         while folders_used.contains(&format!("lml/{folder_name}").to_ascii_lowercase())
             || game_root.join("lml").join(&folder_name).exists()
@@ -1282,7 +1597,7 @@ fn plan_oiv_part(
         fs::create_dir_all(install.parent().unwrap_or(work))?;
         fs::write(
             &install,
-            crate::replace_install::install_xml(&claim.title, &entries),
+            crate::replace_install::install_xml(title, &entries),
         )?;
         ops.push(Op::Put {
             rel: format!("{folder}/install.xml"),
@@ -1369,6 +1684,16 @@ fn plan_oiv_part(
                 to: b.source.clone(),
             });
         }
+    }
+    // A95: a copy of `settings.xml` is taken after the install
+    // (`game_settings::sync`); the fields the package's files name come
+    // back from it when the mod goes.
+    if let Some(fields) = &pkg.settings_fields {
+        part.changes.push(AppliedChange {
+            kind: crate::game_settings::SNAPSHOT_CHANGE.into(),
+            from: fields.join(","),
+            to: String::new(),
+        });
     }
     // A94: MSAA off is written to `settings.xml` after the install
     // (`game_settings::sync`); the part keeps the choice.

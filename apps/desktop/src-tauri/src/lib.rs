@@ -206,6 +206,7 @@ pub fn run() {
             mods::mods_replace_winner,
             mods::mods_reshade_build,
             mods::mods_msaa_off,
+            mods::mods_oiv_addon,
             mods::mods_set_image,
             mods::mods_set_setting,
             mods::mods_answer,

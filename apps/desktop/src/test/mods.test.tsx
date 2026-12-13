@@ -46,6 +46,7 @@ const api = vi.hoisted(() => ({
   modsSetSetting: vi.fn(),
   modsReshadeBuild: vi.fn(),
   modsMsaaOff: vi.fn(),
+  modsOivAddon: vi.fn(),
   modsSetImage: vi.fn(),
   modsAnswer: vi.fn(),
   modsChooseConflict: vi.fn(),
@@ -1063,6 +1064,35 @@ describe("install screen", () => {
         ],
         reshadeBuild: { source: "ReShade Shaders/dxgi.asi", used: false },
         msaaOff: { document: "README - Install Guide.html", turnOff: true },
+        addons: [
+          {
+            dir: "Opt/17. Trash Modifier/More/INSTALL - More Trash Density.oiv",
+            title: "More Trash Density",
+            slug: "more_trash_density",
+            group: "17. Trash Modifier",
+            selected: false,
+            conflicts: ["Opt/17. Trash Modifier/None/INSTALL - Remove All Trash.oiv"],
+            blocked: null,
+          },
+          {
+            dir: "Opt/17. Trash Modifier/None/INSTALL - Remove All Trash.oiv",
+            title: "Remove All Trash",
+            slug: "remove_all_trash",
+            group: "17. Trash Modifier",
+            selected: true,
+            conflicts: ["Opt/17. Trash Modifier/More/INSTALL - More Trash Density.oiv"],
+            blocked: null,
+          },
+          {
+            dir: "Opt/20. Gameconfig/INSTALL - Gameconfig for Vehicle Mods.oiv",
+            title: "Gameconfig for Vehicle Mods",
+            slug: "gameconfig_for_vehicle_mods",
+            group: "20. Gameconfig",
+            selected: false,
+            conflicts: [],
+            blocked: "oiv_addon_gameconfig",
+          },
+        ],
       },
     });
     const withMovie = (installed: boolean): BatchReport => ({
@@ -1090,6 +1120,7 @@ describe("install screen", () => {
                   movies: [],
                   reshadeBuild: null,
                   msaaOff: null,
+                  addons: [],
                 },
               },
             ],
@@ -1132,6 +1163,23 @@ describe("install screen", () => {
     fireEvent.click(within(msaa).getByRole("checkbox"));
     await waitFor(() => {
       expect(api.modsAnswer).toHaveBeenCalledWith("fv", "variant:oiv:msaa:P.oiv", "keep");
+    });
+    // M6a: optional add-ons, variants of one group, a blocked one.
+    const addons = within(row).getByTestId("oiv-addons");
+    expect(addons).toHaveTextContent("3, 1 seçili");
+    expect(addons).toHaveTextContent("Trash Modifier — bir tanesini seç");
+    expect(addons).toHaveTextContent("Çöp yoğunluğu: daha fazla çöp.");
+    expect(addons).toHaveTextContent("Gameconfig'i GTAForge kendisi yönettiği için kurulmaz.");
+    const boxes = within(addons).getAllByRole("checkbox", { hidden: true });
+    expect(boxes[1]).toBeChecked();
+    expect(boxes[2]).toBeDisabled();
+    fireEvent.click(boxes[0] as HTMLElement);
+    await waitFor(() => {
+      expect(api.modsAnswer).toHaveBeenCalledWith(
+        "fv",
+        "variant:oiv:addon:Opt/17. Trash Modifier/More/INSTALL - More Trash Density.oiv",
+        "on",
+      );
     });
     // The finish screen: MSAA's old value and the upscaler tip.
     api.modsInstall.mockResolvedValue({
@@ -2697,6 +2745,40 @@ describe("installed screen", () => {
       expect(api.modsMsaaOff).toHaveBeenCalledWith(first.id, true);
     });
     expect(await screen.findByText(/MSAA’sı kapatıldı/)).toBeInTheDocument();
+  });
+
+  it("adds an optional add-on of an installed mod from the Garage (M6a)", async () => {
+    const first = mods[0];
+    if (!first) throw new Error("fixture");
+    api.modsInstalled.mockResolvedValue([
+      {
+        ...first,
+        addons: [
+          {
+            dir: "Opt/11. White Street Lights/INSTALL - White Street Lights.oiv",
+            title: "White Street Lights",
+            slug: "white_street_lights",
+            group: "11. White Street Lights",
+            selected: false,
+            conflicts: [],
+            blocked: null,
+          },
+        ],
+      },
+    ]);
+    api.modsOivAddon.mockResolvedValue(null);
+    renderAt("/installed");
+    const list = await screen.findByTestId("garage-addons");
+    expect(list).toHaveTextContent("Sokak lambalarını beyaz ışıklı yapar.");
+    fireEvent.click(within(list).getByRole("checkbox", { hidden: true }));
+    await waitFor(() => {
+      expect(api.modsOivAddon).toHaveBeenCalledWith(
+        first.id,
+        "Opt/11. White Street Lights/INSTALL - White Street Lights.oiv",
+        true,
+      );
+    });
+    expect(await screen.findByText("White Street Lights eklendi.")).toBeInTheDocument();
   });
 
   it("switches a package's own ReShade build in the Garage (A92)", async () => {
