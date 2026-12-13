@@ -106,7 +106,8 @@ installed without a manual mapping (A30).
 | Limit adjusters (Heap Adjuster, Packfile Limit Adjuster), gameconfig | ✅ | M1 / M2 | Dependencies screen; gameconfig managed (A32) |
 | `.oiv` packages (any type inside) | ⏳ | M6a (NVE) / M6 | `assembly.xml` read (public docs only) → mapped to our own plans; never run |
 | Save games | explained only | never (owner, 2026-12-01) | not installed (target outside the game folder); the report explains it |
-| GTAForge mod packs (`.gfpack`) | ⏳ | M7 | manifest + sha256 → one-click install |
+| GTAForge mod packs (`.gfpack`) | ⏳ | M7 | manifest + sha256 (+ final model names for co-op) → one-click install |
+| Story-mode co-op (RAGECOOP-V) | ⏳ | M7 | script mod, installed without running its installer; mod list comparison between two players; sync by model hash (A86–A88) |
 
 ## Tools
 
@@ -127,7 +128,7 @@ installed without a manual mapping (A30).
 | M4.5b | Replacements of a large map port, minimap (after M6a) |
 | M6 (rest) | After M4.5b: add-on peds, clothes, weapons, sounds, radio; ELS cars; other `.oiv` packages (XML edit steps); the replace types still marked M5 above; **GTA 5 Redux test** |
 | M6.5 | RAGE Plugin Hook plugins and LSPDFR (with their callouts) |
-| M7 | `.gfpack` mod packs |
+| M7 | **`.gfpack` + Co-op** (owner, 2026-12-13; plan only, `docs/milestones/M7.md`): install RAGECOOP-V with GTAForge (does it run on 3889? A87); co-op mod set as `.gfpack` with the same model names on both PCs; compare two players' mod lists and complete them in one click; sync research done (by model hash, both PCs need the same add-on, A86). Test with two PCs |
 | M8 | Polish and release |
 | M9 | **Enhanced support** (owner, 2026-12-12; asked as "M8", numbered M9 because M8 is polish and release; starts only when Legacy is fully done; note only, no code). First step is research with sources current at that time: which mod types work on Enhanced unchanged (vehicles, maps, textures, sounds, handling), which need another install path or format, and which do not work (ASI / script mods built for Legacy). Goal: install file mods on Enhanced too; for script mods, suggest the Enhanced build when one exists, otherwise say plainly "Enhanced'de çalışmaz" |
 | Backlog | crash / problem mark in the Garage; Launcher 7002.1 hint; spatial map overlap; a "save game" note in the report (detect `SGTA5*` files); data files whose newest copy is in a patchday pack (A62); merge two mods' `handling.meta` (and similar) per entry, for users with hundreds of car mods (A64); entry-level data changes via LML `FileEntryReplacement` once the type names are confirmed (B4, A67); ENB presets, blocked on Legacy because the game loads `d3d11.dll` only from System32 (A73); **M5 final test done**: NaturalVision Evolved inspected and refused with a clear reason (2026-12-12); its install is M6a; **GTA 5 Redux moved to the M6 test** (owner, 2026-12-12): its `.oiv` has XML edit steps, which GTAForge refuses today, and no trustworthy source is confirmed (gta5redux.com claims v1.21 for 3889, but its authorship is unclear; ModDB has 1.3 from 2018). Test it with M6 `.oiv` XML support once a reliable source is clear |

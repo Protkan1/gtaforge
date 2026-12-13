@@ -1530,3 +1530,27 @@ Also in this step (from the M6a plan, no new assumption):
 - launchers (`.bat`) are never installed or run;
 - optional add-ons and uninstall packages are listed, not installed (add-ons
   become selectable in a later M6a step).
+
+## A86 — RAGECOOP-V syncs cars and peds by model hash only · O (M7 plan, 2026-12-13)
+
+From RAGECOOP's source (MIT): the vehicle packet carries `ModelHash`, and
+the receiving client creates the vehicle locally. If the model is not in
+its game (`!Model.IsInCdImage`), nothing is created and there is no
+fallback. So both PCs need the same add-on under the same model name, and
+GTAForge's renaming (A21) must give the same names on both (`.gfpack`
+carries them). Maps, replacements and visuals stay local. To be confirmed
+in the two-PC tests C2–C5 (`docs/milestones/M7.md`).
+
+## A87 — Does RAGECOOP-V run on Legacy 3889? · O (M7 plan, 2026-12-13)
+
+The 1.5.4.7 notes (2023) ask for SHVDN and RAGECOOP nightlies on 1.0.3258
+and later. A 2026-06 comment says current SHVDN nightlies break RAGECOOP.
+GrandCoopV reports Legacy working with SHVDN 3.7.0 nightly and RAGECOOP
+nightly 1.5.12.x. Unknown until test C1.
+
+## A88 — What RAGECOOP's client installer does · O (M7 plan, 2026-12-13)
+
+The official guide runs `RageCoop.Client.Installer.exe`. GTAForge never
+runs a mod's executable, so it must place the files itself. What the
+installer does beyond copying into `scripts/RageCoop/` is not documented.
+Read the zip and the installer's public source before coding.

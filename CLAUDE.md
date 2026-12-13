@@ -173,6 +173,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | `docs/milestones/M5.md` | M5 draft: replace and graphics mods via LML, conflicts, ReShade/ENB, M4.5b prep, open questions |
 | `docs/milestones/M5c.md` | M5c (closed 2026-12-10): ReShade presets, ReShade as ASI, ENB to backlog |
 | `docs/milestones/M6a.md` | M6a plan: NaturalVision Evolved install (feature order, risks, game tests T1–T5, A81–A84); waits for the owner's approval |
+| `docs/milestones/M7.md` | M7 plan: `.gfpack` + story-mode co-op (RAGECOOP-V), sync research, two-PC tests C1–C7, A86–A88; plan only |
 | `docs/milestones/M5d.md` | M5d (map part closed 2026-12-12): map and world replacements (ymap/ytyp/ybn, `water.xml`, `paths.rpf` file by file, minimap), Liberty City preparation; shader step open for M6/M7 |
 
 ## Current state (2026-11-30)
