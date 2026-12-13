@@ -113,6 +113,8 @@ fixtures/                synthetic test data only
      `gh` for CI there. Only when CI is green does it move `main` to the same
      commit (fast-forward) and delete the branch. If CI is red, `main` is
      not touched.
+   - Always push with `--bg` and never wait for CI to finish. Carry on, and
+     check the result (`.git/push-via-ci-<topic>.log`) in the next message.
    - Commits use the repo-local identity `Protkan1` with the owner's GitHub
      noreply address (`git config --local`); never the global identity.
    - There is no LICENSE file on purpose, because the repo is private.
