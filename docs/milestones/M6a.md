@@ -259,3 +259,28 @@ M5d round 1 where one whole archive was the cause.
    written as an assumption, then asked.
 6. The report's header lists blocked parts ("ReShade preset'i + … + ASI
    eklentisi olarak tanındı") as if they were installed.
+
+**After T1 (2026-12-13), built:**
+- A89 and A90 decided and built (`docs/assumptions.md`): the Bink 1 logo
+  movie stays out by default with a tick box; a second heap adjuster (or
+  ReShade) under another name is not installed.
+- Gap 2: the `update2.rpf` files (default.fxc and the vehicle shaders)
+  now install as `update2:/…` (A91). The DLC-archive files and
+  `_manifest.ymf` stay out, with their reason.
+- Gap 1: `v_clouds.rpf` stays out: NG-encrypted inside (rule 4) and a
+  whole-archive replacement crashed before (A80). Waits for the owner.
+- NVE's ReShade preset installs with its shaders and textures below
+  `reshade-shaders/` (A91); its `dxgi.asi` stays out (A90, A92 open).
+- Gap 3: the files of the optional add-ons and uninstall packages are
+  counted as the package's unused files, by group, not as unrecognised.
+- Gap 4: the finish screen shows parts left out on purpose as
+  "Bilerek kurulmadı: … — <reason>", not as a warning.
+- Gap 6: the report header names only the parts that install.
+- An info line for heavy graphics packages (shader replacements): FPS may
+  drop; when the package brings DLSS/FSR libraries, the line says where
+  to turn them on.
+- The two journal changes made outside the app during T1 (logo movie,
+  second heap adjuster) were reverted with the same helper; the game
+  folder matches the app's database again. The helper was deleted.
+- Next owner step: remove NVE in the Garage, install it again with this
+  build, compare daylight at Legion Square.

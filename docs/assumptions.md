@@ -1558,7 +1558,7 @@ runs a mod's executable, so it must place the files itself. What the
 installer does beyond copying into `scripts/RageCoop/` is not documented.
 Read the zip and the installer's public source before coding.
 
-## A89 — Movie (`.bik`) replacements · O (M6a T1, 2026-12-13, waits for the owner)
+## A89 — Movie (`.bik`) replacements · D (owner 2026-12-13)
 
 **Facts.** In T1 the game hung before the Rockstar logo, on every start.
 With NVE's `rockstar_logos.bik` taken out of LML (nothing else changed),
@@ -1582,7 +1582,13 @@ streamed through LML is a second possible cause.
 - If the owner wants certainty, one later test: a small `KB2` movie made
   by the owner with RAD's free tools, replacing the logo through LML.
 
-## A90 — A second copy of the same tool under another name · O (M6a T1, 2026-12-13, waits for the owner)
+**Decision (owner, 2026-12-13):** as proposed. Built: `oiv::split_movies`
+reads the first bytes of each `.bik` replacement; non-`KB2` movies go to
+`Package.movies` and stay out unless the answer
+`variant:oiv:movies:<dir>` is `install` (tick box in the report, off by
+default). The report says which movie stays out and why.
+
+## A90 — A second copy of the same tool under another name · D (owner 2026-12-13)
 
 **Fact.** NVE brings `GTAV.HeapAdjuster.asi`. The user already had
 `HeapAdjuster.asi`. GTAForge keeps the user's file only when the name is
@@ -1607,3 +1613,59 @@ says: "zaten kurulu: HeapAdjuster.asi; modun kendi kopyası
 (GTAV.HeapAdjuster.asi) kurulmadı". Files that are not on the list are
 treated as before. LML's own files (`version.dll`, `vfs.dll`) are never
 treated as an ASI loader of the mod.
+
+**Decision (owner, 2026-12-13):** as proposed. Built first for the
+families whose two copies would patch the same thing twice
+(`tool_family.rs`): heap adjusters (`*heapadjuster*.asi`), packfile limit
+adjusters (`*packfilelimitadjuster*.asi`) and ReShade (by its version
+resource, whatever the file name). Script Hook V, SHVDN and ASI loaders
+are left for later: their file sets hold several files on purpose, so a
+name rule alone would break them. An OIV package's root file of a known
+family is not installed when the game folder has the same tool under
+another name; the report says "Zaten kurulu: …". A mod's own ReShade
+build next to an OIV package is left out with the reason
+`oiv_reshade_build`.
+
+## A91 — NVE-style packages: `update2:/` paths and preset shaders · D/O (M6a, 2026-12-13)
+
+**Facts.** The game has `update/update2.rpf` next to `update.rpf`. LML's
+log names it as its own device, `update2:/`, and NVE replaces shaders in
+both (`.../win32_40_final/default.fxc` and others). Until now GTAForge
+skipped the `update2.rpf` copy as "one name, several files"; only the
+`update.rpf` copy went in. The blue, shiny puddles seen in daylight may
+come from the shaders the game reads from `update2.rpf` (not shown).
+
+**Built:**
+- Files that an OIV package puts into `update/update2.rpf` are installed
+  with the LML path `update2:/<path>`, the same form as `update:/` (A83).
+  **O:** that LML resolves `update2:/` like `update:/` is read from its
+  log, not yet seen in the game; the owner's next test checks it.
+- **D (owner, 2026-12-13, "shader'larıyla birlikte"):** a ReShade preset
+  may bring its own shader and texture files. They go below
+  `reshade-shaders/Shaders/` or `reshade-shaders/Textures/` only, with
+  the extensions `.fx .fxh .pfx` and image formats; the user's files of
+  the same name are never replaced (policy). NVE's preset is installed
+  this way; its own ReShade build (`dxgi.asi`) is not (A90).
+
+**Not installable, unchanged:**
+- `v_clouds.rpf`: the archive inside is NG-encrypted. Reading it needs
+  the decryption that rule 4 keeps out of scope without the owner's
+  approval; a whole-archive replacement crashed the game before (A80).
+- Files inside DLC archives (`mpheist`, `mpchristmas2017`,
+  `mphalloween`): their LML device names are not known (A83 open).
+- `_manifest.ymf` (20 copies): one name for 20 different files, so no
+  safe path.
+
+## A92 — NVE's own ReShade build · O (M6a, 2026-12-13, waits for the owner)
+
+**Facts.** NVE ships `dxgi.asi`, a ReShade 6.6.2 build marked as NVE's
+(version resource). The NVE README says DLSS and FSR are chosen in the
+"NVE" tab of the ReShade menu. The user's ReShade (6.8.0, stock) showed
+no NVE add-on in its log. NVE's `.pfx` effects (Glare, Rain) look
+encrypted, so stock ReShade probably cannot load them (inference, not
+tested).
+
+**Question for the owner:** keep the user's ReShade (now: A90 keeps it,
+the NVE tab and the `.pfx` effects may be missing), or replace it with
+NVE's build (backed up, Geri Al undoes it)? Only the owner's game test
+can tell whether the NVE tab shows up with the stock build.

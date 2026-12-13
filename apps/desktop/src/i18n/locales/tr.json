@@ -106,7 +106,8 @@
     "donePresets_one": "{{count}} görsel preset kuruldu — oyunda End ile ReShade menüsünü aç",
     "donePresets_other": "{{count}} görsel preset kuruldu — oyunda End ile ReShade menüsünü aç",
     "doneOiv_one": "{{count}} OIV paketi kuruldu",
-    "doneOiv_other": "{{count}} OIV paketi kuruldu"
+    "doneOiv_other": "{{count}} OIV paketi kuruldu",
+    "leftOutPart": "Bilerek kurulmadı: {{part}} — {{why}}"
   },
   "installed": {
     "title": "Garaj",
@@ -589,7 +590,9 @@
       "developer_package": "geliştirici paketi",
       "variant_other_copy": "başka bir kopya ({{a0}})",
       "reshade_binary": "{{a0}} kurulmaz: ReShade'i GTAForge kurmaz, resmi kurulumla kur",
-      "oiv_file_unused": "OIV paketinin kurulmayan dosyası"
+      "oiv_file_unused": "OIV paketinin kurulmayan dosyası",
+      "oiv_optional_file": "İsteğe bağlı eklenti paketinin dosyası (şimdilik kurulmaz)",
+      "oiv_uninstall_file": "Modun kendi kaldırma paketinin dosyası (kullanılmaz; Geri Al yeterli)"
     },
     "unclaimed": "Tanınmayan {{count}} dosya kurulmayacak:",
     "nothingRecognised": "Bu modda kurulabilecek bir şey tanınmadı.",
@@ -698,7 +701,9 @@
       "oiv_skip_same_name": "{{a0}} dosya kurulmaz: aynı adla birden çok farklı dosya var ve oyundaki yerleri yalnızca adlarıyla bulunamıyor (tahmin yapılmaz): {{a1}}",
       "oiv_skip_archive": "{{a0}} arşiv kurulmaz: açılamıyor ya da içinde başka arşiv var: {{a1}}",
       "oiv_skip_audio": "{{a0}} ses dosyası kurulmaz: oyunun ses arşivleri şifreli (A84): {{a1}}",
-      "oiv_skip_missing": "{{a0}} dosya pakette yok: {{a1}}"
+      "oiv_skip_missing": "{{a0}} dosya pakette yok: {{a1}}",
+      "oiv_movie_left_out": "Açılış videosu kurulmuyor: {{a0}}. Bink 2 biçiminde değil; testte bu tür bir dosya oyunu logodan önce dondurdu (A89). Yalnızca açılış logosunu değiştiriyor; istersen aşağıdaki kutucukla yine de kurabilirsin.",
+      "oiv_movie_installed": "Açılış videosu senin seçiminle kuruluyor: {{a0}}. Bink 2 biçiminde değil; oyun logodan önce donarsa Ayarlar → Geri Al ile geri dön."
     },
     "blocker": {
       "pack_encrypted": "Paket şifreli, kurulamaz: {{a0}}",
@@ -716,7 +721,8 @@
       "mapeditor_missing": "Map Editor kurulu değil; Map Editor'ı da bu partiye ekle ya da önce onu kur ({{a0}})",
       "reshade_preset_exists": "{{a0}} oyun klasöründe zaten var; üzerine yazılmaz",
       "oiv_package_part": "Bu parça modun OIV kurulum paketine bağlı. Paket kurulamadığı için bu parça da kurulmaz; mod bir bütün olarak kurulur (M6a).",
-      "oiv_companion_later": "Bu dosyalar OIV paketinin yanında geliyor. GTAForge şimdilik yalnızca paketin kendisini kurar; bunlar kurulmaz."
+      "oiv_companion_later": "Bu dosyalar OIV paketinin yanında geliyor. GTAForge şimdilik yalnızca paketin kendisini kurar; bunlar kurulmaz.",
+      "oiv_reshade_build": "Bu, modun kendi ReShade derlemesi. Sende ReShade zaten kurulu; GTAForge seninkini korur, bu kopya bilerek kurulmaz (A90)."
     },
     "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)",
     "info": {
@@ -764,7 +770,11 @@
       "oiv_launcher_unused": "Başlatıcı \"{{a0}}\" kurulmaz ve GTAForge onu hiçbir zaman çalıştırmaz. Oyunu her zamanki gibi başlatman yeterli.",
       "oiv_deletes_set_aside": "Paket şu dosyaları silmek istiyor: {{a0}}. GTAForge silmez: oyun klasöründe olanları yedekleyip kenara alır, Geri Al ve kaldırma onları geri koyar. GTAForge’un dokunamadığı klasörlerdeki dosyalar olduğu gibi kalır.",
       "oiv_optional_later": "Modun {{a0}} isteğe bağlı eklenti paketi var. Bunlar şimdilik kurulmaz; M6a’nın sonraki adımında raporda seçilebilecek.",
-      "oiv_uninstall_unused": "Modun {{a0}} kaldırma paketi kullanılmaz: kurulumu Geri Al ve kaldırma geri alır."
+      "oiv_uninstall_unused": "Modun {{a0}} kaldırma paketi kullanılmaz: kurulumu Geri Al ve kaldırma geri alır.",
+      "oiv_root_kept": "Oyun klasöründe zaten olan dosyalar korunur, paketin kopyası kurulmaz: {{a0}}.",
+      "oiv_tool_kept": "Zaten kurulu: {{a0}}. Paketin aynı işi yapan kendi kopyası ({{a1}}) kurulmaz (A90).",
+      "oiv_heavy_graphics": "Bu mod FPS’i belirgin düşürebilir (oyunun shader’larını değiştiriyor).",
+      "oiv_heavy_graphics_upscaler": "Bu mod FPS’i belirgin düşürebilir. Modun kendi ayarlarından DLSS veya FSR açarak artırabilirsin (NVE’de: ReShade menüsü → NVE → Graphics)."
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -848,7 +858,9 @@
       "sound_encrypted": "Şifreli ses arşivi: kurulamaz",
       "oiv_package_unsupported": "OIV kurulum paketi: GTAForge bunu henüz kuramıyor (M6a)"
     },
-    "installSize": "Kurulunca {{size}}"
+    "installSize": "Kurulunca {{size}}",
+    "oivMovies": "Açılış videosunu da kur ({{files}}) — oyunu açılışta dondurabilir",
+    "ignoredSummaryOiv": "Kullanılmayan {{count}} dosya: {{optional}} isteğe bağlı eklenti, {{uninstall}} kaldırma paketi dosyası, gerisi paketin kurulmayan dosyaları"
   },
   "mods": {
     "changeImage": "Resmi değiştir"

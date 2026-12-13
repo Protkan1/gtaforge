@@ -15,7 +15,10 @@ use crate::oiv::{self, Role};
 const SCORE: u8 = 90;
 
 #[derive(Debug, Default)]
-pub struct OivHandler;
+pub struct OivHandler {
+    /// The mod's stored answers below `answers::VARIANT` (A89 movies).
+    pub choices: std::collections::BTreeMap<String, String>,
+}
 
 /// Whether another handler installs the package in `dir`.
 fn taken_elsewhere(tree: &ModTree, dir: &str) -> bool {
@@ -34,13 +37,39 @@ impl Handler for OivHandler {
             if oiv::role(&dir) != Role::Main || taken_elsewhere(tree, &dir) {
                 continue;
             }
-            let Some(pkg) = oiv::read(tree, &dir) else {
+            // Answers come without the `variant:` prefix (`with_prefix`).
+            let movies = self
+                .choices
+                .get(&oiv::movies_key(&dir))
+                .is_some_and(|v| v == "install");
+            let Some(pkg) = oiv::read_with(tree, &dir, movies) else {
                 continue;
             };
             if pkg.is_empty() || !pkg.blocking().is_empty() {
                 continue;
             }
             out.push(claim(tree, &dir, pkg));
+        }
+        // The files of the optional add-ons and of the author's
+        // uninstallers belong to the mod, not to "unrecognised" (T1).
+        if let Some(first) = out.first_mut() {
+            for d in tree.oiv_dirs() {
+                let code = match oiv::role(&d) {
+                    Role::Optional => "oiv_optional_file",
+                    Role::Uninstall => "oiv_uninstall_file",
+                    Role::Main => continue,
+                };
+                let prefix = format!("{}/", d.to_ascii_lowercase());
+                first.ignored.extend(
+                    tree.files
+                        .iter()
+                        .filter(|f| f.rel.to_ascii_lowercase().starts_with(&prefix))
+                        .map(|f| crate::engine::Ignored {
+                            rel: f.rel.clone(),
+                            reason: Note::new(code, &[]),
+                        }),
+                );
+            }
         }
         out
     }
@@ -69,6 +98,39 @@ impl Handler for OivHandler {
             out.push(Note::new("oiv_uninstall_unused", &[&uninstall.to_string()]));
         }
         out
+    }
+}
+
+/// Codes [`annotate`] owns (recomputed on every call).
+const GAME_NOTES: &[&str] = &["oiv_root_kept", "oiv_tool_kept"];
+
+/// Compares the package's game-root files with the game folder: files the
+/// user already has are kept, also the same tool under another name (A90).
+pub fn annotate(game_root: &std::path::Path, batch: &mut [crate::mod_install::BatchMod]) {
+    for m in batch.iter_mut() {
+        let tree = &m.tree;
+        for c in &mut m.analysis.claims {
+            let PartDetail::Oiv(pkg) = &c.detail else {
+                continue;
+            };
+            c.infos.retain(|n| !GAME_NOTES.contains(&n.code.as_str()));
+            let mut same = Vec::new();
+            let mut notes = Vec::new();
+            for f in &pkg.root_files {
+                if game_root.join(&f.dest).exists() {
+                    same.push(f.dest.clone());
+                } else if let Some(user) =
+                    crate::tool_family::kept_instead(game_root, &f.dest, &tree.path(&f.source))
+                {
+                    notes.push(Note::new("oiv_tool_kept", &[&user, &f.dest]));
+                }
+            }
+            if !same.is_empty() {
+                c.infos
+                    .push(Note::new("oiv_root_kept", &[&same.join(", ")]));
+            }
+            c.infos.extend(notes);
+        }
     }
 }
 
@@ -147,7 +209,41 @@ fn claim(tree: &ModTree, dir: &str, pkg: oiv::Package) -> Claim {
             &[&pkg.deletes.join(", ")],
         ));
     }
+    // A heavy graphics mod: it replaces the game's shaders. When it also
+    // brings DLSS / FSR libraries, the note says where to turn them on.
+    let shaders = pkg
+        .replacements
+        .iter()
+        .any(|r| r.target.file_name().to_ascii_lowercase().ends_with(".fxc"));
+    let upscaler = pkg.root_files.iter().any(|f| {
+        let n = f
+            .dest
+            .rsplit('/')
+            .next()
+            .unwrap_or(&f.dest)
+            .to_ascii_lowercase();
+        n.starts_with("nvngx_dlss") || n.starts_with("amd_fidelityfx") || n.starts_with("libxess")
+    });
+    if shaders {
+        infos.push(Note::new(
+            if upscaler {
+                "oiv_heavy_graphics_upscaler"
+            } else {
+                "oiv_heavy_graphics"
+            },
+            &[],
+        ));
+    }
     let mut warnings = Vec::new();
+    if !pkg.movies.is_empty() {
+        let list: Vec<&str> = pkg.movies.iter().map(|m| m.shown.as_str()).collect();
+        let code = if pkg.movies.iter().all(|m| m.installed) {
+            "oiv_movie_installed"
+        } else {
+            "oiv_movie_left_out"
+        };
+        warnings.push(Note::new(code, &[&list.join(", ")]));
+    }
     let mut skipped: std::collections::BTreeMap<&str, Vec<&str>> = Default::default();
     for s in &pkg.skipped {
         skipped.entry(&s.code).or_default().push(&s.what);
@@ -234,7 +330,7 @@ mod tests {
                 MAIN,
             ),
         ]);
-        let claims = OivHandler.detect(&tree);
+        let claims = OivHandler::default().detect(&tree);
         assert_eq!(claims.len(), 1);
         let c = &claims[0];
         assert_eq!(c.kind, PartKind::OivPackage);
@@ -247,7 +343,18 @@ mod tests {
             c.files
                 .contains(&"files/1. Main.oiv/assembly.xml".to_string())
         );
-        assert_eq!(c.ignored.len(), 1, "the launcher stays with the package");
+        let unused = c
+            .ignored
+            .iter()
+            .filter(|i| i.reason.code == "oiv_file_unused")
+            .count();
+        assert_eq!(unused, 1, "the launcher stays with the package");
+        assert!(
+            c.ignored
+                .iter()
+                .any(|i| i.reason.code == "oiv_optional_file"),
+            "add-on files belong to the mod"
+        );
         let codes: Vec<&str> = c.infos.iter().map(|n| n.code.as_str()).collect();
         assert_eq!(
             codes,
@@ -258,7 +365,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            OivHandler.notes(&tree),
+            OivHandler::default().notes(&tree),
             [
                 Note::new("oiv_optional_later", &["1"]),
                 Note::new("oiv_uninstall_unused", &["1"]),
@@ -278,7 +385,7 @@ mod tests {
             ("Edit.oiv/assembly.xml", asm),
             ("Edit.oiv/content/mod/a.xml", "a"),
         ]);
-        assert!(OivHandler.detect(&tree).is_empty());
-        assert!(OivHandler.notes(&tree).is_empty());
+        assert!(OivHandler::default().detect(&tree).is_empty());
+        assert!(OivHandler::default().notes(&tree).is_empty());
     }
 }

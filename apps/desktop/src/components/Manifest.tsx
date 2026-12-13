@@ -9,6 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { NoteBox } from "@/components/ui/note";
 import {
   compatPatchKey,
+  oivMoviesKey,
   type Claim,
   type Compat,
   type Conflict,
@@ -46,6 +47,13 @@ const UNSUPPORTED_KINDS = new Set([
   "sound_encrypted",
   "oiv_package_unsupported",
 ]);
+
+/** The parts the header names: those that install. Parts left out on
+ * purpose (blocked) are listed with their reason below, not here (T1). */
+function headerClaims(claims: Claim[]): Claim[] {
+  const open = claims.filter((c) => c.blocker === null);
+  return open.length > 0 ? open : claims;
+}
 
 function ConfidenceLabel({ claims }: { claims: Claim[] }) {
   const { t } = useTranslation();
@@ -399,6 +407,7 @@ function ClaimDetails({
       {claim.detail.type === "script" && <ScriptFiles claim={claim} />}
       <QuestionBox claim={claim} onAnswer={onAnswer} busy={busy} />
       <CompatPatchBox claim={claim} onAnswer={onAnswer} busy={busy} />
+      <OivMovieBox claim={claim} onAnswer={onAnswer} busy={busy} />
       {claim.warnings.map((n, i) => (
         <NoteBox key={`w${String(i)}`} level="warning">
           {note("warning", n)}
@@ -412,7 +421,17 @@ function ClaimDetails({
       {claim.ignored.length > 0 && (
         <FileListNote
           level="info"
-          text={t("report.ignoredSummary", { count: claim.ignored.length })}
+          text={
+            claim.detail.type === "oiv"
+              ? t("report.ignoredSummaryOiv", {
+                  count: claim.ignored.length,
+                  optional: claim.ignored.filter((i) => i.reason.code === "oiv_optional_file")
+                    .length,
+                  uninstall: claim.ignored.filter((i) => i.reason.code === "oiv_uninstall_file")
+                    .length,
+                })
+              : t("report.ignoredSummary", { count: claim.ignored.length })
+          }
           files={claim.ignored.map((i) => ({ rel: i.rel, why: note("ignored", i.reason) }))}
         />
       )}
@@ -435,6 +454,39 @@ function ClaimDetails({
  * A42: the compatibility patch of a legacy SHVDN v2 DLL. Not a blocking
  * question: "Hayır" (the original) is the default and needs no click.
  */
+/** A89: a package's start-up movie that is not Bink 2, off by default. */
+function OivMovieBox({
+  claim,
+  onAnswer,
+  busy,
+}: {
+  claim: Claim;
+  onAnswer: AnswerFn | undefined;
+  busy: boolean;
+}) {
+  const { t } = useTranslation();
+  if (claim.detail.type !== "oiv" || claim.detail.movies.length === 0) return null;
+  const on = claim.detail.movies.every((m) => m.installed);
+  const key = oivMoviesKey(claim.detail.dir);
+  const files = claim.detail.movies.map((m) => m.shown.split("/").pop() ?? m.shown).join(", ");
+  return (
+    <NoteBox level="warning">
+      <label className="flex items-start gap-2" data-testid="oiv-movies">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={on}
+          disabled={!onAnswer || busy}
+          onChange={() => {
+            onAnswer?.(key, on ? "skip" : "install");
+          }}
+        />
+        <span>{t("report.oivMovies", { files })}</span>
+      </label>
+    </NoteBox>
+  );
+}
+
 function CompatPatchBox({
   claim,
   onAnswer,
@@ -659,7 +711,7 @@ export function ManifestRow({
             <Renamed pairs={models} />
             {mod.compat && <CompatChip compat={mod.compat} />}
             {first ? (
-              <ConfidenceLabel claims={mod.analysis.claims} />
+              <ConfidenceLabel claims={headerClaims(mod.analysis.claims)} />
             ) : unsupported ? (
               <span
                 className="inline-flex items-center gap-1.5 text-sm text-warning"

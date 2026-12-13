@@ -265,8 +265,19 @@ function InstalledCards({
   outcome: ModsInstallOutcome;
 }) {
   const { t } = useTranslation();
+  const note = useNote();
   const off = useMotionOff();
   const shown = mods.filter((m) => !modBlocked(m));
+  // A part left out on purpose says why (T1: it looked like an error).
+  const leftOutWhy = (s: string) => {
+    for (const m of mods) {
+      for (const c of m.analysis.claims) {
+        if (`${m.analysis.modName}: ${c.title}` === s && c.blocker !== null)
+          return note("blocker", c.blocker);
+      }
+    }
+    return null;
+  };
   const isScript = (m: ModReport) =>
     m.analysis.claims.some((c) => c.detail.type === "script" && c.blocker === null);
   const isMap = (m: ModReport) =>
@@ -355,11 +366,18 @@ function InstalledCards({
           {t("install.kept", { name: k.replace(/\.(asi|dll)$/i, "") })}
         </p>
       ))}
-      {outcome.skipped.map((s) => (
-        <p key={s} className="text-sm text-warning">
-          {t("install.skippedPart", { part: s })}
-        </p>
-      ))}
+      {outcome.skipped.map((s) => {
+        const why = leftOutWhy(s);
+        return why === null ? (
+          <p key={s} className="text-sm text-warning">
+            {t("install.skippedPart", { part: s })}
+          </p>
+        ) : (
+          <p key={s} className="text-sm text-muted-foreground" data-testid="left-out">
+            {t("install.leftOutPart", { part: s, why })}
+          </p>
+        );
+      })}
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
         {shown.map((m, i) => {
           const models = vehicleModels(m, conflicts);

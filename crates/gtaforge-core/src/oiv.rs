@@ -110,6 +110,25 @@ pub struct Package {
     /// Paths below the game folder the package deletes.
     pub deletes: Vec<String>,
     pub skipped: Vec<Skipped>,
+    /// Replacement movies (`.bik`) that are not Bink 2 (A89): left out
+    /// unless the user ticks them in. `installed` says which way it is.
+    pub movies: Vec<Movie>,
+}
+
+/// A start-up movie the package replaces (A89).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Movie {
+    pub shown: String,
+    /// The first bytes of the file (`BIKi`, `KB2g`, …).
+    pub format: String,
+    /// The user ticked it in: it is among the replacements.
+    pub installed: bool,
+}
+
+/// The answer key (below `answers::VARIANT`) for a package's movies.
+pub fn movies_key(dir: &str) -> String {
+    format!("oiv:movies:{dir}")
 }
 
 impl Package {
@@ -207,6 +226,11 @@ struct RawAdd {
 /// Reads the package in `dir` (`dir/assembly.xml`, files in
 /// `dir/content/`). `None` when `assembly.xml` is missing or not an OIV.
 pub fn read(tree: &ModTree, dir: &str) -> Option<Package> {
+    read_with(tree, dir, false)
+}
+
+/// [`read`], with the user's choice on non-Bink-2 movies (A89).
+pub fn read_with(tree: &ModTree, dir: &str, install_movies: bool) -> Option<Package> {
     let rel = if dir.is_empty() {
         "assembly.xml".to_string()
     } else {
@@ -242,6 +266,7 @@ pub fn read(tree: &ModTree, dir: &str) -> Option<Package> {
     let mut adds = Vec::new();
     walk(content, &[], &base, &mut adds, &mut pkg);
     place(tree, adds, &mut pkg);
+    split_movies(tree, &mut pkg, install_movies);
     pkg.registered.sort();
     pkg.registered.dedup();
     pkg.skipped.sort();
@@ -314,6 +339,41 @@ fn is_audio_archive(chain: &[String]) -> bool {
         .is_some_and(|a| a.to_ascii_lowercase().starts_with("x64/audio/"))
 }
 
+/// A89: a replacement movie that is not Bink 2 (`KB2`) froze the game
+/// before the logo in T1. Such movies are left out unless ticked in.
+fn split_movies(tree: &ModTree, pkg: &mut Package, install: bool) {
+    let mut kept = Vec::new();
+    for r in std::mem::take(&mut pkg.replacements) {
+        if !r.target.file_name().to_ascii_lowercase().ends_with(".bik") {
+            kept.push(r);
+            continue;
+        }
+        let mut head = [0u8; 4];
+        let read = r.inner.is_none()
+            && std::fs::File::open(tree.path(&r.source))
+                .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
+                .is_ok();
+        let format = if read {
+            String::from_utf8_lossy(&head).into_owned()
+        } else {
+            String::new()
+        };
+        if format.starts_with("KB2") {
+            kept.push(r);
+            continue;
+        }
+        pkg.movies.push(Movie {
+            shown: r.shown.clone(),
+            format,
+            installed: install,
+        });
+        if install {
+            kept.push(r);
+        }
+    }
+    pkg.replacements = kept;
+}
+
 /// Turns the `add` steps into packs, root files and replacements.
 fn place(tree: &ModTree, adds: Vec<RawAdd>, pkg: &mut Package) {
     // (target, source, inner, shown) before the name check.
@@ -356,9 +416,15 @@ fn place(tree: &ModTree, adds: Vec<RawAdd>, pkg: &mut Package) {
             whole_archive(tree, &a.source, &shown, &mut planned, pkg);
             continue;
         }
-        let in_update = a.chain.len() == 1 && a.chain[0].eq_ignore_ascii_case("update/update.rpf");
-        let target = if in_update {
-            Target::GamePath(format!("update:/{}", a.dest))
+        // `update.rpf` is the game's `update:/` device, `update2.rpf` its
+        // `update2:/` device (seen in LML's log on 3889; A83, checked in T2).
+        let device = match a.chain.as_slice() {
+            [one] if one.eq_ignore_ascii_case("update/update.rpf") => Some("update"),
+            [one] if one.eq_ignore_ascii_case("update/update2.rpf") => Some("update2"),
+            _ => None,
+        };
+        let target = if let Some(device) = device {
+            Target::GamePath(format!("{device}:/{}", a.dest))
         } else {
             Target::ByName(
                 a.dest
@@ -540,7 +606,7 @@ mod tests {
     }
 
     #[test]
-    fn one_name_for_different_files_is_not_guessed() {
+    fn update_and_update2_are_separate_devices() {
         let asm = r#"<package><content>
   <archive path="update\update2.rpf" type="RPF7">
     <add source="mod\hq\v.fxc">\common\shaders\win32_40_final\v.fxc</add>
@@ -570,11 +636,16 @@ mod tests {
         );
         let p = read(&tree, "P.oiv").expect("package");
         let targets: Vec<&Target> = p.replacements.iter().map(|r| &r.target).collect();
+        // update.rpf and update2.rpf are separate devices, so the same file
+        // name in both is no clash.
         assert_eq!(
             targets,
-            [&Target::GamePath(
-                "update:/common/shaders/win32_40_final/default.fxc".into()
-            )]
+            [
+                &Target::GamePath("update2:/common/shaders/win32_40_final/default.fxc".into()),
+                &Target::GamePath("update2:/common/shaders/win32_40_final/v.fxc".into()),
+                &Target::GamePath("update2:/common/shaders/win32_40_lq_final/v.fxc".into()),
+                &Target::GamePath("update:/common/shaders/win32_40_final/default.fxc".into()),
+            ]
         );
         let codes: Vec<(&str, &str)> = p
             .skipped
@@ -585,11 +656,6 @@ mod tests {
             codes,
             [
                 ("oiv_skip_audio", "x64/audio/sfx/WEAPONS_PLAYER.rpf/a.awc"),
-                (
-                    "oiv_skip_same_name",
-                    "update/update2.rpf/common/shaders/win32_40_final/default.fxc"
-                ),
-                ("oiv_skip_same_name", "v.fxc (2)"),
                 ("oiv_skip_xml", "common/data/gameconfig.xml"),
             ]
         );

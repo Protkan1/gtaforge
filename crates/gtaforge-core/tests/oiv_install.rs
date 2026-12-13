@@ -40,6 +40,8 @@ fn env() -> Env {
     // Files the package deletes; the user's own ASI loader stays.
     put(&game, "d3d11.dll", b"user d3d11");
     put(&game, "dinput8.dll", b"user loader");
+    put(&game, "HeapAdjuster.asi", b"user heap");
+    put(&game, "reshade-shaders/Shaders/ReShade.fxh", b"user fxh");
     Env {
         game,
         store: root.join("store"),
@@ -67,6 +69,7 @@ const ASSEMBLY: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <content>
 <archive path="update\update.rpf" createIfNotExist="True" type="RPF7">
 <add source="mod\clouds.xml">\common\data\clouds.xml</add>
+<add source="mod\logo.bik">\x64\movies\rockstar_logos.bik</add>
 <add source="mod\area_metadata.rpf">\x64\levels\gta5\_citye\area_01\area_metadata.rpf</add>
 </archive>
 <archive path="update\update.rpf" createIfNotExist="False" type="RPF7">
@@ -79,6 +82,10 @@ const ASSEMBLY: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <add source="mod\vehshare.ytd">vehshare.ytd</add>
 </archive>
 </archive>
+<archive path="update\update2.rpf" createIfNotExist="True" type="RPF7">
+<add source="mod\u2\default.fxc">\common\shaders\win32_40_final\default.fxc</add>
+</archive>
+<add source="mod\GTAV\GTAV.HeapAdjuster.asi">GTAV.HeapAdjuster.asi</add>
 <add source="mod\FAKE_one\dlc.rpf">update\x64\dlcpacks\FAKE_one\dlc.rpf</add>
 <add source="mod\GTAV\FakeVis.asi">FakeVis.asi</add>
 <add source="mod\GTAV\FakeVis.bin">FakeVis.bin</add>
@@ -143,6 +150,21 @@ fn fake_package(e: &Env) {
         &format!("{p}/content/mod/Start.bat"),
         b"start",
     );
+    put(
+        &e.downloads,
+        &format!("{p}/content/mod/logo.bik"),
+        b"BIKi movie",
+    );
+    put(
+        &e.downloads,
+        &format!("{p}/content/mod/u2/default.fxc"),
+        b"fxc u2",
+    );
+    put(
+        &e.downloads,
+        &format!("{p}/content/mod/GTAV/GTAV.HeapAdjuster.asi"),
+        b"MZ heap 2",
+    );
     // NVE-style add-ons and uninstaller: listed, not installed.
     let opt = "Fake Visuals/files/Optional Add-Ons/1. Darker/INSTALL - Darker.oiv";
     put(
@@ -161,6 +183,30 @@ fn fake_package(e: &Env) {
         &e.downloads,
         "Fake Visuals/files/ReShade Shaders/FakeVis.ini",
         b"[GENERAL]\r\nTechniques=Fake@Fake.fx\r\n",
+    );
+    let marker: Vec<u8> = "crosire's ReShade"
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    put(
+        &e.downloads,
+        "Fake Visuals/files/ReShade Shaders/dxgi.asi",
+        &marker,
+    );
+    put(
+        &e.downloads,
+        "Fake Visuals/files/ReShade Shaders/reshade-shaders/Shaders/Fake.fx",
+        b"technique Fake {}",
+    );
+    put(
+        &e.downloads,
+        "Fake Visuals/files/ReShade Shaders/reshade-shaders/Shaders/ReShade.fxh",
+        b"mod fxh",
+    );
+    put(
+        &e.downloads,
+        "Fake Visuals/files/ReShade Shaders/reshade-shaders/Textures/Fake/a.png",
+        b"png",
     );
 }
 
@@ -311,20 +357,139 @@ fn a_failing_oiv_install_changes_nothing() {
 }
 
 #[test]
-fn the_package_s_own_reshade_files_wait_for_the_package() {
+fn the_preset_comes_with_its_shaders_and_the_reshade_build_stays_out() {
     let e = env();
     fake_package(&e);
     let m = analyse(&e, "Fake Visuals");
+    let preset = m
+        .analysis
+        .claims
+        .iter()
+        .find(|c| c.kind == PartKind::ReShadePreset)
+        .expect("preset");
+    assert!(preset.blocker.is_none(), "A91: {:?}", preset.blocker);
+    // When something takes NVE's own ReShade build, it is held back on
+    // purpose (A90); here the fake DLL is no PE, so nothing claims it.
     for c in &m.analysis.claims {
-        if c.kind != PartKind::OivPackage {
+        if c.files.iter().any(|f| f.ends_with("dxgi.asi")) && c.kind != PartKind::ReShadePreset {
             assert_eq!(
                 c.blocker.as_ref().map(|b| b.code.as_str()),
-                Some("oiv_companion_later"),
-                "{}",
-                c.title
+                Some("oiv_reshade_build")
             );
         }
     }
+    let journal = Journal::new(&e.db, &e.backups);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, std::slice::from_ref(&m), &[], 10)
+            .expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    assert_eq!(
+        read(&e, "FakeVis.ini"),
+        "[GENERAL]\r\nTechniques=Fake@Fake.fx\r\n"
+    );
+    assert_eq!(
+        read(&e, "reshade-shaders/Shaders/Fake.fx"),
+        "technique Fake {}"
+    );
+    assert_eq!(read(&e, "reshade-shaders/Textures/Fake/a.png"), "png");
+    assert_eq!(
+        read(&e, "reshade-shaders/Shaders/ReShade.fxh"),
+        "user fxh",
+        "the user's shader stays"
+    );
+    assert!(!e.game.join("dxgi.asi").exists());
+}
+
+#[test]
+fn movies_update2_and_a_second_heap_adjuster() {
+    let e = env();
+    fake_package(&e);
+    let m = analyse(&e, "Fake Visuals");
+    let oiv = m
+        .analysis
+        .claims
+        .iter()
+        .find(|c| c.kind == PartKind::OivPackage)
+        .expect("oiv");
+    let codes: Vec<&str> = oiv.warnings.iter().map(|n| n.code.as_str()).collect();
+    assert!(codes.contains(&"oiv_movie_left_out"), "{codes:?}");
+    let infos: Vec<&str> = oiv.infos.iter().map(|n| n.code.as_str()).collect();
+    assert!(infos.contains(&"oiv_heavy_graphics"), "{infos:?}");
+    let mut batch = vec![m];
+    gtaforge_core::handlers::oiv::annotate(&e.game, &mut batch);
+    let oiv = batch[0]
+        .analysis
+        .claims
+        .iter()
+        .find(|c| c.kind == PartKind::OivPackage)
+        .expect("oiv");
+    let kept = oiv
+        .infos
+        .iter()
+        .find(|n| n.code == "oiv_tool_kept")
+        .expect("A90 note");
+    assert_eq!(kept.args, ["HeapAdjuster.asi", "GTAV.HeapAdjuster.asi"]);
+    let journal = Journal::new(&e.db, &e.backups);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    let files = "lml/gtaforge_fake_visuals_-_part_one_files";
+    let ix = read(&e, &format!("{files}/install.xml"));
+    assert!(
+        ix.contains("<GamePath>update2:/common/shaders/win32_40_final/default.fxc</GamePath>"),
+        "{ix}"
+    );
+    assert!(!ix.contains("rockstar_logos"), "A89: movie left out: {ix}");
+    assert!(!e.game.join("GTAV.HeapAdjuster.asi").exists(), "A90");
+    assert_eq!(read(&e, "HeapAdjuster.asi"), "user heap");
+}
+
+#[test]
+fn a_ticked_movie_is_installed() {
+    let e = env();
+    fake_package(&e);
+    let imp = import(
+        &e.downloads.join("Fake Visuals"),
+        &e.store,
+        IntakeLimits::default(),
+    )
+    .expect("import");
+    let tree = ModTree::from_import(&imp).expect("tree");
+    let dir = tree
+        .oiv_dirs()
+        .into_iter()
+        .find(|d| d.contains("PART ONE"))
+        .expect("dir");
+    let mut answers = std::collections::BTreeMap::new();
+    answers.insert(
+        format!(
+            "{}{}",
+            gtaforge_core::answers::VARIANT,
+            gtaforge_core::oiv::movies_key(&dir)
+        ),
+        "install".to_string(),
+    );
+    let hs = gtaforge_core::handlers::with_answers(&answers);
+    let refs: Vec<&dyn Handler> = hs.iter().map(AsRef::as_ref).collect();
+    let analysis = engine::analyze(&refs, &tree);
+    let oiv = analysis
+        .claims
+        .iter()
+        .find(|c| c.kind == PartKind::OivPackage)
+        .expect("oiv");
+    assert!(oiv.warnings.iter().any(|n| n.code == "oiv_movie_installed"));
+    let m = BatchMod {
+        analysis,
+        tree,
+        mapped: Default::default(),
+    };
+    let journal = Journal::new(&e.db, &e.backups);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, std::slice::from_ref(&m), &[], 10)
+            .expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    let ix = read(&e, "lml/gtaforge_fake_visuals_-_part_one_files/install.xml");
+    assert!(ix.contains("<GamePath>update:/x64/movies/rockstar_logos.bik</GamePath>"));
 }
 
 /// A85: a root `.bin` alone (no `.asi` of its name) is still refused.

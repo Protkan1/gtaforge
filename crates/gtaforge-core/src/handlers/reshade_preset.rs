@@ -35,6 +35,35 @@ pub struct ReShadeDetail {
     /// game has no ReShade yet and has the ASI loader (owner, A75).
     #[serde(default)]
     pub binary: Option<String>,
+    /// Shader and texture files the archive ships for its preset, as
+    /// `(file in the mod, path below the game folder)`: always below
+    /// `reshade-shaders/Shaders/` or `reshade-shaders/Textures/` (A91).
+    #[serde(default)]
+    pub shaders: Vec<(String, String)>,
+}
+
+/// Extensions of the files a preset may bring into `reshade-shaders/`.
+pub const SHADER_EXT: &[&str] = &[
+    "fx", "fxh", "pfx", "png", "dds", "jpg", "jpeg", "bmp", "tga",
+];
+
+/// `reshade-shaders/Shaders/...` or `.../Textures/...` part of a mod path,
+/// when the file is one a preset may bring (A91).
+pub fn shader_target(rel: &str) -> Option<String> {
+    let lower = rel.to_ascii_lowercase();
+    let at = if lower.starts_with("reshade-shaders/") {
+        0
+    } else {
+        lower.find("/reshade-shaders/")? + 1
+    };
+    let target = &rel[at..];
+    let mut parts = target.split('/');
+    let (_, second) = (parts.next()?, parts.next()?);
+    let ext = lower.rsplit('.').next().unwrap_or_default();
+    (["shaders", "textures"].contains(&second.to_ascii_lowercase().as_str())
+        && parts.next().is_some()
+        && SHADER_EXT.contains(&ext))
+    .then(|| target.to_string())
 }
 
 /// Whether the archive's ReShade DLL goes in: no ReShade in the root yet
@@ -125,6 +154,11 @@ impl Handler for ReShadeHandler {
                 std::fs::read(tree.path(&f.rel)).is_ok_and(|b| crate::reshade::is_reshade(&b))
             })
             .map(|f| f.rel.clone());
+        let shaders: Vec<(String, String)> = tree
+            .files
+            .iter()
+            .filter_map(|f| shader_target(&f.rel).map(|t| (f.rel.clone(), t)))
+            .collect();
         let ignored: Vec<Ignored> = tree
             .files
             .iter()
@@ -143,8 +177,9 @@ impl Handler for ReShadeHandler {
             .into_iter()
             .enumerate()
             .map(|(i, f)| {
-                // The DLL goes with the first preset only.
+                // The DLL and the shaders go with the first preset only.
                 let binary = if i == 0 { binary.clone() } else { None };
+                let shaders = if i == 0 { shaders.clone() } else { Vec::new() };
                 let text = tree.read_text(&f.rel, 4 << 20).unwrap_or_default();
                 let techniques = crate::reshade::techniques(&text);
                 let heavy = heavy_effects(&techniques);
@@ -164,6 +199,7 @@ impl Handler for ReShadeHandler {
                     title,
                     files: std::iter::once(f.rel.clone())
                         .chain(binary.clone())
+                        .chain(shaders.iter().map(|(r, _)| r.clone()))
                         .collect(),
                     ignored: ignored.clone(),
                     score: 90,
@@ -183,6 +219,7 @@ impl Handler for ReShadeHandler {
                         heavy,
                         missing: Vec::new(),
                         binary,
+                        shaders,
                     })),
                 }
             })
@@ -229,6 +266,14 @@ pub fn annotate(game_root: &Path, batch: &mut [BatchMod]) {
                 .join(",");
             d.missing =
                 crate::reshade::missing_shaders(&format!("Techniques={preset}"), &available);
+            // Shaders the archive brings are not missing (A91).
+            d.missing.retain(|m| {
+                !d.shaders.iter().any(|(_, t)| {
+                    t.rsplit('/')
+                        .next()
+                        .is_some_and(|n| n.eq_ignore_ascii_case(m))
+                })
+            });
             // A missing effect never runs, so it is not "heavy" (owner, M5c).
             let pairs: Vec<(String, String)> = d
                 .techniques

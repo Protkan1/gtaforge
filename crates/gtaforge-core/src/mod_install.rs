@@ -706,6 +706,23 @@ pub fn prepare_install_with(
                 });
                 part.files.push(dest.to_string());
                 part.folder = Some(".".into());
+                // A91: the shaders and textures the archive brings for its
+                // preset; the user's own files of the same name stay.
+                for (src, target) in &rd.shaders {
+                    let rel = crate::policy::rel_path(target)
+                        .map_err(|e| InstallError::Corrupt(format!("{target}: {e}")))?;
+                    if game_root.join(rel.as_str()).exists()
+                        || !mapped_targets.insert(rel.as_str().to_ascii_lowercase())
+                    {
+                        continue;
+                    }
+                    ops.push(Op::Put {
+                        rel: rel.to_string(),
+                        source: m.tree.path(src),
+                        expected_replace: false,
+                    });
+                    part.files.push(rel.to_string());
+                }
                 // A75: the archive's own ReShade goes in as `ReShade.asi`
                 // when the game has none yet and has the ASI loader.
                 let rs_state = crate::reshade::state(&crate::game::RealGameFs::new(game_root));
@@ -1290,7 +1307,12 @@ fn plan_oiv_part(
     for f in &pkg.root_files {
         let dest = crate::policy::rel_path(&f.dest)
             .map_err(|e| InstallError::Corrupt(format!("{}: {e}", f.dest)))?;
-        if game_root.join(dest.as_str()).exists() {
+        if game_root.join(dest.as_str()).exists()
+            || crate::tool_family::kept_instead(game_root, dest.as_str(), &tree.path(&f.source))
+                .is_some()
+        {
+            // The user's file stays: the same name, or the same tool under
+            // another name (A90).
             continue;
         }
         if let Some((first, _)) = dest.as_str().split_once('/') {

@@ -203,11 +203,27 @@ pub fn analyze(handlers: &[&dyn Handler], tree: &ModTree) -> Analysis {
             }
         }
     } else if claims.iter().any(|c| c.kind == PartKind::OivPackage) {
-        // Files that come next to an installed OIV package (NVE's own
-        // ReShade, `dxgi.asi`) are not installed on their own in M6a.
+        // Files that come next to an installed OIV package are not
+        // installed on their own in M6a, except its ReShade preset with its
+        // shaders (A91). Its own ReShade build stays out when it is one
+        // (A90 keeps the user's ReShade).
         for c in &mut claims {
-            if c.kind != PartKind::OivPackage && c.blocker.is_none() {
-                c.blocker = Some(Note::new("oiv_companion_later", &[]));
+            if c.kind != PartKind::OivPackage
+                && c.kind != PartKind::ReShadePreset
+                && c.blocker.is_none()
+            {
+                let reshade_build = !c.files.is_empty()
+                    && c.files.iter().all(|f| {
+                        std::fs::metadata(tree.path(f)).is_ok_and(|m| m.len() < 64 << 20)
+                            && std::fs::read(tree.path(f))
+                                .is_ok_and(|b| crate::reshade::is_reshade(&b))
+                    });
+                let code = if reshade_build {
+                    "oiv_reshade_build"
+                } else {
+                    "oiv_companion_later"
+                };
+                c.blocker = Some(Note::new(code, &[]));
             }
         }
     }

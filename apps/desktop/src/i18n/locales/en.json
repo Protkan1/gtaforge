@@ -106,7 +106,8 @@
     "donePresets_one": "{{count}} visual preset installed — press End in the game to open the ReShade menu",
     "donePresets_other": "{{count}} visual presets installed — press End in the game to open the ReShade menu",
     "doneOiv_one": "{{count}} OIV package installed",
-    "doneOiv_other": "{{count}} OIV packages installed"
+    "doneOiv_other": "{{count}} OIV packages installed",
+    "leftOutPart": "Left out on purpose: {{part}} — {{why}}"
   },
   "installed": {
     "title": "Garage",
@@ -589,7 +590,9 @@
       "developer_package": "developer package",
       "variant_other_copy": "another copy ({{a0}})",
       "reshade_binary": "{{a0}} is not installed: GTAForge does not install ReShade; use its official setup",
-      "oiv_file_unused": "A file of the OIV package that is not installed"
+      "oiv_file_unused": "A file of the OIV package that is not installed",
+      "oiv_optional_file": "File of an optional add-on package (not installed for now)",
+      "oiv_uninstall_file": "File of the author’s uninstall package (not used; Geri Al is enough)"
     },
     "unclaimed": "{{count}} unrecognised files will not be installed:",
     "nothingRecognised": "Nothing installable was recognised in this mod.",
@@ -698,7 +701,9 @@
       "oiv_skip_same_name": "{{a0}} files are not installed: several different files share one name and their place in the game cannot be found by name alone (no guessing): {{a1}}",
       "oiv_skip_archive": "{{a0}} archives are not installed: they cannot be opened or hold another archive: {{a1}}",
       "oiv_skip_audio": "{{a0}} sound files are not installed: the game’s sound archives are encrypted (A84): {{a1}}",
-      "oiv_skip_missing": "{{a0}} files are missing from the package: {{a1}}"
+      "oiv_skip_missing": "{{a0}} files are missing from the package: {{a1}}",
+      "oiv_movie_left_out": "Start-up movie not installed: {{a0}}. It is not Bink 2; in a test such a file froze the game before the logo (A89). It only changes the start-up logo; tick the box below to install it anyway.",
+      "oiv_movie_installed": "Start-up movie installed by your choice: {{a0}}. It is not Bink 2; if the game freezes before the logo, use Settings → Geri Al."
     },
     "blocker": {
       "pack_encrypted": "Pack is encrypted and cannot be installed: {{a0}}",
@@ -716,7 +721,8 @@
       "mapeditor_missing": "Map Editor is not installed; add Map Editor to this batch or install it first ({{a0}})",
       "reshade_preset_exists": "{{a0}} is already in the game folder; it is not overwritten",
       "oiv_package_part": "This part belongs with the mod’s OIV install package. The package cannot be installed, so this part is not installed either; the mod installs as a whole (M6a).",
-      "oiv_companion_later": "These files come next to the OIV package. For now GTAForge installs only the package itself; these are not installed."
+      "oiv_companion_later": "These files come next to the OIV package. For now GTAForge installs only the package itself; these are not installed.",
+      "oiv_reshade_build": "This is the mod’s own ReShade build. You already have ReShade; GTAForge keeps yours, so this copy is left out on purpose (A90)."
     },
     "ignoredSummary": "{{count}} unused files (other variants)",
     "info": {
@@ -764,7 +770,11 @@
       "oiv_launcher_unused": "Launcher \"{{a0}}\" is not installed and GTAForge never runs it. Start the game as usual.",
       "oiv_deletes_set_aside": "The package wants to delete: {{a0}}. GTAForge does not delete: files in the game folder are backed up and set aside, and Geri Al or uninstall puts them back. Files in folders GTAForge may not change stay as they are.",
       "oiv_optional_later": "The mod has {{a0}} optional add-on packages. They are not installed for now; a later M6a step makes them selectable in the report.",
-      "oiv_uninstall_unused": "The mod’s {{a0}} uninstall packages are not used: Geri Al and uninstall undo the install."
+      "oiv_uninstall_unused": "The mod’s {{a0}} uninstall packages are not used: Geri Al and uninstall undo the install.",
+      "oiv_root_kept": "Files already in the game folder are kept; the package’s copy is not installed: {{a0}}.",
+      "oiv_tool_kept": "Already installed: {{a0}}. The package’s own copy of the same tool ({{a1}}) is not installed (A90).",
+      "oiv_heavy_graphics": "This mod may lower FPS noticeably (it replaces the game’s shaders).",
+      "oiv_heavy_graphics_upscaler": "This mod may lower FPS noticeably. Turn on DLSS or FSR in the mod’s own settings to raise it (NVE: ReShade menu → NVE → Graphics)."
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -848,7 +858,9 @@
       "sound_encrypted": "Encrypted sound archive: cannot be installed",
       "oiv_package_unsupported": "OIV install package: GTAForge cannot install it yet (M6a)"
     },
-    "installSize": "{{size}} installed"
+    "installSize": "{{size}} installed",
+    "oivMovies": "Also install the start-up movie ({{files}}) — it may freeze the game at start",
+    "ignoredSummaryOiv": "{{count}} unused files: {{optional}} optional add-on, {{uninstall}} uninstall package files, the rest are package files not installed"
   },
   "mods": {
     "changeImage": "Change picture"

@@ -38,8 +38,10 @@ pub fn with_answers(answers: &std::collections::BTreeMap<String, String>) -> Vec
                 .map(|(k, v)| (k.clone(), v.clone()))
                 .collect(),
         }),
-        Box::new(map::MapHandler { choices: variants }),
+        Box::new(map::MapHandler {
+            choices: variants.clone(),
+        }),
         Box::new(reshade_preset::ReShadeHandler),
-        Box::new(oiv::OivHandler),
+        Box::new(oiv::OivHandler { choices: variants }),
     ]
 }

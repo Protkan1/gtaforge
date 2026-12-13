@@ -326,6 +326,7 @@ export interface Claim {
         heavy: string[];
         missing: string[];
         binary?: string | null;
+        shaders?: [string, string][];
       }
     | {
         /** An OIV install package installed as a whole (M6a). */
@@ -344,6 +345,7 @@ export interface Claim {
         launchers: string[];
         deletes: string[];
         skipped: { code: string; what: string }[];
+        movies: { shown: string; format: string; installed: boolean }[];
       };
 }
 
@@ -357,6 +359,9 @@ export interface CompatPatch {
   state: "off" | "on" | "refused" | "forbidden";
   refusal?: string | null;
 }
+
+/** Answer key of an OIV package's movie choice (A89). */
+export const oivMoviesKey = (dir: string) => `variant:oiv:movies:${dir}`;
 
 /** Answer key of a file's compatibility patch choice. */
 export const compatPatchKey = (target: string) => `compat_patch:${target.toLowerCase()}`;

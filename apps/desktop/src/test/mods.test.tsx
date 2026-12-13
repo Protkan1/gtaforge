@@ -1021,6 +1021,92 @@ describe("install screen", () => {
     expect(within(row).getByTestId("compat")).toHaveTextContent("Uyumluluk yaması ile çalışıyor");
   });
 
+  it("leaves a non-Bink-2 start-up movie out and offers a tick box (A89)", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const oivClaim = (installed: boolean) => ({
+      handler: "oiv",
+      kind: "oivPackage" as const,
+      title: "Fake Visuals",
+      files: ["P.oiv/assembly.xml"],
+      ignored: [],
+      score: 90,
+      evidence: [],
+      warnings: [
+        {
+          code: installed ? "oiv_movie_installed" : "oiv_movie_left_out",
+          args: ["update/update.rpf/x64/movies/rockstar_logos.bik"],
+        },
+      ],
+      infos: [{ code: "oiv_heavy_graphics_upscaler", args: [] }],
+      needs: ["lml"],
+      question: null,
+      blocker: null,
+      detail: {
+        type: "oiv" as const,
+        dir: "P.oiv",
+        title: "Fake Visuals",
+        packs: [],
+        registered: [],
+        replacements: [],
+        rootFiles: [],
+        launchers: [],
+        deletes: [],
+        skipped: [],
+        movies: [
+          { shown: "update/update.rpf/x64/movies/rockstar_logos.bik", format: "BIKi", installed },
+        ],
+      },
+    });
+    const withMovie = (installed: boolean): BatchReport => ({
+      ...report,
+      conflicts: [],
+      mods: [
+        {
+          ...first,
+          cleanName: "Fake Visuals",
+          analysis: {
+            ...first.analysis,
+            modId: "fv",
+            claims: [
+              oivClaim(installed),
+              {
+                ...oivClaim(installed),
+                handler: "reshade",
+                kind: "reShadePreset" as const,
+                title: "NVE ReShade",
+                warnings: [],
+                infos: [],
+                blocker: { code: "oiv_reshade_build", args: [] },
+                detail: { ...oivClaim(installed).detail, movies: [] },
+              },
+            ],
+          },
+        },
+      ],
+    });
+    api.modsPickFiles.mockResolvedValue(["fv.zip"]);
+    api.modsAnalyze.mockResolvedValue(withMovie(false));
+    api.modsAnswer.mockResolvedValue(withMovie(true));
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const row = await screen.findByTestId("mod-report");
+    // The header names only the parts that install (T1).
+    expect(within(row).getAllByTestId("confidence")[0]).not.toHaveTextContent("ReShade");
+    fireEvent.click(within(row).getByRole("button", { expanded: false, name: /Fake Visuals/ }));
+    expect(row).toHaveTextContent("Açılış videosu kurulmuyor");
+    expect(row).toHaveTextContent("DLSS veya FSR");
+    const box = within(row).getByTestId("oiv-movies");
+    expect(box).toHaveTextContent("rockstar_logos.bik");
+    const tick = within(box).getByRole("checkbox");
+    expect(tick).not.toBeChecked();
+    fireEvent.click(tick);
+    await waitFor(() => {
+      expect(api.modsAnswer).toHaveBeenCalledWith("fv", "variant:oiv:movies:P.oiv", "install");
+    });
+    expect(await within(row).findByText(/senin seçiminle kuruluyor/)).toBeInTheDocument();
+  });
+
   it("maps unrecognised files by hand on the mapping screen", async () => {
     const first = report.mods[0];
     if (!first) throw new Error("fixture");

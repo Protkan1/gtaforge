@@ -176,6 +176,16 @@ pub fn check_write(rel: &RelPath, exists: bool, expected_replace: bool) -> Resul
     if ALLOWED_DIRS.contains(&first.as_str()) {
         return Ok(());
     }
+    // A91: shader and texture files a ReShade preset brings, below
+    // `reshade-shaders/Shaders/` or `reshade-shaders/Textures/`. The
+    // user's own files are never replaced without intent.
+    if crate::handlers::reshade_preset::shader_target(rel.as_str()).as_deref() == Some(rel.as_str())
+    {
+        if exists && !expected_replace {
+            return Err(PolicyError::UnexpectedOverwrite(rel.to_string()));
+        }
+        return Ok(());
+    }
     Err(PolicyError::OutsideAllowedArea(rel.to_string()))
 }
 
@@ -185,6 +195,30 @@ mod tests {
 
     fn ok(p: &str) -> RelPath {
         rel_path(p).expect(p)
+    }
+
+    #[test]
+    fn preset_shaders_may_go_below_reshade_shaders_only() {
+        let ok_paths = [
+            "reshade-shaders/Shaders/NVE_Bloom.fx",
+            "reshade-shaders/Shaders/NVE/NVE.fxh",
+            "reshade-shaders/Textures/NVE_PhotoMode/Frames/a.png",
+        ];
+        for p in ok_paths {
+            assert!(check_write(&ok(p), false, false).is_ok(), "{p}");
+            assert!(
+                check_write(&ok(p), true, false).is_err(),
+                "{p}: never replaced unasked"
+            );
+        }
+        for p in [
+            "reshade-shaders/Shaders/evil.dll",
+            "reshade-shaders/other/a.fx",
+            "reshade-shaders/a.fx",
+            "nve-shaders/a.fx",
+        ] {
+            assert!(check_write(&ok(p), false, false).is_err(), "{p}");
+        }
     }
 
     #[test]

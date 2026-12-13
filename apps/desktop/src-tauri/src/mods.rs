@@ -270,6 +270,7 @@ fn check_scripts(state: &AppState, batch: &mut [BatchMod]) -> CmdResult<()> {
     };
     gtaforge_core::script_check::annotate(&lock(&state.db), &root, batch)?;
     gtaforge_core::handlers::reshade_preset::annotate(&root, batch);
+    gtaforge_core::handlers::oiv::annotate(&root, batch);
     Ok(())
 }
 
@@ -1294,6 +1295,17 @@ pub(crate) fn answer(
                                 "{}{}",
                                 gtaforge_core::answers::VARIANT,
                                 gtaforge_core::handlers::replace::winner_key(&d.model)
+                            )
+                }
+                // A89: install a package's non-Bink-2 movies, or not.
+                PartDetail::Oiv(p) => {
+                    ["install", "skip"].contains(&value.as_str())
+                        && !p.movies.is_empty()
+                        && key
+                            == format!(
+                                "{}{}",
+                                gtaforge_core::answers::VARIANT,
+                                gtaforge_core::oiv::movies_key(&p.dir)
                             )
                 }
                 _ => false,
