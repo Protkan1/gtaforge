@@ -1,7 +1,9 @@
 {
   "app": {
     "name": "GTAForge",
-    "tagline": "One-click mod installer for GTA V Legacy"
+    "tagline": "One-click mod installer for GTA V Legacy",
+    "crashed": "The window stopped on an unexpected error. Your installs are not affected.",
+    "reload": "Reload"
   },
   "nav": {
     "install": "Install",
@@ -107,7 +109,9 @@
     "donePresets_other": "{{count}} visual presets installed — press End in the game to open the ReShade menu",
     "doneOiv_one": "{{count}} OIV package installed",
     "doneOiv_other": "{{count}} OIV packages installed",
-    "leftOutPart": "Left out on purpose: {{part}} — {{why}}"
+    "leftOutPart": "Left out on purpose: {{part}} — {{why}}",
+    "backgroundAnalysis": "Analysis running… ({{done}}/{{total}})",
+    "backgroundInstall": "Install running…"
   },
   "installed": {
     "title": "Garage",
@@ -722,7 +726,7 @@
       "reshade_preset_exists": "{{a0}} is already in the game folder; it is not overwritten",
       "oiv_package_part": "This part belongs with the mod’s OIV install package. The package cannot be installed, so this part is not installed either; the mod installs as a whole (M6a).",
       "oiv_companion_later": "These files come next to the OIV package. For now GTAForge installs only the package itself; these are not installed.",
-      "oiv_reshade_build": "This is the mod’s own ReShade build. You already have ReShade; GTAForge keeps yours, so this copy is left out on purpose (A90)."
+      "oiv_reshade_build": "This is the mod’s own ReShade build; it is not a part of its own. When the box in the package section is ticked it replaces your ReShade, otherwise it is not installed (A90, A92)."
     },
     "ignoredSummary": "{{count}} unused files (other variants)",
     "info": {
@@ -860,7 +864,9 @@
     },
     "installSize": "{{size}} installed",
     "oivMovies": "Also install the start-up movie ({{files}}) — it may freeze the game at start",
-    "ignoredSummaryOiv": "{{count}} unused files: {{optional}} optional add-on, {{uninstall}} uninstall package files, the rest are package files not installed"
+    "ignoredSummaryOiv": "{{count}} unused files: {{optional}} optional add-on, {{uninstall}} uninstall package files, the rest are package files not installed",
+    "oivReShadeBuild": "Use the mod’s own ReShade build ({{file}}) — the mod’s own tab in the ReShade menu (DLSS/FSR in NVE) only shows with it. Your ReShade is backed up and comes back when the mod is removed.",
+    "oivReShadeBuildOn": "Chosen: the mod’s build ({{file}}) is installed in place of your ReShade. Yours is backed up and comes back on removal or Geri Al. Your menu key stays."
   },
   "mods": {
     "changeImage": "Change picture"

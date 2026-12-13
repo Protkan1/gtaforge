@@ -94,6 +94,27 @@ on port 1420 (`vite.config.ts`) already refuses a second server ("Port 1420
 is already in use"). If an old Vite ever shows the message, deleting the
 files in `node_modules/.vite/lock/` is safe when nothing listens on 1420.
 
+**White window in dev mode (fixed 2026-12-13).** Without the lock, a second
+Vite (a second `tauri dev`, `npm run dev` or `vite --force`) rewrote
+`node_modules/.vite/deps` while it started and only then failed on the busy
+port. The running app still pointed at the old files, so after a reload its
+window stayed white until Ctrl+Shift+R. `npm run dev` now runs
+`scripts/dev-guard.mjs` first: when port 1420 is taken it stops before Vite
+starts and changes nothing; otherwise it clears the stale lock. The
+production build has no Vite and loads its files from the app itself; a
+`RootBoundary` in `App.tsx` shows a reload button instead of a blank window
+on any UI error.
+
+## Starting the app for a test
+
+```sh
+sh tools/start-app.sh [log file]
+```
+
+Starts `npx tauri dev` in the background and waits at most 2 minutes for the
+app's own "GTAForge starting" log line (colour codes removed). A running app
+or dev server is reported and left alone.
+
 ## Useful env vars
 
 | Var | Effect |

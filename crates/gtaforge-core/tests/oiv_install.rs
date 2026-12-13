@@ -444,6 +444,101 @@ fn movies_update2_and_a_second_heap_adjuster() {
     assert_eq!(read(&e, "HeapAdjuster.asi"), "user heap");
 }
 
+/// A92: the package's own ReShade build replaces the user's only when
+/// chosen, and the user's comes back when the package goes.
+#[test]
+fn the_package_s_reshade_build_replaces_the_user_s_only_when_chosen() {
+    let e = env();
+    fake_package(&e);
+    let marker: Vec<u8> = "crosire's ReShade"
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    let mut user = marker.clone();
+    user.extend_from_slice(b" user 6.8");
+    put(&e.game, "ReShade.asi", &user);
+    let imp = import(
+        &e.downloads.join("Fake Visuals"),
+        &e.store,
+        IntakeLimits::default(),
+    )
+    .expect("import");
+    let tree = ModTree::from_import(&imp).expect("tree");
+    let dir = tree
+        .oiv_dirs()
+        .into_iter()
+        .find(|d| d.contains("PART ONE"))
+        .expect("dir");
+    // Not chosen: offered, the user's ReShade stays.
+    let plain = engine::analyze(
+        &gtaforge_core::handlers::all()
+            .iter()
+            .map(AsRef::as_ref)
+            .collect::<Vec<&dyn Handler>>(),
+        &tree,
+    );
+    let offered = plain
+        .claims
+        .iter()
+        .find_map(|c| match &c.detail {
+            gtaforge_core::engine::PartDetail::Oiv(p) => p.reshade_build.clone(),
+            _ => None,
+        })
+        .expect("offered");
+    assert!(!offered.used);
+    assert!(offered.source.ends_with("dxgi.asi"));
+
+    let mut answers = std::collections::BTreeMap::new();
+    answers.insert(
+        format!(
+            "{}{}",
+            gtaforge_core::answers::VARIANT,
+            gtaforge_core::oiv::reshade_build_key(&dir)
+        ),
+        "use".to_string(),
+    );
+    let hs = gtaforge_core::handlers::with_answers(&answers);
+    let refs: Vec<&dyn Handler> = hs.iter().map(AsRef::as_ref).collect();
+    let m = BatchMod {
+        analysis: engine::analyze(&refs, &tree),
+        tree,
+        mapped: Default::default(),
+    };
+    let journal = Journal::new(&e.db, &e.backups);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, std::slice::from_ref(&m), &[], 10)
+            .expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    assert_eq!(
+        std::fs::read(e.game.join("ReShade.asi")).expect("asi"),
+        marker,
+        "the package's build is in"
+    );
+    assert!(!e.game.join("dxgi.asi").exists());
+
+    let id = mod_install::installed(&e.db)
+        .expect("list")
+        .into_iter()
+        .find(|x| x.name == "Fake Visuals")
+        .expect("installed")
+        .id;
+    let u = mod_install::prepare_uninstall_many(
+        &e.db,
+        &e.game,
+        &e.work,
+        &e.backups,
+        std::slice::from_ref(&id),
+        &|_, _| {},
+    )
+    .expect("prepare uninstall");
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, u).expect("uninstall");
+    assert_eq!(
+        std::fs::read(e.game.join("ReShade.asi")).expect("asi"),
+        user,
+        "the user's ReShade is back"
+    );
+}
+
 #[test]
 fn a_ticked_movie_is_installed() {
     let e = env();

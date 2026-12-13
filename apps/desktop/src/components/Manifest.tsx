@@ -10,6 +10,7 @@ import { NoteBox } from "@/components/ui/note";
 import {
   compatPatchKey,
   oivMoviesKey,
+  oivReShadeBuildKey,
   type Claim,
   type Compat,
   type Conflict,
@@ -408,6 +409,7 @@ function ClaimDetails({
       <QuestionBox claim={claim} onAnswer={onAnswer} busy={busy} />
       <CompatPatchBox claim={claim} onAnswer={onAnswer} busy={busy} />
       <OivMovieBox claim={claim} onAnswer={onAnswer} busy={busy} />
+      <OivReShadeBuildBox claim={claim} onAnswer={onAnswer} busy={busy} />
       {claim.warnings.map((n, i) => (
         <NoteBox key={`w${String(i)}`} level="warning">
           {note("warning", n)}
@@ -482,6 +484,40 @@ function OivMovieBox({
           }}
         />
         <span>{t("report.oivMovies", { files })}</span>
+      </label>
+    </NoteBox>
+  );
+}
+
+/** A92: the package's own ReShade build in place of the user's, off by
+ * default; the user's ReShade is backed up and comes back on removal. */
+function OivReShadeBuildBox({
+  claim,
+  onAnswer,
+  busy,
+}: {
+  claim: Claim;
+  onAnswer: AnswerFn | undefined;
+  busy: boolean;
+}) {
+  const { t } = useTranslation();
+  if (claim.detail.type !== "oiv" || !claim.detail.reshadeBuild) return null;
+  const on = claim.detail.reshadeBuild.used;
+  const key = oivReShadeBuildKey(claim.detail.dir);
+  const file = claim.detail.reshadeBuild.source.split("/").pop() ?? "";
+  return (
+    <NoteBox level="info">
+      <label className="flex items-start gap-2" data-testid="oiv-reshade-build">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={on}
+          disabled={!onAnswer || busy}
+          onChange={() => {
+            onAnswer?.(key, on ? "keep" : "use");
+          }}
+        />
+        <span>{t(on ? "report.oivReShadeBuildOn" : "report.oivReShadeBuild", { file })}</span>
       </label>
     </NoteBox>
   );

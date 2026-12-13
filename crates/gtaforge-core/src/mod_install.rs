@@ -1352,6 +1352,44 @@ fn plan_oiv_part(
         part.files.push(rel.to_string());
         part.replaced.push((rel.to_string(), sha));
     }
+    // A92: the package's own ReShade build in place of the user's ReShade,
+    // only when the user chose it. The user's file is kept as a backup and
+    // comes back when the package is removed.
+    if let Some(b) = pkg.reshade_build.as_ref().filter(|b| b.used) {
+        let st = crate::reshade::state(&crate::game::RealGameFs::new(game_root));
+        let rel = if st.asi {
+            crate::reshade::ASI_NAME.to_string()
+        } else if let Some(p) = st.proxies.first() {
+            p.clone()
+        } else {
+            crate::reshade::ASI_NAME.to_string()
+        };
+        if !mapped_targets.insert(rel.to_ascii_lowercase()) {
+            return Err(InstallError::MapClash(rel));
+        }
+        // A file the package also deletes (a `dxgi.dll` ReShade) is
+        // replaced instead; its backup is already recorded.
+        let set_aside = part
+            .replaced
+            .iter()
+            .any(|(r, _)| r.eq_ignore_ascii_case(&rel));
+        if set_aside {
+            ops.retain(|o| !matches!(o, Op::Remove { rel: r } if r.eq_ignore_ascii_case(&rel)));
+            part.files.retain(|f| !f.eq_ignore_ascii_case(&rel));
+        }
+        let path = game_root.join(&rel);
+        let exists = path.is_file();
+        if exists && !set_aside {
+            let sha = crate::hash::sha256_file(&path)?;
+            part.replaced.push((rel.clone(), sha));
+        }
+        ops.push(Op::Put {
+            rel: rel.clone(),
+            source: tree.path(&b.source),
+            expected_replace: exists,
+        });
+        part.files.push(rel);
+    }
     part.folder = first_folder.or_else(|| Some(".".into()));
     Ok(part)
 }

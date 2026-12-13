@@ -22,7 +22,6 @@ import {
   type BatchReport,
   type Conflict,
   inTauri,
-  type InstallProgress,
   type LimitAdvice,
   type ItemProgress,
   type ModReport,
@@ -36,6 +35,7 @@ import { useMotionOff } from "@/lib/motion";
 import { allResolved, conflictTotal, modBlocked, modWarnings, vehicleModels } from "@/lib/report";
 import { useErrorText } from "@/lib/useErrorText";
 import { useNote } from "@/lib/useNote";
+import { useInstallSession } from "@/store/installSession";
 import { useToasts } from "@/store/toast";
 
 /** An archive that could not be analysed keeps its own red-edged row. */
@@ -423,45 +423,46 @@ export function InstallPage() {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const qc = useQueryClient();
-  const [report, setReport] = useState<BatchReport | null>(null);
-  const [done, setDone] = useState<{
-    outcome: ModsInstallOutcome;
-    mods: ModReport[];
-    conflicts: Conflict[];
-  } | null>(null);
-  const [installProgress, setInstallProgress] = useState<InstallProgress | null>(null);
+  // The batch's state lives in a store, not in the page: an analysis or
+  // install that ends while another page is shown is not lost (T1).
+  const session = useInstallSession();
+  const { report, done, items, runs, elapsed, pending, picks, installProgress } = session;
+  const put = session.put;
+  const setReport = (v: Parameters<typeof put<"report">>[1]) => {
+    put("report", v);
+  };
+  const setPending = (v: string[]) => {
+    put("pending", v);
+  };
+  const setPicks = (v: Parameters<typeof put<"picks">>[1]) => {
+    put("picks", v);
+  };
   const [dragging, setDragging] = useState(false);
-  const [items, setItems] = useState<ItemProgress[]>([]);
   const [drops, setDrops] = useState(0);
-  const [runs, setRuns] = useState(0);
-  const startedAt = useRef(0);
-  const [elapsed, setElapsed] = useState<number | null>(null);
-  const [pending, setPending] = useState<string[]>([]);
-  // The user's ticks; a mod not ticked or unticked yet follows its
-  // compatibility (incompatible ones start unticked, M3.5).
-  const [picks, setPicks] = useState<Record<string, boolean>>({});
   const chosen = new Set(
     (report?.mods ?? [])
       .filter((m) => picks[m.analysis.modId] ?? m.compat?.defaultInstall ?? true)
       .map((m) => m.analysis.modId),
   );
 
-  // The analysed batch lives in the backend: come back to it after a page
-  // change; after a restart, offer the last analysis again.
+  // The analysed batch lives in the backend too: after a restart, offer the
+  // last analysis again.
   useEffect(() => {
     const run = { gone: false };
+    const st = useInstallSession.getState();
+    if (st.analyzing || st.installing) return;
     Promise.resolve()
       .then(() => api.modsCurrent())
       .then((current) => {
         if (run.gone) return [];
         if (current) {
-          setReport((r) => r ?? current);
+          useInstallSession.getState().put("report", (r) => r ?? current);
           return [];
         }
         return api.modsPending();
       })
       .then((left) => {
-        if (!run.gone && left.length > 0) setPending(left);
+        if (!run.gone && left.length > 0) useInstallSession.getState().put("pending", left);
       })
       .catch(() => undefined);
     return () => {
@@ -469,65 +470,58 @@ export function InstallPage() {
     };
   }, []);
 
-  // Live progress of the running install (shown on the shutter).
-  useEffect(() => {
-    const un = api.onInstallProgress(setInstallProgress);
-    return () => {
-      void un.then((f) => {
-        f();
-      });
-    };
-  }, []);
-
-  // Live progress of the running analysis.
-  useEffect(() => {
-    const un = api.onModsProgress((p) => {
-      setItems((prev) => {
-        const next = prev.filter((x) => x.index !== p.index);
-        next.push(p);
-        return next.sort((a, b) => a.index - b.index);
-      });
-    });
-    return () => {
-      void un.then((f) => {
-        f();
-      });
-    };
-  }, []);
-
   const analyze = useMutation({
     mutationFn: (a: { paths: string[]; confirmed?: string[] }) =>
       api.modsAnalyze(a.paths, a.confirmed ?? []),
+    // These callbacks run even when the page is gone: they write the store.
     onMutate: () => {
-      setDone(null);
-      setReport(null);
-      setItems([]);
-      setElapsed(null);
-      setRuns((n) => n + 1);
-      startedAt.current = Date.now();
+      const st = useInstallSession.getState();
+      useInstallSession.setState({
+        done: null,
+        report: null,
+        items: [],
+        elapsed: null,
+        runs: st.runs + 1,
+        startedAt: Date.now(),
+        analyzing: true,
+        analyzeError: null,
+      });
     },
     onSuccess: (r) => {
-      setReport(r);
+      useInstallSession.setState({ report: r });
+    },
+    onError: (e) => {
+      useInstallSession.setState({ analyzeError: e });
     },
     onSettled: () => {
-      setElapsed(Date.now() - startedAt.current);
+      const st = useInstallSession.getState();
+      useInstallSession.setState({ analyzing: false, elapsed: Date.now() - st.startedAt });
     },
   });
   const install = useMutation({
     mutationFn: (exclude: string[]) => api.modsInstall(exclude),
     onMutate: () => {
-      setInstallProgress(null);
+      useInstallSession.setState({ installProgress: null, installing: true, installError: null });
     },
     onSuccess: (out, exclude) => {
       // Only what was installed: unticked mods stay out of the result (M3.5).
-      setDone({
-        outcome: out,
-        mods: (report?.mods ?? []).filter((m) => !exclude.includes(m.analysis.modId)),
-        conflicts: report?.conflicts ?? [],
+      const st = useInstallSession.getState();
+      useInstallSession.setState({
+        done: {
+          outcome: out,
+          mods: (st.report?.mods ?? []).filter((m) => !exclude.includes(m.analysis.modId)),
+          conflicts: st.report?.conflicts ?? [],
+        },
+        report: null,
+        items: [],
       });
-      setReport(null);
-      setItems([]);
       void qc.invalidateQueries({ queryKey: QK.installed });
+    },
+    onError: (e) => {
+      useInstallSession.setState({ installError: e });
+    },
+    onSettled: () => {
+      useInstallSession.setState({ installing: false });
     },
   });
   // Sizes first (A44): mods above 2 GB are only unpacked after a yes.
@@ -579,8 +573,9 @@ export function InstallPage() {
   });
 
   const failedItems = items.filter((it) => it.stage === "failed");
-  const busy =
-    analyze.isPending || install.isPending || pick.isPending || precheck.isPending || !!large;
+  const analyzing = session.analyzing;
+  const installing = session.installing;
+  const busy = analyzing || installing || pick.isPending || precheck.isPending || !!large;
   const busyRef = useRef(busy);
   const analyzeRef = useRef(start);
   useEffect(() => {
@@ -623,10 +618,16 @@ export function InstallPage() {
   // A second analysis request while one runs is refused by the backend and
   // is not an error for the user.
   const analyzeError =
-    (analyze.error as { code?: string } | null)?.code === "E_ANALYSIS_BUSY" ? null : analyze.error;
+    (session.analyzeError as { code?: string } | null)?.code === "E_ANALYSIS_BUSY"
+      ? null
+      : (session.analyzeError as Error | null);
   const error =
     // A refused name is shown next to its input, not here.
-    analyzeError ?? install.error ?? pick.error ?? answer.error ?? map.error;
+    analyzeError ??
+    (session.installError as Error | null) ??
+    pick.error ??
+    answer.error ??
+    map.error;
   // Finished items are shown at once, before the whole batch is done.
   const early: ModReport[] = report
     ? []
@@ -647,7 +648,7 @@ export function InstallPage() {
         }}
       />
 
-      {pending.length > 0 && !report && !analyze.isPending && (
+      {pending.length > 0 && !report && !analyzing && (
         <NoteBox
           level="info"
           action={
@@ -686,7 +687,7 @@ export function InstallPage() {
         <AnalysisStrip
           key={runs}
           items={items}
-          running={analyze.isPending}
+          running={analyzing}
           elapsedMs={elapsed}
           cancelling={cancel.isPending}
           onCancel={() => {
@@ -729,7 +730,7 @@ export function InstallPage() {
             busy={busy}
             onCancel={() => {
               setReport(null);
-              setItems([]);
+              put("items", []);
               void api.modsDiscard().catch(() => undefined);
             }}
             onInstall={() => {
@@ -776,9 +777,7 @@ export function InstallPage() {
               />
             ))}
           </ul>
-          <AnimatePresence>
-            {install.isPending && <Shutter progress={installProgress} />}
-          </AnimatePresence>
+          <AnimatePresence>{installing && <Shutter progress={installProgress} />}</AnimatePresence>
         </div>
       )}
 

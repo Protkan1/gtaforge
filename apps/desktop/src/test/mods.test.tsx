@@ -11,6 +11,7 @@ import type {
 } from "@/lib/api";
 import { makeQueryClient } from "@/lib/queryClient";
 import { routes } from "@/router";
+import { useInstallSession } from "@/store/installSession";
 import { useToasts } from "@/store/toast";
 
 const api = vi.hoisted(() => ({
@@ -184,6 +185,8 @@ function smallCheck(paths: string[]): Precheck {
 beforeEach(() => {
   vi.clearAllMocks();
   useToasts.setState({ toasts: [] });
+  // The Kurulum page state outlives a page; every test starts clean.
+  useInstallSession.getState().reset();
   api.modsCurrent.mockResolvedValue(null);
   api.modsPrecheck.mockImplementation((paths: string[]) => Promise.resolve(smallCheck(paths)));
   api.modsPending.mockResolvedValue([]);
@@ -1056,6 +1059,7 @@ describe("install screen", () => {
         movies: [
           { shown: "update/update.rpf/x64/movies/rockstar_logos.bik", format: "BIKi", installed },
         ],
+        reshadeBuild: { source: "ReShade Shaders/dxgi.asi", used: false },
       },
     });
     const withMovie = (installed: boolean): BatchReport => ({
@@ -1078,7 +1082,7 @@ describe("install screen", () => {
                 warnings: [],
                 infos: [],
                 blocker: { code: "oiv_reshade_build", args: [] },
-                detail: { ...oivClaim(installed).detail, movies: [] },
+                detail: { ...oivClaim(installed).detail, movies: [], reshadeBuild: null },
               },
             ],
           },
@@ -1105,6 +1109,39 @@ describe("install screen", () => {
       expect(api.modsAnswer).toHaveBeenCalledWith("fv", "variant:oiv:movies:P.oiv", "install");
     });
     expect(await within(row).findByText(/senin seçiminle kuruluyor/)).toBeInTheDocument();
+    // A92: the package's own ReShade build, off by default.
+    const build = within(row).getByTestId("oiv-reshade-build");
+    expect(build).toHaveTextContent("dxgi.asi");
+    expect(build).toHaveTextContent("yedeklenir");
+    fireEvent.click(within(build).getByRole("checkbox"));
+    await waitFor(() => {
+      expect(api.modsAnswer).toHaveBeenCalledWith("fv", "variant:oiv:reshade_build:P.oiv", "use");
+    });
+  });
+
+  it("keeps an analysis that ends on another page, with its install button", async () => {
+    let finish: (r: BatchReport) => void = () => undefined;
+    api.modsPickFiles.mockResolvedValue(["big.zip"]);
+    api.modsAnalyze.mockReturnValue(
+      new Promise<BatchReport>((ok) => {
+        finish = ok;
+      }),
+    );
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    await waitFor(() => {
+      expect(api.modsAnalyze).toHaveBeenCalled();
+    });
+    fireEvent.click(screen.getByRole("link", { name: "Paketler" }));
+    // The running analysis is seen from the other page.
+    expect(await screen.findByTestId("background-work")).toHaveTextContent("Analiz sürüyor");
+    finish(report);
+    await waitFor(() => {
+      expect(screen.queryByTestId("background-work")).not.toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("link", { name: "Kurulum" }));
+    const summary = await screen.findByTestId("summary-bar");
+    expect(within(summary).getByRole("button", { name: /kur$/ })).toBeEnabled();
   });
 
   it("maps unrecognised files by hand on the mapping screen", async () => {

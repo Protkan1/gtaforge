@@ -1,0 +1,108 @@
+import { create } from "zustand";
+import {
+  api,
+  type BatchReport,
+  type Conflict,
+  type InstallProgress,
+  type ItemProgress,
+  type ModReport,
+  type ModsInstallOutcome,
+} from "@/lib/api";
+
+/** What the Kurulum page shows, kept outside the page: an analysis or an
+ * install that runs on while the user looks at another page lands here,
+ * and the page shows it again on return (owner, M6a T1). */
+export interface InstallSession {
+  report: BatchReport | null;
+  done: { outcome: ModsInstallOutcome; mods: ModReport[]; conflicts: Conflict[] } | null;
+  items: ItemProgress[];
+  installProgress: InstallProgress | null;
+  runs: number;
+  startedAt: number;
+  elapsed: number | null;
+  pending: string[];
+  picks: Record<string, boolean>;
+  analyzing: boolean;
+  installing: boolean;
+  analyzeError: unknown;
+  installError: unknown;
+}
+
+const initial: InstallSession = {
+  report: null,
+  done: null,
+  items: [],
+  installProgress: null,
+  runs: 0,
+  startedAt: 0,
+  elapsed: null,
+  pending: [],
+  picks: {},
+  analyzing: false,
+  installing: false,
+  analyzeError: null,
+  installError: null,
+};
+
+type Update<T> = T | ((old: T) => T);
+
+interface Actions {
+  /** `set("report", r)` or `set("report", (old) => …)`. */
+  put: <K extends keyof InstallSession>(key: K, value: Update<InstallSession[K]>) => void;
+  reset: () => void;
+}
+
+export const useInstallSession = create<InstallSession & Actions>()((set, get) => ({
+  ...initial,
+  put: (key, value) => {
+    const old = get()[key];
+    const next =
+      typeof value === "function"
+        ? (value as (o: typeof old) => typeof old)(old)
+        : (value as typeof old);
+    set({ [key]: next } as Partial<InstallSession>);
+  },
+  reset: () => {
+    set({ ...initial });
+  },
+}));
+
+/** One progress item in, replacing the item of the same index. */
+export function addProgress(p: ItemProgress) {
+  useInstallSession.getState().put("items", (prev) => {
+    const next = prev.filter((x) => x.index !== p.index);
+    next.push(p);
+    return next.sort((a, b) => a.index - b.index);
+  });
+}
+
+/** Progress events of the backend, listened to for as long as the app
+ * frame is shown (not only while the Kurulum page is). Returns the
+ * clean-up. A test whose api mock has no listener simply gets none. */
+export function listenSession(): () => void {
+  const offs: (() => void)[] = [];
+  let gone = false;
+  const keep = (p: Promise<() => void>) => {
+    void p
+      .then((off) => {
+        if (gone) off();
+        else offs.push(off);
+      })
+      .catch(() => undefined);
+  };
+  const s = useInstallSession.getState();
+  try {
+    keep(api.onModsProgress(addProgress));
+    keep(
+      api.onInstallProgress((p) => {
+        s.put("installProgress", p);
+      }),
+    );
+  } catch {
+    // No event source (tests with a partial api mock).
+  }
+  return () => {
+    gone = true;
+    for (const off of offs) off();
+  };
+}

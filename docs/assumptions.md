@@ -1656,7 +1656,7 @@ come from the shaders the game reads from `update2.rpf` (not shown).
 - `_manifest.ymf` (20 copies): one name for 20 different files, so no
   safe path.
 
-## A92 — NVE's own ReShade build · O (M6a, 2026-12-13, waits for the owner)
+## A92 — NVE's own ReShade build · D (owner 2026-12-13)
 
 **Facts.** NVE ships `dxgi.asi`, a ReShade 6.6.2 build marked as NVE's
 (version resource). The NVE README says DLSS and FSR are chosen in the
@@ -1669,3 +1669,20 @@ tested).
 the NVE tab and the `.pfx` effects may be missing), or replace it with
 NVE's build (backed up, Geri Al undoes it)? Only the owner's game test
 can tell whether the NVE tab shows up with the stock build.
+
+**Owner test (2026-12-13):** with stock ReShade 6.8.0 there is no NVE tab
+in the menu, so DLSS/FSR cannot be turned on.
+
+**Decision (owner, 2026-12-13):** offer the package's own build. Built:
+the OIV handler records a ReShade build found next to the package
+(`Package.reshade_build`, recognised by its version resource, A90). The
+report shows a tick box, off by default (answer
+`variant:oiv:reshade_build:<dir>` = `use` / `keep`). When ticked, the
+build is written in place of the user's ReShade file (`ReShade.asi`, or
+the proxy DLL it uses); the user's file is backed up, and Geri Al or
+removing the package puts it back. `ReShade.ini` is not touched, so the
+menu key stays (End). Without the tick nothing changes (A90).
+
+**v_clouds.rpf (owner, 2026-12-13):** no NG decryption (rule 4). Moved to
+the backlog: only if another way is found.
+

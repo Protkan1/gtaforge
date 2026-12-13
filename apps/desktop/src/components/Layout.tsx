@@ -1,18 +1,46 @@
+import { Loader2 } from "lucide-react";
 import { MotionConfig } from "motion/react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, useLocation } from "react-router";
 import { cn } from "@/lib/utils";
 import { BuildChangeBanner } from "./BuildChangeBanner";
 import { FirstRunRedirect } from "./FirstRunRedirect";
 import { NAV_ITEMS } from "./nav";
+import { listenSession, useInstallSession } from "@/store/installSession";
 import { useSettings } from "@/store/settings";
 import { SafetyBanner } from "./SafetyBanner";
 import { ReShadeAutoFix } from "./ReShadeAutoFix";
 import { Toaster } from "./Toaster";
 
+/** A running analysis or install, seen from every other page. */
+function BackgroundWork() {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const analyzing = useInstallSession((s) => s.analyzing);
+  const installing = useInstallSession((s) => s.installing);
+  const items = useInstallSession((s) => s.items);
+  if ((!analyzing && !installing) || pathname === "/") return null;
+  const finished = items.filter((i) => i.stage === "done" || i.stage === "failed").length;
+  return (
+    <NavLink
+      to="/"
+      data-testid="background-work"
+      className="mx-2 mt-3 flex items-center gap-2 rounded-md bg-raised/60 px-3 py-2 text-xs text-muted-foreground hover:text-foreground"
+    >
+      <Loader2 className="size-3.5 animate-spin" aria-hidden />
+      {installing
+        ? t("install.backgroundInstall")
+        : t("install.backgroundAnalysis", { done: finished, total: items.length })}
+    </NavLink>
+  );
+}
+
 export function Layout() {
   const { t } = useTranslation();
   const reduce = useSettings((s) => s.reduceMotion);
+  // Progress events are heard on every page (the store keeps them).
+  useEffect(() => listenSession(), []);
   return (
     <MotionConfig reducedMotion={reduce ? "always" : "user"}>
       <div className="flex h-full">
@@ -43,6 +71,7 @@ export function Layout() {
               </NavLink>
             ))}
           </nav>
+          <BackgroundWork />
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
           <SafetyBanner />

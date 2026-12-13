@@ -284,3 +284,27 @@ M5d round 1 where one whole archive was the cause.
   folder matches the app's database again. The helper was deleted.
 - Next owner step: remove NVE in the Garage, install it again with this
   build, compare daylight at Legion Square.
+
+**T1 re-install (owner, 2026-12-13):** NVE installed again with the new
+build: report "1 görsel preset · 3 OIV paketi", movie box unticked, finish
+screen "Bilerek kurulmadı: dxgi.asi". The game started and NVE works (night
+seen; daylight not checked yet). FPS stays well below the usual cap. The
+first start compiled ReShade's effects for about 2 minutes; ReShade keeps
+the compiled effects in its cache folder (`IntermediateCachePath`, cache
+on), which held about 1800 files afterwards, so later starts should be
+faster; the next start checks it. No NVE tab in stock ReShade, so A92 was
+decided and built (the package's own ReShade build, by choice).
+v_clouds.rpf: no (rule 4), backlog.
+
+**App fixes found during T1 (2026-12-13):**
+- White window at start in dev mode: a second Vite rewrote the running
+  server's dependency cache (`docs/dev-setup.md`); `npm run dev` now stops
+  first when port 1420 is taken. Production has no Vite; a root error
+  boundary shows a reload button instead of a blank window.
+- Install button gone after a page change during a long analysis: the
+  result went to the page that was gone. The Kurulum state now lives in a
+  store (`store/installSession.ts`); progress is heard on every page, and
+  a running analysis or install shows in the side bar.
+- Waiting for the app to start: `tools/start-app.sh` waits at most 2
+  minutes for the app's own start line.
+

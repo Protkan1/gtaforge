@@ -346,6 +346,7 @@ export interface Claim {
         deletes: string[];
         skipped: { code: string; what: string }[];
         movies: { shown: string; format: string; installed: boolean }[];
+        reshadeBuild?: { source: string; used: boolean } | null;
       };
 }
 
@@ -362,6 +363,9 @@ export interface CompatPatch {
 
 /** Answer key of an OIV package's movie choice (A89). */
 export const oivMoviesKey = (dir: string) => `variant:oiv:movies:${dir}`;
+
+/** Answer key of an OIV package's own ReShade build choice (A92). */
+export const oivReShadeBuildKey = (dir: string) => `variant:oiv:reshade_build:${dir}`;
 
 /** Answer key of a file's compatibility patch choice. */
 export const compatPatchKey = (target: string) => `compat_patch:${target.toLowerCase()}`;

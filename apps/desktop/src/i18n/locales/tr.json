@@ -1,7 +1,9 @@
 {
   "app": {
     "name": "GTAForge",
-    "tagline": "GTA V Legacy için tek tık mod yükleyici"
+    "tagline": "GTA V Legacy için tek tık mod yükleyici",
+    "crashed": "Arayüz beklenmedik bir hatayla durdu. Kurulumların etkilenmedi.",
+    "reload": "Yeniden yükle"
   },
   "nav": {
     "install": "Kurulum",
@@ -107,7 +109,9 @@
     "donePresets_other": "{{count}} görsel preset kuruldu — oyunda End ile ReShade menüsünü aç",
     "doneOiv_one": "{{count}} OIV paketi kuruldu",
     "doneOiv_other": "{{count}} OIV paketi kuruldu",
-    "leftOutPart": "Bilerek kurulmadı: {{part}} — {{why}}"
+    "leftOutPart": "Bilerek kurulmadı: {{part}} — {{why}}",
+    "backgroundAnalysis": "Analiz sürüyor… ({{done}}/{{total}})",
+    "backgroundInstall": "Kurulum sürüyor…"
   },
   "installed": {
     "title": "Garaj",
@@ -722,7 +726,7 @@
       "reshade_preset_exists": "{{a0}} oyun klasöründe zaten var; üzerine yazılmaz",
       "oiv_package_part": "Bu parça modun OIV kurulum paketine bağlı. Paket kurulamadığı için bu parça da kurulmaz; mod bir bütün olarak kurulur (M6a).",
       "oiv_companion_later": "Bu dosyalar OIV paketinin yanında geliyor. GTAForge şimdilik yalnızca paketin kendisini kurar; bunlar kurulmaz.",
-      "oiv_reshade_build": "Bu, modun kendi ReShade derlemesi. Sende ReShade zaten kurulu; GTAForge seninkini korur, bu kopya bilerek kurulmaz (A90)."
+      "oiv_reshade_build": "Bu, modun kendi ReShade derlemesi; ayrı bir parça olarak kurulmaz. Paket bölümündeki kutucuk işaretliyse senin ReShade’inin yerine geçer, değilse hiç kurulmaz (A90, A92)."
     },
     "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)",
     "info": {
@@ -860,7 +864,9 @@
     },
     "installSize": "Kurulunca {{size}}",
     "oivMovies": "Açılış videosunu da kur ({{files}}) — oyunu açılışta dondurabilir",
-    "ignoredSummaryOiv": "Kullanılmayan {{count}} dosya: {{optional}} isteğe bağlı eklenti, {{uninstall}} kaldırma paketi dosyası, gerisi paketin kurulmayan dosyaları"
+    "ignoredSummaryOiv": "Kullanılmayan {{count}} dosya: {{optional}} isteğe bağlı eklenti, {{uninstall}} kaldırma paketi dosyası, gerisi paketin kurulmayan dosyaları",
+    "oivReShadeBuild": "Modun kendi ReShade derlemesini ({{file}}) kullan — modun ReShade menüsündeki kendi sekmesi (NVE’de DLSS/FSR) yalnızca bununla görünür. Senin ReShade’in yedeklenir; mod kaldırılınca geri gelir.",
+    "oivReShadeBuildOn": "Seçildi: senin ReShade’inin yerine modun derlemesi ({{file}}) kurulacak. Seninki yedeklenir; mod kaldırılınca ya da Geri Al ile geri gelir. Menü tuşun değişmez."
   },
   "mods": {
     "changeImage": "Resmi değiştir"

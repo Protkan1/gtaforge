@@ -113,6 +113,26 @@ pub struct Package {
     /// Replacement movies (`.bik`) that are not Bink 2 (A89): left out
     /// unless the user ticks them in. `installed` says which way it is.
     pub movies: Vec<Movie>,
+    /// The mod's own ReShade build next to the package (A92): it replaces
+    /// the user's ReShade only when the user ticks it in.
+    #[serde(default)]
+    pub reshade_build: Option<ReShadeBuild>,
+}
+
+/// A mod's own ReShade build (NVE's "ReShade NVE", A92).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReShadeBuild {
+    /// The file in the mod.
+    pub source: String,
+    /// The user chose it over their own ReShade.
+    pub used: bool,
+}
+
+/// The answer key (below `answers::VARIANT`) for the package's ReShade
+/// build (A92).
+pub fn reshade_build_key(dir: &str) -> String {
+    format!("oiv:reshade_build:{dir}")
 }
 
 /// A start-up movie the package replaces (A89).

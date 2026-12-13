@@ -20,6 +20,25 @@ pub struct OivHandler {
     pub choices: std::collections::BTreeMap<String, String>,
 }
 
+/// A ReShade build in the mod outside its OIV packages (NVE's `dxgi.asi`).
+fn reshade_build(tree: &ModTree) -> Option<String> {
+    let dirs: Vec<String> = tree
+        .oiv_dirs()
+        .iter()
+        .map(|d| format!("{}/", d.to_ascii_lowercase()))
+        .collect();
+    tree.files
+        .iter()
+        .filter(|f| {
+            let l = f.rel.to_ascii_lowercase();
+            (l.ends_with(".asi") || l.ends_with(".dll"))
+                && !dirs.iter().any(|d| l.starts_with(d.as_str()))
+                && f.size < 64 << 20
+        })
+        .find(|f| std::fs::read(tree.path(&f.rel)).is_ok_and(|b| crate::reshade::is_reshade(&b)))
+        .map(|f| f.rel.clone())
+}
+
 /// Whether another handler installs the package in `dir`.
 fn taken_elsewhere(tree: &ModTree, dir: &str) -> bool {
     crate::handlers::replace::replace_package(tree, dir)
@@ -42,11 +61,21 @@ impl Handler for OivHandler {
                 .choices
                 .get(&oiv::movies_key(&dir))
                 .is_some_and(|v| v == "install");
-            let Some(pkg) = oiv::read_with(tree, &dir, movies) else {
+            let Some(mut pkg) = oiv::read_with(tree, &dir, movies) else {
                 continue;
             };
             if pkg.is_empty() || !pkg.blocking().is_empty() {
                 continue;
+            }
+            // A92: the mod's own ReShade build goes with the first package.
+            if out.is_empty()
+                && let Some(source) = reshade_build(tree)
+            {
+                let used = self
+                    .choices
+                    .get(&oiv::reshade_build_key(&dir))
+                    .is_some_and(|v| v == "use");
+                pkg.reshade_build = Some(oiv::ReShadeBuild { source, used });
             }
             out.push(claim(tree, &dir, pkg));
         }
