@@ -34,6 +34,9 @@ pub struct AppState {
     /// Set while `mods_analyze` runs; a second call is refused (the mod
     /// store is shared, two runs would trip over each other's files).
     pub analysing: std::sync::atomic::AtomicBool,
+    /// The game's settings folder (Documents\Rockstar Games\GTA V), A94;
+    /// `None` when Documents is not known (and in tests).
+    pub settings_dir: Option<std::path::PathBuf>,
     _log_guard: Option<gtaforge_core::logging::LogGuard>,
 }
 
@@ -58,6 +61,7 @@ impl AppState {
             batch: Mutex::new(Vec::new()),
             cancel: std::sync::atomic::AtomicBool::new(false),
             analysing: std::sync::atomic::AtomicBool::new(false),
+            settings_dir: None,
             _log_guard: None,
         }
     }
@@ -136,6 +140,11 @@ fn setup_state(app: &tauri::App) -> Result<AppState, Box<dyn std::error::Error>>
         batch: Mutex::new(Vec::new()),
         cancel: std::sync::atomic::AtomicBool::new(false),
         analysing: std::sync::atomic::AtomicBool::new(false),
+        settings_dir: app
+            .path()
+            .document_dir()
+            .ok()
+            .map(|d| gtaforge_core::game_settings::dir_in(&d)),
         _log_guard: log_guard,
     })
 }
@@ -196,6 +205,7 @@ pub fn run() {
             mods::mods_replaced,
             mods::mods_replace_winner,
             mods::mods_reshade_build,
+            mods::mods_msaa_off,
             mods::mods_set_image,
             mods::mods_set_setting,
             mods::mods_answer,

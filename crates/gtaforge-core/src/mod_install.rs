@@ -1370,6 +1370,20 @@ fn plan_oiv_part(
             });
         }
     }
+    // A94: MSAA off is written to `settings.xml` after the install
+    // (`game_settings::sync`); the part keeps the choice.
+    if let Some(m) = &pkg.msaa_off {
+        part.changes.push(AppliedChange {
+            kind: crate::game_settings::MSAA_CHANGE.into(),
+            from: m.document.clone(),
+            to: if m.turn_off {
+                crate::game_settings::OFF
+            } else {
+                crate::game_settings::KEEP
+            }
+            .into(),
+        });
+    }
     part.folder = first_folder.or_else(|| Some(".".into()));
     Ok(part)
 }
@@ -1542,6 +1556,124 @@ pub fn reshade_build_choice(db: &Db, mod_id: &str) -> Result<Option<bool>, Insta
         }
     }
     Ok(None)
+}
+
+/// The changes of kind `kind` on every installed part: (mod id, change).
+pub fn installed_changes(
+    db: &Db,
+    kind: &str,
+) -> Result<Vec<(String, AppliedChange)>, InstallError> {
+    let mut stmt = db
+        .conn
+        .prepare("SELECT mod_id, renames_json FROM installed_part WHERE renames_json LIKE ?1")?;
+    let rows = stmt
+        .query_map(params![format!("%\"{kind}\"%")], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut out = Vec::new();
+    for (id, json) in rows {
+        let changes: Vec<AppliedChange> = serde_json::from_str(&json).unwrap_or_default();
+        out.extend(
+            changes
+                .into_iter()
+                .filter(|c| c.kind == kind)
+                .map(|c| (id.clone(), c)),
+        );
+    }
+    Ok(out)
+}
+
+/// A94: `Some(true)` when the mod turns MSAA off, `Some(false)` when it
+/// asks for it but the user keeps MSAA, `None` when it does not ask.
+pub fn msaa_choice(db: &Db, mod_id: &str) -> Result<Option<bool>, InstallError> {
+    adopt_msaa(db, mod_id)?;
+    Ok(installed_changes(db, crate::game_settings::MSAA_CHANGE)?
+        .into_iter()
+        .find(|(id, _)| id == mod_id)
+        .map(|(_, c)| c.to == crate::game_settings::OFF))
+}
+
+/// Change kind on a package part whose documents do not ask for MSAA off
+/// (checked once, for packages installed before A94).
+const MSAA_NOT_ASKED: &str = "msaaNotAsked";
+
+/// A94 for a package installed before it: reads its stored copy once and
+/// records whether it asks for MSAA off (as "keep": GTAForge did not change
+/// MSAA for it).
+fn adopt_msaa(db: &Db, mod_id: &str) -> Result<(), InstallError> {
+    let Some(mut part) = load_parts(db, mod_id)?
+        .into_iter()
+        .find(|p| p.kind == "oivPackage")
+    else {
+        return Ok(());
+    };
+    if part
+        .changes
+        .iter()
+        .any(|c| c.kind == crate::game_settings::MSAA_CHANGE || c.kind == MSAA_NOT_ASKED)
+    {
+        return Ok(());
+    }
+    let Some((name, store)) = store_of(db, mod_id)? else {
+        return Ok(());
+    };
+    if !store.is_dir() {
+        return Ok(());
+    }
+    let tree = ModTree::from_dir(mod_id, &name, &store)?;
+    part.changes
+        .push(match crate::game_settings::asks_msaa_off(&tree) {
+            Some(document) => AppliedChange {
+                kind: crate::game_settings::MSAA_CHANGE.into(),
+                from: document,
+                to: crate::game_settings::KEEP.into(),
+            },
+            None => AppliedChange {
+                kind: MSAA_NOT_ASKED.into(),
+                from: String::new(),
+                to: String::new(),
+            },
+        });
+    save_changes(db, mod_id, &part)
+}
+
+fn save_changes(db: &Db, mod_id: &str, p: &PartRow) -> Result<(), InstallError> {
+    db.conn.execute(
+        "UPDATE installed_part SET renames_json = ?3 WHERE mod_id = ?1 AND part_index = ?2",
+        params![
+            mod_id,
+            p.index as i64,
+            serde_json::to_string(&p.changes).map_err(|e| InstallError::Corrupt(e.to_string()))?,
+        ],
+    )?;
+    Ok(())
+}
+
+/// A94: records the user's MSAA choice for an installed mod (then call
+/// `game_settings::sync`). `false` when the mod does not ask for it.
+pub fn set_msaa_choice(db: &Db, mod_id: &str, off: bool) -> Result<bool, InstallError> {
+    adopt_msaa(db, mod_id)?;
+    let mut found = false;
+    for mut p in load_parts(db, mod_id)? {
+        let mut hit = false;
+        for c in &mut p.changes {
+            if c.kind == crate::game_settings::MSAA_CHANGE {
+                c.to = if off {
+                    crate::game_settings::OFF
+                } else {
+                    crate::game_settings::KEEP
+                }
+                .into();
+                hit = true;
+            }
+        }
+        if hit {
+            found = true;
+            save_changes(db, mod_id, &p)?;
+        }
+    }
+    Ok(found)
 }
 
 /// A switch of the ReShade build, ready to apply.

@@ -117,6 +117,25 @@ pub struct Package {
     /// the user's ReShade only when the user ticks it in.
     #[serde(default)]
     pub reshade_build: Option<ReShadeBuild>,
+    /// The mod's documents ask for in-game MSAA off (A94): GTAForge turns
+    /// it off in `settings.xml` unless the user unticks it.
+    #[serde(default)]
+    pub msaa_off: Option<MsaaOff>,
+}
+
+/// A document of the mod asks for in-game MSAA off (A94).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MsaaOff {
+    /// The document, in the mod.
+    pub document: String,
+    /// GTAForge turns MSAA off (default) or leaves it.
+    pub turn_off: bool,
+}
+
+/// The answer key (below `answers::VARIANT`) for MSAA off (A94).
+pub fn msaa_key(dir: &str) -> String {
+    format!("oiv:msaa:{dir}")
 }
 
 /// A mod's own ReShade build (NVE's "ReShade NVE", A92).

@@ -23,6 +23,7 @@ pub mod doctor;
 pub mod dotnet_patch;
 pub mod engine;
 pub mod game;
+pub mod game_settings;
 pub mod gameconfig;
 pub mod handlers;
 pub mod hash;

@@ -7,9 +7,9 @@
 use std::path::{Path, PathBuf};
 
 use gtaforge_core::db::Db;
-use gtaforge_core::engine::{self, Handler, PartKind};
+use gtaforge_core::engine::{self, Handler, PartDetail, PartKind};
 use gtaforge_core::intake::{IntakeLimits, import};
-use gtaforge_core::journal::{Journal, JournalError, Stage};
+use gtaforge_core::journal::{Journal, JournalError, Op, Plan, Stage};
 use gtaforge_core::mod_install::{self, BatchMod};
 use gtaforge_core::modtree::ModTree;
 
@@ -786,4 +786,196 @@ fn a_root_bin_without_its_asi_is_refused() {
         data_folders: Vec::new(),
     };
     assert!(journal.apply(&e.game, &plan).is_err());
+}
+
+const SETTINGS: &str = "<?xml version=\"1.0\"?>\r\n<Settings>\r\n  <graphics>\r\n    <ReflectionMSAA value=\"4\" />\r\n    <MSAA value=\"4\" />\r\n    <VSync value=\"1\" />\r\n  </graphics>\r\n</Settings>\r\n";
+
+fn settings(e: &Env) -> PathBuf {
+    e.game
+        .parent()
+        .expect("root")
+        .join("Documents/Rockstar Games/GTA V")
+}
+
+fn sync(e: &Env) -> gtaforge_core::game_settings::Synced {
+    let journal = Journal::new(&e.db, &e.backups);
+    gtaforge_core::game_settings::sync(
+        &e.db,
+        &settings(e),
+        &e.work.join("settings"),
+        |dir, plan| journal.apply(dir, plan),
+    )
+    .expect("sync")
+}
+
+fn msaa_now(e: &Env) -> (String, String) {
+    let t = std::fs::read_to_string(settings(e).join("settings.xml")).expect("settings");
+    gtaforge_core::game_settings::msaa(&t).expect("values")
+}
+
+fn package_asking_for_msaa_off(e: &Env) {
+    fake_package(e);
+    put(
+        &e.downloads,
+        "Fake Visuals/files/README - Install Guide.html",
+        b"<ul><li>New clouds. Players <b>must disable</b> in-game MSAA to use them.</li></ul>",
+    );
+    put(&settings(e), "settings.xml", SETTINGS.as_bytes());
+}
+
+/// A94: MSAA goes off with the mod (journaled, values remembered) and comes
+/// back when the mod is removed.
+#[test]
+fn msaa_is_turned_off_for_a_mod_that_asks_and_comes_back_with_it() {
+    use gtaforge_core::game_settings::Synced;
+    let e = env();
+    package_asking_for_msaa_off(&e);
+    let m = analyse(&e, "Fake Visuals");
+    let oiv = m
+        .analysis
+        .claims
+        .iter()
+        .find(|c| c.kind == PartKind::OivPackage)
+        .expect("package");
+    let PartDetail::Oiv(p) = &oiv.detail else {
+        panic!("detail")
+    };
+    let asked = p.msaa_off.as_ref().expect("asked");
+    assert!(asked.turn_off, "on by default");
+    assert!(asked.document.ends_with("README - Install Guide.html"));
+
+    let id = install_plain(&e);
+    assert_eq!(
+        mod_install::msaa_choice(&e.db, &id).expect("choice"),
+        Some(true)
+    );
+    assert_eq!(sync(&e), Synced::TurnedOff(("4".into(), "4".into())));
+    assert_eq!(msaa_now(&e), ("0".into(), "0".into()));
+    let text = std::fs::read_to_string(settings(&e).join("settings.xml")).expect("settings");
+    assert!(
+        text.contains("<VSync value=\"1\" />"),
+        "nothing else changes"
+    );
+    assert_eq!(sync(&e), Synced::Same, "already off");
+
+    // The Garage switch: keep MSAA, then off again.
+    assert!(mod_install::set_msaa_choice(&e.db, &id, false).expect("set"));
+    assert_eq!(sync(&e), Synced::PutBack(("4".into(), "4".into())));
+    assert_eq!(msaa_now(&e), ("4".into(), "4".into()));
+    assert!(mod_install::set_msaa_choice(&e.db, &id, true).expect("set"));
+    assert_eq!(sync(&e), Synced::TurnedOff(("4".into(), "4".into())));
+
+    // Removal (Geri Al) puts the values back.
+    uninstall(&e, &id);
+    assert_eq!(sync(&e), Synced::PutBack(("4".into(), "4".into())));
+    assert_eq!(
+        std::fs::read_to_string(settings(&e).join("settings.xml")).expect("s"),
+        SETTINGS
+    );
+}
+
+#[test]
+fn msaa_the_user_set_again_is_left_alone() {
+    use gtaforge_core::game_settings::Synced;
+    let e = env();
+    package_asking_for_msaa_off(&e);
+    let id = install_plain(&e);
+    assert!(matches!(sync(&e), Synced::TurnedOff(_)));
+    put(
+        &settings(&e),
+        "settings.xml",
+        SETTINGS.replace("value=\"4\"", "value=\"2\"").as_bytes(),
+    );
+    uninstall(&e, &id);
+    assert_eq!(sync(&e), Synced::LeftAsUserSet);
+    assert_eq!(msaa_now(&e), ("2".into(), "2".into()));
+    assert_eq!(sync(&e), Synced::Same, "forgotten");
+}
+
+#[test]
+fn a_mod_left_unticked_keeps_msaa() {
+    use gtaforge_core::game_settings::Synced;
+    let e = env();
+    package_asking_for_msaa_off(&e);
+    let mut m = analyse(&e, "Fake Visuals");
+    for c in &mut m.analysis.claims {
+        if let PartDetail::Oiv(p) = &mut c.detail
+            && let Some(x) = &mut p.msaa_off
+        {
+            x.turn_off = false;
+        }
+    }
+    let journal = Journal::new(&e.db, &e.backups);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, std::slice::from_ref(&m), &[], 10)
+            .expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    assert_eq!(sync(&e), Synced::Same);
+    assert_eq!(msaa_now(&e), ("4".into(), "4".into()));
+}
+
+#[test]
+fn a_settings_transaction_may_only_replace_settings_xml() {
+    let e = env();
+    put(&settings(&e), "settings.xml", SETTINGS.as_bytes());
+    put(&settings(&e), "other.xml", b"<x/>");
+    put(&e.work, "src.xml", b"<y/>");
+    let journal = Journal::new(&e.db, &e.backups);
+    let plan = |rel: &str, replace: bool| Plan {
+        kind: gtaforge_core::game_settings::KIND.into(),
+        label: "t".into(),
+        ops: vec![Op::Put {
+            rel: rel.into(),
+            source: e.work.join("src.xml"),
+            expected_replace: replace,
+        }],
+        data_folders: Vec::new(),
+    };
+    for (rel, replace) in [
+        ("other.xml", true),
+        ("new.xml", true),
+        ("settings.xml", false),
+    ] {
+        assert!(
+            journal.apply(&settings(&e), &plan(rel, replace)).is_err(),
+            "{rel}"
+        );
+    }
+    let tx = journal
+        .apply(&settings(&e), &plan("settings.xml", true))
+        .expect("settings.xml");
+    assert_eq!(
+        std::fs::read(settings(&e).join("settings.xml")).expect("s"),
+        b"<y/>"
+    );
+    journal.revert(&tx, false).expect("revert");
+    assert_eq!(
+        std::fs::read_to_string(settings(&e).join("settings.xml")).expect("s"),
+        SETTINGS
+    );
+}
+
+/// A package installed before A94 is read once from its stored copy: it
+/// shows the choice as "keep", and switching it on turns MSAA off.
+#[test]
+fn a_package_installed_before_msaa_choices_is_adopted() {
+    use gtaforge_core::game_settings::Synced;
+    let e = env();
+    package_asking_for_msaa_off(&e);
+    let id = install_plain(&e);
+    // Simulate the older record: no MSAA change on the part.
+    let conn = rusqlite::Connection::open(&e.db_path).expect("db");
+    conn.execute(
+        "UPDATE installed_part SET renames_json = '[]' WHERE mod_id = ?1",
+        [&id],
+    )
+    .expect("old record");
+    drop(conn);
+    assert_eq!(
+        mod_install::msaa_choice(&e.db, &id).expect("choice"),
+        Some(false)
+    );
+    assert_eq!(sync(&e), Synced::Same);
+    assert!(mod_install::set_msaa_choice(&e.db, &id, true).expect("set"));
+    assert_eq!(sync(&e), Synced::TurnedOff(("4".into(), "4".into())));
 }

@@ -405,6 +405,29 @@ impl<'a> Journal<'a> {
             let rel = rel_path(op.rel())?;
             let target = game_root.join(rel.as_str());
             let exists = target.is_file();
+            if plan.kind == crate::game_settings::KIND {
+                // A94: the game's `settings.xml` (root: its folder), and
+                // only replacing that one existing file.
+                let ok = matches!(
+                    op,
+                    Op::Put {
+                        expected_replace: true,
+                        source,
+                        ..
+                    } if source.is_file()
+                ) && exists
+                    && rel
+                        .as_str()
+                        .eq_ignore_ascii_case(crate::game_settings::FILE);
+                if !ok {
+                    return Err(JournalError::Other(format!(
+                        "a settings change may only replace {}: {rel}",
+                        crate::game_settings::FILE
+                    )));
+                }
+                validated.push((rel, op));
+                continue;
+            }
             if in_data(&rel) {
                 // A34: a script's data folder; the overwrite rule still holds.
                 let expected = match op {
@@ -760,13 +783,13 @@ impl<'a> Journal<'a> {
     /// Undo a committed transaction (uninstall). Every file it wrote must
     /// still have the content it wrote, unless `force` is set.
     pub fn revert(&self, tx: &str, force: bool) -> Result<String, JournalError> {
-        let (state, root, label): (String, String, String) = self
+        let (state, root, label, kind): (String, String, String, String) = self
             .db
             .conn
             .query_row(
-                "SELECT state, game_root, label FROM tx WHERE id = ?1",
+                "SELECT state, game_root, label, kind FROM tx WHERE id = ?1",
                 [tx],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             )
             .map_err(|_| JournalError::BadTx(tx.to_owned()))?;
         if state != "committed" {
@@ -817,7 +840,12 @@ impl<'a> Journal<'a> {
         let new_tx = self.apply(
             &root,
             &Plan {
-                kind: "revert".into(),
+                // A settings change is undone under the same narrow rule.
+                kind: if kind == crate::game_settings::KIND {
+                    kind
+                } else {
+                    "revert".into()
+                },
                 label: format!("Revert: {label}"),
                 ops,
                 data_folders,

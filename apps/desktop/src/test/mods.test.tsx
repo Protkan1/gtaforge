@@ -45,6 +45,7 @@ const api = vi.hoisted(() => ({
   modsForgetDisabled: vi.fn(),
   modsSetSetting: vi.fn(),
   modsReshadeBuild: vi.fn(),
+  modsMsaaOff: vi.fn(),
   modsSetImage: vi.fn(),
   modsAnswer: vi.fn(),
   modsChooseConflict: vi.fn(),
@@ -1061,6 +1062,7 @@ describe("install screen", () => {
           { shown: "update/update.rpf/x64/movies/rockstar_logos.bik", format: "BIKi", installed },
         ],
         reshadeBuild: { source: "ReShade Shaders/dxgi.asi", used: false },
+        msaaOff: { document: "README - Install Guide.html", turnOff: true },
       },
     });
     const withMovie = (installed: boolean): BatchReport => ({
@@ -1083,7 +1085,12 @@ describe("install screen", () => {
                 warnings: [],
                 infos: [],
                 blocker: { code: "oiv_reshade_build", args: [] },
-                detail: { ...oivClaim(installed).detail, movies: [], reshadeBuild: null },
+                detail: {
+                  ...oivClaim(installed).detail,
+                  movies: [],
+                  reshadeBuild: null,
+                  msaaOff: null,
+                },
               },
             ],
           },
@@ -1100,7 +1107,7 @@ describe("install screen", () => {
     expect(within(row).getAllByTestId("confidence")[0]).not.toHaveTextContent("ReShade");
     fireEvent.click(within(row).getByRole("button", { expanded: false, name: /Fake Visuals/ }));
     expect(row).toHaveTextContent("Açılış videosu kurulmuyor");
-    expect(row).toHaveTextContent("DLSS veya FSR");
+    expect(row).toHaveTextContent("End → NVE → Graphics → DLSS");
     const box = within(row).getByTestId("oiv-movies");
     expect(box).toHaveTextContent("rockstar_logos.bik");
     const tick = within(box).getByRole("checkbox");
@@ -1118,6 +1125,26 @@ describe("install screen", () => {
     await waitFor(() => {
       expect(api.modsAnswer).toHaveBeenCalledWith("fv", "variant:oiv:reshade_build:P.oiv", "use");
     });
+    // A94: MSAA off, on by default, because the mod's document asks for it.
+    const msaa = within(row).getByTestId("oiv-msaa");
+    expect(msaa).toHaveTextContent("README - Install Guide.html");
+    expect(within(msaa).getByRole("checkbox")).toBeChecked();
+    fireEvent.click(within(msaa).getByRole("checkbox"));
+    await waitFor(() => {
+      expect(api.modsAnswer).toHaveBeenCalledWith("fv", "variant:oiv:msaa:P.oiv", "keep");
+    });
+    // The finish screen: MSAA's old value and the upscaler tip.
+    api.modsInstall.mockResolvedValue({
+      txId: "tx1",
+      packs: [],
+      skipped: [],
+      kept: [],
+      msaaWas: "4,4",
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /kur$/ }));
+    expect(await screen.findByTestId("msaa-was")).toHaveTextContent("önceki: 4 / 4");
+    expect(screen.getByTestId("upscaler-tip")).toHaveTextContent("Frame Generation’da 2x");
+    expect(screen.getByTestId("upscaler-tip")).toHaveTextContent("Reflex");
   });
 
   it("keeps an analysis that ends on another page, with its install button", async () => {
@@ -2654,6 +2681,22 @@ describe("installed screen", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Kaldır" }));
     await screen.findByText("BMW M3 test kaldırıldı.");
     expect(useInstallSession.getState().done).toBeNull();
+  });
+
+  it("keeps the game's MSAA off for a mod that asks, from the Garage (A94)", async () => {
+    const first = mods[0];
+    if (!first) throw new Error("fixture");
+    api.modsInstalled.mockResolvedValue([{ ...first, msaaOff: false }]);
+    api.modsMsaaOff.mockResolvedValue("0,0");
+    renderAt("/installed");
+    const box = await screen.findByTestId("msaa-off");
+    const tick = within(box).getByRole("checkbox");
+    expect(tick).not.toBeChecked();
+    fireEvent.click(tick);
+    await waitFor(() => {
+      expect(api.modsMsaaOff).toHaveBeenCalledWith(first.id, true);
+    });
+    expect(await screen.findByText(/MSAA’sı kapatıldı/)).toBeInTheDocument();
   });
 
   it("switches a package's own ReShade build in the Garage (A92)", async () => {

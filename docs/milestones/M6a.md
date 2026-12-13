@@ -331,3 +331,18 @@ switched in the Garage; the last finish screen on the Kurulum page goes
 when a mod is removed, disabled or rolled back, and when a new batch
 starts.
 
+## Owner test 4 and A94 (2026-12-13)
+
+- **A93 closed.** With Generic Depth off and MSAA off, the game started with
+  NVE's ReShade build and the NVE tab (DLSS, Frame Generation).
+- **A94.** MSAA off for mods whose documents ask for it: a tick box in the
+  report, on by default, and a switch in the Garage. `settings.xml` is
+  changed through the journal; removal and Geri Al bring the old values
+  back.
+- **Tip.** The report and the finish screen give the NVE tip:
+  - End → NVE → Graphics → DLSS;
+  - Frame Generation 2x, because 3x–4x adds lag and image errors when DLSS
+    comes from outside the game;
+  - there is no Reflex option;
+  - do not change settings while ReShade shows "Compiling".
+

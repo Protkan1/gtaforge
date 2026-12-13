@@ -359,6 +359,14 @@ export function InstalledModsPage() {
       void qc.invalidateQueries({ queryKey: QK.installed });
     },
   });
+  // A94: in-game MSAA off for a mod that asks for it.
+  const msaaOff = useMutation({
+    mutationFn: (v: { id: string; on: boolean }) => api.modsMsaaOff(v.id, v.on),
+    onSuccess: (_r, v) => {
+      setMessage(t(v.on ? "installed.msaaOffOnMsg" : "installed.msaaOffOffMsg"));
+      void qc.invalidateQueries({ queryKey: QK.installed });
+    },
+  });
   const copyLocation = (l: { x: number; y: number; z: number }) => {
     void navigator.clipboard
       .writeText(coordsText(l))
@@ -567,6 +575,26 @@ export function InstalledModsPage() {
                   }}
                 />
                 <span>{t("installed.reshadeBuild")}</span>
+              </label>
+            )}
+            {m.msaaOff !== undefined && m.msaaOff !== null && !m.disabled && (
+              <label
+                className="flex items-start gap-2 text-xs text-muted-foreground"
+                data-testid="msaa-off"
+                onClick={(e) => {
+                  e.stopPropagation();
+                }}
+              >
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={m.msaaOff}
+                  disabled={busy || msaaOff.isPending}
+                  onChange={() => {
+                    msaaOff.mutate({ id: m.id, on: !m.msaaOff });
+                  }}
+                />
+                <span>{t("installed.msaaOff")}</span>
               </label>
             )}
             {(m.settings ?? []).map((s) => {

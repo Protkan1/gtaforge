@@ -10,6 +10,7 @@ import { NoteBox } from "@/components/ui/note";
 import {
   compatPatchKey,
   oivMoviesKey,
+  oivMsaaKey,
   oivReShadeBuildKey,
   type Claim,
   type Compat,
@@ -410,6 +411,7 @@ function ClaimDetails({
       <CompatPatchBox claim={claim} onAnswer={onAnswer} busy={busy} />
       <OivMovieBox claim={claim} onAnswer={onAnswer} busy={busy} />
       <OivReShadeBuildBox claim={claim} onAnswer={onAnswer} busy={busy} />
+      <OivMsaaBox claim={claim} onAnswer={onAnswer} busy={busy} />
       {claim.warnings.map((n, i) => (
         <NoteBox key={`w${String(i)}`} level="warning">
           {note("warning", n)}
@@ -518,6 +520,40 @@ function OivReShadeBuildBox({
           }}
         />
         <span>{t(on ? "report.oivReShadeBuildOn" : "report.oivReShadeBuild", { file })}</span>
+      </label>
+    </NoteBox>
+  );
+}
+
+/** A94: in-game MSAA off for a mod whose documents ask for it, on by
+ * default; `settings.xml` is backed up and the values come back on removal. */
+function OivMsaaBox({
+  claim,
+  onAnswer,
+  busy,
+}: {
+  claim: Claim;
+  onAnswer: AnswerFn | undefined;
+  busy: boolean;
+}) {
+  const { t } = useTranslation();
+  if (claim.detail.type !== "oiv" || !claim.detail.msaaOff) return null;
+  const on = claim.detail.msaaOff.turnOff;
+  const key = oivMsaaKey(claim.detail.dir);
+  const document = claim.detail.msaaOff.document.split("/").pop() ?? "";
+  return (
+    <NoteBox level="info">
+      <label className="flex items-start gap-2" data-testid="oiv-msaa">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={on}
+          disabled={!onAnswer || busy}
+          onChange={() => {
+            onAnswer?.(key, on ? "keep" : "off");
+          }}
+        />
+        <span>{t(on ? "report.oivMsaaOn" : "report.oivMsaa", { document })}</span>
       </label>
     </NoteBox>
   );

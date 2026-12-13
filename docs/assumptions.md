@@ -1700,7 +1700,7 @@ without a re-install (`mod_install::prepare_reshade_build`); an install
 made the older way shows as "off" and is put right by switching it on.
 
 
-## A93 — Black screen after the intro with NVE's add-on active · O
+## A93 — Black screen after the intro with NVE's add-on active · V (owner test 4, 2026-12-13)
 
 **Owner test 3 (2026-12-13).** The Garage switch put NVE's build in place as
 `dxgi.asi`. The game showed the intro video and then hung on a black screen.
@@ -1730,3 +1730,44 @@ turned off or the mod is removed.
 **Open.** It is not known which of the three differences caused the hang.
 Owner test 4 runs with the add-on change only. If the game still hangs, the
 next step is in-game MSAA off. GTAForge does not write `settings.xml`.
+
+**Closed (owner test 4, 2026-12-13): "Generic Depth and/or MSAA".** With
+Generic Depth off and in-game MSAA and reflection MSAA at 0 (`settings.xml`
+edited by hand, with a backup), the game started. NVE's ReShade 6.6.2 build
+loaded, and the NVE tab offered DLSS and DLSS Frame Generation. Which of the
+two caused the hang was not tested separately. GTAForge now handles both:
+Generic Depth as above, and MSAA through A94.
+Further notes from the test:
+- Frame Generation at 4x gave a steady 144 FPS but visible image errors and
+  heavy input lag. NVE adds DLSS to the game from outside, so it lacks data
+  the game would give a built-in integration. 2x is advised.
+- Changing the Frame Generation setting while ReShade was still compiling
+  froze the game once. The next start was fine.
+- NVE's add-on has no NVIDIA Reflex option (its strings name only XeSS's own
+  latency mode).
+
+## A94 — The game's `settings.xml`: MSAA off for mods that ask · D (owner 2026-12-13)
+
+**Decision (owner).** When a mod's documents ask for in-game MSAA off (NVE:
+"Players must disable in-game MSAA to use the new volumetric clouds"):
+- the report shows a tick box, on by default;
+- after the install, GTAForge sets `MSAA` and `ReflectionMSAA` in
+  Documents\Rockstar Games\GTA V\`settings.xml` to 0;
+- the old values come back when no installed mod wants MSAA off any more
+  (removal, Geri Al, disable, or the Garage switch).
+
+**How.**
+- The file is written through the journal in a transaction of kind
+  `gameSettings`, rooted at that folder. Such a transaction may only
+  replace the existing `settings.xml`; any other step is refused, and so is
+  creating the file. Its revert uses the same rule.
+- Only the two values change. The values replaced are kept in the database
+  (`meta`). If the user set MSAA again in the meantime, the remembered
+  values are dropped and the file is left alone.
+- A mod "asks" when one sentence of its `.txt`/`.md`/`.html` documents
+  names MSAA together with must / need to / should and disable / turn off.
+  A changelog line that only mentions MSAA does not count.
+- Packages installed before A94 are read once from their stored copy; they
+  show the switch as off, because GTAForge did not change MSAA for them.
+- This is the first place GTAForge writes outside the game folder. It is
+  limited to this one file and these two values.

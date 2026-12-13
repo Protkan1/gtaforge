@@ -347,6 +347,8 @@ export interface Claim {
         skipped: { code: string; what: string }[];
         movies: { shown: string; format: string; installed: boolean }[];
         reshadeBuild?: { source: string; used: boolean } | null;
+        /** A94: the mod's documents ask for in-game MSAA off. */
+        msaaOff?: { document: string; turnOff: boolean } | null;
       };
 }
 
@@ -366,6 +368,7 @@ export const oivMoviesKey = (dir: string) => `variant:oiv:movies:${dir}`;
 
 /** Answer key of an OIV package's own ReShade build choice (A92). */
 export const oivReShadeBuildKey = (dir: string) => `variant:oiv:reshade_build:${dir}`;
+export const oivMsaaKey = (dir: string) => `variant:oiv:msaa:${dir}`;
 
 /** Answer key of a file's compatibility patch choice. */
 export const compatPatchKey = (target: string) => `compat_patch:${target.toLowerCase()}`;
@@ -590,6 +593,8 @@ export interface ModsInstallOutcome {
   kept: string[];
   /** Settings files that got the user's own values back. */
   restored?: string[];
+  /** A94: in-game MSAA was turned off; the values it had ("4,4"). */
+  msaaWas?: string | null;
 }
 
 export interface InstalledMod {
@@ -627,6 +632,8 @@ export interface InstalledMod {
   menuKey?: string | null;
   /** A92: the package's own ReShade build in use (true) or offered (false). */
   reshadeBuild?: boolean | null;
+  /** A94: the mod asks for MSAA off; whether GTAForge keeps it off. */
+  msaaOff?: boolean | null;
   /** Disabled for a while (M3.5): out of the game, stored copy kept. */
   disabled?: boolean;
   /** Why it looks risky on this game build (M3.5). */
@@ -711,6 +718,7 @@ export const api = {
     call<null>("mods_set_setting", { id, file, key, apply }),
   modsReshadeBuild: (id: string, useBuild: boolean) =>
     call<null>("mods_reshade_build", { id, useBuild }),
+  modsMsaaOff: (id: string, off: boolean) => call<string | null>("mods_msaa_off", { id, off }),
   modsInstall: (exclude: string[] = []) => call<ModsInstallOutcome>("mods_install", { exclude }),
   modsInstalled: () => call<InstalledMod[]>("mods_installed"),
   diskUsageCached: () => call<DiskUsage | null>("disk_usage_cached"),

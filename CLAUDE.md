@@ -42,6 +42,9 @@ fixtures/                synthetic test data only
     links counted once), last scan cached in the database
   - `dotnet_patch`, `compat_patch` — compatibility patch of legacy SHVDN
     v2 scripts (A42), installed copy only
+  - `game_settings` — the game's `settings.xml` (MSAA off for mods that
+    ask, A94); the only file outside the game folder GTAForge writes, through
+    the journal
   - `mask` — hides personal paths
   - `logging`, `paths`
 - **The journal is the only code path that writes into the game folder.** Every
@@ -155,7 +158,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | File | What |
 |---|---|
 | `docs/architecture.md` | Module map, current state, history |
-| `docs/assumptions.md` | Every assumption and decision (A1–A92); status D/V/O/X |
+| `docs/assumptions.md` | Every assumption and decision (A1–A94); status D/V/O/X |
 | `docs/rpf-format.md` | Clean-room rules, disclosure, sources, RPF roadmap (a)/(b)/(c) |
 | `docs/rpf-options.md` | RPF-b research: LML can load dlcpacks and replace gameconfig without touching update.rpf; owner test plan T1–T8 |
 | `docs/dependencies.md` | Dependencies screen rules and states |

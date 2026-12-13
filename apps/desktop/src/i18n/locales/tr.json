@@ -111,7 +111,9 @@
     "doneOiv_other": "{{count}} OIV paketi kuruldu",
     "leftOutPart": "Bilerek kurulmadı: {{part}} — {{why}}",
     "backgroundAnalysis": "Analiz sürüyor… ({{done}}/{{total}})",
-    "backgroundInstall": "Kurulum sürüyor…"
+    "backgroundInstall": "Kurulum sürüyor…",
+    "msaaWas": "Oyunun MSAA ayarı kapatıldı (önceki: {{was}}). Mod kaldırılınca ya da Geri Al ile eski değer geri gelir.",
+    "upscalerTip": "FPS için: End → NVE → Graphics → DLSS. Bu oyunda DLSS sonradan eklendiği için Frame Generation’da 2x önerilir; 3x–4x gecikme ve görüntü bozulması yapabilir. NVE menüsünde Reflex seçeneği yok. ReShade “Compiling” yazarken ayar değiştirme."
   },
   "installed": {
     "title": "Garaj",
@@ -202,7 +204,10 @@
     "oivPackage": "{{title}} · OIV paketi (LML paketleri, dosya değişimleri ve oyun klasörü dosyaları)",
     "reshadeBuild": "Modun kendi ReShade derlemesini kullan (NVE sekmesi: DLSS/FSR). Kapalıyken senin ReShade’in çalışır.",
     "reshadeBuildOnMsg": "Modun ReShade derlemesi kuruldu; senin ReShade’in yedeklendi. Oyunu açınca ReShade menüsünde modun sekmesi görünür.",
-    "reshadeBuildOffMsg": "Senin ReShade’in geri kondu; modun derlemesi kaldırıldı."
+    "reshadeBuildOffMsg": "Senin ReShade’in geri kondu; modun derlemesi kaldırıldı.",
+    "msaaOff": "Oyunun MSAA’sını kapalı tut (mod bunu istiyor). Kapatınca önceki değer geri gelir.",
+    "msaaOffOnMsg": "Oyunun MSAA’sı kapatıldı; önceki değer kaydedildi.",
+    "msaaOffOffMsg": "Oyunun MSAA ayarı eski değerine döndü."
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -781,7 +786,7 @@
       "oiv_root_kept": "Oyun klasöründe zaten olan dosyalar korunur, paketin kopyası kurulmaz: {{a0}}.",
       "oiv_tool_kept": "Zaten kurulu: {{a0}}. Paketin aynı işi yapan kendi kopyası ({{a1}}) kurulmaz (A90).",
       "oiv_heavy_graphics": "Bu mod FPS’i belirgin düşürebilir (oyunun shader’larını değiştiriyor).",
-      "oiv_heavy_graphics_upscaler": "Bu mod FPS’i belirgin düşürebilir. Modun kendi ayarlarından DLSS veya FSR açarak artırabilirsin (NVE’de: ReShade menüsü → NVE → Graphics)."
+      "oiv_heavy_graphics_upscaler": "Bu mod FPS’i belirgin düşürebilir. FPS için: End → NVE → Graphics → DLSS. Bu oyunda DLSS sonradan eklendiği için Frame Generation’da 2x önerilir; 3x–4x gecikme ve görüntü bozulması yapabilir. NVE menüsünde Reflex seçeneği yok. ReShade “Compiling” yazarken ayar değiştirme."
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -869,7 +874,9 @@
     "oivMovies": "Açılış videosunu da kur ({{files}}) — oyunu açılışta dondurabilir",
     "ignoredSummaryOiv": "Kullanılmayan {{count}} dosya: {{optional}} isteğe bağlı eklenti, {{uninstall}} kaldırma paketi dosyası, gerisi paketin kurulmayan dosyaları",
     "oivReShadeBuild": "Modun kendi ReShade derlemesini ({{file}}) kullan — modun ReShade menüsündeki kendi sekmesi (NVE’de DLSS/FSR) yalnızca bununla görünür. Senin ReShade’in yedeklenir; mod kaldırılınca geri gelir.",
-    "oivReShadeBuildOn": "Seçildi: senin ReShade’inin yerine modun derlemesi ({{file}}) kurulacak. Seninki yedeklenir; mod kaldırılınca ya da Geri Al ile geri gelir. Menü tuşun değişmez."
+    "oivReShadeBuildOn": "Seçildi: senin ReShade’inin yerine modun derlemesi ({{file}}) kurulacak. Seninki yedeklenir; mod kaldırılınca ya da Geri Al ile geri gelir. Menü tuşun değişmez.",
+    "oivMsaa": "Modun belgesi ({{document}}) oyun içi MSAA’nın kapalı olmasını istiyor. İşaretlersen GTAForge MSAA’yı ve yansıma MSAA’sını kapatır (settings.xml yedeklenir).",
+    "oivMsaaOn": "Seçildi: oyun içi MSAA ve yansıma MSAA’sı kapatılacak — modun belgesi ({{document}}) bunu istiyor. settings.xml yedeklenir; mod kaldırılınca ya da Geri Al ile eski değer geri gelir."
   },
   "mods": {
     "changeImage": "Resmi değiştir"

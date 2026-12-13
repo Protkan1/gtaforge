@@ -111,7 +111,9 @@
     "doneOiv_other": "{{count}} OIV packages installed",
     "leftOutPart": "Left out on purpose: {{part}} — {{why}}",
     "backgroundAnalysis": "Analysis running… ({{done}}/{{total}})",
-    "backgroundInstall": "Install running…"
+    "backgroundInstall": "Install running…",
+    "msaaWas": "The game’s MSAA was turned off (it was {{was}}). The old value comes back when the mod is removed or with Geri Al.",
+    "upscalerTip": "For FPS: End → NVE → Graphics → DLSS. DLSS is added to this game from outside, so 2x is the advised Frame Generation; 3x–4x can add input lag and image errors. NVE’s menu has no Reflex option. Do not change settings while ReShade shows “Compiling”."
   },
   "installed": {
     "title": "Garage",
@@ -202,7 +204,10 @@
     "oivPackage": "{{title}} · OIV package (LML packs, file replacements and game-folder files)",
     "reshadeBuild": "Use the mod’s own ReShade build (NVE tab: DLSS/FSR). When off, your ReShade runs.",
     "reshadeBuildOnMsg": "The mod’s ReShade build is in; your ReShade is backed up. The mod’s tab shows in the ReShade menu in the game.",
-    "reshadeBuildOffMsg": "Your ReShade is back; the mod’s build was removed."
+    "reshadeBuildOffMsg": "Your ReShade is back; the mod’s build was removed.",
+    "msaaOff": "Keep the game’s MSAA off (the mod asks for it). Turning this off brings the old value back.",
+    "msaaOffOnMsg": "The game’s MSAA is off; the old value is kept.",
+    "msaaOffOffMsg": "The game’s MSAA is back to its old value."
   },
   "packs": {
     "title": "Mod Packs",
@@ -781,7 +786,7 @@
       "oiv_root_kept": "Files already in the game folder are kept; the package’s copy is not installed: {{a0}}.",
       "oiv_tool_kept": "Already installed: {{a0}}. The package’s own copy of the same tool ({{a1}}) is not installed (A90).",
       "oiv_heavy_graphics": "This mod may lower FPS noticeably (it replaces the game’s shaders).",
-      "oiv_heavy_graphics_upscaler": "This mod may lower FPS noticeably. Turn on DLSS or FSR in the mod’s own settings to raise it (NVE: ReShade menu → NVE → Graphics)."
+      "oiv_heavy_graphics_upscaler": "This mod may lower FPS noticeably. For FPS: End → NVE → Graphics → DLSS. DLSS is added to this game from outside, so 2x is the advised Frame Generation; 3x–4x can add input lag and image errors. NVE’s menu has no Reflex option. Do not change settings while ReShade shows “Compiling”."
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -869,7 +874,9 @@
     "oivMovies": "Also install the start-up movie ({{files}}) — it may freeze the game at start",
     "ignoredSummaryOiv": "{{count}} unused files: {{optional}} optional add-on, {{uninstall}} uninstall package files, the rest are package files not installed",
     "oivReShadeBuild": "Use the mod’s own ReShade build ({{file}}) — the mod’s own tab in the ReShade menu (DLSS/FSR in NVE) only shows with it. Your ReShade is backed up and comes back when the mod is removed.",
-    "oivReShadeBuildOn": "Chosen: the mod’s build ({{file}}) is installed in place of your ReShade. Yours is backed up and comes back on removal or Geri Al. Your menu key stays."
+    "oivReShadeBuildOn": "Chosen: the mod’s build ({{file}}) is installed in place of your ReShade. Yours is backed up and comes back on removal or Geri Al. Your menu key stays.",
+    "oivMsaa": "The mod’s document ({{document}}) asks for in-game MSAA off. Tick to have GTAForge turn MSAA and reflection MSAA off (settings.xml is backed up).",
+    "oivMsaaOn": "Chosen: in-game MSAA and reflection MSAA will be turned off — the mod’s document ({{document}}) asks for it. settings.xml is backed up; the old value comes back on removal or Geri Al."
   },
   "mods": {
     "changeImage": "Change picture"

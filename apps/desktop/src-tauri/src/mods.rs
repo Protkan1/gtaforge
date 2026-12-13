@@ -191,6 +191,36 @@ pub struct ModsInstallOutcome {
     pub kept: Vec<String>,
     /// Settings files that got the user's own values back.
     pub restored: Vec<String>,
+    /// A94: in-game MSAA was turned off; the values it had ("4,4").
+    pub msaa_was: Option<String>,
+}
+
+/// Brings the game's `settings.xml` in line with the installed mods (A94):
+/// MSAA off while one asks for it, the user's values back when none does.
+/// A failure is logged and does not undo the mod change it follows.
+pub(crate) fn sync_game_settings(
+    state: &AppState,
+    db: &gtaforge_core::db::Db,
+) -> Option<gtaforge_core::game_settings::Synced> {
+    let dir = state.settings_dir.as_ref()?;
+    let journal = Journal::new(db, crate::commands::backups(db, state));
+    match gtaforge_core::game_settings::sync(
+        db,
+        dir,
+        &state.paths.build_dir().join("game-settings"),
+        |root, plan| journal.apply(root, plan),
+    ) {
+        Ok(s) => {
+            if s != gtaforge_core::game_settings::Synced::Same {
+                tracing::info!(?s, "game settings synced");
+            }
+            Some(s)
+        }
+        Err(e) => {
+            tracing::warn!(error = %e, "game settings not synced");
+            None
+        }
+    }
 }
 
 fn installable(a: &Analysis) -> usize {
@@ -1307,6 +1337,11 @@ pub(crate) fn answer(
                         || (["use", "keep"].contains(&value.as_str())
                             && p.reshade_build.is_some()
                             && key == variant(gtaforge_core::oiv::reshade_build_key(&p.dir)))
+                        // A94: MSAA off for a package that asks for it.
+                        || ([gtaforge_core::game_settings::OFF, gtaforge_core::game_settings::KEEP]
+                            .contains(&value.as_str())
+                            && p.msaa_off.is_some()
+                            && key == variant(gtaforge_core::oiv::msaa_key(&p.dir)))
                 }
                 _ => false,
             }
@@ -1722,12 +1757,17 @@ fn install_mods(
         tracing::error!(error = %e, "install failed");
     })?;
     tracing::info!(%tx, packs = ?packs, skipped = skipped.len(), gameconfig = ?gameconfig_value, secs = t0.elapsed().as_secs_f64(), "mods installed");
+    let msaa_was = match sync_game_settings(state, &db) {
+        Some(gtaforge_core::game_settings::Synced::TurnedOff((a, b))) => Some(format!("{a},{b}")),
+        _ => None,
+    };
     Ok(ModsInstallOutcome {
         tx_id: tx,
         packs,
         skipped,
         kept,
         restored,
+        msaa_was,
     })
 }
 
@@ -1757,9 +1797,13 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
                 let reshade_build = mod_install::reshade_build_choice(&lock(&state.db), &m.id)
                     .ok()
                     .flatten();
+                let msaa_off = mod_install::msaa_choice(&lock(&state.db), &m.id)
+                    .ok()
+                    .flatten();
                 InstalledView {
                     version,
                     reshade_build,
+                    msaa_off,
                     clean_name: presentation::clean_name(&m.name),
                     thumbnail: presentation::thumbnail_url(&thumbs, &m.id),
                     menu_key,
@@ -1774,6 +1818,7 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
                 let (location, _) = installed_extras(state, &d.snapshot.id, None);
                 InstalledView {
                     reshade_build: None,
+                    msaa_off: None,
                     version: library_version(state, &d.snapshot),
                     clean_name: presentation::clean_name(&d.snapshot.name),
                     thumbnail: presentation::thumbnail_url(&thumbs, &d.snapshot.id),
@@ -1843,6 +1888,9 @@ pub struct InstalledView {
     /// A92: the package's own ReShade build is in use (`true`) or can be
     /// switched on (`false`); `None` when the mod has none.
     pub reshade_build: Option<bool>,
+    /// A94: the mod asks for in-game MSAA off; whether GTAForge keeps it
+    /// off for it.
+    pub msaa_off: Option<bool>,
 }
 
 /// The version of a library-only mod, from its stored copy (M4 close).
@@ -1954,6 +2002,42 @@ pub async fn mods_reshade_build(app: AppHandle, id: String, use_build: bool) -> 
         let tx = mod_install::commit_reshade_build(&db, |plan| journal.apply(&game.root, plan), p)?;
         tracing::info!(%tx, mod_id = %id, use_build, "ReShade build switched");
         Ok(())
+    })
+    .await
+}
+
+/// Turns in-game MSAA off for an installed mod that asks for it, or keeps
+/// the user's MSAA (A94). Returns the MSAA values `settings.xml` has now.
+#[tauri::command]
+pub async fn mods_msaa_off(app: AppHandle, id: String, off: bool) -> CmdResult<Option<String>> {
+    blocking(app, move |_, state| {
+        ensure_game_closed()?;
+        let Some(dir) = state.settings_dir.clone() else {
+            return Err(CommandError::new(
+                "E_NO_SETTINGS",
+                "Documents folder not known",
+            ));
+        };
+        let db = lock(&state.db);
+        if !mod_install::set_msaa_choice(&db, &id, off)? {
+            return Err(CommandError::new(
+                "E_BAD_ANSWER",
+                "the mod does not ask for MSAA off",
+            ));
+        }
+        let journal = Journal::new(&db, crate::commands::backups(&db, state));
+        let s = gtaforge_core::game_settings::sync(
+            &db,
+            &dir,
+            &state.paths.build_dir().join("game-settings"),
+            |root, plan| journal.apply(root, plan),
+        )?;
+        tracing::info!(mod_id = %id, off, ?s, "MSAA choice");
+        let now = std::fs::read(dir.join(gtaforge_core::game_settings::FILE))
+            .ok()
+            .and_then(|b| gtaforge_core::game_settings::msaa(&String::from_utf8_lossy(&b)))
+            .map(|(a, b)| format!("{a},{b}"));
+        Ok(now)
     })
     .await
 }
@@ -2150,6 +2234,7 @@ fn remove_mods(
         tracing::error!(error = %e, "uninstall failed");
     })?;
     tracing::info!(%tx, mods, rebuilt, secs = t0.elapsed().as_secs_f64(), "mods removed");
+    sync_game_settings(state, &db);
     // A disabled mod keeps its picture (owner, M3.5 test K5).
     for id in ids.iter().filter(|_| !keep_store) {
         let (auto, custom) = presentation::thumb_paths(&state.paths.thumbs(), id);

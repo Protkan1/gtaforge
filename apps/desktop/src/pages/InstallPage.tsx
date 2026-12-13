@@ -356,6 +356,20 @@ function InstalledCards({
       {presets > 0 && kinds.length > 1 && (
         <p className="text-sm text-muted-foreground">{t("install.testHintPresets")}</p>
       )}
+      {outcome.msaaWas && (
+        <p className="text-sm text-muted-foreground" data-testid="msaa-was">
+          {t("install.msaaWas", { was: outcome.msaaWas.replace(",", " / ") })}
+        </p>
+      )}
+      {shown.some((m) =>
+        m.analysis.claims.some((c) =>
+          c.infos.some((n) => n.code === "oiv_heavy_graphics_upscaler"),
+        ),
+      ) && (
+        <p className="text-sm text-muted-foreground" data-testid="upscaler-tip">
+          {t("install.upscalerTip")}
+        </p>
+      )}
       {(outcome.restored ?? []).length > 0 && (
         <p className="text-sm text-muted-foreground" data-testid="restored">
           {t("install.restored", { files: (outcome.restored ?? []).join(", ") })}

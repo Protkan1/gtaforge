@@ -77,6 +77,16 @@ impl Handler for OivHandler {
                     .is_some_and(|v| v == "use");
                 pkg.reshade_build = Some(oiv::ReShadeBuild { source, used });
             }
+            // A94: the mod's documents ask for in-game MSAA off.
+            if out.is_empty()
+                && let Some(document) = crate::game_settings::asks_msaa_off(tree)
+            {
+                let turn_off = self
+                    .choices
+                    .get(&oiv::msaa_key(&dir))
+                    .is_none_or(|v| v != crate::game_settings::KEEP);
+                pkg.msaa_off = Some(oiv::MsaaOff { document, turn_off });
+            }
             out.push(claim(tree, &dir, pkg));
         }
         // The files of the optional add-ons and of the author's
