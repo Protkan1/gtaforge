@@ -21,7 +21,7 @@ pub struct OivHandler {
 }
 
 /// A ReShade build in the mod outside its OIV packages (NVE's `dxgi.asi`).
-fn reshade_build(tree: &ModTree) -> Option<String> {
+pub fn reshade_build(tree: &ModTree) -> Option<String> {
     let dirs: Vec<String> = tree
         .oiv_dirs()
         .iter()

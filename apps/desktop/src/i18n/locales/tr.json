@@ -199,7 +199,10 @@
     "settingReset": "{{key}} modun kendi değerine döndü.",
     "confirmReplace": "Oyundaki orijinal {{models}} geri gelir; başka bir mod aynı dosyayı değiştiriyorsa o kullanılır. İşlem journal ile yapılır.",
     "confirmOther": "Modun dosyaları oyundan kaldırılır; diğer modlar kalır. İşlem journal ile yapılır.",
-    "oivPackage": "{{title}} · OIV paketi (LML paketleri, dosya değişimleri ve oyun klasörü dosyaları)"
+    "oivPackage": "{{title}} · OIV paketi (LML paketleri, dosya değişimleri ve oyun klasörü dosyaları)",
+    "reshadeBuild": "Modun kendi ReShade derlemesini kullan (NVE sekmesi: DLSS/FSR). Kapalıyken senin ReShade’in çalışır.",
+    "reshadeBuildOnMsg": "Modun ReShade derlemesi kuruldu; senin ReShade’in yedeklendi. Oyunu açınca ReShade menüsünde modun sekmesi görünür.",
+    "reshadeBuildOffMsg": "Senin ReShade’in geri kondu; modun derlemesi kaldırıldı."
   },
   "packs": {
     "title": "Mod Paketleri",

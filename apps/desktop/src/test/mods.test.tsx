@@ -44,6 +44,7 @@ const api = vi.hoisted(() => ({
   modsEnable: vi.fn(),
   modsForgetDisabled: vi.fn(),
   modsSetSetting: vi.fn(),
+  modsReshadeBuild: vi.fn(),
   modsSetImage: vi.fn(),
   modsAnswer: vi.fn(),
   modsChooseConflict: vi.fn(),
@@ -2633,6 +2634,43 @@ describe("installed screen", () => {
       expect(api.modsUninstall).toHaveBeenCalledWith("m1");
     });
     expect(await screen.findByText("BMW M3 test kaldırıldı.")).toBeInTheDocument();
+  });
+
+  it("forgets the last finish screen when a mod is removed", async () => {
+    useInstallSession.setState({
+      done: {
+        outcome: { txId: "t", packs: [], skipped: [], kept: [] },
+        mods: [],
+        conflicts: [],
+      },
+    });
+    api.modsInstalled.mockResolvedValue(mods);
+    api.modsUninstall.mockResolvedValue("tx2");
+    renderAt("/installed");
+    const card = await screen.findByTestId("installed-mod");
+    fireEvent.click(within(card).getByRole("button", { name: "BMW M3 test için işlemler" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Kaldır" }));
+    const dialog = await screen.findByRole("dialog", { name: /kaldırılsın/ });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kaldır" }));
+    await screen.findByText("BMW M3 test kaldırıldı.");
+    expect(useInstallSession.getState().done).toBeNull();
+  });
+
+  it("switches a package's own ReShade build in the Garage (A92)", async () => {
+    const first = mods[0];
+    if (!first) throw new Error("fixture");
+    api.modsInstalled.mockResolvedValue([{ ...first, reshadeBuild: false }]);
+    api.modsReshadeBuild.mockResolvedValue(null);
+    renderAt("/installed");
+    const box = await screen.findByTestId("reshade-build");
+    expect(box).toHaveTextContent("Modun kendi ReShade derlemesini kullan");
+    const tick = within(box).getByRole("checkbox");
+    expect(tick).not.toBeChecked();
+    fireEvent.click(tick);
+    await waitFor(() => {
+      expect(api.modsReshadeBuild).toHaveBeenCalledWith(first.id, true);
+    });
+    expect(await screen.findByText(/senin ReShade’in yedeklendi/)).toBeInTheDocument();
   });
 
   it("shows picture, names, size and switches grid and list", async () => {

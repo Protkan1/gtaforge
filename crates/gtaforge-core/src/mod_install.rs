@@ -1352,46 +1352,237 @@ fn plan_oiv_part(
         part.files.push(rel.to_string());
         part.replaced.push((rel.to_string(), sha));
     }
-    // A92: the package's own ReShade build in place of the user's ReShade,
-    // only when the user chose it. The user's file is kept as a backup and
-    // comes back when the package is removed.
-    if let Some(b) = pkg.reshade_build.as_ref().filter(|b| b.used) {
-        let st = crate::reshade::state(&crate::game::RealGameFs::new(game_root));
-        let rel = if st.asi {
-            crate::reshade::ASI_NAME.to_string()
-        } else if let Some(p) = st.proxies.first() {
-            p.clone()
+    // A92: the package's own ReShade build, when the user chose it;
+    // otherwise only recorded as offered, so the Garage can switch later.
+    if let Some(b) = &pkg.reshade_build {
+        if b.used {
+            use_reshade_build(game_root, &tree.path(&b.source), &mut part, ops)?;
+            if let Some(c) = part.changes.iter().find(|c| c.kind == RESHADE_BUILD_CHANGE)
+                && !mapped_targets.insert(c.to.to_ascii_lowercase())
+            {
+                return Err(InstallError::MapClash(c.to.clone()));
+            }
         } else {
-            crate::reshade::ASI_NAME.to_string()
-        };
-        if !mapped_targets.insert(rel.to_ascii_lowercase()) {
-            return Err(InstallError::MapClash(rel));
+            part.changes.push(AppliedChange {
+                kind: RESHADE_BUILD_OFFERED.into(),
+                from: String::new(),
+                to: b.source.clone(),
+            });
         }
-        // A file the package also deletes (a `dxgi.dll` ReShade) is
-        // replaced instead; its backup is already recorded.
-        let set_aside = part
-            .replaced
-            .iter()
-            .any(|(r, _)| r.eq_ignore_ascii_case(&rel));
-        if set_aside {
-            ops.retain(|o| !matches!(o, Op::Remove { rel: r } if r.eq_ignore_ascii_case(&rel)));
-            part.files.retain(|f| !f.eq_ignore_ascii_case(&rel));
-        }
-        let path = game_root.join(&rel);
-        let exists = path.is_file();
-        if exists && !set_aside {
-            let sha = crate::hash::sha256_file(&path)?;
-            part.replaced.push((rel.clone(), sha));
-        }
-        ops.push(Op::Put {
-            rel: rel.clone(),
-            source: tree.path(&b.source),
-            expected_replace: exists,
-        });
-        part.files.push(rel);
     }
     part.folder = first_folder.or_else(|| Some(".".into()));
     Ok(part)
+}
+
+/// Change kind of an OIV part that uses its package's own ReShade build
+/// (A92): `to` is the build's file in the game folder, `from` the user's
+/// ReShade files set aside for it (comma separated).
+pub const RESHADE_BUILD_CHANGE: &str = "reshadeBuild";
+/// Change kind of an OIV part whose package offers a ReShade build that
+/// is not used; `to` is the build's file in the mod.
+pub const RESHADE_BUILD_OFFERED: &str = "reshadeBuildOffered";
+
+/// Puts the package's ReShade build in under **its own file name** and
+/// sets the user's ReShade aside (backed up; removal puts it back). The
+/// name matters: NVE's add-on (`NVE.asi`) looks for ReShade as `dxgi.asi`,
+/// which the ASI loader loads before `NVE.asi` (A92, owner test).
+fn use_reshade_build(
+    game_root: &Path,
+    source: &Path,
+    part: &mut PartRow,
+    ops: &mut Vec<Op>,
+) -> Result<(), InstallError> {
+    let name = source
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .ok_or_else(|| InstallError::Corrupt("ReShade build without a name".into()))?;
+    let rel = crate::policy::rel_path(&name).map_err(|e| InstallError::Corrupt(e.to_string()))?;
+    if !rel.is_root_file() {
+        return Err(InstallError::Corrupt(format!("{rel}: not a root file")));
+    }
+    let rel = rel.to_string();
+    let ours = part.files.iter().any(|f| f.eq_ignore_ascii_case(&rel));
+    if game_root.join(&rel).exists() && !ours {
+        return Err(InstallError::Corrupt(format!(
+            "{rel} exists and is not the package's"
+        )));
+    }
+    let st = crate::reshade::state(&crate::game::RealGameFs::new(game_root));
+    let mut users: Vec<String> = st.proxies.clone();
+    if st.asi {
+        users.insert(0, crate::reshade::ASI_NAME.to_string());
+    }
+    let mut set_aside = Vec::new();
+    for user in users {
+        if user.eq_ignore_ascii_case(&rel)
+            || ops
+                .iter()
+                .any(|o| matches!(o, Op::Remove { rel: r } if r.eq_ignore_ascii_case(&user)))
+        {
+            continue;
+        }
+        // Kept already by this part (an earlier install put the build in
+        // place of it): its backup is recorded; only the file goes.
+        if !part
+            .replaced
+            .iter()
+            .any(|(r, _)| r.eq_ignore_ascii_case(&user))
+        {
+            let sha = crate::hash::sha256_file(&game_root.join(&user))?;
+            part.replaced.push((user.clone(), sha));
+            part.files.push(user.clone());
+        }
+        ops.push(Op::Remove { rel: user.clone() });
+        set_aside.push(user);
+    }
+    ops.push(Op::Put {
+        rel: rel.clone(),
+        source: source.to_path_buf(),
+        expected_replace: game_root.join(&rel).exists(),
+    });
+    if !ours {
+        part.files.push(rel.clone());
+    }
+    part.changes.retain(|c| c.kind != RESHADE_BUILD_OFFERED);
+    part.changes.push(AppliedChange {
+        kind: RESHADE_BUILD_CHANGE.into(),
+        from: set_aside.join(","),
+        to: rel,
+    });
+    Ok(())
+}
+
+/// Whether an installed mod can switch its package's ReShade build in the
+/// Garage (A92): `Some(true)` in use, `Some(false)` offered, `None` not
+/// there. A part installed before the build kept its own name (the build
+/// in place of `ReShade.asi`) counts as offered: switching it on puts it
+/// right.
+pub fn reshade_build_choice(db: &Db, mod_id: &str) -> Result<Option<bool>, InstallError> {
+    for p in load_parts(db, mod_id)? {
+        if p.kind != "oivPackage" {
+            continue;
+        }
+        if p.changes.iter().any(|c| c.kind == RESHADE_BUILD_CHANGE) {
+            return Ok(Some(true));
+        }
+        let asi = crate::reshade::ASI_NAME;
+        let legacy = p.replaced.iter().any(|(r, _)| r.eq_ignore_ascii_case(asi))
+            && p.files.iter().any(|f| f.eq_ignore_ascii_case(asi));
+        if legacy || p.changes.iter().any(|c| c.kind == RESHADE_BUILD_OFFERED) {
+            return Ok(Some(false));
+        }
+    }
+    Ok(None)
+}
+
+/// A switch of the ReShade build, ready to apply.
+#[derive(Debug)]
+pub struct PreparedReShadeSwitch {
+    pub plan: Plan,
+    mod_id: String,
+    part: PartRow,
+}
+
+/// Plans switching an installed OIV package to its own ReShade build or
+/// back to the user's (A92). `None` when it already is that way.
+pub fn prepare_reshade_build(
+    db: &Db,
+    game_root: &Path,
+    backups: &Path,
+    mod_id: &str,
+    use_build: bool,
+) -> Result<Option<PreparedReShadeSwitch>, InstallError> {
+    let current = reshade_build_choice(db, mod_id)?
+        .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: no ReShade build")))?;
+    if current == use_build {
+        return Ok(None);
+    }
+    let mut part = load_parts(db, mod_id)?
+        .into_iter()
+        .find(|p| p.kind == "oivPackage")
+        .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: no package part")))?;
+    let mut ops = Vec::new();
+    if use_build {
+        let (name, store) = store_of(db, mod_id)?
+            .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: no store")))?;
+        let tree = ModTree::from_dir(mod_id, &name, &store)?;
+        let source = crate::handlers::oiv::reshade_build(&tree)
+            .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: build not in the store")))?;
+        use_reshade_build(game_root, &tree.path(&source), &mut part, &mut ops)?;
+    } else {
+        let change = part
+            .changes
+            .iter()
+            .find(|c| c.kind == RESHADE_BUILD_CHANGE)
+            .cloned()
+            .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: build not in use")))?;
+        ops.push(Op::Remove {
+            rel: change.to.clone(),
+        });
+        part.files.retain(|f| !f.eq_ignore_ascii_case(&change.to));
+        for user in change.from.split(',').filter(|u| !u.is_empty()) {
+            let Some((_, sha)) = part
+                .replaced
+                .iter()
+                .find(|(r, _)| r.eq_ignore_ascii_case(user))
+                .cloned()
+            else {
+                continue;
+            };
+            ops.push(Op::Put {
+                rel: user.to_string(),
+                source: backups.join(&sha),
+                expected_replace: false,
+            });
+            part.replaced.retain(|(r, _)| !r.eq_ignore_ascii_case(user));
+            part.files.retain(|f| !f.eq_ignore_ascii_case(user));
+        }
+        part.changes.retain(|c| c.kind != RESHADE_BUILD_CHANGE);
+        part.changes.push(AppliedChange {
+            kind: RESHADE_BUILD_OFFERED.into(),
+            from: String::new(),
+            to: String::new(),
+        });
+    }
+    Ok(Some(PreparedReShadeSwitch {
+        plan: Plan {
+            kind: "reshadeBuild".into(),
+            label: format!(
+                "{mod_id}: {}",
+                if use_build {
+                    "package ReShade build"
+                } else {
+                    "user's ReShade"
+                }
+            ),
+            ops,
+            data_folders: Vec::new(),
+        },
+        mod_id: mod_id.to_string(),
+        part,
+    }))
+}
+
+/// Applies a [`PreparedReShadeSwitch`] and records the part's new files.
+pub fn commit_reshade_build(
+    db: &Db,
+    apply: impl FnOnce(&Plan) -> Result<String, JournalError>,
+    p: PreparedReShadeSwitch,
+) -> Result<String, InstallError> {
+    let tx = apply(&p.plan)?;
+    let bad = |e: serde_json::Error| InstallError::Corrupt(e.to_string());
+    db.conn.execute(
+        "UPDATE installed_part SET files_json = ?3, replaced_json = ?4, renames_json = ?5
+         WHERE mod_id = ?1 AND part_index = ?2",
+        params![
+            p.mod_id,
+            p.part.index as i64,
+            serde_json::to_string(&p.part.files).map_err(bad)?,
+            serde_json::to_string(&p.part.replaced).map_err(bad)?,
+            serde_json::to_string(&p.part.changes).map_err(bad)?,
+        ],
+    )?;
+    Ok(tx)
 }
 
 fn loose_install_xml(name: &str) -> String {

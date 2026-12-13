@@ -308,3 +308,26 @@ v_clouds.rpf: no (rule 4), backlog.
 - Waiting for the app to start: `tools/start-app.sh` waits at most 2
   minutes for the app's own start line.
 
+**A92 test (owner, 2026-12-13):** the build loaded (one ReShade, 6.6.2),
+no crash, NVE effects loaded, but no NVE add-on and so no DLSS/FSR. Cause
+and fix in A92 (load order: the build must keep the name `dxgi.asi`).
+Performance seen: 60 FPS with the GPU about half busy, system RAM nearly
+full. Facts found:
+- NVE's README: the in-game **MSAA must be off** for its volumetric
+  clouds; Shader Quality Very High and DirectX 11 are required. The test
+  machine had MSAA and reflection MSAA at 4x and V-Sync on (game
+  settings file), which can explain part of the FPS loss and a fixed 60.
+- The "Performance Boost" add-on changes only timecycle weather files and
+  `visualsettings.dat` (less lighting, shorter draw distance for peds,
+  cars, shadows): it helps the GPU, not RAM.
+- No RAM line in the report for now: the 14.4/15.8 GB was the whole
+  system (other programs included), NVE's README names no RAM need, and
+  the game's own use was not measured. The next test measures it (task
+  manager, the game's process); decide the line after that (no guessing,
+  rule 5).
+
+**Garage and Kurulum fixes (2026-12-13):** the ReShade build choice can be
+switched in the Garage; the last finish screen on the Kurulum page goes
+when a mod is removed, disabled or rolled back, and when a new batch
+starts.
+

@@ -1754,8 +1754,12 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
                 });
                 let (location, settings) = installed_extras(state, &m.id, root.as_deref());
                 let version = library_version(state, &m);
+                let reshade_build = mod_install::reshade_build_choice(&lock(&state.db), &m.id)
+                    .ok()
+                    .flatten();
                 InstalledView {
                     version,
+                    reshade_build,
                     clean_name: presentation::clean_name(&m.name),
                     thumbnail: presentation::thumbnail_url(&thumbs, &m.id),
                     menu_key,
@@ -1769,6 +1773,7 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
             .chain(disabled.into_iter().map(|d| {
                 let (location, _) = installed_extras(state, &d.snapshot.id, None);
                 InstalledView {
+                    reshade_build: None,
                     version: library_version(state, &d.snapshot),
                     clean_name: presentation::clean_name(&d.snapshot.name),
                     thumbnail: presentation::thumbnail_url(&thumbs, &d.snapshot.id),
@@ -1835,6 +1840,9 @@ pub struct InstalledView {
     pub settings: Vec<SettingView>,
     /// A library mod's version (shown instead of its archive name).
     pub version: Option<String>,
+    /// A92: the package's own ReShade build is in use (`true`) or can be
+    /// switched on (`false`); `None` when the mod has none.
+    pub reshade_build: Option<bool>,
 }
 
 /// The version of a library-only mod, from its stored copy (M4 close).
@@ -1925,6 +1933,28 @@ pub(crate) fn set_setting(
     let tx = Journal::new(&db, crate::commands::backups(&db, state)).apply(&game.root, &plan)?;
     tracing::info!(%tx, mod_id = %id, %key, %value, "mod setting changed");
     Ok(())
+}
+
+/// Switches an installed OIV package between its own ReShade build and the
+/// user's ReShade (A92), through the journal, without a re-install.
+#[tauri::command]
+pub async fn mods_reshade_build(app: AppHandle, id: String, use_build: bool) -> CmdResult<()> {
+    blocking(app, move |_, state| {
+        ensure_game_closed()?;
+        let game = current_game(state)?;
+        let db = lock(&state.db);
+        let backups = crate::commands::backups(&db, state);
+        let Some(p) =
+            mod_install::prepare_reshade_build(&db, &game.root, &backups, &id, use_build)?
+        else {
+            return Ok(());
+        };
+        let journal = Journal::new(&db, backups);
+        let tx = mod_install::commit_reshade_build(&db, |plan| journal.apply(&game.root, plan), p)?;
+        tracing::info!(%tx, mod_id = %id, use_build, "ReShade build switched");
+        Ok(())
+    })
+    .await
 }
 
 /// Installed replacements of base-game models, grouped by model; the last

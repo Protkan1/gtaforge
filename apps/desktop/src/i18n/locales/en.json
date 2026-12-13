@@ -199,7 +199,10 @@
     "settingReset": "{{key}} is back to the mod's own value.",
     "confirmReplace": "The game's original {{models}} comes back; if another mod replaces the same file, that one is used. Done through the journal.",
     "confirmOther": "The mod's files are removed from the game; other mods stay. Done through the journal.",
-    "oivPackage": "{{title}} · OIV package (LML packs, file replacements and game-folder files)"
+    "oivPackage": "{{title}} · OIV package (LML packs, file replacements and game-folder files)",
+    "reshadeBuild": "Use the mod’s own ReShade build (NVE tab: DLSS/FSR). When off, your ReShade runs.",
+    "reshadeBuildOnMsg": "The mod’s ReShade build is in; your ReShade is backed up. The mod’s tab shows in the ReShade menu in the game.",
+    "reshadeBuildOffMsg": "Your ReShade is back; the mod’s build was removed."
   },
   "packs": {
     "title": "Mod Packs",

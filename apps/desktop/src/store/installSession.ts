@@ -67,6 +67,12 @@ export const useInstallSession = create<InstallSession & Actions>()((set, get) =
   },
 }));
 
+/** The finish screen of the last install describes a game that changed
+ * (a mod removed, disabled, rolled back): it goes. */
+export function clearFinished() {
+  useInstallSession.setState({ done: null });
+}
+
 /** One progress item in, replacing the item of the same index. */
 export function addProgress(p: ItemProgress) {
   useInstallSession.getState().put("items", (prev) => {

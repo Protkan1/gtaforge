@@ -195,6 +195,7 @@ pub fn run() {
             mods::mods_uninstall,
             mods::mods_replaced,
             mods::mods_replace_winner,
+            mods::mods_reshade_build,
             mods::mods_set_image,
             mods::mods_set_setting,
             mods::mods_answer,

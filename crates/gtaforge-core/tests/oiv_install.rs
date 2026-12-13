@@ -28,6 +28,7 @@ struct Env {
     work: PathBuf,
     backups: PathBuf,
     downloads: PathBuf,
+    db_path: PathBuf,
     db: Db,
 }
 
@@ -48,7 +49,8 @@ fn env() -> Env {
         work: root.join("work"),
         backups: root.join("backups"),
         downloads: root.join("downloads"),
-        db: Db::open_in_memory().expect("db"),
+        db: Db::open(&root.join("gf.sqlite")).expect("db"),
+        db_path: root.join("gf.sqlite"),
         _t: t,
     }
 }
@@ -509,12 +511,14 @@ fn the_package_s_reshade_build_replaces_the_user_s_only_when_chosen() {
         mod_install::prepare_install(&e.db, &e.game, &e.work, std::slice::from_ref(&m), &[], 10)
             .expect("prepare");
     mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    // Under its own name, so the ASI loader loads it before the package's
+    // add-on; the user's ReShade is set aside.
     assert_eq!(
-        std::fs::read(e.game.join("ReShade.asi")).expect("asi"),
+        std::fs::read(e.game.join("dxgi.asi")).expect("build"),
         marker,
         "the package's build is in"
     );
-    assert!(!e.game.join("dxgi.asi").exists());
+    assert!(!e.game.join("ReShade.asi").exists(), "no second ReShade");
 
     let id = mod_install::installed(&e.db)
         .expect("list")
@@ -537,6 +541,161 @@ fn the_package_s_reshade_build_replaces_the_user_s_only_when_chosen() {
         user,
         "the user's ReShade is back"
     );
+    assert!(!e.game.join("dxgi.asi").exists());
+}
+
+fn install_plain(e: &Env) -> String {
+    let m = analyse(e, "Fake Visuals");
+    let journal = Journal::new(&e.db, &e.backups);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, std::slice::from_ref(&m), &[], 10)
+            .expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    mod_install::installed(&e.db)
+        .expect("list")
+        .into_iter()
+        .find(|x| x.name == "Fake Visuals")
+        .expect("installed")
+        .id
+}
+
+fn switch(e: &Env, id: &str, on: bool) {
+    let journal = Journal::new(&e.db, &e.backups);
+    let p = mod_install::prepare_reshade_build(&e.db, &e.game, &e.backups, id, on)
+        .expect("prepare switch")
+        .expect("a change");
+    mod_install::commit_reshade_build(&e.db, |plan| journal.apply(&e.game, plan), p)
+        .expect("switch");
+}
+
+fn uninstall(e: &Env, id: &str) {
+    let journal = Journal::new(&e.db, &e.backups);
+    let u = mod_install::prepare_uninstall_many(
+        &e.db,
+        &e.game,
+        &e.work,
+        &e.backups,
+        &[id.to_string()],
+        &|_, _| {},
+    )
+    .expect("prepare uninstall");
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, u).expect("uninstall");
+}
+
+fn user_reshade(e: &Env) -> Vec<u8> {
+    let mut user: Vec<u8> = "crosire's ReShade"
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    user.extend_from_slice(b" user 6.8");
+    put(&e.game, "ReShade.asi", &user);
+    user
+}
+
+/// A92: the choice is switched in the Garage, both ways, without a
+/// re-install; removal afterwards leaves the user's ReShade.
+#[test]
+fn the_reshade_build_is_switched_after_install() {
+    let e = env();
+    fake_package(&e);
+    let user = user_reshade(&e);
+    let id = install_plain(&e);
+    assert_eq!(
+        mod_install::reshade_build_choice(&e.db, &id).expect("choice"),
+        Some(false)
+    );
+    assert!(
+        mod_install::prepare_reshade_build(&e.db, &e.game, &e.backups, &id, false)
+            .expect("same")
+            .is_none(),
+        "already the user's"
+    );
+
+    switch(&e, &id, true);
+    assert_eq!(
+        mod_install::reshade_build_choice(&e.db, &id).expect("choice"),
+        Some(true)
+    );
+    assert!(e.game.join("dxgi.asi").is_file());
+    assert!(!e.game.join("ReShade.asi").exists());
+
+    switch(&e, &id, false);
+    assert_eq!(
+        mod_install::reshade_build_choice(&e.db, &id).expect("choice"),
+        Some(false)
+    );
+    assert!(!e.game.join("dxgi.asi").exists());
+    assert_eq!(
+        std::fs::read(e.game.join("ReShade.asi")).expect("asi"),
+        user
+    );
+
+    switch(&e, &id, true);
+    uninstall(&e, &id);
+    assert!(!e.game.join("dxgi.asi").exists());
+    assert_eq!(
+        std::fs::read(e.game.join("ReShade.asi")).expect("asi"),
+        user
+    );
+}
+
+/// An install from before the build kept its name (the build written over
+/// `ReShade.asi`) is put right by switching it on.
+#[test]
+fn an_older_build_in_place_of_reshade_asi_is_put_right() {
+    let e = env();
+    fake_package(&e);
+    let user = user_reshade(&e);
+    let id = install_plain(&e);
+    // The older form: the build over ReShade.asi, the user's file backed up.
+    let sha = gtaforge_core::hash::sha256_file(&e.game.join("ReShade.asi")).expect("sha");
+    std::fs::create_dir_all(&e.backups).expect("dir");
+    std::fs::write(e.backups.join(&sha), &user).expect("backup");
+    let build = std::fs::read(
+        e.downloads
+            .join("Fake Visuals/files/ReShade Shaders/dxgi.asi"),
+    )
+    .expect("build");
+    std::fs::write(e.game.join("ReShade.asi"), &build).expect("older");
+    let conn = rusqlite::Connection::open(&e.db_path).expect("db");
+    let (files, replaced): (String, String) = conn
+        .query_row(
+            "SELECT files_json, replaced_json FROM installed_part WHERE mod_id = ?1 AND kind = 'oivPackage'",
+            [&id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .expect("row");
+    let mut files: Vec<String> = serde_json::from_str(&files).expect("files");
+    let mut replaced: Vec<(String, String)> = serde_json::from_str(&replaced).expect("replaced");
+    files.push("ReShade.asi".into());
+    replaced.push(("ReShade.asi".into(), sha));
+    conn.execute(
+        "UPDATE installed_part SET files_json = ?2, replaced_json = ?3, renames_json = '[]' WHERE mod_id = ?1 AND kind = 'oivPackage'",
+        rusqlite::params![
+            id,
+            serde_json::to_string(&files).expect("j"),
+            serde_json::to_string(&replaced).expect("j")
+        ],
+    )
+    .expect("older row");
+    drop(conn);
+
+    assert_eq!(
+        mod_install::reshade_build_choice(&e.db, &id).expect("choice"),
+        Some(false)
+    );
+    switch(&e, &id, true);
+    assert_eq!(
+        std::fs::read(e.game.join("dxgi.asi")).expect("build"),
+        build
+    );
+    assert!(!e.game.join("ReShade.asi").exists());
+    uninstall(&e, &id);
+    assert_eq!(
+        std::fs::read(e.game.join("ReShade.asi")).expect("asi"),
+        user
+    );
+    assert!(!e.game.join("dxgi.asi").exists());
 }
 
 #[test]

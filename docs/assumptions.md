@@ -1686,3 +1686,16 @@ menu key stays (End). Without the tick nothing changes (A90).
 **v_clouds.rpf (owner, 2026-12-13):** no NG decryption (rule 4). Moved to
 the backlog: only if another way is found.
 
+**Owner test 2 (2026-12-13) and fix:** with the build written in place of
+`ReShade.asi`, ReShade 6.6.2 (the NVE build) loaded, once, but the add-on
+list showed no NVE entry and no DLSS/FSR. Cause (read from the files, not
+from source code): `NVE.asi` is NVE's ReShade add-on (it calls ReShade's
+`ReShadeRegisterAddon` and names `dxgi.asi` inside), and the ASI loader
+loads plugins in name order. NVE ships ReShade as `dxgi.asi`, which loads
+before `NVE.asi`; as `ReShade.asi` it loaded after it, too late for the
+add-on to register. Now the build keeps **its own file name**, and the
+user's ReShade files (`ReShade.asi`, ReShade proxies) are set aside with a
+backup instead. The choice can be switched in the Garage both ways
+without a re-install (`mod_install::prepare_reshade_build`); an install
+made the older way shows as "off" and is put right by switching it on.
+

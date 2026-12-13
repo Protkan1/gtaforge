@@ -625,6 +625,8 @@ export interface InstalledMod {
   usedBy?: string[];
   /** The key that opens a script's menu, when its .ini says so. */
   menuKey?: string | null;
+  /** A92: the package's own ReShade build in use (true) or offered (false). */
+  reshadeBuild?: boolean | null;
   /** Disabled for a while (M3.5): out of the game, stored copy kept. */
   disabled?: boolean;
   /** Why it looks risky on this game build (M3.5). */
@@ -707,6 +709,8 @@ export const api = {
   modsForgetDisabled: (id: string) => call<null>("mods_forget_disabled", { id }),
   modsSetSetting: (id: string, file: string, key: string, apply: boolean) =>
     call<null>("mods_set_setting", { id, file, key, apply }),
+  modsReshadeBuild: (id: string, useBuild: boolean) =>
+    call<null>("mods_reshade_build", { id, useBuild }),
   modsInstall: (exclude: string[] = []) => call<ModsInstallOutcome>("mods_install", { exclude }),
   modsInstalled: () => call<InstalledMod[]>("mods_installed"),
   diskUsageCached: () => call<DiskUsage | null>("disk_usage_cached"),

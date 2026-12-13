@@ -528,6 +528,10 @@ export function InstallPage() {
   const [large, setLarge] = useState<{ paths: string[]; check: Precheck } | null>(null);
   const precheck = useMutation({
     mutationFn: (paths: string[]) => api.modsPrecheck(paths),
+    // A new batch: the last finish screen goes at once.
+    onMutate: () => {
+      useInstallSession.setState({ done: null });
+    },
     onSuccess: (check, paths) => {
       if (check.items.some((i) => i.needsConfirm) || !check.enoughSpace) {
         setLarge({ paths, check });

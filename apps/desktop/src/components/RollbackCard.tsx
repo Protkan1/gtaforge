@@ -10,6 +10,7 @@ import { RemovalOverlay } from "@/components/RemovalOverlay";
 import { api, QK, type RollbackPreview } from "@/lib/api";
 import { useErrorText } from "@/lib/useErrorText";
 import { useRemoveProgress } from "@/lib/useRemoveProgress";
+import { clearFinished } from "@/store/installSession";
 
 /** Settings → Geri Al: undo the last install, or reset to a clean state. */
 export function RollbackCard() {
@@ -47,6 +48,7 @@ export function RollbackCard() {
                 .join(" "),
             ),
     onSuccess: (text) => {
+      clearFinished();
       setOpen(null);
       setMessage(text);
       refresh();

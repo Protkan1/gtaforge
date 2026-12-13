@@ -43,6 +43,7 @@ import { useErrorText } from "@/lib/useErrorText";
 import { useNote } from "@/lib/useNote";
 import { useRemoveProgress } from "@/lib/useRemoveProgress";
 import { cn } from "@/lib/utils";
+import { clearFinished } from "@/store/installSession";
 
 type View = "grid" | "list";
 const VIEW_KEY = "gtaforge.installed.view";
@@ -310,6 +311,7 @@ export function InstalledModsPage() {
       const m = list.data?.find((x) => x.id === id);
       setConfirm(null);
       setDetails(null);
+      clearFinished();
       setMessage(t("installed.removed", { name: m ? titleOf(m) : id }));
       void qc.invalidateQueries({ queryKey: QK.installed });
     },
@@ -322,6 +324,7 @@ export function InstalledModsPage() {
     onSuccess: (_r, id) => {
       const m = list.data?.find((x) => x.id === id);
       setAskDisable(null);
+      clearFinished();
       setMessage(t("installed.disabledMsg", { name: m ? titleOf(m) : id }));
       void qc.invalidateQueries({ queryKey: QK.installed });
     },
@@ -345,6 +348,14 @@ export function InstalledModsPage() {
       setMessage(
         t(v.apply ? "installed.settingApplied" : "installed.settingReset", { key: v.key }),
       );
+      void qc.invalidateQueries({ queryKey: QK.installed });
+    },
+  });
+  // A92: the package's own ReShade build, switched without a re-install.
+  const reshadeBuild = useMutation({
+    mutationFn: (v: { id: string; on: boolean }) => api.modsReshadeBuild(v.id, v.on),
+    onSuccess: (_r, v) => {
+      setMessage(t(v.on ? "installed.reshadeBuildOnMsg" : "installed.reshadeBuildOffMsg"));
       void qc.invalidateQueries({ queryKey: QK.installed });
     },
   });
@@ -537,6 +548,26 @@ export function InstalledModsPage() {
               >
                 {t("installed.location", { coords: coordsText(m.location) })}
               </button>
+            )}
+            {m.reshadeBuild !== undefined && m.reshadeBuild !== null && !m.disabled && (
+              <label
+                className="flex items-start gap-2 text-xs text-muted-foreground"
+                data-testid="reshade-build"
+                onClick={(e) => {
+                  e.stopPropagation();
+                }}
+              >
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={m.reshadeBuild}
+                  disabled={busy || reshadeBuild.isPending}
+                  onChange={() => {
+                    reshadeBuild.mutate({ id: m.id, on: !m.reshadeBuild });
+                  }}
+                />
+                <span>{t("installed.reshadeBuild")}</span>
+              </label>
             )}
             {(m.settings ?? []).map((s) => {
               const on = s.current === s.suggested;
