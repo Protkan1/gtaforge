@@ -1557,3 +1557,53 @@ The official guide runs `RageCoop.Client.Installer.exe`. GTAForge never
 runs a mod's executable, so it must place the files itself. What the
 installer does beyond copying into `scripts/RageCoop/` is not documented.
 Read the zip and the installer's public source before coding.
+
+## A89 — Movie (`.bik`) replacements · O (M6a T1, 2026-12-13, waits for the owner)
+
+**Facts.** In T1 the game hung before the Rockstar logo, on every start.
+With NVE's `rockstar_logos.bik` taken out of LML (nothing else changed),
+the game started and NVE worked. NVE's file starts with `BIKi`: Bink 1,
+2560×1440, 449 frames, 227 MB. The game folder holds only `bink2w64.dll`
+(Bink 2; Bink 2 files start with `KB2`). The game's own movie is inside an
+NG-encrypted archive, so its format was not read (rule 4).
+
+**Not known (no guessing):** whether the game's Bink 2 player can play a
+Bink 1 file at all; no public source found says so either way. The size
+streamed through LML is a second possible cause.
+
+**Proposal:**
+- A replacement movie whose header is not `KB2` (Bink 2) is **not
+  installed by default**. The report says why in plain words: the game
+  froze before the logo with such a file in the owner's test, and the
+  movie is only the start-up logo. A tick box lets the user install it
+  anyway (off by default); Geri Al undoes it.
+- A `KB2` movie is installed, with a short note that start-up movies can
+  stop the game from starting, and that Geri Al undoes it.
+- If the owner wants certainty, one later test: a small `KB2` movie made
+  by the owner with RAD's free tools, replacing the logo through LML.
+
+## A90 — A second copy of the same tool under another name · O (M6a T1, 2026-12-13, waits for the owner)
+
+**Fact.** NVE brings `GTAV.HeapAdjuster.asi`. The user already had
+`HeapAdjuster.asi`. GTAForge keeps the user's file only when the name is
+the same, so both were installed and both were loaded by the ASI loader.
+T1 did not show that this broke anything (the hang was the movie, A89),
+but two tools patching the same game limit is at best useless and at
+worst a crash.
+
+**Proposal:** GTAForge keeps a short list of known tool families, each
+recognised by file-name pattern **and** the PE facts it already reads
+(product name, original file name; M3):
+- heap adjusters;
+- packfile limit adjusters;
+- ASI loaders (`dinput8.dll` and others);
+- Script Hook V;
+- SHVDN;
+- ReShade (as `.asi`, `dxgi.dll`, `d3d11.dll`).
+
+If a mod brings a member of a family that the game folder already has
+under another name, GTAForge does not install the mod's copy. The report
+says: "zaten kurulu: HeapAdjuster.asi; modun kendi kopyası
+(GTAV.HeapAdjuster.asi) kurulmadı". Files that are not on the list are
+treated as before. LML's own files (`version.dll`, `vfs.dll`) are never
+treated as an ASI loader of the mod.
