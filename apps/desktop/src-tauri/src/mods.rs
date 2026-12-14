@@ -2100,6 +2100,51 @@ pub async fn mods_oiv_addon(app: AppHandle, id: String, dir: String, on: bool) -
     .await
 }
 
+/// The replacement groups of an installed mod's OIV packages (M4.5b).
+#[tauri::command]
+pub async fn mods_oiv_file_groups(
+    app: AppHandle,
+    id: String,
+) -> CmdResult<Vec<gtaforge_core::oiv_files::FileGroup>> {
+    blocking(app, move |_, state| {
+        let game = current_game(state)?;
+        let db = lock(&state.db);
+        Ok(mod_install::oiv_file_groups(&db, &game.root, &id)?)
+    })
+    .await
+}
+
+/// Switches one replacement group of an installed OIV package off or on
+/// without a re-install (M4.5b).
+#[tauri::command]
+pub async fn mods_oiv_files(
+    app: AppHandle,
+    id: String,
+    part: usize,
+    folder: String,
+    key: String,
+    on: bool,
+) -> CmdResult<()> {
+    blocking(app, move |_, state| {
+        ensure_game_closed()?;
+        let game = current_game(state)?;
+        let db = lock(&state.db);
+        let backups = crate::commands::backups(&db, state);
+        let work = state.paths.build_dir().join(format!("oiv-files-{id}"));
+        let Some(p) =
+            mod_install::prepare_oiv_files(&db, &game.root, &work, &id, part, &folder, &key, on)?
+        else {
+            return Ok(());
+        };
+        let journal = Journal::new(&db, backups);
+        let tx = mod_install::commit_oiv_files(&db, |plan| journal.apply(&game.root, plan), p)?;
+        let _ = std::fs::remove_dir_all(&work);
+        tracing::info!(%tx, mod_id = %id, %folder, %key, on, "file group switched");
+        Ok(())
+    })
+    .await
+}
+
 /// Turns in-game MSAA off for an installed mod that asks for it, or keeps
 /// the user's MSAA (A94). Returns the MSAA values `settings.xml` has now.
 #[tauri::command]

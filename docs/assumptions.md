@@ -1918,3 +1918,29 @@ per-file size, the total size and the whole-archive ratio of 7z / rar
 still apply, and entries above 1 MiB keep the 200:1 check. Tests:
 `a_small_file_that_packs_well_is_not_a_bomb`, `limits_are_enforced`,
 `a_bomb_inside_a_nested_archive_is_still_refused`.
+
+## A102 — Files a package puts inside its own pack are not installed · D (M4.5b test 1, 2026-12-14; owner to confirm)
+
+**Fact.** Liberty City V Remix East replaces `jersey_metadata.rpf` inside
+its own `jersey` pack (`<archive path="update\x64\dlcpacks\jersey\dlc.rpf">`).
+GTAForge opened that archive (A80) and installed its 27 files with LML
+**by name**, among them `_manifest.ymf`, a name every pack of the game
+uses. LML's log on the test machine lists the file. Test 1 ended in endless
+loading after the story-mode start.
+
+**Decision:** files a package puts inside one of its **own** packs (a pack
+it adds or registers) are never installed by name. They are skipped and
+listed (`oiv_skip_pack_edit`); the pack is installed as shipped. Edits
+inside the game's own DLC packs keep A82. Building the pack again with the
+edit (OPEN archives only, rule 4) is possible later work, after an owner
+test. Tests: `a_chosen_layout_installs_with_its_loose_pack_and_the_user_s_tools_stay`,
+`steps_become_packs_registrations_replacements_and_root_files`.
+
+**Garage.** An installed OIV package's replacements are listed in groups
+(game folder, the archive the package names, or "files GTAForge no longer
+installs"); a group switched off is taken out of the LML folder's
+`install.xml` through the journal, its files stay, and switching it on
+puts the entries back. Used to narrow down a problem without a reinstall.
+A group switched off comes back on after the mod is disabled and enabled
+again.
+

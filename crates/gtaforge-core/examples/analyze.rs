@@ -35,6 +35,18 @@ fn main() {
     };
     let hs = gtaforge_core::handlers::with_answers(&answers);
     let refs: Vec<&dyn Handler> = hs.iter().map(AsRef::as_ref).collect();
+    let t = std::time::Instant::now();
     let a = engine::analyze(&refs, &tree);
+    eprintln!("analyse: {:?}", t.elapsed());
+    if answers.contains_key("time") {
+        let issues = gtaforge_core::compat::known_issues();
+        let sizes = gtaforge_core::compat::sizes_of(issues.iter().map(|i| i.size));
+        let t = std::time::Instant::now();
+        let n = gtaforge_core::compat::tree_hashes_sized(&tree, &sizes).len();
+        eprintln!("known-issue hashes: {n} in {:?}", t.elapsed());
+        let t = std::time::Instant::now();
+        let b = gtaforge_core::disk_usage::install_bytes(&tree, &a);
+        eprintln!("install bytes: {b} in {:?}", t.elapsed());
+    }
     println!("{}", serde_json::to_string_pretty(&a).expect("json"));
 }

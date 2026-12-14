@@ -47,6 +47,8 @@ const api = vi.hoisted(() => ({
   modsReshadeBuild: vi.fn(),
   modsMsaaOff: vi.fn(),
   modsOivAddon: vi.fn(),
+  modsOivFileGroups: vi.fn(),
+  modsOivFiles: vi.fn(),
   modsSetImage: vi.fn(),
   modsAnswer: vi.fn(),
   modsChooseConflict: vi.fn(),
@@ -1082,8 +1084,12 @@ describe("install screen", () => {
     });
     api.modsPickFiles.mockResolvedValue(["bm.rar"]);
     api.modsAnalyze.mockResolvedValue(withClaims(layouts.map((l) => claim(l.dir, l.title, false))));
-    api.modsAnswer.mockResolvedValue(
-      withClaims([claim(layouts[1]?.dir ?? "", "Big Map East", true)]),
+    // The app takes its time: the click shows at once (M4.5b test 1).
+    let answered: (r: BatchReport) => void = () => undefined;
+    api.modsAnswer.mockReturnValue(
+      new Promise<BatchReport>((r) => {
+        answered = r;
+      }),
     );
     renderAt("/");
     fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
@@ -1103,6 +1109,12 @@ describe("install screen", () => {
         "variant:oiv:layout:",
         "Big Map East (V3).oiv",
       );
+    });
+    expect(within(box).getByRole("radio", { name: "Big Map East" })).toBeChecked();
+    expect(within(box).getByRole("status")).toHaveTextContent("rapor hazırlanıyor");
+    answered(withClaims([claim(layouts[1]?.dir ?? "", "Big Map East", true)]));
+    await waitFor(() => {
+      expect(within(row).queryByRole("status")).not.toBeInTheDocument();
     });
     // Chosen: the box stays, so the layout can still be changed.
     await waitFor(() => {
@@ -2888,6 +2900,57 @@ describe("installed screen", () => {
       );
     });
     expect(await screen.findByText("White Street Lights eklendi.")).toBeInTheDocument();
+  });
+
+  it("switches a group of a package's files off in the Garage (M4.5b)", async () => {
+    const first = mods[0];
+    const part = first?.parts[0];
+    if (!first || !part) throw new Error("fixture");
+    api.modsInstalled.mockResolvedValue([
+      { ...first, parts: [{ ...part, kind: "oivPackage", title: "LC East" }] },
+    ]);
+    const group = (key: string, on: boolean) => ({
+      part: 1,
+      title: "LC East",
+      folder: "gtaforge_lc_files",
+      key,
+      files: ["replace/a", "replace/b"],
+      on,
+    });
+    api.modsOivFileGroups.mockResolvedValue([
+      group("outdated", true),
+      group("update:/dlc_patch", true),
+    ]);
+    api.modsOivFiles.mockResolvedValue(null);
+    renderAt("/installed");
+    const box = await screen.findByTestId("garage-file-groups");
+    expect(api.modsOivFileGroups).not.toHaveBeenCalled();
+    fireEvent.click(within(box).getByText("Paketin dosya grupları"));
+    const stale = await within(box).findByRole("checkbox", {
+      name: /artık kurmadığı dosyalar/,
+    });
+    expect(stale).toBeChecked();
+    expect(box).toHaveTextContent("update:/dlc_patch");
+    api.modsOivFileGroups.mockResolvedValue([
+      group("outdated", false),
+      group("update:/dlc_patch", true),
+    ]);
+    fireEvent.click(stale);
+    await waitFor(() => {
+      expect(api.modsOivFiles).toHaveBeenCalledWith(
+        first.id,
+        1,
+        "gtaforge_lc_files",
+        "outdated",
+        false,
+      );
+    });
+    expect(await screen.findByText(/dosyaları kapatıldı/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        within(box).getByRole("checkbox", { name: /artık kurmadığı dosyalar/ }),
+      ).not.toBeChecked();
+    });
   });
 
   it("switches a package's own ReShade build in the Garage (A92)", async () => {

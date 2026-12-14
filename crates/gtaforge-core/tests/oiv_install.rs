@@ -1340,7 +1340,11 @@ fn map_layout(name: &str) -> String {
 <add append="Last" xpath="/SMandatoryPacksData/Paths"><Item>dlcpacks:/bigpack/</Item></add>
 </xml>
 <add source="gta5.meta">\common\data\levels\gta5\gta5.meta</add>
+<add source="content.xml">\dlc_patch\mpheist\content.xml</add>
 <delete>dlc_patch\mpbattle\content.xml</delete>
+</archive>
+<archive path="update\x64\dlcpacks\bigpack\dlc.rpf" type="RPF7">
+<add source="big_metadata.rpf">\x64\levels\big_metadata.rpf</add>
 </archive>
 <add source="Map{name}.asi">Map{name}.asi</add>
 <add source="Menu.dll">Scripts/Menu.dll</add>
@@ -1364,8 +1368,14 @@ fn big_map(e: &Env) -> Vec<u8> {
             &format!("{p}/assembly.xml"),
             map_layout(name).as_bytes(),
         );
+        put(
+            &e.downloads,
+            &format!("{p}/content/big_metadata.rpf"),
+            &rpf(&[("_manifest.ymf", b"big manifest"), ("big.ytyp", b"ytyp")]),
+        );
         for f in [
             "gta5.meta",
+            "content.xml",
             "Menu.dll",
             "NativeUI.dll",
             "NativeUI.xml",
@@ -1439,6 +1449,9 @@ fn a_chosen_layout_installs_with_its_loose_pack_and_the_user_s_tools_stay() {
     let codes: Vec<&str> = c.infos.iter().map(|n| n.code.as_str()).collect();
     assert!(codes.contains(&"oiv_tool_kept"), "{codes:?}");
     assert!(codes.contains(&"oiv_settings_kept"), "{codes:?}");
+    // A102: files the package puts inside a pack never go by name.
+    let warned: Vec<&str> = c.warnings.iter().map(|n| n.code.as_str()).collect();
+    assert!(warned.contains(&"oiv_skip_pack_edit"), "{warned:?}");
 
     let journal = Journal::new(&e.db, &e.backups);
     let p =
@@ -1480,6 +1493,11 @@ fn a_chosen_layout_installs_with_its_loose_pack_and_the_user_s_tools_stay() {
         }),
         "gta5.meta by game path"
     );
+    assert!(
+        !lml.iter()
+            .any(|p| p.ends_with("_manifest.ymf") || p.ends_with("big.ytyp")),
+        "{lml:?}"
+    );
 
     let id = mod_install::installed(&e.db)
         .expect("list")
@@ -1487,6 +1505,53 @@ fn a_chosen_layout_installs_with_its_loose_pack_and_the_user_s_tools_stay() {
         .find(|x| x.name == "Big Map")
         .expect("installed")
         .id;
+    // M4.5b: a group of the package's files switched off and on in the
+    // Garage; the files stay, only LML's list changes.
+    let groups = mod_install::oiv_file_groups(&e.db, &e.game, &id).expect("groups");
+    let keys: Vec<&str> = groups.iter().map(|g| g.key.as_str()).collect();
+    assert_eq!(
+        keys,
+        ["update:/common/data/levels/gta5", "update:/dlc_patch"]
+    );
+    assert!(groups.iter().all(|g| g.on));
+    let g = groups[1].clone();
+    let xml = format!("lml/{}/install.xml", g.folder);
+    let files = |on: bool| {
+        let p = mod_install::prepare_oiv_files(
+            &e.db, &e.game, &e.work, &id, g.part, &g.folder, &g.key, on,
+        )
+        .expect("prepare")
+        .expect("a change");
+        mod_install::commit_oiv_files(&e.db, |plan| journal.apply(&e.game, plan), p)
+            .expect("commit");
+    };
+    files(false);
+    assert!(!read(&e, &xml).contains("dlc_patch/mpheist/content.xml"));
+    assert!(read(&e, &xml).contains("gta5.meta"));
+    assert!(
+        e.game
+            .join(format!("lml/{}/{}", g.folder, g.files[0]))
+            .is_file()
+    );
+    let now = mod_install::oiv_file_groups(&e.db, &e.game, &id).expect("groups");
+    assert_eq!(now.iter().map(|g| g.on).collect::<Vec<_>>(), [true, false]);
+    assert!(
+        mod_install::prepare_oiv_files(
+            &e.db, &e.game, &e.work, &id, g.part, &g.folder, &g.key, false
+        )
+        .expect("prepare")
+        .is_none(),
+        "already off"
+    );
+    files(true);
+    assert!(read(&e, &xml).contains("update:/dlc_patch/mpheist/content.xml"));
+    assert!(
+        mod_install::oiv_file_groups(&e.db, &e.game, &id)
+            .expect("groups")
+            .iter()
+            .all(|g| g.on)
+    );
+    files(false);
     uninstall(&e, &id);
     assert!(!e.game.join("MapEast.asi").exists());
     assert!(!e.game.join("scripts/Menu.dll").exists());

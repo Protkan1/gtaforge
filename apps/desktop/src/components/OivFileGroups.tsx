@@ -1,0 +1,83 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { api, QK, type OivFileGroup } from "@/lib/api";
+
+/** M4.5b: the groups of an installed OIV package's replacements, each
+ * switched off or on without a re-install (to find which files a problem
+ * comes from). Read only when opened: the package is read from the store. */
+export function OivFileGroups({
+  id,
+  busy,
+  onMessage,
+}: {
+  id: string;
+  busy: boolean;
+  onMessage: (text: string) => void;
+}) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const groups = useQuery({
+    queryKey: QK.fileGroups(id),
+    queryFn: () => api.modsOivFileGroups(id),
+    enabled: open,
+  });
+  const name = (g: OivFileGroup) =>
+    g.key === "outdated" ? t("installed.fileGroupOutdated") : g.key;
+  const toggle = useMutation({
+    mutationFn: (v: { g: OivFileGroup; on: boolean }) =>
+      api.modsOivFiles(id, v.g.part, v.g.folder, v.g.key, v.on),
+    onSuccess: (_r, v) => {
+      onMessage(
+        t(v.on ? "installed.fileGroupOnMsg" : "installed.fileGroupOffMsg", { name: name(v.g) }),
+      );
+      void qc.invalidateQueries({ queryKey: QK.fileGroups(id) });
+    },
+  });
+  const list = groups.data ?? [];
+  return (
+    <details
+      className="text-sm"
+      data-testid="garage-file-groups"
+      onToggle={(e) => {
+        setOpen(e.currentTarget.open);
+      }}
+    >
+      <summary className="cursor-pointer font-medium">{t("installed.fileGroups")}</summary>
+      <p className="text-muted-foreground mt-1 text-xs">{t("installed.fileGroupsHint")}</p>
+      {groups.isLoading && <p className="mt-1 text-xs">{t("installed.fileGroupsLoading")}</p>}
+      <ul className="mt-2 space-y-1">
+        {list.map((g) => {
+          const pending =
+            toggle.isPending &&
+            toggle.variables.g.key === g.key &&
+            toggle.variables.g.folder === g.folder;
+          const on = pending ? toggle.variables.on : g.on;
+          return (
+            <li key={`${g.part}-${g.folder}-${g.key}`}>
+              <label className="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={on}
+                  disabled={busy || toggle.isPending}
+                  onChange={() => {
+                    toggle.mutate({ g, on: !g.on });
+                  }}
+                />
+                <span>
+                  <span className="font-mono text-xs break-all">{name(g)}</span>{" "}
+                  <span className="text-muted-foreground text-xs">
+                    ({t("installed.fileGroupCount", { count: g.files.length })})
+                  </span>
+                </span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}

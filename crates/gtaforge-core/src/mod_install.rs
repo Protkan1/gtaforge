@@ -1523,6 +1523,203 @@ pub fn commit_oiv_addon(
     Ok(tx)
 }
 
+/// The package an installed OIV part came from, read again from the
+/// store with the current rules (`None` when the store lacks it).
+fn package_of_part(tree: &ModTree, p: &PartRow) -> Option<crate::oiv::Package> {
+    if let Some(c) = p.changes.iter().find(|c| c.kind == OIV_ADDON) {
+        return crate::oiv::read_addon(tree, &c.from);
+    }
+    tree.oiv_dirs()
+        .iter()
+        .filter_map(|d| crate::oiv::read(tree, d))
+        .find(|pkg| pkg.title == p.title)
+}
+
+/// The switched-off entries of each LML folder of a part.
+fn files_off(p: &PartRow) -> BTreeMap<String, Vec<crate::oiv_files::Entry>> {
+    p.changes
+        .iter()
+        .filter(|c| c.kind == crate::oiv_files::FILES_OFF)
+        .filter_map(|c| Some((c.from.clone(), serde_json::from_str(&c.to).ok()?)))
+        .collect()
+}
+
+/// The replacement groups of an installed mod's OIV parts, for the Garage
+/// (M4.5b). Only folders with more than one group are listed.
+pub fn oiv_file_groups(
+    db: &Db,
+    game_root: &Path,
+    mod_id: &str,
+) -> Result<Vec<crate::oiv_files::FileGroup>, InstallError> {
+    use crate::oiv_files::{FileGroup, entries, group_of};
+    let parts = load_parts(db, mod_id)?;
+    let tree = match store_of(db, mod_id)? {
+        Some((name, store)) => ModTree::from_dir(mod_id, &name, &store).ok(),
+        None => None,
+    };
+    let mut out = Vec::new();
+    for p in parts.iter().filter(|p| p.kind == "oivPackage") {
+        let pkg = tree.as_ref().and_then(|t| package_of_part(t, p));
+        let by_name: BTreeMap<String, String> = pkg
+            .iter()
+            .flat_map(|k| k.replacements.iter())
+            .filter_map(|r| match &r.target {
+                crate::oiv::Target::ByName(n) => Some((n.to_ascii_lowercase(), r.shown.clone())),
+                crate::oiv::Target::GamePath(_) => None,
+            })
+            .collect();
+        let shown = |name: &str| by_name.get(&name.to_ascii_lowercase()).cloned();
+        let off = files_off(p);
+        for folder in lml_folders(&p.files) {
+            let rel = format!("lml/{folder}/install.xml");
+            if !p.files.iter().any(|f| f.eq_ignore_ascii_case(&rel)) {
+                continue;
+            }
+            let Ok(xml) = fs::read_to_string(game_root.join(&rel)) else {
+                continue;
+            };
+            let mut groups: BTreeMap<String, (Vec<String>, bool)> = BTreeMap::new();
+            for e in entries(&xml) {
+                let g = groups
+                    .entry(group_of(&e, &shown))
+                    .or_insert((Vec::new(), true));
+                g.0.push(e.file);
+            }
+            for e in off.get(&folder).into_iter().flatten() {
+                let g = groups
+                    .entry(group_of(e, &shown))
+                    .or_insert((Vec::new(), false));
+                g.0.push(e.file.clone());
+                g.1 = false;
+            }
+            if groups.len() < 2 {
+                continue;
+            }
+            out.extend(groups.into_iter().map(|(key, (files, on))| FileGroup {
+                part: p.index,
+                title: p.title.clone(),
+                folder: folder.clone(),
+                key,
+                files,
+                on,
+            }));
+        }
+    }
+    Ok(out)
+}
+
+/// Switching one replacement group of an installed OIV part, ready to
+/// apply.
+#[derive(Debug)]
+pub struct PreparedFiles {
+    pub plan: Plan,
+    mod_id: String,
+    part: usize,
+    changes: Vec<AppliedChange>,
+}
+
+/// Plans switching the group `key` of the LML folder `folder` of an
+/// installed OIV part off or on (M4.5b): `install.xml` is written again
+/// without (or with) the group's entries. `None` when it already is that
+/// way.
+#[allow(clippy::too_many_arguments)]
+pub fn prepare_oiv_files(
+    db: &Db,
+    game_root: &Path,
+    work: &Path,
+    mod_id: &str,
+    part: usize,
+    folder: &str,
+    key: &str,
+    on: bool,
+) -> Result<Option<PreparedFiles>, InstallError> {
+    use crate::oiv_files::{Entry, FILES_OFF, entries, with, without};
+    let groups = oiv_file_groups(db, game_root, mod_id)?;
+    let g = groups
+        .iter()
+        .find(|g| g.part == part && g.folder == folder && g.key == key)
+        .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: no file group {key}")))?;
+    let parts = load_parts(db, mod_id)?;
+    let p = parts
+        .iter()
+        .find(|p| p.index == part)
+        .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: no part {part}")))?;
+    let rel = format!("lml/{folder}/install.xml");
+    let xml = fs::read_to_string(game_root.join(&rel))?;
+    let mut off = files_off(p).remove(folder).unwrap_or_default();
+    let new_xml = if on {
+        let back: Vec<Entry> = off
+            .iter()
+            .filter(|e| g.files.contains(&e.file))
+            .cloned()
+            .collect();
+        if back.is_empty() {
+            return Ok(None);
+        }
+        off.retain(|e| !g.files.contains(&e.file));
+        with(&xml, &back)
+    } else {
+        let gone: Vec<Entry> = entries(&xml)
+            .into_iter()
+            .filter(|e| g.files.contains(&e.file))
+            .collect();
+        if gone.is_empty() {
+            return Ok(None);
+        }
+        off.extend(gone);
+        without(&xml, &g.files)
+    };
+    fs::create_dir_all(work)?;
+    let src = work.join("install.xml");
+    fs::write(&src, new_xml)?;
+    let mut changes: Vec<AppliedChange> = p
+        .changes
+        .iter()
+        .filter(|c| !(c.kind == FILES_OFF && c.from == folder))
+        .cloned()
+        .collect();
+    if !off.is_empty() {
+        changes.push(AppliedChange {
+            kind: FILES_OFF.into(),
+            from: folder.to_string(),
+            to: serde_json::to_string(&off).map_err(|e| InstallError::Corrupt(e.to_string()))?,
+        });
+    }
+    Ok(Some(PreparedFiles {
+        plan: Plan {
+            kind: "oivFiles".into(),
+            label: format!("{} {} {key}", if on { "+" } else { "-" }, p.title),
+            ops: vec![Op::Put {
+                rel,
+                source: src,
+                expected_replace: true,
+            }],
+            data_folders: Vec::new(),
+        },
+        mod_id: mod_id.to_string(),
+        part,
+        changes,
+    }))
+}
+
+/// Applies a prepared group switch and records it.
+pub fn commit_oiv_files(
+    db: &Db,
+    apply: impl FnOnce(&Plan) -> Result<String, JournalError>,
+    p: PreparedFiles,
+) -> Result<String, InstallError> {
+    let tx = apply(&p.plan)?;
+    db.conn.execute(
+        "UPDATE installed_part SET renames_json = ?3 WHERE mod_id = ?1 AND part_index = ?2",
+        params![
+            p.mod_id,
+            p.part as i64,
+            serde_json::to_string(&p.changes).map_err(|e| InstallError::Corrupt(e.to_string()))?
+        ],
+    )?;
+    Ok(tx)
+}
+
 /// The journal steps of an OIV package (M6a): one LML folder per new pack
 /// (`<DlcRpf>`, A39, A81), one LML folder with every replacement, the
 /// game-root files, and the files the package deletes, set aside (backed

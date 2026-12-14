@@ -1,4 +1,4 @@
-import { ChevronDown, CircleAlert, CircleCheck, CircleHelp, OctagonX } from "lucide-react";
+import { ChevronDown, CircleAlert, CircleCheck, CircleHelp, Loader2, OctagonX } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -403,6 +403,9 @@ function OivLayoutBox({
   busy: boolean;
 }) {
   const { t } = useTranslation();
+  // The layout clicked, shown at once while the app analyses the mod
+  // again (a large mod takes seconds; owner, M4.5b test 1).
+  const [pending, setPending] = useState<string | null>(null);
   let key: string;
   let options: { id: string; title: string }[];
   let chosen: string | null = null;
@@ -420,8 +423,10 @@ function OivLayoutBox({
   } else {
     return null;
   }
+  const waiting = pending !== null && pending !== chosen && busy;
+  const shown = waiting ? pending : chosen;
   return (
-    <NoteBox level={chosen === null ? "warning" : "info"}>
+    <NoteBox level={shown === null ? "warning" : "info"}>
       <fieldset data-testid="oiv-layout">
         <legend>{t("report.oivLayout")}</legend>
         <div className="mt-2 space-y-1">
@@ -430,9 +435,10 @@ function OivLayoutBox({
               <input
                 type="radio"
                 name={key}
-                checked={o.id === chosen}
-                disabled={!onAnswer || busy}
+                checked={o.id === shown}
+                disabled={!onAnswer || waiting}
                 onChange={() => {
+                  setPending(o.id);
                   onAnswer?.(key, o.id);
                 }}
               />
@@ -440,6 +446,12 @@ function OivLayoutBox({
             </label>
           ))}
         </div>
+        {waiting && (
+          <p className="text-muted-foreground mt-2 flex items-center gap-2 text-xs" role="status">
+            <Loader2 className="size-3 animate-spin" />
+            {t("report.oivLayoutWait")}
+          </p>
+        )}
       </fieldset>
     </NoteBox>
   );

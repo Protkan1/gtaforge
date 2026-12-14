@@ -28,6 +28,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { ActionMenu } from "@/components/ui/menu";
 import { api, type InstalledMod, QK } from "@/lib/api";
 import { OivAddons } from "@/components/OivAddons";
+import { OivFileGroups } from "@/components/OivFileGroups";
 import { formatBytes } from "@/lib/format";
 import {
   type GarageKind,
@@ -621,6 +622,15 @@ export function InstalledModsPage() {
                     addon.mutate({ id: m.id, dir: a.dir, on, title: a.title });
                   }}
                 />
+              </div>
+            )}
+            {m.parts.some((p) => p.kind === "oivPackage") && !m.disabled && (
+              <div
+                onClick={(e) => {
+                  e.stopPropagation();
+                }}
+              >
+                <OivFileGroups id={m.id} busy={busy} onMessage={setMessage} />
               </div>
             )}
             {(m.settings ?? []).map((s) => {

@@ -207,6 +207,8 @@ pub fn run() {
             mods::mods_reshade_build,
             mods::mods_msaa_off,
             mods::mods_oiv_addon,
+            mods::mods_oiv_file_groups,
+            mods::mods_oiv_files,
             mods::mods_set_image,
             mods::mods_set_setting,
             mods::mods_answer,

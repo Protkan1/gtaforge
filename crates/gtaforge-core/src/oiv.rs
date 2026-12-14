@@ -663,6 +663,15 @@ fn split_movies(tree: &ModTree, pkg: &mut Package, install: bool) {
 
 /// Turns the `add` steps into packs, root files and replacements.
 fn place(tree: &ModTree, adds: Vec<RawAdd>, pkg: &mut Package) {
+    // The package's own packs: the ones it adds or registers (not the
+    // game's DLC packs it changes, A82).
+    let own: BTreeSet<String> = adds
+        .iter()
+        .filter(|a| a.chain.is_empty())
+        .filter_map(|a| new_pack_name(&a.dest))
+        .chain(pkg.registered.iter().cloned())
+        .map(|n| n.to_ascii_lowercase())
+        .collect();
     // (target, source, inner, shown) before the name check.
     let mut planned: Vec<Replacement> = Vec::new();
     for a in adds {
@@ -693,6 +702,18 @@ fn place(tree: &ModTree, adds: Vec<RawAdd>, pkg: &mut Package) {
                     dest: a.dest,
                 });
             }
+            continue;
+        }
+        // Files inside one of the package's own packs: LML has no game path
+        // for them, and by name they would replace every file of that name
+        // in the game (`_manifest.ymf` in every pack: endless loading,
+        // M4.5b test 1). Listed, not installed (A102).
+        if a.chain
+            .first()
+            .and_then(|c| new_pack_name(c))
+            .is_some_and(|n| own.contains(&n.to_ascii_lowercase()))
+        {
+            pkg.skipped.push(skip("oiv_skip_pack_edit", &shown));
             continue;
         }
         if is_audio_archive(&a.chain) || lower.contains("audio/") && lower.ends_with(".awc") {

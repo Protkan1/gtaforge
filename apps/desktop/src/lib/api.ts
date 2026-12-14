@@ -376,6 +376,17 @@ export const oivReShadeBuildKey = (dir: string) => `variant:oiv:reshade_build:${
 export const oivMsaaKey = (dir: string) => `variant:oiv:msaa:${dir}`;
 export const oivAddonKey = (dir: string) => `variant:oiv:addon:${dir}`;
 
+/** A group of an installed OIV package's LML replacements (M4.5b). */
+export interface OivFileGroup {
+  part: number;
+  title: string;
+  folder: string;
+  /** Game folder (`update:/dlc_patch`), archive (`x64a.rpf`) or `outdated`. */
+  key: string;
+  files: string[];
+  on: boolean;
+}
+
 /** An optional add-on package of a mod (M6a). */
 export interface OivAddon {
   dir: string;
@@ -745,6 +756,9 @@ export const api = {
   modsMsaaOff: (id: string, off: boolean) => call<string | null>("mods_msaa_off", { id, off }),
   modsOivAddon: (id: string, dir: string, on: boolean) =>
     call<null>("mods_oiv_addon", { id, dir, on }),
+  modsOivFileGroups: (id: string) => call<OivFileGroup[]>("mods_oiv_file_groups", { id }),
+  modsOivFiles: (id: string, part: number, folder: string, key: string, on: boolean) =>
+    call<null>("mods_oiv_files", { id, part, folder, key, on }),
   modsInstall: (exclude: string[] = []) => call<ModsInstallOutcome>("mods_install", { exclude }),
   modsInstalled: () => call<InstalledMod[]>("mods_installed"),
   diskUsageCached: () => call<DiskUsage | null>("disk_usage_cached"),
@@ -833,6 +847,8 @@ export const QK = {
   installed: ["installed"] as const,
   /** Under `installed`: refreshed with the Garage list (M5a). */
   replaced: ["installed", "replaced"] as const,
+  /** Under `installed`: an OIV mod's file groups (M4.5b). */
+  fileGroups: (id: string) => ["installed", "file-groups", id] as const,
   backups: ["backups"] as const,
   store: ["store"] as const,
   diskUsage: ["disk-usage"] as const,
