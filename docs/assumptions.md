@@ -1827,3 +1827,33 @@ installing the mod again.
   from `mods.xml`. Both go through the journal.
 - The descriptions are GTAForge's own short words from the add-on names;
   NVE's documents do not describe each add-on.
+
+## A97 — A map port's own copies of the game's data files, from an older build · O (M4.5b, 2026-12-14)
+
+Liberty City V Remix (v35, owner's archive) replaces game data files in
+`update.rpf` with its own copies, in every layout variant:
+`common/data/extratitleupdatedata.meta`, `levels/gta5/gta5.meta`,
+`heightmap.dat`, `popzone.ipl`, `popcycle.dat`, `weather.xml`,
+`images.meta`, `water_heistisland.xml`, `heightmapheistisland.dat`,
+`x64/data/tune/playerinfo.ymt`, `x64/textures/graphics.ytd`, and
+`dlc_patch/<name>/content.xml` of 8 to 21 game patches. It also replaces
+`water.xml`, `distantlights*.dat`, `trains*.dat` (`common.rpf`) and
+`minimap.ymt`, `levels.ymt`, `farlods.ydd` (`x64a.rpf`).
+
+The archive is from December 2023. Its `extratitleupdatedata.meta` lists
+patch mounts up to `mpChristmas3` / `mpSum2_g9ec`; Legacy 3889 is newer.
+**Not known** whether the game on 3889 runs with these older copies (a
+newer patch that is no longer mounted could crash or lose content).
+GTAForge installs them like any data replacement (LML by game path, the
+game's files are not touched, Geri Al removes them). **Owner decision
+needed, and the first game test checks it.**
+
+## A98 — `<delete>` steps of an `.oiv` · O (M4.5b, 2026-12-14)
+
+The East and South-East variants delete 13 and 9 `dlc_patch/<name>/content.xml`
+files from `update.rpf`; every variant also deletes the other variants'
+root `.asi` files and bridge packs. LML can replace a game file but not
+remove one. Deleting the other variants' files is not needed (GTAForge
+installs one variant). For the `content.xml` deletes there is no way that
+is not a guess: GTAForge skips them and says so in the report. Effect in
+the game **not known**; owner decision needed.
