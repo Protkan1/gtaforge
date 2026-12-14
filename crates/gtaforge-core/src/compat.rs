@@ -806,6 +806,12 @@ mod tests {
         assert!(list.iter().any(|i| i.verdict == Verdict::Partial));
         assert!(hashed_file("Flood/water.xml"));
         assert!(hashed_file("Minimap/minimap_0_0.ytd"));
+        // M6a: NVE, tested with its add-ons, keyed by its own `NVE.asi`.
+        assert!(
+            list.iter()
+                .any(|i| i.verdict == Verdict::Works && i.name.contains("NVE.asi"))
+        );
+        assert!(hashed_file("NVE.asi"));
     }
 
     #[test]

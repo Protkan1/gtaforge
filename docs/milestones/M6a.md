@@ -1,6 +1,7 @@
 # M6a — NaturalVision Evolved install
 
-Status: **approved by the owner 2026-12-12; coding started.** A81 decided
+Status: **closed 2026-12-14** (owner tests T1–T5 passed; result at the
+end of this file). Approved by the owner 2026-12-12. A81 decided
 (no `dlclist.xml` edit, LML `<DlcRpf>`), A84 decided (Sounds Pack out of
 M6a). Before each game test the owner gets one short step (what to drop,
 where to look; Z 2–3 m above the ground).
@@ -432,3 +433,34 @@ is `Generic Depth` again and the add-ons were not touched.
 NVE's own settings file (`NVE.ini`, Frame Generation and so on) is the
 mod's file: Geri Al removed it and the new install brought NVE's default.
 The owner sets those again in NVE's menu.
+
+## Result — M6a closed (owner 2026-12-14)
+
+**T3+T4, second run ✓.** After the `ReShade.ini` fix, the game started
+with NVE, its own ReShade build, MSAA off and four add-ons (White Street
+Lights, Darker Nights, Parallax Roads, More Trash Density). At Legion
+Square at night the nights were clearly darker, the street lights white
+and the road surfaces had depth. The owner skipped the daytime trash look;
+LML's log on the test machine shows the three More Trash Density files
+(`procedural.meta`, `v_bush.ytyp`, `v_rubbish.ytyp`) added from the
+add-on's folder, and no other folder provides them.
+
+**T5 ✓.** NVE runs together with the owner's full setup (cars, maps,
+scripts, managed gameconfig).
+
+**Done-when check (section 7).**
+- Report: every step mapped or a clear reason; choices first, details
+  folded (T3+T4 follow-up).
+- T1–T5 passed; Geri Al restored the game (T2).
+- Tests: OIV plan and step kinds, move-aside and restore, add-on choices
+  and the Garage switch (`oiv_install.rs`); UI boxes, variants, search,
+  finish screen (`mods.test.tsx`); fault injection on the OIV install and
+  on the Garage add-on switch; the `gameSettings` transaction rules.
+- Docs: this file, roadmap, A81–A96; NVE is in the known mods list
+  (`data/known-issues.json`, keyed by its `NVE.asi`) as working, with the
+  advice: its own ReShade, MSAA off, no logo movie; `v_clouds.rpf` is not
+  installed (encrypted inside, rule 4).
+
+**Left for later.** `v_clouds.rpf` (A91, backlog); the Sounds Pack (A84,
+M6); High-Quality Weapon Decals and Brighter Emergency Lights were not
+looked at in the game, only installed by the same path as the four above.

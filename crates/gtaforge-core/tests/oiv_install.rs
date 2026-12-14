@@ -1236,3 +1236,97 @@ fn optional_addons_are_offered_installed_switched_and_removed() {
         .collect();
     assert!(left.is_empty(), "{left:?}");
 }
+
+/// Every file below `root`, with its bytes.
+fn files_of(root: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+    fn walk(root: &Path, dir: &Path, out: &mut std::collections::BTreeMap<String, Vec<u8>>) {
+        for d in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let p = d.path();
+            if p.is_dir() {
+                walk(root, &p, out);
+            } else {
+                let rel = p
+                    .strip_prefix(root)
+                    .expect("below")
+                    .to_string_lossy()
+                    .into_owned();
+                out.insert(rel, std::fs::read(&p).expect("read"));
+            }
+        }
+    }
+    let mut out = std::collections::BTreeMap::new();
+    walk(root, root, &mut out);
+    out
+}
+
+/// A Garage add-on switch that fails half-way changes neither the game
+/// folder nor the installed add-ons, both ways.
+#[test]
+fn a_failing_addon_switch_changes_nothing() {
+    let e = env();
+    package_with_addons(&e);
+    let mut m = analyse(&e, "Fake Visuals");
+    tick(&mut m, &["More Trash"]);
+    let journal = Journal::new(&e.db, &e.backups);
+    let prep =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, std::slice::from_ref(&m), &[], 10)
+            .expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, prep).expect("commit");
+    let id = mod_install::installed(&e.db).expect("list")[0].id.clone();
+    let ticked = |e: &Env| -> Vec<String> {
+        mod_install::installed_addons(&e.db, &id)
+            .expect("addons")
+            .into_iter()
+            .filter(|a| a.selected)
+            .map(|a| a.title)
+            .collect()
+    };
+    let dir = |title: &str| {
+        mod_install::installed_addons(&e.db, &id)
+            .expect("addons")
+            .into_iter()
+            .find(|a| a.title == title)
+            .expect("addon")
+            .dir
+    };
+    // Switching to the other variant (remove one, add one), then removing.
+    for (k, (title, on)) in [("No Trash", true), ("More Trash", false)]
+        .into_iter()
+        .enumerate()
+    {
+        let before = files_of(&e.game);
+        let p = mod_install::prepare_oiv_addon(
+            &e.db,
+            &e.game,
+            &e.work.join(format!("fail-{k}")),
+            &e.backups,
+            &id,
+            &dir(title),
+            on,
+        )
+        .expect("prepare")
+        .expect("a change");
+        let last = p.plan.ops.len() - 1;
+        let fault = move |i: usize, s: Stage| {
+            if i == last && s == Stage::AfterStep {
+                Err(std::io::Error::other("injected"))
+            } else {
+                Ok(())
+            }
+        };
+        let r = mod_install::commit_oiv_addon(
+            &e.db,
+            |plan| journal.apply_with_faults(&e.game, plan, &fault),
+            p,
+        );
+        assert!(
+            matches!(
+                r,
+                Err(mod_install::InstallError::Journal(JournalError::Io { .. }))
+            ),
+            "{r:?}"
+        );
+        assert!(files_of(&e.game) == before, "the game folder is as before");
+        assert_eq!(ticked(&e), ["More Trash"]);
+    }
+}

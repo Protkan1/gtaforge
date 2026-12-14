@@ -96,7 +96,7 @@ installed without a manual mapping (A30).
 |---|---|---|---|
 | Graphics presets: ReShade (`dxgi.dll`/`d3d11.dll` + `.ini` + shaders) | ✅ | M5c | preset `.ini` → root, becomes the start preset; ReShade's own DLL → `ReShade.asi` with the End key (A72, A75); missing shaders and heavy effects in the report; never shaders |
 | ENB (`d3d11.dll` + `enbseries/`) | ❌ | Backlog | does not work on Legacy 3889: the game loads `d3d11.dll` only from System32 (A73) |
-| Visual overhauls (timecycle, visualsettings, weather; e.g. large packs) | ⏳ | M6a | game data file names → LML `FileReplacement` |
+| Visual overhauls (timecycle, visualsettings, weather; e.g. large packs) | ✅ | M6a | NaturalVision Evolved installs whole, with its optional add-ons (A96) and its own ReShade build (A92); verified T1–T5 |
 | Texture packs (roads, HD textures, vegetation) | ⏳ | M5 | game texture names → LML `FileReplacement` |
 | Sound replacements (gunshots, ambient, radio replace) | ⏳ | M5 | game audio names → LML `FileReplacement` |
 | Add-on radio stations | ⏳ | M6 | audio dlc pack → own LML pack (+ script if it ships one) |
@@ -104,7 +104,7 @@ installed without a manual mapping (A30).
 | Loading screens, HUD / fonts | ⏳ | M5 | frontend file names → LML `FileReplacement` |
 | Traffic / population / spawn edits (`popgroups`, `vehiclemodelsets`) | ⏳ | M5 | data replace → LML |
 | Limit adjusters (Heap Adjuster, Packfile Limit Adjuster), gameconfig | ✅ | M1 / M2 | Dependencies screen; gameconfig managed (A32) |
-| `.oiv` packages (any type inside) | ⏳ | M6a (NVE) / M6 | `assembly.xml` read (public docs only) → mapped to our own plans; never run |
+| `.oiv` packages (any type inside) | ⏳ | M6a ✅ (NVE) / M6 | `assembly.xml` read (public docs only) → mapped to our own plans; never run |
 | Save games | explained only | never (owner, 2026-12-01) | not installed (target outside the game folder); the report explains it |
 | GTAForge mod packs (`.gfpack`) | ⏳ | M7 | manifest + sha256 (+ final model names for co-op) → one-click install |
 | Story-mode co-op (RAGECOOP-V) | ⏳ | M7 | script mod, installed without running its installer; mod list comparison between two players; sync by model hash (A86–A88) |
@@ -124,8 +124,8 @@ installed without a manual mapping (A30).
 | M4 | Maps, houses, garages, interiors (types A–C; D after the owner's test); A35 exception for cars other mods read from; F and Menyoo XML detected only |
 | M4.5 | Large map port (GTA IV city) |
 | M5 | ✅ **Done 2026-12-12.** Replace mods through LML `FileReplacement`: vehicles, liveries, weapons, peds, clothes, textures, sounds, visuals, HUD, map replacements; ReShade (ENB to backlog, A73). Types still marked ⏳ M5 in the tables above move to the rest of M6. **M5 final:** NaturalVision Evolved inspected (M5d §21–23); GTAForge refuses it correctly today and the report says why, by kind of step |
-| M6a | **NaturalVision Evolved install** (owner, 2026-12-12; next): plan in `docs/milestones/M6a.md`, open assumptions A81–A84, 5 game tests with NVE itself |
-| M4.5b | Replacements of a large map port, minimap (after M6a) |
+| M6a | ✅ **Done 2026-12-14.** NaturalVision Evolved install with its add-ons, own ReShade build, MSAA and settings handling (`docs/milestones/M6a.md`, A81–A96); owner tests T1–T5 passed |
+| M4.5b | Replacements of a large map port, minimap (next) |
 | M6 (rest) | After M4.5b: add-on peds, clothes, weapons, sounds, radio; ELS cars; other `.oiv` packages (XML edit steps); the replace types still marked M5 above; **GTA 5 Redux test** |
 | M6.5 | RAGE Plugin Hook plugins and LSPDFR (with their callouts) |
 | M7 | **`.gfpack` + Co-op** (owner, 2026-12-13; plan only, `docs/milestones/M7.md`): install RAGECOOP-V with GTAForge (does it run on 3889? A87); co-op mod set as `.gfpack` with the same model names on both PCs; compare two players' mod lists and complete them in one click; sync research done (by model hash, both PCs need the same add-on, A86). Test with two PCs |

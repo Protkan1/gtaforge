@@ -111,6 +111,20 @@
       "verdict": "works",
       "issue": "Oyunda test edildi: trafik biraz daha hızlı; dosyalar tek tek kurulursa çalışıyor (bütün arşiv olarak oyun çöküyordu, GTAForge tek tek kurar)",
       "source": "Owner test M5d round 1 split, Legacy 3889, 2026-12-12 (whole archive: ERR_GEN_ZLIB_2; 274 nodes*.ynd by name: works)"
+    },
+    {
+      "sha256": "e7f2144d768487991893397243be674331a523d7cd5d844f84fee27341c8abc7",
+      "size": 7329896,
+      "name": "NaturalVision Evolved, Single Player Package (Razed, 2026-11-16), NVE.asi",
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "verdict": "works",
+      "issue": "Oyunda test edildi: çalışıyor; eklentilerle ve tüm mod düzeniyle birlikte de",
+      "note": "Önerilen: modun kendi ReShade'i, oyunun MSAA'sı kapalı, logo videosu kurulmadan. v_clouds.rpf kurulmaz (içi şifreli).",
+      "source": "Owner tests M6a T1–T5, Legacy 3889, 2026-12-13/14 (T3+T4 with White Street Lights, Darker Nights, Parallax Roads, More Trash Density; T5 with the full mod setup)"
     }
   ]
 }

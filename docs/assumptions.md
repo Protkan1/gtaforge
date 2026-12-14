@@ -1481,19 +1481,19 @@ GTAForge does not write the lines. It registers each listed pack with LML
 `dlclist.xml` (A39). **Decided by the owner (2026-12-12):** do not touch
 `dlclist.xml`; register NVE's packs with LML `<DlcRpf>`, like our map packs.
 
-## A82 — Files inside base DLC packs and the second copy of metadata archives go by LML game path · O (M6a, 2026-12-12)
+## A82 — Files inside base DLC packs and the second copy of metadata archives go by LML game path · V (M6a T1–T5, 2026-12-14)
 
 NVE replaces files inside the game's own DLC packs (`mpheist` and others)
 and the same `*_metadata.rpf` names exist both in the base game and in
 `dlc_patch/mpheist`. GTAForge installs these by full game path, not by
-name. The exact LML path form is **not verified**; it is checked in M6a
-test T1.
+name. The exact LML path form was not verified when written; owner tests
+T1–T5 (2026-12-13/14) passed with NVE installed this way.
 
-## A83 — Shaders, `update2.rpf` and `ptfx_hi.rpf` entries by LML game path · O (M6a, 2026-12-12)
+## A83 — Shaders, `update2.rpf` and `ptfx_hi.rpf` entries by LML game path · V (M6a T1–T5, 2026-12-14)
 
 NVE writes `.fxc` shaders and files inside `update2.rpf` and
 `ptfx_hi.rpf`. GTAForge installs them as LML replacements by game path.
-**Not verified**; checked in M6a test T1.
+Verified by owner tests T1–T5 (2026-12-13/14).
 
 ## A84 — Whole audio archives (NVE Sounds Pack) · D (owner, 2026-12-12)
 
