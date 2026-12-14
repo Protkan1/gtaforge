@@ -377,8 +377,20 @@ pub fn root_file_ok(pkg: &Package, dest: &str) -> bool {
         Some((first, _)) => {
             !first.eq_ignore_ascii_case("reshade-shaders") && root_folder_ok(pkg, first)
         }
-        None => crate::policy::rel_path(dest)
-            .is_ok_and(|r| crate::policy::check_write(&r, false, false).is_ok()),
+        None => {
+            crate::policy::rel_path(dest)
+                .is_ok_and(|r| crate::policy::check_write(&r, false, false).is_ok())
+                // A85: `<name>.bin` next to the package's own `<name>.asi`
+                // (the journal checks it again when writing).
+                || dest
+                    .to_ascii_lowercase()
+                    .strip_suffix(".bin")
+                    .is_some_and(|stem| {
+                        pkg.root_files
+                            .iter()
+                            .any(|f| f.dest.eq_ignore_ascii_case(&format!("{stem}.asi")))
+                    })
+        }
     }
 }
 
