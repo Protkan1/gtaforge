@@ -731,6 +731,7 @@
       "oiv_skip_same_name": "{{a0}} dosya kurulmaz: aynı adla birden çok farklı dosya var ve oyundaki yerleri yalnızca adlarıyla bulunamıyor (tahmin yapılmaz): {{a1}}",
       "oiv_skip_archive": "{{a0}} arşiv kurulmaz: açılamıyor ya da içinde başka arşiv var: {{a1}}",
       "oiv_skip_gameconfig": "Modun gameconfig.xml dosyası kurulmaz: GTAForge oyunun gameconfig'ini kendisi yönetir (araç limitleri korunur): {{a1}}",
+      "oiv_skip_root_file": "{{a0}} dosya kurulmaz: GTAForge oyun klasörüne bu türde dosya koymaz (ör. lisans notu): {{a1}}",
       "oiv_skip_audio": "{{a0}} ses dosyası kurulmaz: oyunun ses arşivleri şifreli (A84): {{a1}}",
       "oiv_skip_pack_edit": "Paketin bir DLC paketinin içine koyduğu {{a0}} dosya kurulmaz: LML bunları yalnızca ada göre yerleştirebilir, bu da oyundaki aynı adlı her dosyayı değiştirir (A102): {{a1}}",
       "oiv_skip_delete": "Paketin oyun arşivlerinden {{a0}} dosya silme adımı yapılmaz: LML dosya değiştirir, silemez (A98): {{a1}}",

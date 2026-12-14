@@ -522,6 +522,8 @@ export function InstallPage() {
         startedAt: Date.now(),
         analyzing: true,
         analyzeError: null,
+        // A new drop starts clean: the last install's error belongs to it.
+        installError: null,
       });
     },
     onSuccess: (r) => {

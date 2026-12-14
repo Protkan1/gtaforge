@@ -366,6 +366,22 @@ fn attach_loose_packs(tree: &ModTree, pkg: &mut Package) {
 /// installed: SHVDN's `scripts` folder, or a data folder named after one
 /// of the package's root `.asi` files (A34), or one such a file names
 /// (A100, `Package::named_folders`).
+/// May the package put this game-root file in place? ReShade shaders and
+/// textures (A91), files in folders [`root_folder_ok`] allows, and root
+/// files the policy allows (`.asi`, `.dll`, `.ini`).
+pub fn root_file_ok(pkg: &Package, dest: &str) -> bool {
+    if crate::handlers::reshade_preset::shader_target(dest).as_deref() == Some(dest) {
+        return true;
+    }
+    match dest.split_once('/') {
+        Some((first, _)) => {
+            !first.eq_ignore_ascii_case("reshade-shaders") && root_folder_ok(pkg, first)
+        }
+        None => crate::policy::rel_path(dest)
+            .is_ok_and(|r| crate::policy::check_write(&r, false, false).is_ok()),
+    }
+}
+
 pub fn root_folder_ok(pkg: &Package, first: &str) -> bool {
     if first.eq_ignore_ascii_case("scripts")
         || pkg
@@ -584,26 +600,39 @@ pub fn read_with(tree: &ModTree, dir: &str, install_movies: bool) -> Option<Pack
         }
     }
     // Root folders GTAForge does not install (A34, A100), listed.
-    // ReShade shaders and textures (A91) are kept: the policy allows exactly
-    // `reshade-shaders/Shaders/…` and `reshade-shaders/Textures/…`.
-    let shader =
-        |dest: &str| crate::handlers::reshade_preset::shader_target(dest).as_deref() == Some(dest);
+    // Files below `reshade-shaders/` are judged one by one (A91): shaders
+    // and textures go in, anything else is listed by name.
+    let in_shaders = |dest: &str| dest.to_ascii_lowercase().starts_with("reshade-shaders/");
     let left: BTreeSet<String> = pkg
         .root_files
         .iter()
-        .filter(|f| !shader(&f.dest))
+        .filter(|f| !in_shaders(&f.dest))
         .filter_map(|f| f.dest.split_once('/').map(|(first, _)| first.to_string()))
         .filter(|first| !root_folder_ok(&pkg, first))
         .collect();
     if !left.is_empty() {
         pkg.root_files.retain(|f| {
-            shader(&f.dest)
+            in_shaders(&f.dest)
                 || f.dest
                     .split_once('/')
                     .is_none_or(|(first, _)| !left.contains(first))
         });
         for f in left {
             pkg.skipped.push(skip("oiv_skip_data_folder", &f));
+        }
+    }
+    // Single files the policy refuses (a licence `.txt` in the game root):
+    // listed, never planned, so the install cannot stop on them.
+    let refused: Vec<String> = pkg
+        .root_files
+        .iter()
+        .filter(|f| !root_file_ok(&pkg, &f.dest))
+        .map(|f| f.dest.clone())
+        .collect();
+    if !refused.is_empty() {
+        pkg.root_files.retain(|f| !refused.contains(&f.dest));
+        for f in refused {
+            pkg.skipped.push(skip("oiv_skip_root_file", &f));
         }
     }
     split_movies(tree, &mut pkg, install_movies);
@@ -976,13 +1005,15 @@ mod tests {
   <add source="fx\b.png">reshade-shaders\Textures\b.png</add>
   <add source="fx\c.dll">reshade-shaders\Shaders\c.dll</add>
   <add source="Look.ini">Look.ini</add>
+  <add source="Licence.txt">Licence.txt</add>
 </content></package>"#;
         let o = FileKind::Other;
         let files = [
             ("P.oiv/content/fx/a.fx", o.clone()),
             ("P.oiv/content/fx/b.png", o.clone()),
             ("P.oiv/content/fx/c.dll", o.clone()),
-            ("P.oiv/content/Look.ini", o),
+            ("P.oiv/content/Look.ini", o.clone()),
+            ("P.oiv/content/Licence.txt", o),
         ];
         let (_t, tree) = tree(&files, asm);
         let p = read(&tree, "P.oiv").expect("package");
@@ -995,11 +1026,19 @@ mod tests {
                 "Look.ini"
             ]
         );
-        assert!(
-            p.skipped
-                .iter()
-                .any(|s| s.code == "oiv_skip_data_folder" && s.what == "reshade-shaders")
+        let skipped: Vec<(&str, &str)> = p
+            .skipped
+            .iter()
+            .map(|s| (s.code.as_str(), s.what.as_str()))
+            .collect();
+        assert_eq!(
+            skipped,
+            [
+                ("oiv_skip_root_file", "Licence.txt"),
+                ("oiv_skip_root_file", "reshade-shaders/Shaders/c.dll"),
+            ]
         );
+        assert!(p.root_files.iter().all(|f| root_file_ok(&p, &f.dest)));
     }
 
     #[test]

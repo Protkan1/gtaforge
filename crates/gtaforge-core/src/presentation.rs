@@ -209,6 +209,12 @@ pub fn pick_image(tree: &ModTree) -> Option<String> {
         {
             continue;
         }
+        // Files a mod installs into the game are data, not pictures of the
+        // mod (Redux's ReShade LUT atlas looked like a rainbow cover).
+        let lower = f.rel.to_ascii_lowercase();
+        if lower.contains("reshade-shaders/") || lower.contains(".oiv/content/") {
+            continue;
+        }
         let n = f.name().to_ascii_lowercase();
         let rank = [
             "preview",
@@ -440,6 +446,24 @@ mod tests {
             pick_image(&tree).as_deref(),
             Some("Add-On/textures/big.png")
         );
+    }
+
+    #[test]
+    fn files_a_package_installs_are_never_the_cover() {
+        let t = tempfile::tempdir().expect("tmp");
+        let write = |rel: &str, len: usize| {
+            let p = t.path().join(rel);
+            std::fs::create_dir_all(p.parent().expect("parent")).expect("dir");
+            std::fs::write(p, vec![0u8; len]).expect("write");
+        };
+        write("R.oiv/content/reshade-shaders/Textures/lut.png", 900_000);
+        write("R.oiv/content/mods/a.png", 800_000);
+        write("Shaders/reshade-shaders/Textures/x.png", 700_000);
+        let tree = ModTree::from_dir("id", "m", t.path()).expect("tree");
+        assert_eq!(pick_image(&tree), None);
+        write("R.oiv/icon.png", 5_000);
+        let tree = ModTree::from_dir("id", "m", t.path()).expect("tree");
+        assert_eq!(pick_image(&tree).as_deref(), Some("R.oiv/icon.png"));
     }
 }
 

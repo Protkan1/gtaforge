@@ -1391,6 +1391,14 @@ describe("install screen", () => {
     fireEvent.click(await screen.findByRole("button", { name: "1 aracı kur" }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.getByTestId("mod-report")).toBeInTheDocument();
+    // A new archive starts clean: the old install's error goes away.
+    fireEvent.click(screen.getByRole("button", { name: /Arşiv seç/ }));
+    await waitFor(() => {
+      expect(api.modsAnalyze).toHaveBeenCalledTimes(2);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
   });
 });
 

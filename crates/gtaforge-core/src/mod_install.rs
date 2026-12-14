@@ -1952,15 +1952,15 @@ fn plan_oiv_part(
             // out (A99).
             continue;
         }
-        if let Some((first, _)) = dest.as_str().split_once('/') {
-            if !crate::oiv::root_folder_ok(pkg, first) {
-                continue;
-            }
-            if !first.eq_ignore_ascii_case("scripts")
-                && !data_folders.iter().any(|d| d.eq_ignore_ascii_case(first))
-            {
-                data_folders.push(first.to_string());
-            }
+        if !crate::oiv::root_file_ok(pkg, dest.as_str()) {
+            continue;
+        }
+        if let Some((first, _)) = dest.as_str().split_once('/')
+            && !first.eq_ignore_ascii_case("scripts")
+            && !first.eq_ignore_ascii_case("reshade-shaders")
+            && !data_folders.iter().any(|d| d.eq_ignore_ascii_case(first))
+        {
+            data_folders.push(first.to_string());
         }
         if !mapped_targets.insert(dest.as_str().to_ascii_lowercase()) {
             return Err(InstallError::MapClash(dest.to_string()));

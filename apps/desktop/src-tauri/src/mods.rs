@@ -507,16 +507,27 @@ pub struct ItemProgress {
     pub ratio: Option<f64>,
 }
 
-/// Makes the mod's thumbnail from its best picture, once.
+/// Makes the mod's thumbnail from its best picture. The picture's path is
+/// kept next to it (`<id>.src`), so a thumbnail made by an older rule (a
+/// mod's game texture as its cover) is made again, or dropped when the mod
+/// has no picture of its own.
 fn ensure_thumbnail(thumbs: &Path, m: &BatchMod) {
     let (auto, _) = presentation::thumb_paths(thumbs, &m.analysis.mod_id);
-    if auto.exists() {
+    let src = auto.with_extension("src");
+    let pick = presentation::pick_image(&m.tree);
+    let made_from = std::fs::read_to_string(&src).ok();
+    if auto.exists() && made_from.as_deref() == pick.as_deref() {
         return;
     }
-    if let Some(rel) = presentation::pick_image(&m.tree)
-        && let Err(e) = presentation::make_thumbnail(&m.tree.path(&rel), &auto)
-    {
-        tracing::warn!(image = %rel, error = %e, "thumbnail not made");
+    let _ = std::fs::remove_file(&auto);
+    let _ = std::fs::remove_file(&src);
+    if let Some(rel) = pick {
+        match presentation::make_thumbnail(&m.tree.path(&rel), &auto) {
+            Ok(()) => {
+                let _ = std::fs::write(&src, &rel);
+            }
+            Err(e) => tracing::warn!(image = %rel, error = %e, "thumbnail not made"),
+        }
     }
 }
 

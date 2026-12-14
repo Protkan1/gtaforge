@@ -251,7 +251,9 @@ impl ScriptHandler {
                         rel: f.rel.clone(),
                         kind: PartKind::ScriptDotNet,
                         runtime: ScriptRuntime::ShvdnSource,
-                        score: 60,
+                        // A class that derives from SHVDN's `Script` is a
+                        // script SHVDN compiles itself; otherwise unsure.
+                        score: if derives_script(&text) { 80 } else { 60 },
                         evidence: vec![Note::new("source_uses_gta", &[f.name()])],
                         infos: vec![Note::new("source_api_unknown", &[f.name()])],
                         facts: None,
@@ -408,12 +410,15 @@ impl Handler for ScriptHandler {
             // Data folder next to an SHVDN script inside a `scripts` folder
             // (`scripts/MyMod/…`), when the folder has the script's name.
             // File paths written in the script's code (`#US` literals).
-            let code_paths: Vec<String> = x
-                .facts
-                .as_ref()
-                .and_then(|f| f.dotnet.as_ref())
-                .map(|d| d.paths.clone())
-                .unwrap_or_default();
+            let code_paths: Vec<String> = if x.runtime == ScriptRuntime::ShvdnSource {
+                source_paths(&tree.read_text(&x.rel, 256 * 1024).unwrap_or_default())
+            } else {
+                x.facts
+                    .as_ref()
+                    .and_then(|f| f.dotnet.as_ref())
+                    .map(|d| d.paths.clone())
+                    .unwrap_or_default()
+            };
             if !native {
                 let sub = if dir.is_empty() {
                     stem.clone()
@@ -476,6 +481,35 @@ impl Handler for ScriptHandler {
                         rel: f.rel.clone(),
                         target: p.clone(),
                     });
+                }
+            }
+            // The rest of a folder the code reads from goes with it: sounds
+            // and pictures next to a named one (Gojo's `gojomusic/Bl.wav`,
+            // which the readme says to copy with the folder).
+            let from_code: Vec<(String, String)> = files
+                .iter()
+                .filter(|f| code_paths.iter().any(|p| p.eq_ignore_ascii_case(&f.target)))
+                .filter_map(|f| {
+                    let (src, _) = f.rel.rsplit_once('/')?;
+                    let (dst, _) = f.target.rsplit_once('/')?;
+                    Some((src.to_string(), dst.to_string()))
+                })
+                .collect();
+            for (src, dst) in from_code {
+                for f in tree.files.iter().filter(|f| {
+                    f.rel
+                        .rsplit_once('/')
+                        .is_some_and(|(d, _)| d.eq_ignore_ascii_case(&src))
+                        && MEDIA_EXTS.contains(&f.ext().as_str())
+                        && !mains.contains(f.rel.as_str())
+                        && !taken.contains(&f.rel)
+                }) {
+                    if !files.iter().any(|g| g.rel == f.rel) {
+                        files.push(ScriptFile {
+                            rel: f.rel.clone(),
+                            target: format!("{dst}/{}", f.name()),
+                        });
+                    }
                 }
             }
             let facts = x.facts.clone().unwrap_or_default();
@@ -773,6 +807,36 @@ impl ScriptHandler {
         }
         claims.into_iter().flatten().collect()
     }
+}
+
+/// Sounds and pictures a script reads from its folder.
+const MEDIA_EXTS: [&str; 7] = ["wav", "mp3", "ogg", "flac", "png", "jpg", "jpeg"];
+
+/// Does C# / VB source declare a class deriving from SHVDN's `Script`?
+fn derives_script(text: &str) -> bool {
+    text.lines().any(|l| {
+        let l = l.trim();
+        (l.contains("class ") && (l.contains(": Script") || l.contains(":Script")))
+            || l.starts_with("Inherits Script")
+    })
+}
+
+/// File paths under `scripts/` written as string literals in script source
+/// (`new SoundPlayer("./scripts/gojomusic/RR.wav")`), like the `#US`
+/// literals of a compiled script.
+fn source_paths(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for lit in text.split('"').skip(1).step_by(2) {
+        let p = lit.replace("\\\\", "/").replace('\\', "/");
+        let p = p.trim_start_matches("./");
+        if p.to_ascii_lowercase().starts_with("scripts/")
+            && p.rsplit('/').next().is_some_and(|n| n.contains('.'))
+            && !out.iter().any(|o: &String| o.eq_ignore_ascii_case(p))
+        {
+            out.push(p.to_string());
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -1107,7 +1171,7 @@ mod tests {
         let c = &a.claims[0];
         assert_eq!(
             (c.score, detail(c).runtime),
-            (60, ScriptRuntime::ShvdnSource)
+            (80, ScriptRuntime::ShvdnSource)
         );
         assert_eq!(targets(c), ["scripts/Hello.cs"]);
         assert!(a.unclaimed.contains(&"Other/thing.cs".to_string()));
@@ -1116,6 +1180,32 @@ mod tests {
             "still mappable"
         );
         assert_eq!(a.infos[0].code, "lua_unsupported");
+    }
+
+    #[test]
+    fn a_source_script_brings_the_sounds_its_code_names() {
+        let code = b"using GTA;\nusing System.Media;\npublic class Class1 : Script {\n  void A() { new SoundPlayer(\"./scripts/gojomusic/RR.wav\").Play(); }\n  // new SoundPlayer(\"./scripts/gojomusic/MU.wav\").Play();\n}";
+        let (_t, t) = tree(&[
+            ("Gojo mod/Class1.cs", code.to_vec()),
+            ("Gojo mod/gojomusic/RR.wav", b"RIFF".to_vec()),
+            ("Gojo mod/gojomusic/MU.wav", b"RIFF".to_vec()),
+            ("Gojo mod/gojomusic/XX.wav", b"RIFF".to_vec()),
+            ("Gojo mod/README.txt", b"put it in scripts".to_vec()),
+        ]);
+        let a = run(&t, &[]);
+        let c = &a.claims[0];
+        assert!(c.score >= crate::engine::CONFIDENT);
+        assert_eq!(
+            targets(c)[..3],
+            [
+                "scripts/Class1.cs",
+                "scripts/gojomusic/RR.wav",
+                "scripts/gojomusic/MU.wav"
+            ]
+        );
+        // The rest of the folder goes with them (the readme copies it whole).
+        assert!(targets(c).contains(&"scripts/gojomusic/XX.wav".to_string()));
+        assert!(a.unclaimed.is_empty());
     }
 
     #[test]

@@ -731,6 +731,7 @@
       "oiv_skip_same_name": "{{a0}} files are not installed: several different files share one name and their place in the game cannot be found by name alone (no guessing): {{a1}}",
       "oiv_skip_archive": "{{a0}} archives are not installed: they cannot be opened or hold another archive: {{a1}}",
       "oiv_skip_gameconfig": "The mod's gameconfig.xml is not installed: GTAForge manages the game's gameconfig itself (vehicle limits are kept): {{a1}}",
+      "oiv_skip_root_file": "{{a0}} files are not installed: GTAForge does not put this kind of file in the game folder (e.g. a licence note): {{a1}}",
       "oiv_skip_audio": "{{a0}} sound files are not installed: the game’s sound archives are encrypted (A84): {{a1}}",
       "oiv_skip_pack_edit": "{{a0}} files the package puts inside a DLC pack are not installed: LML could only place them by name, which would replace every file of that name in the game (A102): {{a1}}",
       "oiv_skip_delete": "{{a0}} steps that delete files from game archives are not done: LML replaces files, it cannot remove them (A98): {{a1}}",
