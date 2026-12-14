@@ -218,6 +218,7 @@
     "fileGroupsLoading": "Reading the groups…",
     "fileGroupCount": "{{count}} files",
     "fileGroupOutdated": "Files GTAForge no longer installs (installed with an older rule)",
+    "fileGroupScripts": "The package's scripts: {{title}} (switched off, they leave the game folder; a backup is kept)",
     "fileGroupOnMsg": "{{name}} files are on again.",
     "fileGroupOffMsg": "{{name}} files are off.",
     "addonOnMsg": "{{name}} added.",

@@ -2917,9 +2917,18 @@ describe("installed screen", () => {
       files: ["replace/a", "replace/b"],
       on,
     });
+    const scripts = {
+      part: 1,
+      title: "LC East",
+      folder: "",
+      key: "scripts",
+      files: ["LibertyCity3.asi", "Scripts/LCMapdisabler.dll"],
+      on: true,
+    };
     api.modsOivFileGroups.mockResolvedValue([
       group("outdated", true),
       group("update:/dlc_patch", true),
+      scripts,
     ]);
     api.modsOivFiles.mockResolvedValue(null);
     renderAt("/installed");
@@ -2931,9 +2940,15 @@ describe("installed screen", () => {
     });
     expect(stale).toBeChecked();
     expect(box).toHaveTextContent("update:/dlc_patch");
+    // The package's scripts are one group, named with their files.
+    expect(within(box).getByRole("checkbox", { name: /script'leri: LC East/ })).toBeChecked();
+    expect(within(box).getByTestId("file-group-scripts")).toHaveTextContent(
+      "LibertyCity3.asi, Scripts/LCMapdisabler.dll",
+    );
     api.modsOivFileGroups.mockResolvedValue([
       group("outdated", false),
       group("update:/dlc_patch", true),
+      scripts,
     ]);
     fireEvent.click(stale);
     await waitFor(() => {

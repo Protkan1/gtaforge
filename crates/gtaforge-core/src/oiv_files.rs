@@ -17,6 +17,29 @@ pub const FILES_OFF: &str = "oivFilesOff";
 /// was installed with an older rule).
 pub const OUTDATED: &str = "outdated";
 
+/// Change kind of an installed part: `to` = JSON list of the part's
+/// script files (game-root paths) that are switched off, i.e. not in the
+/// game folder now (journal backup); `from` is empty.
+pub const SCRIPTS_OFF: &str = "oivScriptsOff";
+
+/// Group of a package's scripts: root `.asi` files and SHVDN scripts in
+/// `scripts/`. Its `folder` is empty (the game folder, not an LML folder).
+pub const SCRIPTS: &str = "scripts";
+
+/// Is `rel`, a game-root path a package installed, one of its scripts
+/// (an `.asi` in the game folder, or a `.dll` / `.cs` / `.vb` in
+/// `scripts/`)?
+pub fn is_script(rel: &str) -> bool {
+    let l = rel.replace('\\', "/").to_ascii_lowercase();
+    match l.split_once('/') {
+        None => l.ends_with(".asi"),
+        Some(("scripts", rest)) => {
+            !rest.contains('/') && [".dll", ".cs", ".vb"].iter().any(|e| rest.ends_with(e))
+        }
+        Some(_) => false,
+    }
+}
+
 /// One `<FileReplacement>` of an `install.xml`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -188,6 +211,26 @@ pub fn group_of(e: &Entry, shown: &dyn Fn(&str) -> Option<String>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scripts_are_root_asi_files_and_shvdn_scripts() {
+        for yes in [
+            "LibertyCity3.asi",
+            "Scripts/LCMapdisabler.dll",
+            "scripts\\a.cs",
+        ] {
+            assert!(is_script(yes), "{yes}");
+        }
+        for no in [
+            "TrainSpawner.ini",
+            "NativeUI.dll",
+            "menyooStuff/x.asi",
+            "scripts/MapEditor/x.dll",
+            "lml/gtaforge_ny/dlc.rpf",
+        ] {
+            assert!(!is_script(no), "{no}");
+        }
+    }
 
     fn xml() -> String {
         crate::replace_install::install_xml(

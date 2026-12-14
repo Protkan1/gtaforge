@@ -1511,7 +1511,11 @@ fn a_chosen_layout_installs_with_its_loose_pack_and_the_user_s_tools_stay() {
     let keys: Vec<&str> = groups.iter().map(|g| g.key.as_str()).collect();
     assert_eq!(
         keys,
-        ["update:/common/data/levels/gta5", "update:/dlc_patch"]
+        [
+            "update:/common/data/levels/gta5",
+            "update:/dlc_patch",
+            "scripts"
+        ]
     );
     assert!(groups.iter().all(|g| g.on));
     let g = groups[1].clone();
@@ -1534,7 +1538,10 @@ fn a_chosen_layout_installs_with_its_loose_pack_and_the_user_s_tools_stay() {
             .is_file()
     );
     let now = mod_install::oiv_file_groups(&e.db, &e.game, &id).expect("groups");
-    assert_eq!(now.iter().map(|g| g.on).collect::<Vec<_>>(), [true, false]);
+    assert_eq!(
+        now.iter().map(|g| g.on).collect::<Vec<_>>(),
+        [true, false, true]
+    );
     assert!(
         mod_install::prepare_oiv_files(
             &e.db, &e.game, &e.work, &id, g.part, &g.folder, &g.key, false
@@ -1552,6 +1559,40 @@ fn a_chosen_layout_installs_with_its_loose_pack_and_the_user_s_tools_stay() {
             .all(|g| g.on)
     );
     files(false);
+    // The package's scripts (root `.asi`, SHVDN scripts), one group: off
+    // takes them out of the game folder through the journal, on puts them
+    // back from the store. The user's own tools are not in it.
+    let s = groups[2].clone();
+    assert!(s.folder.is_empty());
+    assert_eq!(
+        s.files,
+        [
+            "MapEast.asi",
+            "Scripts/Menu.dll",
+            "GTAV.ResourceAdjuster.asi"
+        ]
+    );
+    let scripts = |on: bool| {
+        let p = mod_install::prepare_oiv_files(
+            &e.db, &e.game, &e.work, &id, s.part, &s.folder, &s.key, on,
+        )
+        .expect("prepare")
+        .expect("a change");
+        mod_install::commit_oiv_files(&e.db, |plan| journal.apply(&e.game, plan), p)
+            .expect("commit");
+    };
+    scripts(false);
+    assert!(!e.game.join("MapEast.asi").exists());
+    assert!(!e.game.join("scripts/Menu.dll").exists());
+    assert_eq!(read(&e, "HeapAdjuster.asi"), "user heap");
+    assert_eq!(read(&e, "scripts/NativeUI.dll"), "user nativeui");
+    let st = mod_install::oiv_file_groups(&e.db, &e.game, &id).expect("groups");
+    assert!(!st[2].on);
+    scripts(true);
+    assert!(e.game.join("MapEast.asi").is_file());
+    assert!(e.game.join("scripts/Menu.dll").is_file());
+    // Uninstalled while its scripts are off: nothing is missing.
+    scripts(false);
     uninstall(&e, &id);
     assert!(!e.game.join("MapEast.asi").exists());
     assert!(!e.game.join("scripts/Menu.dll").exists());

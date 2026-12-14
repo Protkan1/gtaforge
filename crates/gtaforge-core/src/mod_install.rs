@@ -1408,6 +1408,7 @@ pub fn prepare_oiv_addon(
                     source: backups.join(sha),
                     expected_replace: true,
                 }),
+                None if already_off(game_root, p, f) => {}
                 None => ops.push(Op::Remove { rel: f.clone() }),
             }
         }
@@ -1544,6 +1545,23 @@ fn files_off(p: &PartRow) -> BTreeMap<String, Vec<crate::oiv_files::Entry>> {
         .collect()
 }
 
+/// The script files of a part that are switched off (not in the game
+/// folder now).
+fn scripts_off(p: &PartRow) -> Vec<String> {
+    p.changes
+        .iter()
+        .filter(|c| c.kind == crate::oiv_files::SCRIPTS_OFF)
+        .filter_map(|c| serde_json::from_str::<Vec<String>>(&c.to).ok())
+        .flatten()
+        .collect()
+}
+
+/// Whether removing the part's file `rel` must be skipped: a script the
+/// user switched off in the Garage is already out of the game folder.
+fn already_off(game_root: &Path, p: &PartRow, rel: &str) -> bool {
+    !game_root.join(rel).exists() && scripts_off(p).iter().any(|f| f.eq_ignore_ascii_case(rel))
+}
+
 /// The replacement groups of an installed mod's OIV parts, for the Garage
 /// (M4.5b). Only folders with more than one group are listed.
 pub fn oiv_file_groups(
@@ -1604,6 +1622,24 @@ pub fn oiv_file_groups(
                 on,
             }));
         }
+        // The package's scripts, one group (M4.5b test 4).
+        let scripts: Vec<String> = p
+            .files
+            .iter()
+            .filter(|f| crate::oiv_files::is_script(f))
+            .cloned()
+            .collect();
+        if !scripts.is_empty() {
+            let on = scripts_off(p).is_empty();
+            out.push(FileGroup {
+                part: p.index,
+                title: p.title.clone(),
+                folder: String::new(),
+                key: crate::oiv_files::SCRIPTS.into(),
+                files: scripts,
+                on,
+            });
+        }
     }
     Ok(out)
 }
@@ -1644,6 +1680,9 @@ pub fn prepare_oiv_files(
         .iter()
         .find(|p| p.index == part)
         .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: no part {part}")))?;
+    if g.folder.is_empty() && g.key == crate::oiv_files::SCRIPTS {
+        return prepare_oiv_scripts(db, game_root, mod_id, p, &g.files, on);
+    }
     let rel = format!("lml/{folder}/install.xml");
     let xml = fs::read_to_string(game_root.join(&rel))?;
     let mut off = files_off(p).remove(folder).unwrap_or_default();
@@ -1698,6 +1737,82 @@ pub fn prepare_oiv_files(
         },
         mod_id: mod_id.to_string(),
         part,
+        changes,
+    }))
+}
+
+/// Plans switching a part's scripts off (removed from the game folder
+/// through the journal, which keeps a backup) or on (put back from the
+/// mod's store, read with the current rules).
+fn prepare_oiv_scripts(
+    db: &Db,
+    game_root: &Path,
+    mod_id: &str,
+    p: &PartRow,
+    files: &[String],
+    on: bool,
+) -> Result<Option<PreparedFiles>, InstallError> {
+    use crate::oiv_files::SCRIPTS_OFF;
+    let mut ops = Vec::new();
+    let off: Vec<String> = if on {
+        let was = scripts_off(p);
+        if was.is_empty() {
+            return Ok(None);
+        }
+        let (name, store) = store_of(db, mod_id)?
+            .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: no store")))?;
+        let tree = ModTree::from_dir(mod_id, &name, &store)?;
+        let pkg = package_of_part(&tree, p)
+            .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: {} not in store", p.title)))?;
+        for f in &was {
+            if game_root.join(f).exists() {
+                continue;
+            }
+            let src = pkg
+                .root_files
+                .iter()
+                .find(|r| r.dest.replace('\\', "/").eq_ignore_ascii_case(f))
+                .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: {f} not in store")))?;
+            ops.push(Op::Put {
+                rel: f.clone(),
+                source: tree.path(&src.source),
+                expected_replace: false,
+            });
+        }
+        Vec::new()
+    } else {
+        if !scripts_off(p).is_empty() {
+            return Ok(None);
+        }
+        for f in files {
+            if game_root.join(f).is_file() {
+                ops.push(Op::Remove { rel: f.clone() });
+            }
+        }
+        files.to_vec()
+    };
+    let mut changes: Vec<AppliedChange> = p
+        .changes
+        .iter()
+        .filter(|c| c.kind != SCRIPTS_OFF)
+        .cloned()
+        .collect();
+    if !off.is_empty() {
+        changes.push(AppliedChange {
+            kind: SCRIPTS_OFF.into(),
+            from: String::new(),
+            to: serde_json::to_string(&off).map_err(|e| InstallError::Corrupt(e.to_string()))?,
+        });
+    }
+    Ok(Some(PreparedFiles {
+        plan: Plan {
+            kind: "oivFiles".into(),
+            label: format!("{} {} scripts", if on { "+" } else { "-" }, p.title),
+            ops,
+            data_folders: Vec::new(),
+        },
+        mod_id: mod_id.to_string(),
+        part: p.index,
         changes,
     }))
 }
@@ -3443,6 +3558,7 @@ pub fn prepare_uninstall_many(
                         source: backups.join(sha),
                         expected_replace: true,
                     }),
+                    None if already_off(game_root, p, f) => {}
                     None => ops.push(Op::Remove { rel: f.clone() }),
                 }
             }

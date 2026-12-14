@@ -218,6 +218,7 @@
     "fileGroupsLoading": "Gruplar okunuyor…",
     "fileGroupCount": "{{count}} dosya",
     "fileGroupOutdated": "GTAForge'un artık kurmadığı dosyalar (eski kuralla kurulmuş)",
+    "fileGroupScripts": "Paketin script'leri: {{title}} (kapatınca oyun klasöründen çıkarılır, yedeği tutulur)",
     "fileGroupOnMsg": "{{name}} dosyaları yeniden açıldı.",
     "fileGroupOffMsg": "{{name}} dosyaları kapatıldı.",
     "addonOnMsg": "{{name}} eklendi.",

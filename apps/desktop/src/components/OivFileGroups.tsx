@@ -24,8 +24,12 @@ export function OivFileGroups({
     queryFn: () => api.modsOivFileGroups(id),
     enabled: open,
   });
-  const name = (g: OivFileGroup) =>
-    g.key === "outdated" ? t("installed.fileGroupOutdated") : g.key;
+  const name = (g: OivFileGroup) => {
+    if (g.key === "outdated") return t("installed.fileGroupOutdated");
+    if (g.key === "scripts" && g.folder === "")
+      return t("installed.fileGroupScripts", { title: g.title });
+    return g.key;
+  };
   const toggle = useMutation({
     mutationFn: (v: { g: OivFileGroup; on: boolean }) =>
       api.modsOivFiles(id, v.g.part, v.g.folder, v.g.key, v.on),
@@ -52,6 +56,7 @@ export function OivFileGroups({
         {list.map((g) => {
           const pending =
             toggle.isPending &&
+            toggle.variables.g.part === g.part &&
             toggle.variables.g.key === g.key &&
             toggle.variables.g.folder === g.folder;
           const on = pending ? toggle.variables.on : g.on;
@@ -72,6 +77,14 @@ export function OivFileGroups({
                   <span className="text-muted-foreground text-xs">
                     ({t("installed.fileGroupCount", { count: g.files.length })})
                   </span>
+                  {g.key === "scripts" && g.folder === "" && (
+                    <span
+                      className="text-muted-foreground block font-mono text-xs break-all"
+                      data-testid="file-group-scripts"
+                    >
+                      {g.files.join(", ")}
+                    </span>
+                  )}
                 </span>
               </label>
             </li>

@@ -1949,6 +1949,9 @@ test. Tests: `a_chosen_layout_installs_with_its_loose_pack_and_the_user_s_tools_
 installs"); a group switched off is taken out of the LML folder's
 `install.xml` through the journal, its files stay, and switching it on
 puts the entries back. Used to narrow down a problem without a reinstall.
+The package's scripts (root `.asi`, SHVDN scripts in `scripts/`) are one
+more group per part; switched off they are taken out of the game folder
+through the journal and put back from the mod's store (M4.5b test 4).
 A group switched off comes back on after the mod is disabled and enabled
 again.
 
