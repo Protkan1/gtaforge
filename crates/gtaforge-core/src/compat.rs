@@ -81,6 +81,10 @@ pub enum Verdict {
     /// Works in part (`issue` says what does not): a known issue that stays
     /// ticked in the report.
     Partial,
+    /// A plain heads-up before install: the mod is known not to work on some
+    /// builds, but the owner chose not to untick it (M4.5b close: Liberty
+    /// City V Remix on 3889).
+    Warn,
     /// Does not work (or has the problem in `issue`): a known issue, unticked.
     #[default]
     Broken,
@@ -124,6 +128,7 @@ fn verdict_compat(hit: &KnownIssue, hints: Vec<Note>) -> Compat {
     let (label, code, default_install) = match hit.verdict {
         Verdict::Works => (CompatLabel::Compatible, "tested_works", true),
         Verdict::Partial => (CompatLabel::KnownIssue, "tested_partial", true),
+        Verdict::Warn => (CompatLabel::KnownIssue, "known_issue_warn", true),
         Verdict::Broken => (CompatLabel::KnownIssue, "known_issue", false),
     };
     Compat {
@@ -800,6 +805,12 @@ mod tests {
             (c.label, c.default_install, c.reasons[0].code.as_str()),
             (CompatLabel::KnownIssue, true, "tested_partial")
         );
+        e.verdict = Verdict::Warn;
+        let c = known_issue_for(&[e.clone()], 3889, &|_| vec![sha.clone()]).expect("hit");
+        assert_eq!(
+            (c.label, c.default_install, c.reasons[0].code.as_str()),
+            (CompatLabel::KnownIssue, true, "known_issue_warn")
+        );
         // The embedded list parses and holds the M5d entries.
         let list = known_issues();
         assert!(list.iter().any(|i| i.verdict == Verdict::Works));
@@ -812,6 +823,11 @@ mod tests {
                 .any(|i| i.verdict == Verdict::Works && i.name.contains("NVE.asi"))
         );
         assert!(hashed_file("NVE.asi"));
+        // M4.5b close: Liberty City V Remix warns, never unticks.
+        assert!(
+            list.iter()
+                .any(|i| i.verdict == Verdict::Warn && i.name.contains("LibertyCity3.asi"))
+        );
     }
 
     #[test]

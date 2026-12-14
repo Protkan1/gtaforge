@@ -875,6 +875,7 @@
       "needs_newer_runtime": "{{a0}} için GTAForge’un bildiğinden yeni bir sürüm gerekiyor (en az {{a1}}).",
       "known_issue": "Bilinen sorun: {{a0}} (kaynak: {{a1}}).",
       "tested_works": "Oyunda test edildi: {{a0}} (kaynak: {{a1}}).",
+      "known_issue_warn": "Bilgin olsun: {{a0}} (kaynak: {{a1}}).",
       "tested_partial": "Kısmen çalışıyor: {{a0}} (kaynak: {{a1}}).",
       "compat_patched": "Bilinen sorun ({{a0}}) uyumluluk yamasıyla çözülüyor.",
       "pack_missing": "Bu mod {{a0}} paketini istiyor, oyununda bulunamadı (yine de kurabilirsin).",

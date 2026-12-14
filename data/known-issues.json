@@ -125,6 +125,32 @@
       "issue": "Oyunda test edildi: çalışıyor; eklentilerle ve tüm mod düzeniyle birlikte de",
       "note": "Önerilen: modun kendi ReShade'i, oyunun MSAA'sı kapalı, logo videosu kurulmadan. v_clouds.rpf kurulmaz (içi şifreli).",
       "source": "Owner tests M6a T1–T5, Legacy 3889, 2026-12-13/14 (T3+T4 with White Street Lights, Darker Nights, Parallax Roads, More Trash Density; T5 with the full mod setup)"
+    },
+    {
+      "sha256": "20dd82d65acdeb5e09000c261d1b3680cd02a74d0ddf5c931babe7d4b9b7602a",
+      "size": 351744,
+      "name": "Liberty City V Remix (East layout), LibertyCity3.asi",
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "verdict": "warn",
+      "issue": "Liberty City V Remix: oyunun 3889 sürümüyle uyumsuz (script'leri 3095 için). Kurulursa hikâye modu sonsuz yüklemede kalabilir. Mod yapımcısının güncellemesi gerekiyor.",
+      "source": "Owner tests M4.5b 1-4, Legacy 3889, 2026-12-14: with the scripts on, story mode loads endlessly; with them off the game starts but the city has no collision and missing textures. The package's last update targets build 3095."
+    },
+    {
+      "sha256": "0a862960d424865ed17ca43a0867d90a3f7411d0d917f0d3ec662e3197d4b7e2",
+      "size": 332288,
+      "name": "Liberty City V Remix (East and South-East layouts), Libertystartpoint.asi",
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "verdict": "warn",
+      "issue": "Liberty City V Remix: oyunun 3889 sürümüyle uyumsuz (script'leri 3095 için). Kurulursa hikâye modu sonsuz yüklemede kalabilir. Mod yapımcısının güncellemesi gerekiyor.",
+      "source": "Owner tests M4.5b 1-4, Legacy 3889, 2026-12-14: with the scripts on, story mode loads endlessly; with them off the game starts but the city has no collision and missing textures. The package's last update targets build 3095."
     }
   ]
 }

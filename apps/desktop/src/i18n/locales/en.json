@@ -875,6 +875,7 @@
       "needs_newer_runtime": "Needs a newer {{a0}} than GTAForge knows (at least {{a1}}).",
       "known_issue": "Known issue: {{a0}} (source: {{a1}}).",
       "tested_works": "Tested in game: {{a0}} (source: {{a1}}).",
+      "known_issue_warn": "Heads-up: {{a0}} (source: {{a1}}).",
       "tested_partial": "Works in part: {{a0}} (source: {{a1}}).",
       "compat_patched": "The known issue ({{a0}}) is fixed by the compatibility patch.",
       "pack_missing": "This mod wants the {{a0}} pack; it was not found in your game (you can still install it).",
