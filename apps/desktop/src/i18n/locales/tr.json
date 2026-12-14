@@ -599,6 +599,8 @@
     "largeNote": "Büyük doku/model dosyası nedeniyle ayrı paket olarak kurulacak.",
     "ignored": {
       "variant_alternative": "başka bir varyant ({{a1}} seçildi)",
+      "oiv_variant_other": "seçilmeyen yerleşim ({{a0}})",
+      "oiv_extra_file": "Modun eklenti klasöründeki dosya; eklenti listesinden seçilmedikçe kurulmaz",
       "variant_fivem": "FiveM sürümü",
       "variant_replace": "Replace sürümü (ileride)",
       "variant_enhanced": "Enhanced sürümü",
@@ -670,6 +672,7 @@
     },
     "question": {
       "choose_variant": "Bu modda birbirine eşit birden fazla varyant var. Hangisi kurulsun?",
+      "oiv_choose_variant": "Bu mod birden fazla yerleşimle geliyor. Hangisi kurulsun?",
       "afterAnalysis": "Seçim, analiz bitince yapılabilir.",
       "foreign_files": "Bu modun dosyaları oyunda zaten var ve onları GTAForge kurmadı (örneğin elle kurulmuş). Ne yapılsın?",
       "choose_replace_copy": "Bu modelin dosyaları birden fazla klasörde var. Hangisi kurulsun?"
@@ -720,6 +723,8 @@
       "oiv_skip_same_name": "{{a0}} dosya kurulmaz: aynı adla birden çok farklı dosya var ve oyundaki yerleri yalnızca adlarıyla bulunamıyor (tahmin yapılmaz): {{a1}}",
       "oiv_skip_archive": "{{a0}} arşiv kurulmaz: açılamıyor ya da içinde başka arşiv var: {{a1}}",
       "oiv_skip_audio": "{{a0}} ses dosyası kurulmaz: oyunun ses arşivleri şifreli (A84): {{a1}}",
+      "oiv_skip_delete": "Paketin oyun arşivlerinden {{a0}} dosya silme adımı yapılmaz: LML dosya değiştirir, silemez (A98): {{a1}}",
+      "oiv_skip_data_folder": "Oyun klasörüne konacak {{a0}} klasör kurulmaz: paketin .asi dosyalarından birinin adıyla başlamıyor (A34): {{a1}}",
       "oiv_skip_missing": "{{a0}} dosya pakette yok: {{a1}}",
       "oiv_movie_left_out": "Açılış videosu kurulmuyor: {{a0}}. Bink 2 biçiminde değil; testte bu tür bir dosya oyunu logodan önce dondurdu (A89). Yalnızca açılış logosunu değiştiriyor; istersen aşağıdaki kutucukla yine de kurabilirsin.",
       "oiv_movie_installed": "Açılış videosu senin seçiminle kuruluyor: {{a0}}. Bink 2 biçiminde değil; oyun logodan önce donarsa Ayarlar → Geri Al ile geri dön."
@@ -785,12 +790,13 @@
       "oiv_kind_new_pack": "Yeni DLC paketleri ({{a0}})",
       "oiv_kind_delete": "Oyun klasöründen dosya silme ({{a0}})",
       "oiv_dlclist_as_lml": "Paket dlclist.xml dosyasına {{a0}} satır eklemek istiyor. GTAForge dlclist.xml’e dokunmaz; bu paketler LML ile yüklenir (oyun dosyası değişmez).",
-      "oiv_registered_elsewhere": "dlclist.xml’e eklenen {{a0}} bu paketin değil, aynı modun diğer parçalarının paketleri; onlarla birlikte kurulur.",
+      "oiv_registered_elsewhere": "dlclist.xml’e eklenen {{a0}} bu pakette yok: modun başka bir parçası ya da eklentisi seçilirse onunla kurulur, yoksa kurulmaz.",
       "oiv_launcher_unused": "Başlatıcı \"{{a0}}\" kurulmaz ve GTAForge onu hiçbir zaman çalıştırmaz. Oyunu her zamanki gibi başlatman yeterli.",
       "oiv_deletes_set_aside": "Paket şu dosyaları silmek istiyor: {{a0}}. GTAForge silmez: oyun klasöründe olanları yedekleyip kenara alır, Geri Al ve kaldırma onları geri koyar. GTAForge’un dokunamadığı klasörlerdeki dosyalar olduğu gibi kalır.",
       "oiv_optional_listed": "Modun {{a0}} isteğe bağlı eklenti paketi var; raporda “İsteğe bağlı eklentiler” altından seçebilirsin.",
       "oiv_uninstall_unused": "Modun {{a0}} kaldırma paketi kullanılmaz: kurulumu Geri Al ve kaldırma geri alır.",
       "oiv_root_kept": "Oyun klasöründe zaten olan dosyalar korunur, paketin kopyası kurulmaz: {{a0}}.",
+      "oiv_settings_kept": "Senin aracın kaldığı için paketin ona ait ayar ve belge dosyaları da kurulmaz: {{a0}} (A99).",
       "oiv_tool_kept": "Zaten kurulu: {{a0}}. Paketin aynı işi yapan kendi kopyası ({{a1}}) kurulmaz (A90).",
       "oiv_changes_game_settings": "Bu mod oyun ayarlarını (settings.xml) kendisi değiştirebilir. GTAForge kurulumda dosyanın yedeğini alır; mod kaldırılınca modun değiştirdiği ayarlar eski haline döner.",
       "oiv_heavy_graphics": "Bu mod FPS’i belirgin düşürebilir (oyunun shader’larını değiştiriyor).",
@@ -883,6 +889,7 @@
     "ignoredSummaryOiv": "Kullanılmayan {{count}} dosya: {{optional}} isteğe bağlı eklenti, {{uninstall}} kaldırma paketi dosyası, gerisi paketin kurulmayan dosyaları",
     "oivReShadeBuild": "Modun kendi ReShade derlemesini ({{file}}) kullan — modun ReShade menüsündeki kendi sekmesi (NVE’de DLSS/FSR) yalnızca bununla görünür. Senin ReShade’in yedeklenir; mod kaldırılınca geri gelir.",
     "oivReShadeBuildOn": "Seçildi: senin ReShade’inin yerine modun derlemesi ({{file}}) kurulacak. Seninki yedeklenir; mod kaldırılınca ya da Geri Al ile geri gelir. Menü tuşun değişmez.",
+    "oivLayout": "Bu mod birden fazla yerleşimle geliyor; birini seç:",
     "oivMsaa": "Modun belgesi ({{document}}) oyun içi MSAA’nın kapalı olmasını istiyor. İşaretlersen GTAForge MSAA’yı ve yansıma MSAA’sını kapatır (settings.xml yedeklenir).",
     "oivMsaaOn": "Seçildi: oyun içi MSAA ve yansıma MSAA’sı kapatılacak — modun belgesi ({{document}}) bunu istiyor. settings.xml yedeklenir; mod kaldırılınca ya da Geri Al ile eski değer geri gelir.",
     "details": "Ayrıntılar",

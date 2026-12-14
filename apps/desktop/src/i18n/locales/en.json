@@ -599,6 +599,8 @@
     "largeNote": "Installed as a separate pack because of a large texture/model file.",
     "ignored": {
       "variant_alternative": "another variant ({{a1}} chosen)",
+      "oiv_variant_other": "layout not chosen ({{a0}})",
+      "oiv_extra_file": "A file in the mod’s add-on folder; not installed unless picked in the add-on list",
       "variant_fivem": "FiveM build",
       "variant_replace": "Replace build (later)",
       "variant_enhanced": "Enhanced build",
@@ -670,6 +672,7 @@
     },
     "question": {
       "choose_variant": "This mod has several equal variants. Which one should be installed?",
+      "oiv_choose_variant": "This mod comes in several layouts. Which one should be installed?",
       "afterAnalysis": "You can choose once the analysis is finished.",
       "foreign_files": "Files of this mod are already in the game and GTAForge did not install them (installed by hand, for example). What should happen?",
       "choose_replace_copy": "This model's files are in more than one folder. Which one should be installed?"
@@ -720,6 +723,8 @@
       "oiv_skip_same_name": "{{a0}} files are not installed: several different files share one name and their place in the game cannot be found by name alone (no guessing): {{a1}}",
       "oiv_skip_archive": "{{a0}} archives are not installed: they cannot be opened or hold another archive: {{a1}}",
       "oiv_skip_audio": "{{a0}} sound files are not installed: the game’s sound archives are encrypted (A84): {{a1}}",
+      "oiv_skip_delete": "{{a0}} steps that delete files from game archives are not done: LML replaces files, it cannot remove them (A98): {{a1}}",
+      "oiv_skip_data_folder": "{{a0}} folders for the game folder are not installed: their names do not start with one of the package’s .asi files (A34): {{a1}}",
       "oiv_skip_missing": "{{a0}} files are missing from the package: {{a1}}",
       "oiv_movie_left_out": "Start-up movie not installed: {{a0}}. It is not Bink 2; in a test such a file froze the game before the logo (A89). It only changes the start-up logo; tick the box below to install it anyway.",
       "oiv_movie_installed": "Start-up movie installed by your choice: {{a0}}. It is not Bink 2; if the game freezes before the logo, use Settings → Geri Al."
@@ -785,12 +790,13 @@
       "oiv_kind_new_pack": "New DLC packs ({{a0}})",
       "oiv_kind_delete": "Deleting files from the game folder ({{a0}})",
       "oiv_dlclist_as_lml": "The package wants to add {{a0}} lines to dlclist.xml. GTAForge never touches dlclist.xml; these packs load through LML (no game file changes).",
-      "oiv_registered_elsewhere": "{{a0}} added to dlclist.xml belong to the other parts of the same mod; they are installed with them.",
+      "oiv_registered_elsewhere": "{{a0}} added to dlclist.xml are not in this package: installed with another part or add-on of the mod when that is picked, otherwise not.",
       "oiv_launcher_unused": "Launcher \"{{a0}}\" is not installed and GTAForge never runs it. Start the game as usual.",
       "oiv_deletes_set_aside": "The package wants to delete: {{a0}}. GTAForge does not delete: files in the game folder are backed up and set aside, and Geri Al or uninstall puts them back. Files in folders GTAForge may not change stay as they are.",
       "oiv_optional_listed": "The mod has {{a0}} optional add-on packages; pick them under “Optional add-ons” in the report.",
       "oiv_uninstall_unused": "The mod’s {{a0}} uninstall packages are not used: Geri Al and uninstall undo the install.",
       "oiv_root_kept": "Files already in the game folder are kept; the package’s copy is not installed: {{a0}}.",
+      "oiv_settings_kept": "Your tool stays, so the package’s settings and documentation files for it are not installed either: {{a0}} (A99).",
       "oiv_tool_kept": "Already installed: {{a0}}. The package’s own copy of the same tool ({{a1}}) is not installed (A90).",
       "oiv_changes_game_settings": "This mod may change the game’s settings (settings.xml) itself. GTAForge keeps a copy when it installs; when the mod is removed, the settings it changed get their old values back.",
       "oiv_heavy_graphics": "This mod may lower FPS noticeably (it replaces the game’s shaders).",
@@ -883,6 +889,7 @@
     "ignoredSummaryOiv": "{{count}} unused files: {{optional}} optional add-on, {{uninstall}} uninstall package files, the rest are package files not installed",
     "oivReShadeBuild": "Use the mod’s own ReShade build ({{file}}) — the mod’s own tab in the ReShade menu (DLSS/FSR in NVE) only shows with it. Your ReShade is backed up and comes back when the mod is removed.",
     "oivReShadeBuildOn": "Chosen: the mod’s build ({{file}}) is installed in place of your ReShade. Yours is backed up and comes back on removal or Geri Al. Your menu key stays.",
+    "oivLayout": "This mod comes in several layouts; pick one:",
     "oivMsaa": "The mod’s document ({{document}}) asks for in-game MSAA off. Tick to have GTAForge turn MSAA and reflection MSAA off (settings.xml is backed up).",
     "oivMsaaOn": "Chosen: in-game MSAA and reflection MSAA will be turned off — the mod’s document ({{document}}) asks for it. settings.xml is backed up; the old value comes back on removal or Geri Al.",
     "details": "Details",

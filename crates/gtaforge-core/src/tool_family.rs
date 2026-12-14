@@ -4,8 +4,10 @@
 //! Families are recognised by file name and, where the file itself says
 //! what it is, by its contents (ReShade's version resource). Only
 //! families whose two copies would patch the same thing twice are listed.
-//! Script Hook V, SHVDN and ASI loaders are not here yet: their file sets
-//! hold several files on purpose, so a name rule alone would be wrong.
+//! Of SHVDN only its loader `.asi` is (A99: `ScriptHookVDotNet.asi` and
+//! the newer `ScriptHookVDotNet-Loader.asi` both load SHVDN); Script Hook
+//! V and ASI loaders are not here: their file sets hold several files on
+//! purpose, so a name rule alone would be wrong.
 
 use std::path::Path;
 
@@ -14,6 +16,7 @@ pub enum Family {
     HeapAdjuster,
     PackfileLimitAdjuster,
     ReShade,
+    ShvdnLoader,
 }
 
 /// The family of the game-root file `name`; `path` is read only for
@@ -28,6 +31,9 @@ pub fn of(name: &str, path: &Path) -> Option<Family> {
     }
     if lower.ends_with(".asi") && lower.contains("packfilelimitadjuster") {
         return Some(Family::PackfileLimitAdjuster);
+    }
+    if lower.ends_with(".asi") && lower.starts_with("scripthookvdotnet") {
+        return Some(Family::ShvdnLoader);
     }
     let maybe_reshade = lower.ends_with(".asi")
         || crate::reshade::PROXY_NAMES
@@ -65,6 +71,53 @@ pub fn kept_instead(game_root: &Path, dest: &str, source: &Path) -> Option<Strin
     present(game_root, family, dest)
 }
 
+/// Why a package's game-root file stays out (A90, A99).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Kept {
+    /// The game folder has a file of that name.
+    SameName,
+    /// The game folder has the same tool under another name.
+    SameTool(String),
+    /// A settings or documentation file of a program that stays out
+    /// (`HeapAdjuster.ini` next to the user's `HeapAdjuster.asi`): the
+    /// user's program keeps its own settings.
+    WithKept,
+}
+
+/// The game-root files of a package that are not installed, by `dest`
+/// (as the package names it): `files` is `(dest, source path)`.
+pub fn kept_files(game_root: &Path, files: &[(String, std::path::PathBuf)]) -> Vec<(String, Kept)> {
+    let mut out: Vec<(String, Kept)> = Vec::new();
+    for (dest, source) in files {
+        if game_root.join(dest).exists() {
+            out.push((dest.clone(), Kept::SameName));
+        } else if let Some(user) = kept_instead(game_root, dest, source) {
+            out.push((dest.clone(), Kept::SameTool(user)));
+        }
+    }
+    // `<dir>/<stem>` of the programs that stay out.
+    let stem = |d: &str| {
+        let l = d.to_ascii_lowercase();
+        l.rsplit_once('.').map(|(s, _)| s.to_string()).unwrap_or(l)
+    };
+    let programs: Vec<String> = out
+        .iter()
+        .filter(|(d, _)| {
+            let l = d.to_ascii_lowercase();
+            l.ends_with(".asi") || l.ends_with(".dll")
+        })
+        .map(|(d, _)| stem(d))
+        .collect();
+    for (dest, _) in files {
+        let l = dest.to_ascii_lowercase();
+        let program = l.ends_with(".asi") || l.ends_with(".dll");
+        if !program && programs.contains(&stem(dest)) && !out.iter().any(|(d, _)| d == dest) {
+            out.push((dest.clone(), Kept::WithKept));
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,6 +139,65 @@ mod tests {
         assert_eq!(kept_instead(&game, "HeapAdjuster.asi", &src), None);
         // Not a known family.
         assert_eq!(kept_instead(&game, "NVE.asi", &src), None);
+    }
+
+    #[test]
+    fn the_settings_of_a_program_that_stays_out_stay_out_too() {
+        let t = tempfile::tempdir().expect("tmp");
+        let game = t.path().join("game");
+        std::fs::create_dir_all(&game).expect("dir");
+        std::fs::write(game.join("HeapAdjuster.asi"), b"MZ").expect("w");
+        std::fs::write(game.join("ScriptHookVDotNet-Loader.asi"), b"MZ").expect("w");
+        std::fs::write(game.join("ScriptHookVDotNet3.dll"), b"MZ").expect("w");
+        let src = t.path().join("x");
+        std::fs::write(&src, b"MZ").expect("w");
+        let files: Vec<(String, std::path::PathBuf)> = [
+            "HeapAdjuster.asi",
+            "HeapAdjuster.ini",
+            "ScriptHookVDotNet.asi",
+            "ScriptHookVDotNet.ini",
+            "ScriptHookVDotNet3.dll",
+            "ScriptHookVDotNet3.xml",
+            "Map.asi",
+            "Map.ini",
+        ]
+        .iter()
+        .map(|d| ((*d).to_string(), src.clone()))
+        .collect();
+        let kept = kept_files(&game, &files);
+        let names: Vec<&str> = kept.iter().map(|(d, _)| d.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "HeapAdjuster.asi",
+                "ScriptHookVDotNet.asi",
+                "ScriptHookVDotNet3.dll",
+                "HeapAdjuster.ini",
+                "ScriptHookVDotNet.ini",
+                "ScriptHookVDotNet3.xml",
+            ]
+        );
+        assert_eq!(
+            kept[1].1,
+            Kept::SameTool("ScriptHookVDotNet-Loader.asi".into())
+        );
+        assert_eq!(kept[3].1, Kept::WithKept);
+    }
+
+    #[test]
+    fn an_older_shvdn_loader_stays_out_next_to_the_new_one() {
+        let t = tempfile::tempdir().expect("tmp");
+        let game = t.path().join("game");
+        std::fs::create_dir_all(&game).expect("dir");
+        std::fs::write(game.join("ScriptHookVDotNet-Loader.asi"), b"MZ new").expect("w");
+        let src = t.path().join("ScriptHookVDotNet.asi");
+        std::fs::write(&src, b"MZ old").expect("w");
+        assert_eq!(
+            kept_instead(&game, "ScriptHookVDotNet.asi", &src).as_deref(),
+            Some("ScriptHookVDotNet-Loader.asi")
+        );
+        // SHVDN's libraries are not loaders.
+        assert_eq!(kept_instead(&game, "ScriptHookVDotNet3.dll", &src), None);
     }
 
     #[test]

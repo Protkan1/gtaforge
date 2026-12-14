@@ -7,8 +7,9 @@
 //!
 //! - `add …/dlcpacks/<pack>/dlc.rpf` (at the top) → a new DLC pack,
 //!   registered with LML `<DlcRpf>` (A39, A81);
-//! - `text` inserts of `dlcpacks:/<pack>/` into `dlclist.xml` → the same
-//!   registration, never a `dlclist.xml` edit (A81);
+//! - `text` inserts and `xml` adds of `dlcpacks:/<pack>/` into
+//!   `dlclist.xml` → the same registration, never a `dlclist.xml` edit
+//!   (A81);
 //! - `add` into `update\update.rpf` → an LML replacement by game path
 //!   `update:/…` (A62 for `common/data`; other folders A83);
 //! - `add` of a whole archive (`*.rpf`) → its files one by one (A80);
@@ -18,7 +19,8 @@
 //!   are never installed nor run);
 //! - `delete` → the file is set aside through the journal (backed up,
 //!   removed, back with Geri Al); outside the folders GTAForge may change,
-//!   it is left alone and listed.
+//!   it is left alone and listed. A `delete` inside a game archive is
+//!   skipped and listed: LML can replace a file, not remove one (A98).
 //!
 //! Only `assembly.xml` text is read here; the format follows the packages
 //! themselves (element names and attributes as they appear). Clean room: no
@@ -130,6 +132,28 @@ pub struct Package {
     /// only: the user ticks the ones to install.
     #[serde(default)]
     pub addons: Vec<Addon>,
+    /// The layouts of the mod when the package is one of several (M4.5b):
+    /// the user's choice is this package; the others are listed here.
+    #[serde(default)]
+    pub variants: Vec<Variant>,
+    /// The answer key (below `answers::VARIANT`) of that choice.
+    #[serde(default)]
+    pub variant_key: Option<String>,
+}
+
+/// One layout of a mod that comes as several main packages (M4.5b).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Variant {
+    pub dir: String,
+    pub title: String,
+}
+
+/// The answer key (below `answers::VARIANT`) for the layout of the mod
+/// whose packages sit next to the package in `dir`.
+pub fn variant_key(dir: &str) -> String {
+    let folder = dir.rsplit_once('/').map_or("", |(f, _)| f);
+    format!("oiv:layout:{folder}")
 }
 
 /// An optional add-on package of a mod (`Optional Add-Ons/…/INSTALL - X.oiv`).
@@ -236,7 +260,11 @@ impl Package {
             .filter(|s| {
                 matches!(
                     s.code.as_str(),
-                    "oiv_skip_xml" | "oiv_skip_text" | "oiv_skip_step" | "oiv_skip_game_archive"
+                    "oiv_skip_xml"
+                        | "oiv_skip_text"
+                        | "oiv_skip_step"
+                        | "oiv_skip_game_archive"
+                        | "oiv_skip_pack_build"
                 )
             })
             .collect()
@@ -256,7 +284,8 @@ impl Package {
 pub enum Role {
     /// The install itself.
     Main,
-    /// An add-on the user may add (a folder named `Optional…` above it).
+    /// An add-on the user may add (a folder named `Optional…` or
+    /// `Extras…` above it).
     Optional,
     /// The author's uninstaller (its folder or file name starts with
     /// `UNINSTALL`): never used, Geri Al undoes an install.
@@ -274,11 +303,81 @@ pub fn role(dir: &str) -> Role {
     }
     if parts[..parts.len().saturating_sub(1)]
         .iter()
-        .any(|p| p.contains("optional"))
+        .any(|p| is_addon_folder(p))
     {
         return Role::Optional;
     }
     Role::Main
+}
+
+/// A folder that holds a mod's optional add-ons (lower case).
+pub fn is_addon_folder(name: &str) -> bool {
+    name.contains("optional") || name.starts_with("extra")
+}
+
+/// A path inside one of the mod's add-on folders (`EXTRAS/…`,
+/// `Optional/…`; lower case).
+pub fn in_addon_folder(lower: &str) -> bool {
+    let parts: Vec<&str> = lower.split('/').collect();
+    parts[..parts.len().saturating_sub(1)]
+        .iter()
+        .any(|p| is_addon_folder(p))
+}
+
+/// Packs the package registers but does not carry, found next to it in the
+/// mod (`dlcpacks/<name>/dlc.rpf`, outside packages and add-on folders):
+/// the package's own big packs, shipped loose (M4.5b).
+fn attach_loose_packs(tree: &ModTree, pkg: &mut Package) {
+    let dirs: Vec<String> = tree
+        .oiv_dirs()
+        .iter()
+        .map(|d| format!("{}/", d.to_ascii_lowercase()))
+        .collect();
+    for name in pkg.registered.clone() {
+        if pkg.packs.iter().any(|p| p.name.eq_ignore_ascii_case(&name)) {
+            continue;
+        }
+        let tail = format!("{}/dlc.rpf", name.to_ascii_lowercase());
+        let found: Vec<&str> = tree
+            .files
+            .iter()
+            .map(|f| f.rel.as_str())
+            .filter(|rel| {
+                let l = rel.to_ascii_lowercase();
+                (l == tail || l.ends_with(&format!("/{tail}")))
+                    && !in_addon_folder(&l)
+                    && !dirs.iter().any(|d| l.starts_with(d.as_str()))
+            })
+            .collect();
+        if let [one] = found.as_slice() {
+            pkg.packs.push(NewPack {
+                name,
+                source: (*one).to_string(),
+            });
+        }
+    }
+}
+
+/// Whether a game-root file of the package in folder `first` can be
+/// installed: SHVDN's `scripts` folder, or a data folder named after one
+/// of the package's root `.asi` files (A34).
+pub fn root_folder_ok(pkg: &Package, first: &str) -> bool {
+    if first.eq_ignore_ascii_case("scripts") {
+        return true;
+    }
+    let lower = first.to_ascii_lowercase();
+    crate::policy::data_folder_ok(first)
+        && pkg
+            .root_files
+            .iter()
+            .filter(|f| !f.dest.contains('/'))
+            .filter_map(|f| {
+                f.dest
+                    .to_ascii_lowercase()
+                    .strip_suffix(".asi")
+                    .map(str::to_string)
+            })
+            .any(|stem| lower.starts_with(&stem))
 }
 
 /// Whether GTAForge can install the package in `dir` (M6a).
@@ -323,6 +422,36 @@ pub fn read(tree: &ModTree, dir: &str) -> Option<Package> {
     read_with(tree, dir, false)
 }
 
+/// An add-on package: [`read`], without the packs a main package of the
+/// mod already carries byte for byte (the same pack installed twice is
+/// loaded twice; M4.5b, `Bridges for … East` brings East's bridge pack).
+pub fn read_addon(tree: &ModTree, dir: &str) -> Option<Package> {
+    let mut pkg = read(tree, dir)?;
+    if pkg.packs.is_empty() {
+        return Some(pkg);
+    }
+    let main_packs: Vec<NewPack> = tree
+        .oiv_dirs()
+        .iter()
+        .filter(|d| role(d) == Role::Main)
+        .filter_map(|d| read(tree, d))
+        .flat_map(|p| p.packs)
+        .collect();
+    let same = |a: &str, b: &str| {
+        let (pa, pb) = (tree.path(a), tree.path(b));
+        let size = |p: &std::path::Path| std::fs::metadata(p).map(|m| m.len()).ok();
+        size(&pa).is_some()
+            && size(&pa) == size(&pb)
+            && crate::hash::sha256_file(&pa).ok() == crate::hash::sha256_file(&pb).ok()
+    };
+    pkg.packs.retain(|p| {
+        !main_packs
+            .iter()
+            .any(|m| m.name.eq_ignore_ascii_case(&p.name) && same(&m.source, &p.source))
+    });
+    Some(pkg)
+}
+
 /// [`read`], with the user's choice on non-Bink-2 movies (A89).
 pub fn read_with(tree: &ModTree, dir: &str, install_movies: bool) -> Option<Package> {
     let rel = if dir.is_empty() {
@@ -359,7 +488,43 @@ pub fn read_with(tree: &ModTree, dir: &str, install_movies: bool) -> Option<Pack
     };
     let mut adds = Vec::new();
     walk(content, &[], &base, &mut adds, &mut pkg);
+    pkg.registered.sort();
+    pkg.registered.dedup();
+    // Packs whose insides the package changes (`<archive
+    // path="update\x64\dlcpacks\x\dlc.rpf">`).
+    let edited: BTreeSet<String> = adds
+        .iter()
+        .filter_map(|a| a.chain.first().and_then(|c| new_pack_name(c)))
+        .map(|n| n.to_ascii_lowercase())
+        .collect();
     place(tree, adds, &mut pkg);
+    attach_loose_packs(tree, &mut pkg);
+    // A pack the package registers and builds itself from loose files is a
+    // map pack for the map handler (A39), not a set of replacements.
+    for n in edited {
+        let registered = pkg.registered.iter().any(|r| r.eq_ignore_ascii_case(&n));
+        let present = pkg.packs.iter().any(|p| p.name.eq_ignore_ascii_case(&n));
+        if registered && !present {
+            pkg.skipped.push(skip("oiv_skip_pack_build", &n));
+        }
+    }
+    // Root folders GTAForge does not install (A34), listed.
+    let left: BTreeSet<String> = pkg
+        .root_files
+        .iter()
+        .filter_map(|f| f.dest.split_once('/').map(|(first, _)| first.to_string()))
+        .filter(|first| !root_folder_ok(&pkg, first))
+        .collect();
+    if !left.is_empty() {
+        pkg.root_files.retain(|f| {
+            f.dest
+                .split_once('/')
+                .is_none_or(|(first, _)| !left.contains(first))
+        });
+        for f in left {
+            pkg.skipped.push(skip("oiv_skip_data_folder", &f));
+        }
+    }
     split_movies(tree, &mut pkg, install_movies);
     pkg.registered.sort();
     pkg.registered.dedup();
@@ -405,12 +570,40 @@ fn walk(
             }
             "xml" => {
                 let path = slash(c.attr("path").unwrap_or_default());
-                pkg.skipped.push(skip("oiv_skip_xml", &path));
+                // `<add><Item>dlcpacks:/x/</Item></add>` into `dlclist.xml`:
+                // a registration like a `text` insert (A81).
+                let packs: Vec<Option<String>> = c
+                    .children
+                    .iter()
+                    .map(|a| {
+                        (a.name == "add")
+                            .then(|| {
+                                a.child("Item").map_or_else(
+                                    || dlclist_pack(&a.text),
+                                    |i| dlclist_pack(&i.text),
+                                )
+                            })
+                            .flatten()
+                    })
+                    .collect();
+                if path.to_ascii_lowercase().ends_with("dlclist.xml")
+                    && !packs.is_empty()
+                    && packs.iter().all(Option::is_some)
+                {
+                    pkg.registered.extend(packs.into_iter().flatten());
+                } else {
+                    pkg.skipped.push(skip("oiv_skip_xml", &path));
+                }
             }
             "delete" => {
                 let p = slash(c.text.trim());
-                if !p.is_empty() {
+                if p.is_empty() {
+                } else if chain.is_empty() {
                     pkg.deletes.push(p);
+                } else {
+                    // A98: LML cannot remove a file from a game archive.
+                    pkg.skipped
+                        .push(skip("oiv_skip_delete", &format!("{}/{p}", chain.join("/"))));
                 }
             }
             n => pkg.skipped.push(skip("oiv_skip_step", n)),

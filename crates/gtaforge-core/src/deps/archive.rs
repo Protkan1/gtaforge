@@ -12,6 +12,11 @@
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
+/// Entries smaller than this are not held to the compression ratio: a
+/// small file that packs well (a mostly empty `heightmap.dat`, M4.5b) is no
+/// bomb, and the entry count and total size limits still apply.
+pub const RATIO_FLOOR: u64 = 1024 * 1024;
+
 #[derive(Debug, Clone, Copy)]
 pub struct Limits {
     pub max_entries: usize,
@@ -106,7 +111,9 @@ pub fn extract_zip(
         }
         let declared = entry.size();
         let compressed = entry.compressed_size().max(1);
-        if declared > limits.max_file_bytes || declared / compressed > limits.max_ratio {
+        if declared > limits.max_file_bytes
+            || (declared > RATIO_FLOOR && declared / compressed > limits.max_ratio)
+        {
             return Err(ArchiveError::TooLarge(format!("{raw}: {declared} bytes")));
         }
 
@@ -229,7 +236,8 @@ mod tests {
     fn limits_are_enforced() {
         let t = tempfile::tempdir().expect("tmp");
         let z = t.path().join("big.zip");
-        make_zip(&z, &[("a", &[0u8; 10_000]), ("b", b"x")]);
+        let zeros = vec![0u8; (RATIO_FLOOR + 10_000) as usize];
+        make_zip(&z, &[("a", &zeros), ("b", b"x")]);
         let tiny = Limits {
             max_entries: 1,
             ..Limits::default()
@@ -254,6 +262,15 @@ mod tests {
             extract_zip(&z, &t.path().join("o3"), ratio),
             Err(ArchiveError::TooLarge(_))
         ));
+    }
+
+    #[test]
+    fn a_small_file_that_packs_well_is_not_a_bomb() {
+        let t = tempfile::tempdir().expect("tmp");
+        let z = t.path().join("small.zip");
+        make_zip(&z, &[("heightmap.dat", &[0u8; 50_000])]);
+        let out = extract_zip(&z, &t.path().join("o"), Limits::default()).expect("ok");
+        assert_eq!(out, vec!["heightmap.dat".to_string()]);
     }
 
     #[test]

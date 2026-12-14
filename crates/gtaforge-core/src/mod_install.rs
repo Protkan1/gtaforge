@@ -882,7 +882,7 @@ pub fn prepare_install_with(
                 }
                 row.parts.push(part);
                 for (k, a) in pkg.addons.iter().filter(|a| a.selected).enumerate() {
-                    let Some(apkg) = crate::oiv::read(&m.tree, &a.dir) else {
+                    let Some(apkg) = crate::oiv::read_addon(&m.tree, &a.dir) else {
                         skipped.push(format!("{}: {}", m.analysis.mod_name, a.title));
                         continue;
                     };
@@ -1436,7 +1436,7 @@ pub fn prepare_oiv_addon(
         let (name, store) = store_of(db, mod_id)?
             .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: no store")))?;
         let tree = ModTree::from_dir(mod_id, &name, &store)?;
-        let pkg = crate::oiv::read(&tree, dir)
+        let pkg = crate::oiv::read_addon(&tree, dir)
             .ok_or_else(|| InstallError::Corrupt(format!("{dir}: not in the store")))?;
         let staying = || parts.iter().filter(|p| !remove.contains(&p.index));
         let mut folders_used: BTreeSet<String> = staying()
@@ -1618,36 +1618,35 @@ fn plan_oiv_part(
         first_folder = first_folder.or(Some(folder));
     }
     // Game-root files. A file the user already has is kept (an ASI loader,
-    // Heap Adjuster); folders below the root follow A34: only next to an
-    // `.asi` of the package whose name the folder starts with.
-    let asi_stems: Vec<String> = pkg
-        .root_files
-        .iter()
-        .filter(|f| !f.dest.contains('/'))
-        .filter_map(|f| {
-            let lower = f.dest.to_ascii_lowercase();
-            lower.strip_suffix(".asi").map(str::to_string)
-        })
-        .collect();
+    // Heap Adjuster); folders below the root are SHVDN's `scripts` or follow
+    // A34: only next to an `.asi` of the package whose name the folder
+    // starts with (`crate::oiv::root_folder_ok`).
+    let kept: Vec<String> = crate::tool_family::kept_files(
+        game_root,
+        &pkg.root_files
+            .iter()
+            .map(|f| (f.dest.clone(), tree.path(&f.source)))
+            .collect::<Vec<_>>(),
+    )
+    .into_iter()
+    .map(|(d, _)| d)
+    .collect();
     for f in &pkg.root_files {
         let dest = crate::policy::rel_path(&f.dest)
             .map_err(|e| InstallError::Corrupt(format!("{}: {e}", f.dest)))?;
-        if game_root.join(dest.as_str()).exists()
-            || crate::tool_family::kept_instead(game_root, dest.as_str(), &tree.path(&f.source))
-                .is_some()
-        {
-            // The user's file stays: the same name, or the same tool under
-            // another name (A90).
+        if kept.contains(&f.dest) {
+            // The user's file stays: the same name, the same tool under
+            // another name (A90), or the settings of a program that stays
+            // out (A99).
             continue;
         }
         if let Some((first, _)) = dest.as_str().split_once('/') {
-            let lower = first.to_ascii_lowercase();
-            if !asi_stems.iter().any(|s| lower.starts_with(s.as_str()))
-                || !crate::policy::data_folder_ok(first)
-            {
+            if !crate::oiv::root_folder_ok(pkg, first) {
                 continue;
             }
-            if !data_folders.iter().any(|d| d.eq_ignore_ascii_case(first)) {
+            if !first.eq_ignore_ascii_case("scripts")
+                && !data_folders.iter().any(|d| d.eq_ignore_ascii_case(first))
+            {
                 data_folders.push(first.to_string());
             }
         }

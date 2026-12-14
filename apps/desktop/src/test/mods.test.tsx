@@ -1027,6 +1027,91 @@ describe("install screen", () => {
     expect(within(row).getByTestId("compat")).toHaveTextContent("Uyumluluk yaması ile çalışıyor");
   });
 
+  it("offers one layout choice for a mod with several layouts (M4.5b)", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const layouts = [
+      { dir: "Big Map Centered.oiv", title: "Big Map Centered" },
+      { dir: "Big Map East (V3).oiv", title: "Big Map East" },
+    ];
+    const question = {
+      key: "variant:oiv:layout:",
+      code: "oiv_choose_variant",
+      options: layouts.map((l) => ({ id: l.dir, label: { code: "oiv_variant", args: [l.title] } })),
+      suggested: null,
+    };
+    const claim = (dir: string, title: string, chosen: boolean) => ({
+      handler: "oiv",
+      kind: "oivPackage" as const,
+      title,
+      files: [`${dir}/assembly.xml`],
+      ignored: [],
+      score: 90,
+      evidence: [],
+      warnings: [],
+      infos: [],
+      needs: ["lml"],
+      question: chosen ? null : question,
+      blocker: null,
+      detail: {
+        type: "oiv" as const,
+        dir,
+        title,
+        packs: [],
+        registered: [],
+        replacements: [],
+        rootFiles: [],
+        launchers: [],
+        deletes: [],
+        skipped: [],
+        movies: [],
+        variants: chosen ? layouts : [],
+        variantKey: chosen ? "oiv:layout:" : null,
+      },
+    });
+    const withClaims = (claims: ReturnType<typeof claim>[]): BatchReport => ({
+      ...report,
+      conflicts: [],
+      mods: [
+        {
+          ...first,
+          cleanName: "Big Map",
+          analysis: { ...first.analysis, modId: "bm", claims },
+        },
+      ],
+    });
+    api.modsPickFiles.mockResolvedValue(["bm.rar"]);
+    api.modsAnalyze.mockResolvedValue(withClaims(layouts.map((l) => claim(l.dir, l.title, false))));
+    api.modsAnswer.mockResolvedValue(
+      withClaims([claim(layouts[1]?.dir ?? "", "Big Map East", true)]),
+    );
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const row = await screen.findByTestId("mod-report");
+    fireEvent.click(within(row).getByRole("button", { expanded: false, name: /Big Map/ }));
+    // One choice, not one per layout.
+    const boxes = within(row).getAllByTestId("oiv-layout");
+    expect(boxes).toHaveLength(1);
+    const box = boxes[0];
+    if (!box) throw new Error("box");
+    expect(box).toHaveTextContent("birden fazla yerleşimle geliyor");
+    expect(within(box).getByRole("radio", { name: "Big Map East" })).not.toBeChecked();
+    fireEvent.click(within(box).getByRole("radio", { name: "Big Map East" }));
+    await waitFor(() => {
+      expect(api.modsAnswer).toHaveBeenCalledWith(
+        "bm",
+        "variant:oiv:layout:",
+        "Big Map East (V3).oiv",
+      );
+    });
+    // Chosen: the box stays, so the layout can still be changed.
+    await waitFor(() => {
+      expect(
+        within(within(row).getByTestId("oiv-layout")).getByRole("radio", { name: "Big Map East" }),
+      ).toBeChecked();
+    });
+  });
+
   it("leaves a non-Bink-2 start-up movie out and offers a tick box (A89)", async () => {
     const first = report.mods[0];
     if (!first) throw new Error("fixture");

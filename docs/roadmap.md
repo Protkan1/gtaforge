@@ -125,7 +125,7 @@ installed without a manual mapping (A30).
 | M4.5 | Large map port (GTA IV city) |
 | M5 | ✅ **Done 2026-12-12.** Replace mods through LML `FileReplacement`: vehicles, liveries, weapons, peds, clothes, textures, sounds, visuals, HUD, map replacements; ReShade (ENB to backlog, A73). Types still marked ⏳ M5 in the tables above move to the rest of M6. **M5 final:** NaturalVision Evolved inspected (M5d §21–23); GTAForge refuses it correctly today and the report says why, by kind of step |
 | M6a | ✅ **Done 2026-12-14.** NaturalVision Evolved install with its add-ons, own ReShade build, MSAA and settings handling (`docs/milestones/M6a.md`, A81–A96); owner tests T1–T5 passed |
-| M4.5b | Replacements of a large map port, minimap (next) |
+| M4.5b | Replacements of a large map port, minimap: Liberty City V Remix built, waiting for the owner's game test (`docs/milestones/M4.5b.md`) |
 | M6 (rest) | After M4.5b: add-on peds, clothes, weapons, sounds, radio; ELS cars; other `.oiv` packages (XML edit steps); the replace types still marked M5 above; **GTA 5 Redux test** |
 | M6.5 | RAGE Plugin Hook plugins and LSPDFR (with their callouts) |
 | M7 | **`.gfpack` + Co-op** (owner, 2026-12-13; plan only, `docs/milestones/M7.md`): install RAGECOOP-V with GTAForge (does it run on 3889? A87); co-op mod set as `.gfpack` with the same model names on both PCs; compare two players' mod lists and complete them in one click; sync research done (by model hash, both PCs need the same add-on, A86). Test with two PCs |

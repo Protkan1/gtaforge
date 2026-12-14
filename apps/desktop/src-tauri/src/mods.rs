@@ -1342,6 +1342,9 @@ pub(crate) fn answer(
                             .contains(&value.as_str())
                             && p.msaa_off.is_some()
                             && key == variant(gtaforge_core::oiv::msaa_key(&p.dir)))
+                        // M4.5b: another layout of the mod, once one is chosen.
+                        || (p.variant_key.as_ref().is_some_and(|k| key == variant(k.clone()))
+                            && p.variants.iter().any(|v| v.dir == value))
                         // M6a: an optional add-on, ticked or not.
                         || (["on", "off"].contains(&value.as_str())
                             && p.addons.iter().any(|a| {

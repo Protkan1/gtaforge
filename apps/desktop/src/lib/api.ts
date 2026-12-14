@@ -351,6 +351,9 @@ export interface Claim {
         msaaOff?: { document: string; turnOff: boolean } | null;
         /** M6a: the mod's optional add-ons (first package only). */
         addons?: OivAddon[];
+        /** M4.5b: the mod's layouts when this package is the chosen one. */
+        variants?: { dir: string; title: string }[];
+        variantKey?: string | null;
       };
 }
 

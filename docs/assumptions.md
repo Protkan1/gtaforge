@@ -1828,7 +1828,7 @@ installing the mod again.
 - The descriptions are GTAForge's own short words from the add-on names;
   NVE's documents do not describe each add-on.
 
-## A97 — A map port's own copies of the game's data files, from an older build · O (M4.5b, 2026-12-14)
+## A97 — A map port's own copies of the game's data files, from an older build · D (owner 2026-12-14)
 
 Liberty City V Remix (v35, owner's archive) replaces game data files in
 `update.rpf` with its own copies, in every layout variant:
@@ -1848,7 +1848,11 @@ GTAForge installs them like any data replacement (LML by game path, the
 game's files are not touched, Geri Al removes them). **Owner decision
 needed, and the first game test checks it.**
 
-## A98 — `<delete>` steps of an `.oiv` · O (M4.5b, 2026-12-14)
+**Decision (owner, 2026-12-14):** install them through LML as proposed;
+the game's files are never touched. The first game test of M4.5b checks
+whether 3889 starts with them.
+
+## A98 — `<delete>` steps of an `.oiv` · D (owner 2026-12-14)
 
 The East and South-East variants delete 13 and 9 `dlc_patch/<name>/content.xml`
 files from `update.rpf`; every variant also deletes the other variants'
@@ -1857,3 +1861,60 @@ remove one. Deleting the other variants' files is not needed (GTAForge
 installs one variant). For the `content.xml` deletes there is no way that
 is not a guess: GTAForge skips them and says so in the report. Effect in
 the game **not known**; owner decision needed.
+
+**Decision (owner, 2026-12-14):** skip them. A `delete` inside a game
+archive is listed in the report (`oiv_skip_delete`) and never done; a
+`delete` of a game-root file stays as before (set aside, back with Geri
+Al).
+
+## A99 — The user's SHVDN loader and the settings of tools that stay · D (owner 2026-12-14)
+
+**Fact.** The test machine has SHVDN as `ScriptHookVDotNet-Loader.asi` +
+`ScriptHookVDotNet.dll` (newer layout). Liberty City V Remix brings the
+older `ScriptHookVDotNet.asi`. The names differ, so the same-name rule
+would have installed a second SHVDN loader. The package also brings
+`HeapAdjuster.ini`, `PackfileLimitAdjuster.ini`, `ScriptHookVDotNet.ini`,
+`NativeUI.xml` next to tools the user already has.
+
+**Decision (owner, 2026-12-14: "HeapAdjuster/Packfile/NativeUI/SHVDN
+benimkiler kalsın"):**
+- SHVDN's loader joins the A90 families: a root `.asi` whose name starts
+  with `ScriptHookVDotNet` is not installed when the game folder has one
+  under another name. Only the loader is matched; SHVDN's libraries
+  (`ScriptHookVDotNet2.dll`, `…3.dll`) keep the same-name rule.
+- A package's file that is not a program (`.ini`, `.xml`, …) with the
+  same folder and name stem as one of its programs that stays out is not
+  installed either: the user's tool keeps its own settings. The report
+  says so (`oiv_settings_kept`).
+- A package whose game-root files all stay out and that changes nothing
+  else (`Fix Unable to find pattern 21`) is left out as a whole
+  (`foreign_kept`).
+
+## A100 — A data folder a script names in its own file · O (M4.5b, 2026-12-14)
+
+**Fact.** The add-on `Train and CableCar files` brings `TrainSpawner.asi`
+and a root folder `addonRails\` with `trains*.dat` files. The `.asi`
+contains the text `addonRails/` (it loads that folder). A34 allows a root
+data folder only when its name starts with the name of the package's
+`.asi`, so `addonRails\` is not installed; the report lists it
+(`oiv_skip_data_folder`). The same `trains*.dat` files also go into
+`common.rpf` through LML, so the train may still run without the folder;
+**not known**.
+
+**Proposal:** also allow a root data folder whose name the package's own
+`.asi` contains as text followed by `/` or `\` (same limits as A34:
+`policy::data_folder_ok`, journal, removed with the mod). Waiting for the
+owner.
+
+## A101 — Small archive entries and the compression-ratio limit · D (M4.5b, 2026-12-14; owner to confirm)
+
+**Fact.** Liberty City V Remix's packages hold a 49 KB `heightmap.dat`
+that compresses more than 200:1. The per-entry ratio check
+(`deps/archive.rs`, intake) refused the whole 10.8 GB archive.
+
+**Decision:** entries of 1 MiB or less are not held to the per-entry
+ratio (`RATIO_FLOOR`); a bomb needs a large output. The entry count, the
+per-file size, the total size and the whole-archive ratio of 7z / rar
+still apply, and entries above 1 MiB keep the 200:1 check. Tests:
+`a_small_file_that_packs_well_is_not_a_bomb`, `limits_are_enforced`,
+`a_bomb_inside_a_nested_archive_is_still_refused`.

@@ -906,7 +906,10 @@ fn unpack_zip<R: Read + Seek>(
         }
         let declared = entry.size();
         let compressed = entry.compressed_size().max(1);
-        if declared > budget.remaining() || declared / compressed > budget.limits.max_ratio {
+        if declared > budget.remaining()
+            || (declared > crate::deps::archive::RATIO_FLOOR
+                && declared / compressed > budget.limits.max_ratio)
+        {
             return Err(ArchiveError::TooLarge(format!("{raw}: {declared} bytes")).into());
         }
         budget.add_entry()?;

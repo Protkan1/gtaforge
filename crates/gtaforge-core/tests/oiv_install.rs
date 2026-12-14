@@ -1330,3 +1330,186 @@ fn a_failing_addon_switch_changes_nothing() {
         assert_eq!(ticked(&e), ["More Trash"]);
     }
 }
+
+/// M4.5b: one layout of a map mod that comes as several packages.
+fn map_layout(name: &str) -> String {
+    format!(
+        r#"<package><metadata><name>Big Map {name}</name></metadata><content>
+<archive path="update\update.rpf" type="RPF7">
+<xml path="common/data/dlclist.xml">
+<add append="Last" xpath="/SMandatoryPacksData/Paths"><Item>dlcpacks:/bigpack/</Item></add>
+</xml>
+<add source="gta5.meta">\common\data\levels\gta5\gta5.meta</add>
+<delete>dlc_patch\mpbattle\content.xml</delete>
+</archive>
+<add source="Map{name}.asi">Map{name}.asi</add>
+<add source="Menu.dll">Scripts/Menu.dll</add>
+<add source="NativeUI.dll">Scripts/NativeUI.dll</add>
+<add source="NativeUI.xml">Scripts/NativeUI.xml</add>
+<add source="HeapAdjuster.asi">HeapAdjuster.asi</add>
+<add source="HeapAdjuster.ini">HeapAdjuster.ini</add>
+<add source="ScriptHookVDotNet.asi">ScriptHookVDotNet.asi</add>
+<add source="ScriptHookVDotNet.ini">ScriptHookVDotNet.ini</add>
+<add source="GTAV.ResourceAdjuster.asi">GTAV.ResourceAdjuster.asi</add>
+</content></package>"#
+    )
+}
+
+fn big_map(e: &Env) -> Vec<u8> {
+    let pack = rpf(&[("setup2.xml", b"<SSetupData/>")]);
+    for name in ["East", "Centered"] {
+        let p = format!("Big Map/Big Map {name}.oiv");
+        put(
+            &e.downloads,
+            &format!("{p}/assembly.xml"),
+            map_layout(name).as_bytes(),
+        );
+        for f in [
+            "gta5.meta",
+            "Menu.dll",
+            "NativeUI.dll",
+            "NativeUI.xml",
+            "HeapAdjuster.asi",
+            "HeapAdjuster.ini",
+            "ScriptHookVDotNet.asi",
+            "ScriptHookVDotNet.ini",
+            "GTAV.ResourceAdjuster.asi",
+        ] {
+            put(
+                &e.downloads,
+                &format!("{p}/content/{f}"),
+                format!("{name} {f}").as_bytes(),
+            );
+        }
+        put(
+            &e.downloads,
+            &format!("{p}/content/Map{name}.asi"),
+            b"MZ map",
+        );
+    }
+    put(&e.downloads, "Big Map/dlcpacks/bigpack/dlc.rpf", &pack);
+    put(&e.downloads, "Big Map/EXTRAS/Fuel/Fuel.asi", b"MZ fuel");
+    put(&e.game, "ScriptHookVDotNet-Loader.asi", b"user shvdn");
+    put(&e.game, "scripts/NativeUI.dll", b"user nativeui");
+    pack
+}
+
+#[test]
+fn a_chosen_layout_installs_with_its_loose_pack_and_the_user_s_tools_stay() {
+    let e = env();
+    let pack = big_map(&e);
+    let imp = import(
+        &e.downloads.join("Big Map"),
+        &e.store,
+        IntakeLimits::default(),
+    )
+    .expect("import");
+    let tree = ModTree::from_import(&imp).expect("tree");
+    let answers = [(
+        "variant:oiv:layout:".to_string(),
+        "Big Map East.oiv".to_string(),
+    )]
+    .into();
+    let hs = gtaforge_core::handlers::with_answers(&answers);
+    let refs: Vec<&dyn Handler> = hs.iter().map(AsRef::as_ref).collect();
+    let mut batch = [BatchMod {
+        analysis: engine::analyze(&refs, &tree),
+        tree,
+        mapped: Default::default(),
+    }];
+    gtaforge_core::handlers::oiv::annotate(&e.game, &mut batch);
+    let m = &batch[0];
+    assert!(
+        m.analysis.unclaimed.is_empty(),
+        "{:?}",
+        m.analysis.unclaimed
+    );
+    // The map pack and the script in EXTRAS are the package's, not parts
+    // of their own.
+    assert!(m.analysis.overlaps.is_empty(), "{:?}", m.analysis.overlaps);
+    let kinds: Vec<PartKind> = m.analysis.claims.iter().map(|c| c.kind).collect();
+    assert_eq!(kinds, [PartKind::OivPackage]);
+    let c = m
+        .analysis
+        .claims
+        .iter()
+        .find(|c| c.kind == PartKind::OivPackage)
+        .expect("package");
+    assert!(c.question.is_none());
+    let codes: Vec<&str> = c.infos.iter().map(|n| n.code.as_str()).collect();
+    assert!(codes.contains(&"oiv_tool_kept"), "{codes:?}");
+    assert!(codes.contains(&"oiv_settings_kept"), "{codes:?}");
+
+    let journal = Journal::new(&e.db, &e.backups);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+
+    assert_eq!(read(&e, "MapEast.asi"), "MZ map");
+    assert!(!e.game.join("MapCentered.asi").exists(), "the other layout");
+    assert!(!e.game.join("Fuel.asi").exists(), "EXTRAS stay out");
+    assert_eq!(read(&e, "scripts/Menu.dll"), "East Menu.dll");
+    assert_eq!(
+        read(&e, "GTAV.ResourceAdjuster.asi"),
+        "East GTAV.ResourceAdjuster.asi"
+    );
+    // The user's tools stay, with their own settings.
+    assert_eq!(read(&e, "HeapAdjuster.asi"), "user heap");
+    assert!(!e.game.join("HeapAdjuster.ini").exists());
+    assert!(
+        !e.game.join("ScriptHookVDotNet.asi").exists(),
+        "a second SHVDN loader"
+    );
+    assert!(!e.game.join("ScriptHookVDotNet.ini").exists());
+    assert_eq!(read(&e, "scripts/NativeUI.dll"), "user nativeui");
+    assert!(!e.game.join("scripts/NativeUI.xml").exists());
+    // The loose pack is registered with LML; the data file by game path.
+    let lml: Vec<PathBuf> = walk(&e.game.join("lml"));
+    assert!(
+        lml.iter()
+            .any(|p| p.ends_with("dlc.rpf") && std::fs::read(p).expect("read") == pack),
+        "{lml:?}"
+    );
+    assert!(read(&e, "lml/gtaforge_bigpack/install.xml").contains("<DlcRpf>dlc.rpf</DlcRpf>"));
+    assert!(
+        lml.iter().any(|p| {
+            p.ends_with("install.xml")
+                && std::fs::read_to_string(p)
+                    .expect("read")
+                    .contains("update:/common/data/levels/gta5/gta5.meta")
+        }),
+        "gta5.meta by game path"
+    );
+
+    let id = mod_install::installed(&e.db)
+        .expect("list")
+        .into_iter()
+        .find(|x| x.name == "Big Map")
+        .expect("installed")
+        .id;
+    uninstall(&e, &id);
+    assert!(!e.game.join("MapEast.asi").exists());
+    assert!(!e.game.join("scripts/Menu.dll").exists());
+    assert_eq!(read(&e, "scripts/NativeUI.dll"), "user nativeui");
+    assert!(
+        !walk(&e.game.join("lml"))
+            .iter()
+            .any(|p| p.ends_with("dlc.rpf")),
+        "the pack is gone"
+    );
+}
+
+fn walk(dir: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                out.extend(walk(&p));
+            } else {
+                out.push(p);
+            }
+        }
+    }
+    out
+}

@@ -354,7 +354,7 @@ function QuestionBox({
 }) {
   const { t, i18n } = useTranslation();
   const q = claim.question;
-  if (!q) return null;
+  if (!q || q.code === LAYOUT_QUESTION) return null;
   return (
     <NoteBox level="warning">
       <p>{t(`report.question.${q.code}`)}</p>
@@ -386,12 +386,81 @@ function QuestionBox({
   );
 }
 
+const LAYOUT_QUESTION = "oiv_choose_variant";
+
+/**
+ * M4.5b: the mod comes in several layouts (one main package each); the
+ * user picks one. Before the choice every layout carries the same
+ * question: only the first part shows it.
+ */
+function OivLayoutBox({
+  claim,
+  onAnswer,
+  busy,
+}: {
+  claim: Claim;
+  onAnswer: AnswerFn | undefined;
+  busy: boolean;
+}) {
+  const { t } = useTranslation();
+  let key: string;
+  let options: { id: string; title: string }[];
+  let chosen: string | null = null;
+  if (claim.question?.code === LAYOUT_QUESTION) {
+    key = claim.question.key;
+    options = claim.question.options.map((o) => ({ id: o.id, title: o.label.args[0] ?? o.id }));
+  } else if (
+    claim.detail.type === "oiv" &&
+    claim.detail.variantKey &&
+    (claim.detail.variants ?? []).length > 0
+  ) {
+    key = `variant:${claim.detail.variantKey}`;
+    options = (claim.detail.variants ?? []).map((v) => ({ id: v.dir, title: v.title }));
+    chosen = claim.detail.dir;
+  } else {
+    return null;
+  }
+  return (
+    <NoteBox level={chosen === null ? "warning" : "info"}>
+      <fieldset data-testid="oiv-layout">
+        <legend>{t("report.oivLayout")}</legend>
+        <div className="mt-2 space-y-1">
+          {options.map((o) => (
+            <label key={o.id} className="flex items-center gap-2">
+              <input
+                type="radio"
+                name={key}
+                checked={o.id === chosen}
+                disabled={!onAnswer || busy}
+                onChange={() => {
+                  onAnswer?.(key, o.id);
+                }}
+              />
+              <span>{o.title}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    </NoteBox>
+  );
+}
+
+/** The parts whose choices are shown: one per layout question (M4.5b). */
+function choiceClaims(claims: Claim[]): Claim[] {
+  return claims.filter(
+    (c, i) =>
+      c.question?.code !== LAYOUT_QUESTION ||
+      claims.findIndex((x) => x.question?.key === c.question?.key) === i,
+  );
+}
+
 /** Whether a part has a choice for the user (shown above the details). */
 function hasChoice(c: Claim): boolean {
   if (c.question !== null) return true;
   if (c.detail.type === "script" && (c.detail.compatPatch ?? []).length > 0) return true;
   if (c.detail.type !== "oiv") return false;
   return (
+    (c.detail.variants ?? []).length > 0 ||
     c.detail.movies.length > 0 ||
     c.detail.reshadeBuild != null ||
     c.detail.msaaOff != null ||
@@ -421,6 +490,7 @@ function ClaimChoices({
       {claim.blocker && blocker && (
         <NoteBox level="blocker">{note("blocker", claim.blocker)}</NoteBox>
       )}
+      <OivLayoutBox claim={claim} onAnswer={onAnswer} busy={busy} />
       <QuestionBox claim={claim} onAnswer={onAnswer} busy={busy} />
       <CompatPatchBox claim={claim} onAnswer={onAnswer} busy={busy} />
       <OivMovieBox claim={claim} onAnswer={onAnswer} busy={busy} />
@@ -897,13 +967,16 @@ export function ManifestRow({
             {a.claims.length === 0 && !unsupported && (
               <NoteBox level="blocker">{t("report.nothingRecognised")}</NoteBox>
             )}
-            {a.claims.map((c, i) => (
+            {choiceClaims(a.claims).map((c, i) => (
               <ClaimChoices
                 key={`${c.title}-${String(i)}`}
                 claim={c}
                 onAnswer={onAnswer}
                 busy={busy}
-                titled={a.claims.filter((x) => hasChoice(x) || x.blocker !== null).length > 1}
+                titled={
+                  choiceClaims(a.claims).filter((x) => hasChoice(x) || x.blocker !== null).length >
+                  1
+                }
               />
             ))}
             {mine.map((c) => (

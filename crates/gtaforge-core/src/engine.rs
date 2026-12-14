@@ -192,6 +192,7 @@ impl Analysis {
 pub fn analyze(handlers: &[&dyn Handler], tree: &ModTree) -> Analysis {
     let mut claims: Vec<Claim> = handlers.iter().flat_map(|h| h.detect(tree)).collect();
     keep_oiv_files_whole(tree, &mut claims);
+    leave_package_files_to_it(&mut claims);
     let infos: Vec<Note> = handlers.iter().flat_map(|h| h.notes(tree)).collect();
     // A mod with an OIV install package GTAForge cannot install is not
     // installed in pieces either (NVE's own ReShade files and `dxgi.asi`
@@ -238,9 +239,17 @@ pub fn analyze(handlers: &[&dyn Handler], tree: &ModTree) -> Analysis {
             }
         }
     }
+    // Layouts of one mod share their files until the user picks one
+    // (M4.5b): that is the question, not an overlap.
+    let one_question = |v: &[usize]| {
+        let key = claims[v[0]].question.as_ref().map(|q| &q.key);
+        key.is_some()
+            && v.iter()
+                .all(|&i| claims[i].question.as_ref().map(|q| &q.key) == key)
+    };
     let overlaps = owners
         .iter()
-        .filter(|(_, v)| v.len() > 1)
+        .filter(|(_, v)| v.len() > 1 && !one_question(v))
         .map(|(rel, v)| Overlap {
             rel: (*rel).to_string(),
             claims: v.clone(),
@@ -288,6 +297,30 @@ pub const OIV_PACKAGE_UNSUPPORTED: &str = "oiv_package_unsupported";
 /// `assembly.xml` may take files inside its folder: the claim lists that
 /// file, or its evidence is an `oiv_*` note. Every other claim that
 /// touches the folder is dropped; the files stay with the package.
+/// A claim of another handler whose files all belong to an OIV package
+/// claim (installed or deliberately left out by it: a loose pack the
+/// package registers, a file in the mod's add-on folders) is dropped
+/// (M4.5b).
+fn leave_package_files_to_it(claims: &mut Vec<Claim>) {
+    let owned: std::collections::BTreeSet<String> = claims
+        .iter()
+        .filter(|c| c.kind == PartKind::OivPackage)
+        .flat_map(|c| c.files.iter().chain(c.ignored.iter().map(|i| &i.rel)))
+        .map(|f| f.to_ascii_lowercase())
+        .collect();
+    if owned.is_empty() {
+        return;
+    }
+    claims.retain(|c| {
+        c.kind == PartKind::OivPackage
+            || c.files.is_empty()
+            || !c
+                .files
+                .iter()
+                .all(|f| owned.contains(&f.to_ascii_lowercase()))
+    });
+}
+
 fn keep_oiv_files_whole(tree: &ModTree, claims: &mut Vec<Claim>) {
     let dirs = tree.oiv_dirs();
     if dirs.is_empty() {
