@@ -665,6 +665,15 @@ fn claim(tree: &ModTree, dir: &str, pkg: oiv::Package) -> Claim {
     if pkg.settings_fields.is_some() {
         infos.push(Note::new("oiv_changes_game_settings", &[]));
     }
+    // ReShade looks: the mod's notes may say Home, GTAForge's menu key is End
+    // (M5c, Home opens the Rockstar menu).
+    if pkg
+        .root_files
+        .iter()
+        .any(|f| f.dest.to_ascii_lowercase().starts_with("reshade-shaders/"))
+    {
+        infos.push(Note::new("oiv_reshade_menu_end", &[]));
+    }
     let mut warnings = Vec::new();
     if !pkg.movies.is_empty() {
         let list: Vec<&str> = pkg.movies.iter().map(|m| m.shown.as_str()).collect();

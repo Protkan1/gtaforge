@@ -584,17 +584,23 @@ pub fn read_with(tree: &ModTree, dir: &str, install_movies: bool) -> Option<Pack
         }
     }
     // Root folders GTAForge does not install (A34, A100), listed.
+    // ReShade shaders and textures (A91) are kept: the policy allows exactly
+    // `reshade-shaders/Shaders/…` and `reshade-shaders/Textures/…`.
+    let shader =
+        |dest: &str| crate::handlers::reshade_preset::shader_target(dest).as_deref() == Some(dest);
     let left: BTreeSet<String> = pkg
         .root_files
         .iter()
+        .filter(|f| !shader(&f.dest))
         .filter_map(|f| f.dest.split_once('/').map(|(first, _)| first.to_string()))
         .filter(|first| !root_folder_ok(&pkg, first))
         .collect();
     if !left.is_empty() {
         pkg.root_files.retain(|f| {
-            f.dest
-                .split_once('/')
-                .is_none_or(|(first, _)| !left.contains(first))
+            shader(&f.dest)
+                || f.dest
+                    .split_once('/')
+                    .is_none_or(|(first, _)| !left.contains(first))
         });
         for f in left {
             pkg.skipped.push(skip("oiv_skip_data_folder", &f));
@@ -795,6 +801,12 @@ fn place(tree: &ModTree, adds: Vec<RawAdd>, pkg: &mut Package) {
             pkg.skipped.push(skip("oiv_skip_audio", &shown));
             continue;
         }
+        // GTAForge manages the game's `gameconfig.xml` itself (A32): a
+        // package's copy would replace the raised limits.
+        if lower.rsplit('/').next() == Some("gameconfig.xml") {
+            pkg.skipped.push(skip("oiv_skip_gameconfig", &shown));
+            continue;
+        }
         if lower.ends_with(".rpf") {
             whole_archive(tree, &a.source, &shown, &mut planned, pkg);
             continue;
@@ -930,6 +942,64 @@ mod tests {
         }
         let tree = ModTree::from_files("id", "mod", t.path(), list);
         (t, tree)
+    }
+
+    #[test]
+    fn a_package_gameconfig_is_never_installed() {
+        let asm = r#"<package><content>
+  <archive path="update\update.rpf" type="RPF7">
+    <add source="d\gameconfig.xml">common\data\gameconfig.xml</add>
+    <add source="d\handling.meta">common\data\handling.meta</add>
+  </archive>
+</content></package>"#;
+        let o = FileKind::Other;
+        let files = [
+            ("P.oiv/content/d/gameconfig.xml", o.clone()),
+            ("P.oiv/content/d/handling.meta", o),
+        ];
+        let (_t, tree) = tree(&files, asm);
+        let p = read(&tree, "P.oiv").expect("package");
+        let targets: Vec<&Target> = p.replacements.iter().map(|r| &r.target).collect();
+        assert_eq!(
+            targets,
+            [&Target::GamePath(
+                "update:/common/data/handling.meta".into()
+            )]
+        );
+        assert!(p.skipped.iter().any(|s| s.code == "oiv_skip_gameconfig"));
+    }
+
+    #[test]
+    fn reshade_shaders_of_a_package_are_installed() {
+        let asm = r#"<package><content>
+  <add source="fx\a.fx">reshade-shaders\Shaders\a.fx</add>
+  <add source="fx\b.png">reshade-shaders\Textures\b.png</add>
+  <add source="fx\c.dll">reshade-shaders\Shaders\c.dll</add>
+  <add source="Look.ini">Look.ini</add>
+</content></package>"#;
+        let o = FileKind::Other;
+        let files = [
+            ("P.oiv/content/fx/a.fx", o.clone()),
+            ("P.oiv/content/fx/b.png", o.clone()),
+            ("P.oiv/content/fx/c.dll", o.clone()),
+            ("P.oiv/content/Look.ini", o),
+        ];
+        let (_t, tree) = tree(&files, asm);
+        let p = read(&tree, "P.oiv").expect("package");
+        let roots: Vec<&str> = p.root_files.iter().map(|f| f.dest.as_str()).collect();
+        assert_eq!(
+            roots,
+            [
+                "reshade-shaders/Shaders/a.fx",
+                "reshade-shaders/Textures/b.png",
+                "Look.ini"
+            ]
+        );
+        assert!(
+            p.skipped
+                .iter()
+                .any(|s| s.code == "oiv_skip_data_folder" && s.what == "reshade-shaders")
+        );
     }
 
     #[test]

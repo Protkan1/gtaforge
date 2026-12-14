@@ -730,6 +730,7 @@
       "reshade_no_loader": "The archive's ReShade is not installed: the ASI loader (dinput8.dll) is missing. Install ASI Loader from the Dependencies screen first.",
       "oiv_skip_same_name": "{{a0}} files are not installed: several different files share one name and their place in the game cannot be found by name alone (no guessing): {{a1}}",
       "oiv_skip_archive": "{{a0}} archives are not installed: they cannot be opened or hold another archive: {{a1}}",
+      "oiv_skip_gameconfig": "The mod's gameconfig.xml is not installed: GTAForge manages the game's gameconfig itself (vehicle limits are kept): {{a1}}",
       "oiv_skip_audio": "{{a0}} sound files are not installed: the game’s sound archives are encrypted (A84): {{a1}}",
       "oiv_skip_pack_edit": "{{a0}} files the package puts inside a DLC pack are not installed: LML could only place them by name, which would replace every file of that name in the game (A102): {{a1}}",
       "oiv_skip_delete": "{{a0}} steps that delete files from game archives are not done: LML replaces files, it cannot remove them (A98): {{a1}}",
@@ -807,6 +808,7 @@
       "oiv_root_kept": "Files already in the game folder are kept; the package’s copy is not installed: {{a0}}.",
       "oiv_settings_kept": "Your tool stays, so the package’s settings and documentation files for it are not installed either: {{a0}} (A99).",
       "oiv_tool_kept": "Already installed: {{a0}}. The package’s own copy of the same tool ({{a1}}) is not installed (A90).",
+      "oiv_reshade_menu_end": "The ReShade menu opens with End (even if the mod's notes say Home; Home opens the Rockstar menu).",
       "oiv_changes_game_settings": "This mod may change the game’s settings (settings.xml) itself. GTAForge keeps a copy when it installs; when the mod is removed, the settings it changed get their old values back.",
       "oiv_heavy_graphics": "This mod may lower FPS noticeably (it replaces the game’s shaders).",
       "oiv_heavy_graphics_upscaler": "This mod may lower FPS noticeably. For FPS: End → NVE → Graphics → DLSS. DLSS is added to this game from outside, so 2x is the advised Frame Generation; 3x–4x can add input lag and image errors. NVE’s menu has no Reflex option. Do not change settings while ReShade shows “Compiling”."
