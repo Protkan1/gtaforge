@@ -1890,7 +1890,7 @@ benimkiler kalsın"):**
   else (`Fix Unable to find pattern 21`) is left out as a whole
   (`foreign_kept`).
 
-## A100 — A data folder a script names in its own file · O (M4.5b, 2026-12-14)
+## A100 — A data folder a script names in its own file · D (owner 2026-12-14)
 
 **Fact.** The add-on `Train and CableCar files` brings `TrainSpawner.asi`
 and a root folder `addonRails\` with `trains*.dat` files. The `.asi`
@@ -1901,12 +1901,19 @@ data folder only when its name starts with the name of the package's
 `common.rpf` through LML, so the train may still run without the folder;
 **not known**.
 
-**Proposal:** also allow a root data folder whose name the package's own
-`.asi` contains as text followed by `/` or `\` (same limits as A34:
-`policy::data_folder_ok`, journal, removed with the mod). Waiting for the
-owner.
+**Decision (owner, 2026-12-14: "only if it holds data files"):** a root
+data folder is also installed when one of the package's own root `.asi`
+files contains its name followed by `/` or `\` (ASCII or UTF-16, any
+case; `.asi` files up to 64 MiB are read) **and** none of the package's
+files in that folder has a code extension (`asi`, `dll`, `exe`, `com`,
+`bat`, `cmd`, `ps1`, `vbs`, `js`, `cs`, `vb`, `lua`, `py`, `msi`, `scr`,
+`jar`, `sys`). Same limits as A34 otherwise (`policy::data_folder_ok`,
+journal, removed with the mod). Code: `oiv::named_by_asi`,
+`Package::named_folders`. Test:
+`a_data_folder_the_asi_names_is_installed_when_it_holds_no_code`. The
+real `TrainSpawner.asi` names `addonRails/`.
 
-## A101 — Small archive entries and the compression-ratio limit · D (M4.5b, 2026-12-14; owner to confirm)
+## A101 — Small archive entries and the compression-ratio limit · D (owner confirmed 2026-12-14)
 
 **Fact.** Liberty City V Remix's packages hold a 49 KB `heightmap.dat`
 that compresses more than 200:1. The per-entry ratio check
@@ -1919,14 +1926,15 @@ still apply, and entries above 1 MiB keep the 200:1 check. Tests:
 `a_small_file_that_packs_well_is_not_a_bomb`, `limits_are_enforced`,
 `a_bomb_inside_a_nested_archive_is_still_refused`.
 
-## A102 — Files a package puts inside its own pack are not installed · D (M4.5b test 1, 2026-12-14; owner to confirm)
+## A102 — Files a package puts inside its own pack are not installed · D (owner confirmed 2026-12-14)
 
 **Fact.** Liberty City V Remix East replaces `jersey_metadata.rpf` inside
 its own `jersey` pack (`<archive path="update\x64\dlcpacks\jersey\dlc.rpf">`).
 GTAForge opened that archive (A80) and installed its 27 files with LML
 **by name**, among them `_manifest.ymf`, a name every pack of the game
 uses. LML's log on the test machine lists the file. Test 1 ended in endless
-loading after the story-mode start.
+loading after the story-mode start. Test 1b (those files switched off)
+still loaded endlessly, so this was not the only cause; the rule stays.
 
 **Decision:** files a package puts inside one of its **own** packs (a pack
 it adds or registers) are never installed by name. They are skipped and

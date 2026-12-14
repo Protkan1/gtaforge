@@ -132,6 +132,10 @@ pub struct Package {
     /// only: the user ticks the ones to install.
     #[serde(default)]
     pub addons: Vec<Addon>,
+    /// Root data folders allowed by A100: a root `.asi` of the package
+    /// names the folder in its own file and the folder holds no code.
+    #[serde(default)]
+    pub named_folders: Vec<String>,
     /// The layouts of the mod when the package is one of several (M4.5b):
     /// the user's choice is this package; the others are listed here.
     #[serde(default)]
@@ -360,9 +364,15 @@ fn attach_loose_packs(tree: &ModTree, pkg: &mut Package) {
 
 /// Whether a game-root file of the package in folder `first` can be
 /// installed: SHVDN's `scripts` folder, or a data folder named after one
-/// of the package's root `.asi` files (A34).
+/// of the package's root `.asi` files (A34), or one such a file names
+/// (A100, `Package::named_folders`).
 pub fn root_folder_ok(pkg: &Package, first: &str) -> bool {
-    if first.eq_ignore_ascii_case("scripts") {
+    if first.eq_ignore_ascii_case("scripts")
+        || pkg
+            .named_folders
+            .iter()
+            .any(|n| n.eq_ignore_ascii_case(first))
+    {
         return true;
     }
     let lower = first.to_ascii_lowercase();
@@ -378,6 +388,58 @@ pub fn root_folder_ok(pkg: &Package, first: &str) -> bool {
                     .map(str::to_string)
             })
             .any(|stem| lower.starts_with(&stem))
+}
+
+/// Extensions of files that run or hold code: a folder with one of them
+/// is never a data folder by A100.
+const CODE_EXT: &[&str] = &[
+    "asi", "dll", "exe", "com", "bat", "cmd", "ps1", "vbs", "js", "cs", "vb", "lua", "py", "msi",
+    "scr", "jar", "sys",
+];
+/// Largest `.asi` GTAForge reads to look for a folder name (A100).
+const MAX_ASI_SCAN: u64 = 64 << 20;
+
+/// A100: may the root folder `first` be installed because one of the
+/// package's root `.asi` files names it (`first/` or `first\`, ASCII or
+/// UTF-16) and every file of the package in it is data, not code?
+fn named_by_asi(tree: &ModTree, pkg: &Package, first: &str) -> bool {
+    if !crate::policy::data_folder_ok(first) {
+        return false;
+    }
+    let inside = |f: &&RootFile| {
+        f.dest
+            .split_once('/')
+            .is_some_and(|(d, _)| d.eq_ignore_ascii_case(first))
+    };
+    let only_data = pkg.root_files.iter().filter(inside).all(|f| {
+        let ext = f.dest.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
+        ext.is_none_or(|e| !CODE_EXT.contains(&e.as_str()))
+    });
+    if !only_data {
+        return false;
+    }
+    let needles: Vec<Vec<u8>> = ['/', '\\']
+        .iter()
+        .flat_map(|sep| {
+            let t = format!("{}{sep}", first.to_ascii_lowercase());
+            let wide: Vec<u8> = t.bytes().flat_map(|b| [b, 0]).collect();
+            [t.into_bytes(), wide]
+        })
+        .collect();
+    pkg.root_files
+        .iter()
+        .filter(|f| !f.dest.contains('/') && f.dest.to_ascii_lowercase().ends_with(".asi"))
+        .any(|f| {
+            let path = tree.path(&f.source);
+            let small = std::fs::metadata(&path).is_ok_and(|m| m.len() <= MAX_ASI_SCAN);
+            small
+                && std::fs::read(&path).is_ok_and(|b| {
+                    let low = b.to_ascii_lowercase();
+                    needles
+                        .iter()
+                        .any(|n| low.windows(n.len()).any(|w| w == n.as_slice()))
+                })
+        })
 }
 
 /// Whether GTAForge can install the package in `dir` (M6a).
@@ -508,7 +570,20 @@ pub fn read_with(tree: &ModTree, dir: &str, install_movies: bool) -> Option<Pack
             pkg.skipped.push(skip("oiv_skip_pack_build", &n));
         }
     }
-    // Root folders GTAForge does not install (A34), listed.
+    // A100: a data folder a root `.asi` of the package names in its own
+    // file (`addonRails/`), when the folder holds no code.
+    let candidates: BTreeSet<String> = pkg
+        .root_files
+        .iter()
+        .filter_map(|f| f.dest.split_once('/').map(|(first, _)| first.to_string()))
+        .filter(|first| !root_folder_ok(&pkg, first))
+        .collect();
+    for first in candidates {
+        if named_by_asi(tree, &pkg, &first) {
+            pkg.named_folders.push(first);
+        }
+    }
+    // Root folders GTAForge does not install (A34, A100), listed.
     let left: BTreeSet<String> = pkg
         .root_files
         .iter()
@@ -855,6 +930,53 @@ mod tests {
         }
         let tree = ModTree::from_files("id", "mod", t.path(), list);
         (t, tree)
+    }
+
+    #[test]
+    fn a_data_folder_the_asi_names_is_installed_when_it_holds_no_code() {
+        let asm = r#"<package><content>
+  <add source="Train.asi">Train.asi</add>
+  <add source="Rails\a.dat">addonRails/a.dat</add>
+  <add source="Rails\b.dat">addonRails/sub/b.dat</add>
+  <add source="Junk\c.dat">otherData/c.dat</add>
+  <add source="Code\x.dll">codeRails/x.dll</add>
+</content></package>"#;
+        let o = FileKind::Other;
+        let files = [
+            ("P.oiv/content/Train.asi", o.clone()),
+            ("P.oiv/content/Rails/a.dat", o.clone()),
+            ("P.oiv/content/Rails/b.dat", o.clone()),
+            ("P.oiv/content/Junk/c.dat", o.clone()),
+            ("P.oiv/content/Code/x.dll", o),
+        ];
+        let skipped = |asi: &[u8]| {
+            let (t, tree) = tree(&files, asm);
+            std::fs::write(t.path().join("P.oiv/content/Train.asi"), asi).expect("asi");
+            let p = read(&tree, "P.oiv").expect("package");
+            let roots: Vec<String> = p.root_files.iter().map(|f| f.dest.clone()).collect();
+            let skipped: Vec<String> = p
+                .skipped
+                .iter()
+                .filter(|s| s.code == "oiv_skip_data_folder")
+                .map(|s| s.what.clone())
+                .collect();
+            (p.named_folders, roots, skipped)
+        };
+        // Named as ASCII text, any case: the data folder comes along.
+        let (named, roots, left) = skipped(b"MZ..load %s ADDONRAILS/trains.dat..codeRails\\..");
+        assert_eq!(named, ["addonRails"]);
+        assert!(roots.contains(&"addonRails/sub/b.dat".to_string()));
+        // A folder with code in it stays out even when named; one the file
+        // does not name stays out too.
+        assert_eq!(left, ["codeRails", "otherData"]);
+        // Named as UTF-16 text.
+        let wide: Vec<u8> = "MZ addonRails\\x".bytes().flat_map(|b| [b, 0]).collect();
+        assert_eq!(skipped(&wide).0, ["addonRails"]);
+        // Not named: A34 alone, the folder is left out and listed.
+        let (named, roots, left) = skipped(b"MZ nothing here");
+        assert!(named.is_empty());
+        assert_eq!(roots, ["Train.asi"]);
+        assert_eq!(left, ["addonRails", "codeRails", "otherData"]);
     }
 
     #[test]
