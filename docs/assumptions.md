@@ -1955,3 +1955,11 @@ through the journal and put back from the mod's store (M4.5b test 4).
 A group switched off comes back on after the mod is disabled and enabled
 again.
 
+## A103 — Redux v1.21 data files match build 3889 · O (2026-12-14)
+
+Redux v1.21's own changelog says its weapons, population, traffic,
+wanted level, dispatch, timecycle, weather and blood files were rebuilt on
+the current game's files. GTAForge cannot compare them with the game's
+copies: those live in `update.rpf`, which is NG-encrypted (no decryption,
+rule 4). Assumed true; the owner's game test decides. Redux's
+`gameconfig.xml` is never installed (GTAForge's own, A32).
