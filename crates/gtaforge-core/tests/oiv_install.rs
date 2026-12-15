@@ -1734,3 +1734,30 @@ fn many_folders_group_by_meaning_and_reshade_looks_switch() {
     assert!(!e.game.join(format!("lml/{folder}")).exists());
     assert_eq!(read(&e, "reshade-shaders/Shaders/ReShade.fxh"), "user fxh");
 }
+
+/// After Hours SP: an empty folder in the script's own folder is created
+/// (the script reads it at start), and removed with the script.
+#[test]
+fn a_script_gets_its_empty_folders_and_they_go_with_it() {
+    let e = env();
+    let code = b"using GTA;\npublic class Club : Script {\n  string d = \"./scripts/Club/Audio\";\n  void A() { new System.Media.SoundPlayer(\"./scripts/Club/Crowd.wav\").Play(); }\n}";
+    put(&e.downloads, "Club/scripts/Club.cs", code);
+    put(&e.downloads, "Club/scripts/Club/Crowd.wav", b"RIFF");
+    std::fs::create_dir_all(e.downloads.join("Club/scripts/Club/Audio/Mix")).expect("dir");
+    let m = analyse(&e, "Club");
+    let journal = Journal::new(&e.db, &e.backups);
+    let prep =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, std::slice::from_ref(&m), &[], 10)
+            .expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, prep).expect("commit");
+    assert!(e.game.join("scripts/Club/Crowd.wav").is_file());
+    assert!(
+        e.game.join("scripts/Club/Audio/Mix").is_dir(),
+        "empty folders made"
+    );
+    let u = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &m.analysis.mod_id)
+        .expect("prepare");
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, u).expect("uninstall");
+    assert!(!e.game.join("scripts/Club").exists(), "nothing left");
+    assert!(e.game.join("scripts").is_dir());
+}

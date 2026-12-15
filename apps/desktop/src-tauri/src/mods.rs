@@ -1614,7 +1614,7 @@ pub(crate) fn installed_risks(
         let Ok(Some((name, store))) = mod_install::store_of(&lock(&state.db), &m.id) else {
             continue;
         };
-        let Ok(tree) = ModTree::from_dir(&m.id, &name, &store) else {
+        let Ok(tree) = stored_tree(&m.id, &name, &store) else {
             continue;
         };
         // Without scripts only a known issue can make a mod risky: hashes
@@ -1920,6 +1920,24 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
 
 /// Mods installed before names, sizes and thumbnails were recorded get
 /// them once, from their stored copy.
+/// A stored mod's files, read once per app run: a store does not change
+/// after it is written, and reading Redux's 1072 files took about half a
+/// second each time the Garage opened (twice per opening).
+fn stored_tree(id: &str, name: &str, store: &Path) -> std::io::Result<std::sync::Arc<ModTree>> {
+    use std::collections::HashMap;
+    use std::sync::{Arc, Mutex, OnceLock};
+    type Cache = Mutex<HashMap<(String, PathBuf), Arc<ModTree>>>;
+    static CACHE: OnceLock<Cache> = OnceLock::new();
+    let key = (id.to_string(), store.to_path_buf());
+    let cache = CACHE.get_or_init(Cache::default);
+    if let Some(t) = lock(cache).get(&key) {
+        return Ok(Arc::clone(t));
+    }
+    let t = Arc::new(ModTree::from_dir(id, name, store)?);
+    lock(cache).insert(key, Arc::clone(&t));
+    Ok(t)
+}
+
 fn backfill(state: &AppState, thumbs: &Path) {
     let Ok(list) = mod_install::installed(&lock(&state.db)) else {
         return;
@@ -1986,7 +2004,7 @@ fn library_version(state: &AppState, m: &InstalledMod) -> Option<String> {
     let (name, store) = mod_install::store_of(&lock(&state.db), &m.id)
         .ok()
         .flatten()?;
-    let tree = ModTree::from_dir(&m.id, &name, &store).ok()?;
+    let tree = stored_tree(&m.id, &name, &store).ok()?;
     presentation::library_version(&tree, target, &gtaforge_core::game::PeVersionReader)
 }
 
@@ -2007,7 +2025,7 @@ fn installed_extras(
     }) else {
         return (None, Vec::new());
     };
-    let Ok(tree) = ModTree::from_dir(id, &name, &store) else {
+    let Ok(tree) = stored_tree(id, &name, &store) else {
         return (None, Vec::new());
     };
     mod_extras(&tree, root)
@@ -2635,6 +2653,17 @@ mod tests {
         sort_natural,
     };
     use crate::AppState;
+
+    #[test]
+    fn a_store_is_read_once() {
+        let t = tempfile::tempdir().expect("tmp");
+        std::fs::write(t.path().join("a.txt"), "a").expect("w");
+        let one = super::stored_tree("cache-test", "m", t.path()).expect("tree");
+        std::fs::write(t.path().join("b.txt"), "b").expect("w");
+        let two = super::stored_tree("cache-test", "m", t.path()).expect("tree");
+        assert!(std::sync::Arc::ptr_eq(&one, &two));
+        assert_eq!(two.files.len(), 1);
+    }
 
     #[test]
     fn the_picker_shows_every_kind_the_intake_reads() {

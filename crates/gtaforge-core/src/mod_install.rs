@@ -2907,6 +2907,7 @@ fn plan_script_part(
             data_folders.push(f.clone());
         }
     }
+    make_empty_dirs(game_root, tree, &sd.files, ops);
     use crate::engine::PartKind;
     let kind = match claim.kind {
         PartKind::ScriptAsi => "scriptAsi",
@@ -3218,6 +3219,88 @@ pub(crate) fn walk_folder(game_root: &Path, rel: &str) -> std::io::Result<Folder
     }
     dirs.sort_by_key(|d| std::cmp::Reverse(d.matches('/').count()));
     Ok((files, dirs))
+}
+
+/// Empty folders a script brings in its own folder (`scripts/<name>/…`):
+/// the archive has them and the script reads them (After Hours SP stops
+/// the game behind a black screen when `scripts/AfterHoursSP/Audio` is
+/// missing). They are created with [`Op::MakeDir`].
+fn make_empty_dirs(
+    game_root: &Path,
+    tree: &ModTree,
+    files: &[crate::handlers::script::ScriptFile],
+    ops: &mut Vec<Op>,
+) {
+    let mut seen = BTreeSet::new();
+    for f in files {
+        let (Some((src, _)), Some((dest, _))) = (f.rel.rsplit_once('/'), f.target.rsplit_once('/'))
+        else {
+            continue;
+        };
+        // Only inside a script's own folder, never `scripts/` itself.
+        if !dest.to_ascii_lowercase().starts_with("scripts/") || !seen.insert(dest.to_string()) {
+            continue;
+        }
+        let mut stack = vec![(tree.root.join(src), dest.to_string())];
+        while let Some((dir, rel)) = stack.pop() {
+            let Ok(rd) = fs::read_dir(&dir) else {
+                continue;
+            };
+            let mut empty = true;
+            for e in rd.flatten() {
+                empty = false;
+                if e.file_type().is_ok_and(|t| t.is_dir()) {
+                    let name = e.file_name().to_string_lossy().into_owned();
+                    stack.push((e.path(), format!("{rel}/{name}")));
+                }
+            }
+            if empty
+                && rel != dest
+                && !game_root.join(&rel).exists()
+                && crate::policy::rel_path(&rel).is_ok()
+                && !ops
+                    .iter()
+                    .any(|o| matches!(o, Op::MakeDir { rel: r } if r == &rel))
+            {
+                ops.push(Op::MakeDir { rel });
+            }
+        }
+    }
+}
+
+/// `RemoveDir` steps for the empty folders left inside the script folders
+/// (`scripts/<name>`) of removed files, deepest first; a folder with a file
+/// that stays is kept.
+fn remove_empty_script_dirs(game_root: &Path, ops: &mut Vec<Op>) {
+    let removed: BTreeSet<String> = ops
+        .iter()
+        .filter_map(|o| match o {
+            Op::Remove { rel } => Some(rel.to_ascii_lowercase()),
+            _ => None,
+        })
+        .collect();
+    let mut tops = BTreeSet::new();
+    for r in &removed {
+        let mut it = r.splitn(3, '/');
+        if let (Some("scripts"), Some(name), Some(_)) = (it.next(), it.next(), it.next()) {
+            tops.insert(format!("scripts/{name}"));
+        }
+    }
+    for top in tops {
+        let Ok((files, dirs)) = walk_folder(game_root, &top) else {
+            continue;
+        };
+        for d in dirs {
+            let prefix = format!("{}/", d.to_ascii_lowercase());
+            let stays = files.iter().any(|(f, _)| {
+                let f = f.to_ascii_lowercase();
+                f.starts_with(&prefix) && !removed.contains(&f)
+            });
+            if !stays {
+                ops.push(Op::RemoveDir { rel: d });
+            }
+        }
+    }
 }
 
 /// A journal plan that removes the given orphan folders (as found by
@@ -3628,6 +3711,7 @@ pub fn prepare_uninstall_many(
             }
         }
     }
+    remove_empty_script_dirs(game_root, &mut ops);
     // ReShade presets (M5c): when ReShade starts with a preset that goes,
     // it gets the preset it had before back, or its default when that one
     // is gone too. A preset the user picked since stays.

@@ -690,6 +690,54 @@ function OivMsaaBox({
   );
 }
 
+/** The patch choice on the closed card too (owner: After Hours SP was
+ * installed without it because only "2 uyarı" showed). */
+function PatchTick({
+  claims,
+  onAnswer,
+  busy,
+}: {
+  claims: Claim[];
+  onAnswer: AnswerFn | undefined;
+  busy: boolean;
+}) {
+  const { t } = useTranslation();
+  const offered = claims.flatMap((c) =>
+    c.detail.type === "script"
+      ? (c.detail.compatPatch ?? []).filter((p) => p.state === "off" || p.state === "on")
+      : [],
+  );
+  if (offered.length === 0) return null;
+  return (
+    <div className="space-y-1 px-3 pb-3" data-testid="patch-tick">
+      {offered.map((p) => {
+        const file = p.target.split("/").pop() ?? p.target;
+        const on = p.state === "on";
+        return (
+          <label
+            key={p.rel}
+            className={cn(
+              "flex items-center gap-2 rounded-sm px-2 py-1 text-sm",
+              on ? "text-success" : "bg-warning/10 text-warning",
+            )}
+          >
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={on}
+              disabled={busy || !onAnswer}
+              onChange={(e) => {
+                onAnswer?.(compatPatchKey(p.target), e.target.checked ? "yes" : "no");
+              }}
+            />
+            {t("report.compatPatch.tick", { file })}
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
 function CompatPatchBox({
   claim,
   onAnswer,
@@ -967,6 +1015,7 @@ export function ManifestRow({
           />
         </button>
       </div>
+      {!open && <PatchTick claims={a.claims} onAnswer={onAnswer} busy={busy} />}
       <AnimatePresence initial={false}>
         {open && (
           <motion.div

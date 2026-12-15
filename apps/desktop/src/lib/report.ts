@@ -79,3 +79,14 @@ export function vehicleModels(m: ModReport, conflicts: Conflict[] = []): Vehicle
 export function allResolved(conflicts: Conflict[]): boolean {
   return conflicts.every((c) => c.suggestions.length > 0);
 }
+
+/** Compatibility patches a report offers and the user has not chosen. */
+export function patchesNotChosen(claims: Claim[]): { target: string; file: string }[] {
+  return claims.flatMap((c) =>
+    c.detail.type === "script"
+      ? (c.detail.compatPatch ?? [])
+          .filter((p) => p.state === "off")
+          .map((p) => ({ target: p.target, file: p.target.split("/").pop() ?? p.target }))
+      : [],
+  );
+}

@@ -1029,6 +1029,79 @@ describe("install screen", () => {
     expect(within(row).getByTestId("compat")).toHaveTextContent("Uyumluluk yaması ile çalışıyor");
   });
 
+  it("shows the patch on the closed card and asks before installing without it", async () => {
+    const first = report.mods[0];
+    const claim = first?.analysis.claims[0];
+    if (!first || !claim) throw new Error("fixture");
+    const shop = (state: "off" | "on"): BatchReport => ({
+      ...report,
+      conflicts: [],
+      installable: 0,
+      installableScripts: 1,
+      mods: [
+        {
+          ...first,
+          cleanName: "Shop",
+          analysis: {
+            ...first.analysis,
+            modId: "shop",
+            claims: [
+              {
+                ...claim,
+                kind: "scriptDotNet" as const,
+                title: "Shop.dll",
+                blocker: null,
+                question: null,
+                score: 95,
+                detail: {
+                  type: "script" as const,
+                  runtime: "shvdn2" as const,
+                  shvdnVersion: null,
+                  assembly: null,
+                  libraries: [],
+                  imports: [],
+                  files: [{ rel: "scripts/Shop.dll", target: "scripts/Shop.dll" }],
+                  compatPatch: [
+                    {
+                      rel: "scripts/Shop.dll",
+                      target: "scripts/Shop.dll",
+                      sha256: "a".repeat(64),
+                      fromVersion: "0.0.0.0",
+                      toVersion: "2.8.0.0",
+                      state,
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    });
+    api.modsPickFiles.mockResolvedValue(["shop.zip"]);
+    api.modsAnalyze.mockResolvedValue(shop("off"));
+    api.modsAnswer.mockResolvedValue(shop("on"));
+    api.modsInstall.mockImplementation(() => new Promise(() => undefined));
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const row = await screen.findByTestId("mod-report");
+    // Closed card: the choice is there.
+    const tick = within(within(row).getByTestId("patch-tick")).getByRole("checkbox");
+    expect(tick).not.toBeChecked();
+    // Install without it: asked first.
+    fireEvent.click(screen.getByRole("button", { name: /kur$/ }));
+    const ask = await screen.findByTestId("patch-ask");
+    expect(ask).toHaveTextContent("Shop.dll");
+    expect(api.modsInstall).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Yamayı uygula ve kur" }));
+    await waitFor(() => {
+      expect(api.modsAnswer).toHaveBeenCalledWith("shop", "compat_patch:scripts/shop.dll", "yes");
+    });
+    await waitFor(() => {
+      expect(api.modsInstall).toHaveBeenCalledWith([]);
+    });
+  });
+
   it("offers one layout choice for a mod with several layouts (M4.5b)", async () => {
     const first = report.mods[0];
     if (!first) throw new Error("fixture");

@@ -118,7 +118,13 @@
     "upscalerTip": "For FPS: End → NVE → Graphics → DLSS. DLSS is added to this game from outside, so 2x is the advised Frame Generation; 3x–4x can add input lag and image errors. NVE’s menu has no Reflex option. Do not change settings while ReShade shows “Compiling”.",
     "doneAddons_one": "{{count}} add-on installed",
     "doneAddons_other": "{{count}} add-ons installed",
-    "doneAddonList": "Add-ons installed: {{names}}. You can switch them in the Garage."
+    "doneAddonList": "Add-ons installed: {{names}}. You can switch them in the Garage.",
+    "patchAsk": {
+      "title": "Compatibility patch not chosen",
+      "text": "These scripts were written for an old ScriptHookVDotNet; without the patch the game will most likely not load them. Apply the patch and install?",
+      "apply": "Apply the patch and install",
+      "without": "Install without it"
+    }
   },
   "installed": {
     "title": "Garage",
@@ -680,7 +686,8 @@
         "noRoom": "no room in the headers",
         "damaged": "the file could not be read",
         "verify": "the check after patching failed"
-      }
+      },
+      "tick": "Apply the compatibility patch: {{file}} (old SHVDN script, may not load without it)"
     },
     "question": {
       "choose_variant": "This mod has several equal variants. Which one should be installed?",

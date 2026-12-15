@@ -15,11 +15,13 @@ import { ReplaceConflicts } from "@/components/ReplaceConflicts";
 import { ScriptNeeds } from "@/components/ScriptNeeds";
 import { Shutter } from "@/components/Shutter";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { ActionMenu } from "@/components/ui/menu";
 import { NoteBox } from "@/components/ui/note";
 import {
   api,
   type BatchReport,
+  compatPatchKey,
   type Conflict,
   inTauri,
   type LimitAdvice,
@@ -32,7 +34,14 @@ import {
 import { reportHtml, reportJson } from "@/lib/exportReport";
 import { formatBytes } from "@/lib/format";
 import { useMotionOff } from "@/lib/motion";
-import { allResolved, conflictTotal, modBlocked, modWarnings, vehicleModels } from "@/lib/report";
+import {
+  allResolved,
+  conflictTotal,
+  modBlocked,
+  modWarnings,
+  patchesNotChosen,
+  vehicleModels,
+} from "@/lib/report";
 import { useErrorText } from "@/lib/useErrorText";
 import { useNote } from "@/lib/useNote";
 import { useInstallSession } from "@/store/installSession";
@@ -607,6 +616,7 @@ export function InstallPage() {
       setReport((old) => (old ? { ...r, failures: old.failures } : r));
     },
   });
+  const [patchAsk, setPatchAsk] = useState<{ ids: string[]; mods: ModReport[] } | null>(null);
   const answer = useMutation({
     mutationFn: (a: { modId: string; key: string; value: string }) =>
       api.modsAnswer(a.modId, a.key, a.value),
@@ -777,9 +787,15 @@ export function InstallPage() {
               void api.modsDiscard().catch(() => undefined);
             }}
             onInstall={() => {
-              install.mutate(
-                report.mods.map((m) => m.analysis.modId).filter((id) => !chosen.has(id)),
+              // The mods left out (not ticked).
+              const ids = report.mods.map((m) => m.analysis.modId).filter((id) => !chosen.has(id));
+              // A patch offered and not chosen: ask once, plainly.
+              const unpatched = report.mods.filter(
+                (m) =>
+                  chosen.has(m.analysis.modId) && patchesNotChosen(m.analysis.claims).length > 0,
               );
+              if (unpatched.length > 0) setPatchAsk({ ids, mods: unpatched });
+              else install.mutate(ids);
             }}
           />
           {report.limits && <LimitNotes advice={report.limits} managed={report.limitsManaged} />}
@@ -824,6 +840,57 @@ export function InstallPage() {
         </div>
       )}
 
+      <Dialog
+        open={patchAsk !== null}
+        title={t("install.patchAsk.title")}
+        onClose={() => {
+          setPatchAsk(null);
+        }}
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                const ids = patchAsk?.ids ?? [];
+                setPatchAsk(null);
+                install.mutate(ids);
+              }}
+            >
+              {t("install.patchAsk.without")}
+            </Button>
+            <Button
+              onClick={() => {
+                const ask = patchAsk;
+                setPatchAsk(null);
+                if (!ask) return;
+                void (async () => {
+                  for (const m of ask.mods) {
+                    for (const p of patchesNotChosen(m.analysis.claims)) {
+                      await answer.mutateAsync({
+                        modId: m.analysis.modId,
+                        key: compatPatchKey(p.target),
+                        value: "yes",
+                      });
+                    }
+                  }
+                  install.mutate(ask.ids);
+                })().catch(() => undefined);
+              }}
+            >
+              {t("install.patchAsk.apply")}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-2" data-testid="patch-ask">
+          <p>{t("install.patchAsk.text")}</p>
+          <ul className="list-disc pl-5 font-mono text-sm">
+            {patchAsk?.mods.flatMap((m) =>
+              patchesNotChosen(m.analysis.claims).map((p) => <li key={p.target}>{p.file}</li>),
+            )}
+          </ul>
+        </div>
+      </Dialog>
       <LargeModDialog
         check={large?.check ?? null}
         onClose={() => {

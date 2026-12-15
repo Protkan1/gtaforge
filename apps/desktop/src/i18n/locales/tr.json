@@ -118,7 +118,13 @@
     "upscalerTip": "FPS için: End → NVE → Graphics → DLSS. Bu oyunda DLSS sonradan eklendiği için Frame Generation’da 2x önerilir; 3x–4x gecikme ve görüntü bozulması yapabilir. NVE menüsünde Reflex seçeneği yok. ReShade “Compiling” yazarken ayar değiştirme.",
     "doneAddons_one": "{{count}} eklenti kuruldu",
     "doneAddons_other": "{{count}} eklenti kuruldu",
-    "doneAddonList": "Kurulan eklentiler: {{names}}. Garaj'dan açıp kapatabilirsin."
+    "doneAddonList": "Kurulan eklentiler: {{names}}. Garaj'dan açıp kapatabilirsin.",
+    "patchAsk": {
+      "title": "Uyumluluk yaması seçilmedi",
+      "text": "Bu script'ler eski ScriptHookVDotNet için yazılmış; yamasız oyunda büyük ihtimalle yüklenmez. Yamayı uygulayıp kurayım mı?",
+      "apply": "Yamayı uygula ve kur",
+      "without": "Yamasız kur"
+    }
   },
   "installed": {
     "title": "Garaj",
@@ -680,7 +686,8 @@
         "noRoom": "başlıkta yer yok",
         "damaged": "dosya okunamadı",
         "verify": "yama sonrası kontrol tutmadı"
-      }
+      },
+      "tick": "Uyumluluk yamasını uygula: {{file}} (eski SHVDN script'i, yamasız yüklenmeyebilir)"
     },
     "question": {
       "choose_variant": "Bu modda birbirine eşit birden fazla varyant var. Hangisi kurulsun?",
