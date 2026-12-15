@@ -7,6 +7,7 @@ import { Renamed } from "@/components/Renamed";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { NoteBox } from "@/components/ui/note";
+import { Plate } from "@/components/Plate";
 import {
   compatPatchKey,
   isOff,
@@ -750,6 +751,23 @@ function PedTicks({
   );
 }
 
+/** Spawn names of an add-on weapon pack as plates that copy them (M6). */
+function WeaponPlates({ claims }: { claims: Claim[] }) {
+  const { t } = useTranslation();
+  const names = claims.flatMap((c) =>
+    c.kind === "weaponAddon" && c.detail.type === "map" ? (c.detail.weapons ?? []) : [],
+  );
+  if (names.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-3 pb-3" data-testid="weapon-plates">
+      <span className="text-xs text-muted-foreground">{t("report.weaponSpawn")}</span>
+      {names.map((n) => (
+        <Plate key={n} name={n} size="sm" />
+      ))}
+    </div>
+  );
+}
+
 /** The patch choice on the closed card too (owner: After Hours SP was
  * installed without it because only "2 uyarı" showed). */
 function PatchTick({
@@ -1076,6 +1094,7 @@ export function ManifestRow({
         </button>
       </div>
       {!open && <PatchTick claims={a.claims} onAnswer={onAnswer} busy={busy} />}
+      {!open && <WeaponPlates claims={a.claims} />}
       {!open && (
         <PedTicks claims={a.claims} pictures={mod.pedPictures} onAnswer={onAnswer} busy={busy} />
       )}

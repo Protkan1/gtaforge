@@ -10,6 +10,7 @@ pub mod replace;
 pub mod reshade_preset;
 pub mod script;
 pub mod vehicle;
+pub mod weapon;
 
 use crate::engine::Handler;
 
@@ -45,6 +46,7 @@ pub fn with_answers(answers: &std::collections::BTreeMap<String, String>) -> Vec
         Box::new(ped::PedHandler {
             choices: variants.clone(),
         }),
+        Box::new(weapon::WeaponHandler),
         Box::new(reshade_preset::ReShadeHandler),
         Box::new(oiv::OivHandler { choices: variants }),
     ]

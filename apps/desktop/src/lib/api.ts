@@ -245,6 +245,7 @@ export interface Claim {
     | "scriptLibrary"
     | "mapAddon"
     | "pedAddon"
+    | "weaponAddon"
     | "menyooPlacement"
     | "mapEditorPlacement"
     | "replace"
@@ -307,6 +308,8 @@ export interface Claim {
         /** Add-on ped (A105): spawn names, outfit folder name. */
         peds?: string[];
         pedLabel?: string | null;
+        /** Add-on weapon pack (M6): spawn names (`WEAPON_…`). */
+        weapons?: string[];
       }
     | {
         type: "placement";
@@ -673,6 +676,8 @@ export interface InstalledMod {
     peds?: string[];
     /** What that ped is (its outfit folder's name). */
     pedLabel?: string | null;
+    /** Spawn names of an add-on weapon part (M6). */
+    weapons?: string[];
   }[];
   /** A library mod's version, shown instead of its archive name. */
   version?: string | null;

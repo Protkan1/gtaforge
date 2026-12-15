@@ -98,6 +98,9 @@ pub struct VehicleDetail {
     /// What the add-on ped is (its outfit folder's name), if known.
     #[serde(default)]
     pub ped_label: Option<String>,
+    /// Spawn names of an add-on weapon pack (M6).
+    #[serde(default)]
+    pub weapons: Vec<String>,
 }
 
 /// The add-on vehicle handler. `choices` holds the user's answers to
@@ -194,8 +197,10 @@ impl Handler for VehicleHandler {
             if f.name().eq_ignore_ascii_case("dlc.rpf") && matches!(f.kind, FileKind::Rpf { .. }) {
                 // A pack with map files belongs to the map handler (M4), and
                 // so does a pack GTAForge cannot read (A48).
+                // An add-on weapon pack is the weapon handler's (M6).
                 if crate::handlers::map::is_map_pack(tree, f)
                     || crate::handlers::map::is_unreadable_pack(f)
+                    || crate::handlers::weapon::is_weapon_pack(tree, f)
                 {
                     map_dirs.push(f.dir().to_string());
                     continue;
@@ -330,6 +335,7 @@ fn pack_candidate(tree: &ModTree, f: &ModFile) -> Candidate {
             keep_apart: Vec::new(),
             peds: Vec::new(),
             ped_label: None,
+            weapons: Vec::new(),
         },
     };
     if let FileKind::Rpf { encryption } = f.kind
@@ -811,6 +817,7 @@ fn loose_candidates(tree: &ModTree, skip: &dyn Fn(&str) -> bool) -> Vec<Candidat
             keep_apart: Vec::new(),
             peds: Vec::new(),
             ped_label: None,
+            weapons: Vec::new(),
         };
         let parse_file = |f: &ModFile, warnings: &mut Vec<Note>| -> Option<Element> {
             let text = tree.read_text(&f.rel, MAX_META).ok()?;

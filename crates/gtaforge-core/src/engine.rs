@@ -86,6 +86,8 @@ pub enum PartKind {
     MapAddon,
     /// Add-on ped (A105): a pack GTAForge builds, own LML pack.
     PedAddon,
+    /// Add-on weapon pack (M6): installed unchanged, own LML pack.
+    WeaponAddon,
     /// Menyoo placement file (`menyooStuff/Spooner/`, A38).
     MenyooPlacement,
     /// Map Editor map (`scripts/AutoloadMaps/`, A38).

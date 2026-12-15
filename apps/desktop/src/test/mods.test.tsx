@@ -1681,6 +1681,72 @@ describe("add-on peds (A105)", () => {
   });
 });
 
+describe("add-on weapons (M6)", () => {
+  it("shows the spawn name as a plate, counts a weapon and explains Menyoo in the Garage", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const gun = {
+      ...first,
+      cleanName: "Automatic Pistol",
+      installable: 0,
+      installableScripts: 0,
+      installableMaps: 1,
+      analysis: {
+        ...first.analysis,
+        modId: "gun",
+        modName: "slick.zip",
+        claims: [
+          {
+            handler: "weapon",
+            kind: "weaponAddon" as const,
+            title: "AUTOMATICPISTOL",
+            files: ["slick_automaticpistol/dlc.rpf"],
+            ignored: [],
+            score: 95,
+            evidence: [{ code: "weapon_pack_found", args: ["WEAPON_AUTOMATICPISTOL"] }],
+            warnings: [],
+            infos: [{ code: "weapon_spawn_name", args: ["WEAPON_AUTOMATICPISTOL"] }],
+            needs: ["lml"],
+            question: null,
+            blocker: null,
+            detail: {
+              type: "map" as const,
+              dlcName: "AUTOMATICPISTOL",
+              device: "dlc_automaticpistol",
+              ymaps: 0,
+              ytyps: 0,
+              collisions: 0,
+              models: 7,
+              textures: 2,
+              archives: 14,
+              vehicles: false,
+              packRefs: [],
+              weapons: ["WEAPON_AUTOMATICPISTOL"],
+            },
+          },
+        ],
+      },
+    };
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      installable: 0,
+      installableMaps: 1,
+      mods: [gun],
+    });
+    renderAt("/");
+    const row = await screen.findByTestId("mod-report");
+    expect(within(row).getByTestId("weapon-plates")).toHaveTextContent("Spawn adı:");
+    expect(within(within(row).getByTestId("weapon-plates")).getByTestId("plate")).toHaveAttribute(
+      "title",
+      expect.stringContaining("WEAPON_AUTOMATICPISTOL"),
+    );
+    const bar = screen.getByTestId("summary-bar");
+    expect(bar).toHaveTextContent("1 silah");
+    expect(bar).not.toHaveTextContent("harita");
+  });
+});
+
 describe("map packs (M4)", () => {
   it("shows a map pack, counts it and lists the result; replacements are only explained", async () => {
     const first = report.mods[0];
@@ -3047,6 +3113,39 @@ describe("installed screen", () => {
     );
     fireEvent.click(within(peds).getByTestId("plate"));
     expect(writeText).toHaveBeenCalledWith("MaiS");
+  });
+
+  it("lists an add-on weapon's spawn name with how to get it (M6)", async () => {
+    const first = mods[0];
+    const part = first?.parts[0];
+    if (!first || !part) throw new Error("fixture");
+    api.modsInstalled.mockResolvedValue([
+      {
+        ...first,
+        id: "gun",
+        name: "slick.zip",
+        displayName: "Automatic Pistol",
+        parts: [
+          {
+            ...part,
+            title: "AUTOMATICPISTOL",
+            kind: "weapon",
+            models: [],
+            weapons: ["WEAPON_AUTOMATICPISTOL"],
+          },
+        ],
+      },
+    ]);
+    renderAt("/installed");
+    const card = await screen.findByTestId("installed-mod");
+    fireEvent.click(within(card).getByRole("button", { name: "Automatic Pistol için işlemler" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Ayrıntılar" }));
+    const panel = await screen.findByTestId("details-panel");
+    const box = within(panel).getByTestId("weapon-spawn-names");
+    expect(within(box).getByTestId("plate")).toBeInTheDocument();
+    expect(within(panel).getByTestId("weapon-how")).toHaveTextContent(
+      "Weapon Options → Individual Weapons & Customisation → Favourites → Add New Weapon",
+    );
   });
 
   it("lists mods and removes one after confirmation", async () => {

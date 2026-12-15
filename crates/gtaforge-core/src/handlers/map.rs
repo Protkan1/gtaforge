@@ -96,6 +96,10 @@ pub struct MapDetail {
     /// A picture next to the model in its own folder (`ModFile::rel`).
     #[serde(default)]
     pub ped_picture: Option<String>,
+    /// A ready add-on weapon pack (M6): the `CWeaponInfo` names of its
+    /// `WEAPONINFO_FILE`s, which are the spawn names (`WEAPON_…`).
+    #[serde(default)]
+    pub weapons: Vec<String>,
 }
 
 /// One file of a pack GTAForge builds (A39).
@@ -152,6 +156,7 @@ impl MapDetail {
             keep_apart: Vec::new(),
             peds: self.peds.clone(),
             ped_label: self.ped_label.clone(),
+            weapons: self.weapons.clone(),
         }
     }
 }
@@ -1108,6 +1113,82 @@ pub fn map_facts(tree: &ModTree, f: &ModFile) -> Option<MapDetail> {
         d.pack_refs = refs.into_iter().collect();
     }
     Some(d)
+}
+
+/// A ready add-on weapon pack: an OPEN `dlc.rpf` whose `content.xml`
+/// lists a `WEAPONINFO_FILE` and no cars or map files. Its weapons are the
+/// `CWeaponInfo` items of those files (M6).
+pub fn weapon_facts(tree: &ModTree, f: &ModFile) -> Option<MapDetail> {
+    if !is_pack_file(f) {
+        return None;
+    }
+    let file = std::fs::File::open(tree.path(&f.rel)).ok()?;
+    let mut a = Archive::open(file).ok()?;
+    let mut d = MapDetail {
+        rel: f.rel.clone(),
+        archives: 1,
+        ..MapDetail::default()
+    };
+    scan(&mut a, &mut d, 0);
+    if d.ymaps > 0 || d.ytyps > 0 {
+        return None;
+    }
+    let content = parse_in(&mut a, "content.xml")?;
+    let mut infos = Vec::new();
+    let mut refs = BTreeSet::new();
+    if let Some(setup) = parse_in(&mut a, "setup2.xml") {
+        d.dlc_name = setup.text_at("nameHash").map(|s| s.trim().to_string());
+        d.device = setup
+            .text_at("deviceName")
+            .map(|s| s.trim().to_ascii_lowercase());
+    }
+    for item in content
+        .child("dataFiles")
+        .map(|df| df.children_named("Item").collect::<Vec<_>>())
+        .unwrap_or_default()
+    {
+        let (Some(name), Some(kind)) = (item.text_at("filename"), item.text_at("fileType")) else {
+            continue;
+        };
+        if let Some(other) = crate::handlers::vehicle::other_pack(name, d.device.as_deref()) {
+            refs.insert(other);
+        }
+        if kind.eq_ignore_ascii_case("VEHICLE_METADATA_FILE") {
+            return None;
+        }
+        if kind.eq_ignore_ascii_case("WEAPONINFO_FILE") {
+            infos.push(
+                slash(name.split_once(":/").map_or(name, |(_, p)| p)).replace("%PLATFORM%", "x64"),
+            );
+        }
+    }
+    if infos.is_empty() {
+        return None;
+    }
+    for path in infos {
+        let Some(doc) = parse_in(&mut a, &path) else {
+            continue;
+        };
+        collect_weapons(&doc, &mut d.weapons);
+    }
+    d.pack_refs = refs.into_iter().collect();
+    Some(d)
+}
+
+/// `Item type="CWeaponInfo"` names anywhere below `e`.
+fn collect_weapons(e: &xmldom::Element, out: &mut Vec<String>) {
+    for c in &e.children {
+        if c.name == "Item"
+            && c.attr("type").is_some_and(|t| t == "CWeaponInfo")
+            && let Some(n) = c.text_at("Name")
+        {
+            let n = n.trim().to_string();
+            if !n.is_empty() && !out.contains(&n) {
+                out.push(n);
+            }
+        }
+        collect_weapons(c, out);
+    }
 }
 
 fn scan<R: Read + Seek>(a: &mut Archive<R>, d: &mut MapDetail, nesting: u32) {

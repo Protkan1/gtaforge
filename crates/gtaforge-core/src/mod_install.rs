@@ -196,6 +196,7 @@ fn manual_detail() -> VehicleDetail {
         keep_apart: Vec::new(),
         peds: Vec::new(),
         ped_label: None,
+        weapons: Vec::new(),
     }
 }
 
@@ -782,7 +783,15 @@ pub fn prepare_install_with(
                     continue;
                 }
                 // Map packs are installed as shipped, never merged (M4).
-                let kind = if md.peds.is_empty() { "map" } else { "ped" };
+                let kind = if !md.peds.is_empty() {
+                    "ped"
+                } else if !md.weapons.is_empty()
+                    || claim.kind == crate::engine::PartKind::WeaponAddon
+                {
+                    "weapon"
+                } else {
+                    "map"
+                };
                 let mut part = PartRow::new(i, &claim.title, kind);
                 // Pack facts (name, archives, packs it reads) for conflicts,
                 // the limit advisor and A35 later.
@@ -2861,6 +2870,9 @@ pub struct InstalledPart {
     /// What that ped is (its outfit folder's name), if known.
     #[serde(default)]
     pub ped_label: Option<String>,
+    /// Spawn names of an add-on weapon part (M6).
+    #[serde(default)]
+    pub weapons: Vec<String>,
 }
 
 fn load_parts(db: &Db, mod_id: &str) -> Result<Vec<PartRow>, InstallError> {
@@ -3092,6 +3104,7 @@ fn plan_script_part(
         PartKind::VehicleAddon => "vehicle",
         PartKind::MapAddon => "map",
         PartKind::PedAddon => "ped",
+        PartKind::WeaponAddon => "weapon",
         PartKind::MenyooPlacement => "menyooPlacement",
         PartKind::MapEditorPlacement => "mapEditorPlacement",
         PartKind::Replace => "replace",
@@ -3300,6 +3313,7 @@ pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
                     .collect(),
                 peds: p.detail.peds.clone(),
                 ped_label: p.detail.ped_label.clone(),
+                weapons: p.detail.weapons.clone(),
                 kind: p.kind,
             })
             .collect();

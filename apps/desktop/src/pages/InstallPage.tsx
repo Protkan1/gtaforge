@@ -177,8 +177,17 @@ function SummaryBar({
     m.analysis.claims.filter((c) => c.kind === "pedAddon" && c.blocker === null),
   );
   const peds = pedClaims.filter((c) => c.question === null && !isOff(c)).length;
-  const maps = mapsAll - pedClaims.filter((c) => c.question === null && !isOff(c)).length;
-  const others = scripts + maps + peds + replaces + presets + oivs;
+  // M6: add-on weapon packs too.
+  const weapons = picked.reduce(
+    (n, m) =>
+      n +
+      m.analysis.claims.filter(
+        (c) => c.kind === "weaponAddon" && c.blocker === null && c.question === null,
+      ).length,
+    0,
+  );
+  const maps = mapsAll - peds - weapons;
+  const others = scripts + maps + peds + weapons + replaces + presets + oivs;
   const files = report.mapped;
   return (
     <div
@@ -192,6 +201,7 @@ function SummaryBar({
             scripts > 0 ? t("summary.scripts", { count: scripts }) : null,
             maps > 0 ? t("summary.maps", { count: maps }) : null,
             peds > 0 ? t("summary.peds", { count: peds }) : null,
+            weapons > 0 ? t("summary.weapons", { count: weapons }) : null,
             replaces > 0 ? t("summary.replaces", { count: replaces }) : null,
             presets > 0 ? t("summary.presets", { count: presets }) : null,
             oivs > 0 ? t("summary.oiv", { count: oivs }) : null,
@@ -346,8 +356,12 @@ function InstalledCards({
       0,
     );
   const mapParts = countParts(
-    (c) => (c.detail.type === "map" || c.detail.type === "placement") && c.kind !== "pedAddon",
+    (c) =>
+      (c.detail.type === "map" || c.detail.type === "placement") &&
+      c.kind !== "pedAddon" &&
+      c.kind !== "weaponAddon",
   );
+  const weaponParts = countParts((c) => c.kind === "weaponAddon");
   const pedParts = countParts((c) => c.kind === "pedAddon" && !isOff(c));
   const replaceParts = countParts((c) => c.detail.type === "replace");
   const oivParts = countParts((c) => c.detail.type === "oiv");
@@ -360,6 +374,7 @@ function InstalledCards({
     cars === 0 && scripts > 0 ? t("install.doneScripts", { count: scripts }) : null,
     mapParts > 0 ? t("install.doneMaps", { count: mapParts }) : null,
     pedParts > 0 ? t("install.donePeds", { count: pedParts }) : null,
+    weaponParts > 0 ? t("install.doneWeapons", { count: weaponParts }) : null,
     replaceParts > 0 ? t("install.doneReplaces", { count: replaceParts }) : null,
     presets > 0 ? t("install.donePresets", { count: presets }) : null,
     oivParts > 0 ? t("install.doneOiv", { count: oivParts }) : null,
@@ -372,6 +387,7 @@ function InstalledCards({
     scripts > 0 ? t("install.doneShort.scripts", { count: scripts }) : null,
     mapParts > 0 ? t("install.doneShort.maps", { count: mapParts }) : null,
     pedParts > 0 ? t("install.doneShort.peds", { count: pedParts }) : null,
+    weaponParts > 0 ? t("install.doneShort.weapons", { count: weaponParts }) : null,
     replaceParts > 0 ? t("install.doneShort.replaces", { count: replaceParts }) : null,
     presets > 0 ? t("install.doneShort.presets", { count: presets }) : null,
     oivParts > 0 ? t("install.doneShort.oiv", { count: oivParts }) : null,

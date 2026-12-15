@@ -104,7 +104,9 @@
       "addons_one": "{{count}} eklenti",
       "addons_other": "{{count}} eklenti",
       "peds_one": "{{count}} karakter (ped)",
-      "peds_other": "{{count}} karakter (ped)"
+      "peds_other": "{{count}} karakter (ped)",
+      "weapons_one": "{{count}} silah",
+      "weapons_other": "{{count}} silah"
     },
     "testHintPresets": "ReShade menüsünü oyunda End ile aç.",
     "doneReplaces_one": "{{count}} değiştirme kuruldu",
@@ -128,7 +130,9 @@
       "without": "Yamasız kur"
     },
     "donePeds_one": "{{count}} karakter (ped) kuruldu",
-    "donePeds_other": "{{count}} karakter (ped) kuruldu"
+    "donePeds_other": "{{count}} karakter (ped) kuruldu",
+    "doneWeapons_one": "{{count}} silah kuruldu",
+    "doneWeapons_other": "{{count}} silah kuruldu"
   },
   "installed": {
     "title": "Garaj",
@@ -240,7 +244,9 @@
     "addonOnMsg": "{{name}} eklendi.",
     "addonOffMsg": "{{name}} kaldırıldı.",
     "pedSpawnNames": "Ped spawn adları",
-    "pedHow": "Nasıl çağırılır — Menyoo: F8 → Player Options → Model Changer → Input Model → spawn adını yaz."
+    "pedHow": "Nasıl çağırılır — Menyoo: F8 → Player Options → Model Changer → Input Model → spawn adını yaz.",
+    "weaponSpawnNames": "Silah spawn adları",
+    "weaponHow": "Nasıl alınır — Menyoo: F8 → Weapon Options → Individual Weapons & Customisation → Favourites → Add New Weapon → spawn adını yaz (WEAPON_…) ve bir ad ver → listede seç → Equip Weapon. (Favourites ilk açılışta boş görünürse menüyü kapatıp yeniden aç.)"
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -730,7 +736,8 @@
       "reshade_techniques": "ReShade preset'i: {{a0}} efekt",
       "oiv_package_plan": "{{a0}} yeni DLC paketi, {{a1}} dosya değişimi ({{a2}} tanesi oyun yoluyla), {{a3}} oyun klasörü dosyası",
       "ped_files_found": "{{a0}} için model dosyaları (.yft, .ydd, .ytd, .ymt) bulundu",
-      "ped_readme_settings": "Ped ayarları ReadMe'den okundu: kadın, streamed değil"
+      "ped_readme_settings": "Ped ayarları ReadMe'den okundu: kadın, streamed değil",
+      "weapon_pack_found": "Add-on silah paketi (dlc.rpf, weapons.meta): {{a0}}"
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -761,7 +768,8 @@
       "oiv_skip_data_folder": "Oyun klasörüne konacak {{a0}} klasör kurulmaz: paketin .asi dosyalarından birinin adıyla başlamıyor (A34): {{a1}}",
       "oiv_skip_missing": "{{a0}} dosya pakette yok: {{a1}}",
       "oiv_movie_left_out": "Açılış videosu kurulmuyor: {{a0}}. Bink 2 biçiminde değil; testte bu tür bir dosya oyunu logodan önce dondurdu (A89). Yalnızca açılış logosunu değiştiriyor; istersen aşağıdaki kutucukla yine de kurabilirsin.",
-      "oiv_movie_installed": "Açılış videosu senin seçiminle kuruluyor: {{a0}}. Bink 2 biçiminde değil; oyun logodan önce donarsa Ayarlar → Geri Al ile geri dön."
+      "oiv_movie_installed": "Açılış videosu senin seçiminle kuruluyor: {{a0}}. Bink 2 biçiminde değil; oyun logodan önce donarsa Ayarlar → Geri Al ile geri dön.",
+      "weapon_names_missing": "{{a0}}: silah adı (CWeaponInfo) okunamadı"
     },
     "blocker": {
       "pack_encrypted": "Paket şifreli, kurulamaz: {{a0}}",
@@ -840,7 +848,8 @@
       "oiv_changes_game_settings": "Bu mod oyun ayarlarını (settings.xml) kendisi değiştirebilir. GTAForge kurulumda dosyanın yedeğini alır; mod kaldırılınca modun değiştirdiği ayarlar eski haline döner.",
       "oiv_heavy_graphics": "Bu mod FPS’i belirgin düşürebilir (oyunun shader’larını değiştiriyor).",
       "oiv_heavy_graphics_upscaler": "Bu mod FPS’i belirgin düşürebilir. FPS için: End → NVE → Graphics → DLSS. Bu oyunda DLSS sonradan eklendiği için Frame Generation’da 2x önerilir; 3x–4x gecikme ve görüntü bozulması yapabilir. NVE menüsünde Reflex seçeneği yok. ReShade “Compiling” yazarken ayar değiştirme.",
-      "ped_spawn_name": "GTAForge bu ped için kendi paketini (peds.meta dahil) oluşturur. Spawn adı: {{a0}}"
+      "ped_spawn_name": "GTAForge bu ped için kendi paketini (peds.meta dahil) oluşturur. Spawn adı: {{a0}}",
+      "weapon_spawn_name": "Paket olduğu gibi kendi LML klasörüne kurulur. Spawn adı: {{a0}}"
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -875,7 +884,8 @@
       "replace": "Değiştirme (replace)",
       "reShadePreset": "ReShade preset'i",
       "oivPackage": "OIV paketi",
-      "pedAddon": "Add-on ped"
+      "pedAddon": "Add-on ped",
+      "weaponAddon": "Add-on silah"
     },
     "runtime": {
       "scriptHookV": "Script Hook V ile çalışır; oyun klasörüne kurulur.",
@@ -940,7 +950,8 @@
     "details": "Ayrıntılar",
     "detailsWarnings_one": "{{count}} uyarı",
     "detailsWarnings_other": "{{count}} uyarı",
-    "pedSpawn": "Spawn adı: {{name}}"
+    "pedSpawn": "Spawn adı: {{name}}",
+    "weaponSpawn": "Spawn adı:"
   },
   "mods": {
     "changeImage": "Resmi değiştir"
@@ -988,7 +999,9 @@
     "oiv_one": "{{count}} OIV paketi",
     "oiv_other": "{{count}} OIV paketi",
     "peds_one": "{{count}} karakter (ped)",
-    "peds_other": "{{count}} karakter (ped)"
+    "peds_other": "{{count}} karakter (ped)",
+    "weapons_one": "{{count}} silah",
+    "weapons_other": "{{count}} silah"
   },
   "shutter": {
     "starting": "Kurulum başlıyor…",

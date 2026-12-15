@@ -94,6 +94,7 @@ function DetailsPanel({
   const { t } = useTranslation();
   const date = useDate();
   const models = mod.parts.flatMap((p) => p.models);
+  const weapons = mod.parts.flatMap((p) => p.weapons ?? []);
   const peds = mod.parts.flatMap((p) =>
     (p.peds ?? []).map((name) => ({ name, label: p.pedLabel ?? null })),
   );
@@ -134,6 +135,19 @@ function DetailsPanel({
               <Plate key={m} name={m} />
             ))}
           </div>
+        </div>
+      )}
+      {weapons.length > 0 && (
+        <div className="space-y-2" data-testid="weapon-spawn-names">
+          <p className="text-sm text-muted-foreground">{t("installed.weaponSpawnNames")}</p>
+          <div className="flex flex-wrap gap-2">
+            {weapons.map((w) => (
+              <Plate key={w} name={w} size="sm" />
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground" data-testid="weapon-how">
+            {t("installed.weaponHow")}
+          </p>
         </div>
       )}
       {peds.length > 0 && (

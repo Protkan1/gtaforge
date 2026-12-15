@@ -104,7 +104,9 @@
       "addons_one": "{{count}} add-on",
       "addons_other": "{{count}} add-ons",
       "peds_one": "{{count}} character (ped)",
-      "peds_other": "{{count}} character (ped)"
+      "peds_other": "{{count}} character (ped)",
+      "weapons_one": "{{count}} weapon",
+      "weapons_other": "{{count}} weapon"
     },
     "testHintPresets": "Open the ReShade menu in game with End.",
     "doneReplaces_one": "{{count}} replacement installed",
@@ -128,7 +130,9 @@
       "without": "Install without it"
     },
     "donePeds_one": "{{count}} character (ped) installed",
-    "donePeds_other": "{{count}} character (ped) installed"
+    "donePeds_other": "{{count}} character (ped) installed",
+    "doneWeapons_one": "{{count}} weapon installed",
+    "doneWeapons_other": "{{count}} weapon installed"
   },
   "installed": {
     "title": "Garage",
@@ -240,7 +244,9 @@
     "addonOnMsg": "{{name}} added.",
     "addonOffMsg": "{{name}} removed.",
     "pedSpawnNames": "Ped spawn names",
-    "pedHow": "How to spawn — Menyoo: F8 → Player Options → Model Changer → Input Model → type the spawn name."
+    "pedHow": "How to spawn — Menyoo: F8 → Player Options → Model Changer → Input Model → type the spawn name.",
+    "weaponSpawnNames": "Weapon spawn names",
+    "weaponHow": "How to get it — Menyoo: F8 → Weapon Options → Individual Weapons & Customisation → Favourites → Add New Weapon → type the spawn name (WEAPON_…) and a name → pick it in the list → Equip Weapon. (If Favourites is empty the first time, close and reopen it.)"
   },
   "packs": {
     "title": "Mod Packs",
@@ -730,7 +736,8 @@
       "reshade_techniques": "ReShade preset: {{a0}} effects",
       "oiv_package_plan": "{{a0}} new DLC packs, {{a1}} file replacements ({{a2}} by game path), {{a3}} game-folder files",
       "ped_files_found": "Model files (.yft, .ydd, .ytd, .ymt) found for {{a0}}",
-      "ped_readme_settings": "Ped settings read from the ReadMe: female, not streamed"
+      "ped_readme_settings": "Ped settings read from the ReadMe: female, not streamed",
+      "weapon_pack_found": "Add-on weapon pack (dlc.rpf, weapons.meta): {{a0}}"
     },
     "warning": {
       "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
@@ -761,7 +768,8 @@
       "oiv_skip_data_folder": "{{a0}} folders for the game folder are not installed: their names do not start with one of the package’s .asi files (A34): {{a1}}",
       "oiv_skip_missing": "{{a0}} files are missing from the package: {{a1}}",
       "oiv_movie_left_out": "Start-up movie not installed: {{a0}}. It is not Bink 2; in a test such a file froze the game before the logo (A89). It only changes the start-up logo; tick the box below to install it anyway.",
-      "oiv_movie_installed": "Start-up movie installed by your choice: {{a0}}. It is not Bink 2; if the game freezes before the logo, use Settings → Geri Al."
+      "oiv_movie_installed": "Start-up movie installed by your choice: {{a0}}. It is not Bink 2; if the game freezes before the logo, use Settings → Geri Al.",
+      "weapon_names_missing": "{{a0}}: no weapon name (CWeaponInfo) could be read"
     },
     "blocker": {
       "pack_encrypted": "Pack is encrypted and cannot be installed: {{a0}}",
@@ -840,7 +848,8 @@
       "oiv_changes_game_settings": "This mod may change the game’s settings (settings.xml) itself. GTAForge keeps a copy when it installs; when the mod is removed, the settings it changed get their old values back.",
       "oiv_heavy_graphics": "This mod may lower FPS noticeably (it replaces the game’s shaders).",
       "oiv_heavy_graphics_upscaler": "This mod may lower FPS noticeably. For FPS: End → NVE → Graphics → DLSS. DLSS is added to this game from outside, so 2x is the advised Frame Generation; 3x–4x can add input lag and image errors. NVE’s menu has no Reflex option. Do not change settings while ReShade shows “Compiling”.",
-      "ped_spawn_name": "GTAForge builds this ped its own pack (with peds.meta). Spawn name: {{a0}}"
+      "ped_spawn_name": "GTAForge builds this ped its own pack (with peds.meta). Spawn name: {{a0}}",
+      "weapon_spawn_name": "The pack is installed as shipped in its own LML folder. Spawn name: {{a0}}"
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -875,7 +884,8 @@
       "replace": "Replacement",
       "reShadePreset": "ReShade preset",
       "oivPackage": "OIV package",
-      "pedAddon": "Add-on ped"
+      "pedAddon": "Add-on ped",
+      "weaponAddon": "Add-on weapon"
     },
     "runtime": {
       "scriptHookV": "Runs on Script Hook V; goes into the game folder.",
@@ -940,7 +950,8 @@
     "details": "Details",
     "detailsWarnings_one": "{{count}} warning",
     "detailsWarnings_other": "{{count}} warnings",
-    "pedSpawn": "Spawn name: {{name}}"
+    "pedSpawn": "Spawn name: {{name}}",
+    "weaponSpawn": "Spawn name:"
   },
   "mods": {
     "changeImage": "Change picture"
@@ -988,7 +999,9 @@
     "oiv_one": "{{count}} OIV package",
     "oiv_other": "{{count}} OIV packages",
     "peds_one": "{{count}} character (ped)",
-    "peds_other": "{{count}} character (ped)"
+    "peds_other": "{{count}} character (ped)",
+    "weapons_one": "{{count}} weapon",
+    "weapons_other": "{{count}} weapon"
   },
   "shutter": {
     "starting": "Starting the install…",
