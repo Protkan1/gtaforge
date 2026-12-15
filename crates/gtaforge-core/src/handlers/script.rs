@@ -80,6 +80,28 @@ const SHVDN3: &str = "ScriptHookVDotNet3";
 const SHVDN2: &[&str] = &["ScriptHookVDotNet2", "ScriptHookVDotNet"];
 /// UI libraries scripts share; always a library part.
 const KNOWN_LIBRARIES: &[&str] = &["LemonUI.SHVDN3", "LemonUI.SHVDN2", "NativeUI"];
+/// irrKlang's .NET assembly: an audio library scripts share (After Hours
+/// SP, Working Burger Shot). Its native plugins (`ikp*.dll`) go with it
+/// (owner, A104).
+pub const IRRKLANG: &str = "irrKlang.NET4";
+
+/// Where a file of irrKlang goes, by its name: the assembly and its
+/// plugins in `scripts\`, except `ikpMP3.dll` in the game folder (A104).
+/// `None` for any other file.
+pub fn irrklang_target(rel: &str) -> Option<String> {
+    let name = rel.rsplit('/').next().unwrap_or(rel);
+    let l = name.to_ascii_lowercase();
+    if l == "ikpmp3.dll" {
+        Some(name.to_string())
+    } else if l == format!("{}.dll", IRRKLANG.to_ascii_lowercase())
+        || (l.starts_with("ikp") && l.ends_with(".dll"))
+    {
+        Some(format!("scripts/{name}"))
+    } else {
+        None
+    }
+}
+
 /// Config next to a script, same file name.
 const CONFIG_EXTS: &[&str] = &["ini", "xml", "json", "cfg"];
 
@@ -204,6 +226,21 @@ impl ScriptHandler {
                         continue;
                     };
                     let own = net.assembly.as_ref().map(|a| a.name.clone());
+                    if own
+                        .as_deref()
+                        .is_some_and(|o| o.eq_ignore_ascii_case(IRRKLANG))
+                    {
+                        out.push(Found {
+                            rel: f.rel.clone(),
+                            kind: PartKind::ScriptLibrary,
+                            runtime: ScriptRuntime::Shvdn3,
+                            score: 90,
+                            evidence: vec![Note::new("audio_library", &[f.name()])],
+                            infos: Vec::new(),
+                            facts: Some(facts),
+                        });
+                        continue;
+                    }
                     let Some((runtime, version)) = references_shvdn(&facts) else {
                         // Built for another platform (RAGE Plugin Hook, FiveM, …).
                         if own
@@ -327,8 +364,15 @@ impl Handler for ScriptHandler {
             let dir = dir_of(&x.rel);
             let stem = stem_of(&x.rel);
             let native = x.kind == PartKind::ScriptAsi;
+            let irrklang = x
+                .facts
+                .as_ref()
+                .and_then(|f| f.dotnet.as_ref()?.assembly.as_ref())
+                .is_some_and(|a| a.name.eq_ignore_ascii_case(IRRKLANG));
             let target_of = |rel: &str| {
-                if native {
+                if irrklang && let Some(t) = irrklang_target(rel) {
+                    t
+                } else if native {
                     root_target(rel)
                 } else {
                     scripts_target(rel)
@@ -338,6 +382,21 @@ impl Handler for ScriptHandler {
                 rel: x.rel.clone(),
                 target: target_of(&x.rel),
             }];
+            // irrKlang's plugins, wherever the archive has them.
+            if irrklang {
+                for f in &tree.files {
+                    let l = f.name().to_ascii_lowercase();
+                    if l.starts_with("ikp")
+                        && l.ends_with(".dll")
+                        && !files.iter().any(|g| g.rel == f.rel)
+                    {
+                        files.push(ScriptFile {
+                            rel: f.rel.clone(),
+                            target: target_of(&f.rel),
+                        });
+                    }
+                }
+            }
             let mut part_ignored = Vec::new();
             // The only script of its folder also takes the folder's config
             // files with other names (`MPMenu.ini` next to `MPMenu_Legacy.dll`).

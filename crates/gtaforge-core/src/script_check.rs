@@ -885,4 +885,87 @@ mod tests {
         let list = mod_install::installed(&e.db).expect("list");
         assert!(list.iter().all(|m| m.needed_by.is_empty()));
     }
+
+    fn irrklang_mod(e: &Env, name: &str, flat: bool) -> BatchMod {
+        const IRR: (&str, [u16; 4]) = ("irrKlang.NET4", [1, 0, 0, 0]);
+        let at = |f: &str| {
+            if flat {
+                f.to_string()
+            } else {
+                format!("scripts/{f}")
+            }
+        };
+        batch_mod(
+            e,
+            name,
+            &[
+                (
+                    &at(&format!("{name}.dll")),
+                    dotnet((name, [1, 0, 0, 0]), &[V3, IRR]),
+                ),
+                (&at("irrKlang.NET4.dll"), dotnet(IRR, &[])),
+                (&at("ikpFlac.dll"), native(&[])),
+                ("ikpMP3.dll", native(&[])),
+            ],
+        )
+    }
+
+    /// A104: irrKlang is a shared library, its plugins with it.
+    #[test]
+    fn irrklang_is_shared_and_goes_with_its_last_user() {
+        let e = env();
+        install(&e, vec![irrklang_mod(&e, "Club", false)]).expect("club");
+        for f in [
+            "scripts/irrKlang.NET4.dll",
+            "scripts/ikpFlac.dll",
+            "ikpMP3.dll",
+        ] {
+            assert!(e.game.join(f).is_file(), "{f}");
+        }
+        install(&e, vec![irrklang_mod(&e, "Burger", true)]).expect("burger");
+        remove(&e, &["Club"]);
+        assert!(e.game.join("ikpMP3.dll").is_file(), "Burger still uses it");
+        assert!(e.game.join("scripts/irrKlang.NET4.dll").is_file());
+        remove(&e, &["Burger"]);
+        for f in [
+            "scripts/irrKlang.NET4.dll",
+            "scripts/ikpFlac.dll",
+            "ikpMP3.dll",
+        ] {
+            assert!(!e.game.join(f).exists(), "{f}");
+        }
+    }
+
+    /// A104: copies mapped by hand become the shared record at start.
+    #[test]
+    fn hand_mapped_irrklang_is_linked() {
+        let e = env();
+        install(&e, vec![irrklang_mod(&e, "Club", false)]).expect("club");
+        install(&e, vec![script_mod(&e, "Burger", "Burger")]).expect("burger");
+        // As if Burger's part had them mapped by hand and Club did not know.
+        let rels = [
+            "scripts/ikpFlac.dll",
+            "ikpMP3.dll",
+            "scripts/irrKlang.NET4.dll",
+        ];
+        e.db.conn
+            .execute("DELETE FROM shared_file", [])
+            .expect("del");
+        e.db.conn
+            .execute(
+                "UPDATE installed_part SET files_json = ?1 WHERE mod_id = 'Burger'",
+                [
+                    serde_json::to_string(&["scripts/Burger.dll", rels[0], rels[1], rels[2]])
+                        .expect("json"),
+                ],
+            )
+            .expect("upd");
+        assert!(mod_install::link_irrklang(&e.db).expect("link") >= 6);
+        assert_eq!(mod_install::link_irrklang(&e.db).expect("again"), 0);
+        remove(&e, &["Burger"]);
+        assert!(e.game.join("ikpMP3.dll").is_file(), "Club still uses it");
+        assert!(!e.game.join("scripts/Burger.dll").exists());
+        remove(&e, &["Club"]);
+        assert!(!e.game.join("ikpMP3.dll").exists());
+    }
 }

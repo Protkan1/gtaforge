@@ -703,6 +703,7 @@
       "vehicles_meta_found": "vehicles.meta found: {{a0}}",
       "imports_shv": "{{a0}} uses Script Hook V",
       "asi_plugin": "{{a0}} is an ASI plugin",
+      "audio_library": "{{a0}}: the irrKlang audio library, shared by scripts",
       "references_shvdn": "{{a0}} was built against ScriptHookVDotNet {{a1}}",
       "source_uses_gta": "{{a0}} is source code using the GTA library",
       "foreign_replace": "Your choice: the existing files are replaced ({{a0}}); the old ones are backed up.",

@@ -2581,6 +2581,7 @@ pub fn commit_install_with(
                 params![rel, m.id],
             )?;
         }
+        adopt_shared(&t, &m.shared)?;
     }
     t.commit()?;
     let _ = fs::remove_dir_all(&p.work);
@@ -2589,6 +2590,121 @@ pub fn commit_install_with(
             .map_err(|e| InstallError::Gameconfig(e.to_string()))?;
     }
     Ok(tx)
+}
+
+/// Files in `rels` that an installed part lists as its own (irrKlang mapped
+/// by hand, A104) become shared files of that mod instead: the part no
+/// longer lists them, so they go only with their last user.
+fn adopt_shared(conn: &rusqlite::Connection, rels: &[String]) -> Result<(), InstallError> {
+    if rels.is_empty() {
+        return Ok(());
+    }
+    let rows: Vec<(String, i64, String)> = conn
+        .prepare("SELECT mod_id, part_index, files_json FROM installed_part")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    for (mod_id, index, json) in rows {
+        let files: Vec<String> =
+            serde_json::from_str(&json).map_err(|e| InstallError::Corrupt(e.to_string()))?;
+        let (gone, keep): (Vec<String>, Vec<String>) = files
+            .into_iter()
+            .partition(|f| rels.iter().any(|r| r.eq_ignore_ascii_case(f)));
+        if gone.is_empty() {
+            continue;
+        }
+        conn.execute(
+            "UPDATE installed_part SET files_json = ?3 WHERE mod_id = ?1 AND part_index = ?2",
+            params![
+                mod_id,
+                index,
+                serde_json::to_string(&keep).map_err(|e| InstallError::Corrupt(e.to_string()))?
+            ],
+        )?;
+        for rel in gone {
+            conn.execute(
+                "INSERT OR IGNORE INTO shared_file (rel, mod_id) VALUES (?1, ?2)",
+                params![rel, mod_id],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// Links irrKlang copies already in the game folder to the shared record
+/// (A104, run at start): files installed as a mod's own become shared,
+/// and every installed mod whose store has irrKlang uses all of them.
+/// Changes only the database. Returns how many records it added.
+pub fn link_irrklang(db: &Db) -> Result<usize, InstallError> {
+    use crate::handlers::script::irrklang_target;
+    let all: Vec<String> = written_files(db)?
+        .into_keys()
+        .filter(|r| {
+            irrklang_target(r)
+                .as_deref()
+                .is_some_and(|t| t.eq_ignore_ascii_case(r))
+        })
+        .collect();
+    if all.is_empty() {
+        return Ok(0);
+    }
+    let before: i64 = db
+        .conn
+        .query_row("SELECT count(*) FROM shared_file", [], |r| r.get(0))?;
+    let t = db.conn.unchecked_transaction()?;
+    adopt_shared(&t, &all)?;
+    // The stored spelling of each file.
+    let rels: Vec<String> = t
+        .prepare("SELECT DISTINCT rel FROM shared_file")?
+        .query_map([], |r| r.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?
+        .into_iter()
+        .filter(|r| all.contains(&r.to_ascii_lowercase()))
+        .collect();
+    for m in installed(db)? {
+        let Some((_, store)) = store_of(db, &m.id)? else {
+            continue;
+        };
+        if !has_file_named(
+            &store,
+            &format!("{}.dll", crate::handlers::script::IRRKLANG),
+        ) {
+            continue;
+        }
+        for rel in &rels {
+            t.execute(
+                "INSERT OR IGNORE INTO shared_file (rel, mod_id) VALUES (?1, ?2)",
+                params![rel, m.id],
+            )?;
+        }
+    }
+    t.commit()?;
+    let after: i64 = db
+        .conn
+        .query_row("SELECT count(*) FROM shared_file", [], |r| r.get(0))?;
+    Ok(usize::try_from(after - before).unwrap_or(0))
+}
+
+/// Whether a folder has a file of this name (any case) anywhere below it.
+fn has_file_named(dir: &Path, name: &str) -> bool {
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(rd) = fs::read_dir(&d) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            match e.file_type() {
+                Ok(t) if t.is_dir() => stack.push(e.path()),
+                Ok(t)
+                    if t.is_file()
+                        && e.file_name().to_string_lossy().eq_ignore_ascii_case(name) =>
+                {
+                    return true;
+                }
+                _ => {}
+            }
+        }
+    }
+    false
 }
 
 /// An installed mod, for the Installed screen.
@@ -2933,6 +3049,16 @@ fn plan_script_part(
         {
             mod_shared.push(rel.clone());
         }
+        // irrKlang's plugins are used with it (A104).
+        if l.name
+            .eq_ignore_ascii_case(crate::handlers::script::IRRKLANG)
+        {
+            for (stem, rel) in libs {
+                if stem.starts_with("ikp") && !mod_shared.contains(rel) {
+                    mod_shared.push(rel.clone());
+                }
+            }
+        }
     }
     let shared_needed = mod_shared.len();
     for f in &sd.files {
@@ -2955,7 +3081,11 @@ fn plan_script_part(
         let path = game_root.join(&dest);
         let exists = path.is_file();
         if library && f.rel.to_ascii_lowercase().ends_with(".dll") {
-            let ours = written.get(&lower).is_some_and(|(_, shared)| *shared);
+            // A copy another mod of GTAForge installed as its own file
+            // (irrKlang mapped by hand) becomes shared at commit (A104).
+            let ours = written.get(&lower).is_some_and(|(_, shared)| *shared)
+                || (crate::handlers::script::irrklang_target(&dest).is_some()
+                    && written.contains_key(&lower));
             if exists && !ours {
                 // Someone else's copy: never touched, never removed.
                 continue;

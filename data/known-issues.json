@@ -24,6 +24,18 @@
       "source": "Owner tests W / E, Legacy 3889, SHVDN 3.7.0-nightly.206 and .211, 2026-12-01: ScriptHookVDotNet.log shows ReflectionTypeLoadException (A42). Compatibility patch: loads and works, owner test step 0, 2026-12-03."
     },
     {
+      "sha256": "6caee56891b2541581708a10fdab4072624428c6bfb2677eb6e734aeee2b3568",
+      "size": 62976,
+      "name": "After Hours SP 1.2.1, AfterHoursSP.dll",
+      "builds": {
+        "min": 3258
+      },
+      "issue": "Şu anki SHVDN nightly ile yüklenmiyor (eski ScriptHookVDotNet başvurusu); uyumluluk yamasıyla çalışıyor",
+      "patchFixes": true,
+      "note": "Kulüpte bazı dokular arada değişiyor (modun kendi davranışı, 2018)",
+      "source": "Owner game test M6, Legacy 3889, 2026-12-15: unpatched, ScriptHookVDotNet.log shows ReflectionTypeLoadException (A42); patched and with its empty Audio folder, the club, DJ, dancing and lights work."
+    },
+    {
       "sha256": "608f88d1d1533b098c06cd5bf441b5da8e32215082445b5164515d53f83ae597",
       "size": 44032,
       "name": "Working Burger Shot 2.0 (jedijosh920), WorkingBurgerShot.dll",

@@ -1963,3 +1963,15 @@ the current game's files. GTAForge cannot compare them with the game's
 copies: those live in `update.rpf`, which is NG-encrypted (no decryption,
 rule 4). Assumed true; the owner's game test decides. Redux's
 `gameconfig.xml` is never installed (GTAForge's own, A32).
+
+## A104 — irrKlang is a shared audio library · D (owner, 2026-12-15)
+
+After Hours SP and Working Burger Shot bring irrKlang (`irrKlang.NET4.dll`,
+a .NET assembly without an SHVDN reference, and its native plugins
+`ikpFlac.dll`, `ikpMP3.dll`). Owner's decision: `ikpMP3.dll` goes in the
+game folder, `irrKlang.NET4.dll` and the other `ikp*.dll` in `scripts\`,
+wherever the archive has them. irrKlang is a shared library like LemonUI
+and NativeUI: written once, every mod that brings it or references it is
+a user, removed with its last user. Copies a mod installed as its own
+files (mapped by hand) are moved to the shared record when the app starts
+(`mod_install::link_irrklang`; database only).

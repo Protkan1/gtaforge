@@ -114,6 +114,13 @@ fn setup_state(app: &tauri::App) -> Result<AppState, Box<dyn std::error::Error>>
         Err(e) => tracing::error!(error = %e, "journal recovery failed"),
     }
 
+    // A104: irrKlang copies mapped by hand join the shared record.
+    match gtaforge_core::mod_install::link_irrklang(&db) {
+        Ok(0) => {}
+        Ok(n) => tracing::info!(records = n, "irrKlang linked as a shared library"),
+        Err(e) => tracing::warn!(error = %e, "could not link irrKlang"),
+    }
+
     let manifest = Manifest::embedded().map_err(|e| format!("dependencies.json: {e}"))?;
 
     let game = db.get_meta(keys::SELECTED_GAME)?.and_then(|root| {

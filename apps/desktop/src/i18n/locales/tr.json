@@ -703,6 +703,7 @@
       "vehicles_meta_found": "vehicles.meta bulundu: {{a0}}",
       "imports_shv": "{{a0}} Script Hook V’i kullanıyor",
       "asi_plugin": "{{a0}} bir ASI eklentisi",
+      "audio_library": "{{a0}}: irrKlang ses kütüphanesi, script'lerin ortak kullandığı paylaşılan kütüphane",
       "references_shvdn": "{{a0}}, ScriptHookVDotNet {{a1}} ile derlenmiş",
       "source_uses_gta": "{{a0}} GTA kütüphanesini kullanan bir kaynak kod",
       "foreign_replace": "Senin seçimin: mevcut dosyaların üzerine yazılacak ({{a0}}); eskileri yedeklenir.",
