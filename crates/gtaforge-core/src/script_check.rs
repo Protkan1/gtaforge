@@ -281,10 +281,23 @@ fn compat_patches(
             }) {
                 c.infos.push(crate::compat_patch::note(p));
             }
+            // Not chosen: SHVDN's nightly will not load the original, so
+            // say it plainly (After Hours SP installed but never ran).
+            c.warnings.retain(|w| w.code != ADVISED);
+            for p in found
+                .iter()
+                .filter(|p| p.state == crate::compat_patch::PatchState::Off)
+            {
+                let file = p.target.rsplit('/').next().unwrap_or(&p.target);
+                c.warnings.push(Note::new(ADVISED, &[file]));
+            }
             sd.compat_patch = found;
         }
     }
 }
+
+/// Warning on a script whose compatibility patch is offered but not chosen.
+pub const ADVISED: &str = "compat_patch_advised";
 
 #[cfg(test)]
 mod tests {
@@ -735,9 +748,18 @@ mod tests {
         assert_eq!(p[0].state, PatchState::Off);
         let c = &batch[0].analysis.claims[0];
         assert!(c.question.is_none(), "never a blocking question");
+        let advised = |b: &mod_install::BatchMod| {
+            b.analysis.claims[0]
+                .warnings
+                .iter()
+                .filter(|w| w.code == ADVISED)
+                .count()
+        };
+        assert_eq!(advised(&batch[0]), 1, "not chosen: a plain warning");
         // Running it again does not repeat it.
         annotate(&e.db, &e.game, &mut batch).expect("annotate");
         assert_eq!(patches(&batch[0]).len(), 1);
+        assert_eq!(advised(&batch[0]), 1);
     }
 
     #[test]

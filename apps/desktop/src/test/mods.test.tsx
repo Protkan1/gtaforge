@@ -2976,6 +2976,38 @@ describe("installed screen", () => {
     });
   });
 
+  it("names groups by meaning and the ReShade looks group", async () => {
+    const first = mods[0];
+    const part = first?.parts[0];
+    if (!first || !part) throw new Error("fixture");
+    api.modsInstalled.mockResolvedValue([
+      { ...first, parts: [{ ...part, kind: "oivPackage", title: "GTA 5 Redux" }] },
+    ]);
+    const g = (key: string, folder = "gtaforge_redux_files") => ({
+      part: 0,
+      title: "GTA 5 Redux",
+      folder,
+      key,
+      files: ["a"],
+      on: true,
+    });
+    api.modsOivFileGroups.mockResolvedValue([
+      g("gameplay"),
+      g("models"),
+      g("visuals"),
+      g("reshade", ""),
+    ]);
+    renderAt("/installed");
+    const box = await screen.findByTestId("garage-file-groups");
+    fireEvent.click(within(box).getByText("Paketin dosya grupları"));
+    expect(await within(box).findByRole("checkbox", { name: /Görsel: hava/ })).toBeChecked();
+    expect(within(box).getByRole("checkbox", { name: /Oynanış: yapay zekâ/ })).toBeChecked();
+    expect(within(box).getByRole("checkbox", { name: /Dokular ve modeller/ })).toBeChecked();
+    expect(
+      within(box).getByRole("checkbox", { name: /ReShade görünümleri: GTA 5 Redux/ }),
+    ).toBeChecked();
+  });
+
   it("switches a package's own ReShade build in the Garage (A92)", async () => {
     const first = mods[0];
     if (!first) throw new Error("fixture");

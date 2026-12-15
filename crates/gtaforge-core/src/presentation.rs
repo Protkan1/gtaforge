@@ -199,6 +199,8 @@ fn car_name(tree: &ModTree, analysis: &Analysis) -> Option<String> {
 /// The best picture in a mod: names like preview / screenshot / cover first,
 /// then the largest; only jpg / png / webp within the size limit.
 pub fn pick_image(tree: &ModTree) -> Option<String> {
+    // An `.oiv` dropped as itself: its `content/` is what it installs.
+    let oiv_root = tree.get("assembly.xml").is_some();
     let mut best: Option<(u32, u64, &str)> = None;
     for f in &tree.files {
         let ext = f.ext();
@@ -212,7 +214,10 @@ pub fn pick_image(tree: &ModTree) -> Option<String> {
         // Files a mod installs into the game are data, not pictures of the
         // mod (Redux's ReShade LUT atlas looked like a rainbow cover).
         let lower = f.rel.to_ascii_lowercase();
-        if lower.contains("reshade-shaders/") || lower.contains(".oiv/content/") {
+        if lower.contains("reshade-shaders/")
+            || lower.contains(".oiv/content/")
+            || (oiv_root && lower.starts_with("content/"))
+        {
             continue;
         }
         let n = f.name().to_ascii_lowercase();
@@ -464,6 +469,21 @@ mod tests {
         write("R.oiv/icon.png", 5_000);
         let tree = ModTree::from_dir("id", "m", t.path()).expect("tree");
         assert_eq!(pick_image(&tree).as_deref(), Some("R.oiv/icon.png"));
+    }
+
+    #[test]
+    fn an_oiv_dropped_as_itself_shows_its_icon() {
+        let t = tempfile::tempdir().expect("tmp");
+        let write = |rel: &str, len: usize| {
+            let p = t.path().join(rel);
+            std::fs::create_dir_all(p.parent().expect("parent")).expect("dir");
+            std::fs::write(p, vec![0u8; len]).expect("write");
+        };
+        write("assembly.xml", 2_000);
+        write("content/reshade/Textures/MultiLut_atlas1.png", 900_000);
+        write("icon.png", 5_000);
+        let tree = ModTree::from_dir("id", "m", t.path()).expect("tree");
+        assert_eq!(pick_image(&tree).as_deref(), Some("icon.png"));
     }
 }
 

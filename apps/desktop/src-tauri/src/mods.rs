@@ -2589,6 +2589,10 @@ pub(crate) fn export_target_ok(state: &AppState, path: &Path) -> CmdResult<()> {
     }
 }
 
+/// What "Arşiv seç" shows: archives, OIV packages and the first part of a
+/// multi-part set (`.r00`, `.7z.001`, `.zip.001`; `.part1.rar` is a `.rar`).
+pub(crate) const PICK_EXTS: &[&str] = &["zip", "7z", "rar", "oiv", "r00", "001"];
+
 /// Lets the user pick archives.
 #[tauri::command]
 pub async fn mods_pick_files(app: AppHandle) -> CmdResult<Vec<String>> {
@@ -2596,7 +2600,8 @@ pub async fn mods_pick_files(app: AppHandle) -> CmdResult<Vec<String>> {
         let picked = app
             .dialog()
             .file()
-            .add_filter("Mod", &["zip", "7z", "rar"])
+            .add_filter("Mod", PICK_EXTS)
+            .add_filter("*", &["*"])
             .blocking_pick_files()
             .unwrap_or_default();
         Ok(picked
@@ -2626,9 +2631,17 @@ pub async fn mods_pick_folder(app: AppHandle) -> CmdResult<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::{
-        analyze_paths, dedupe_paths, install_batch, natural_cmp, rollback_all_in, sort_natural,
+        PICK_EXTS, analyze_paths, dedupe_paths, install_batch, natural_cmp, rollback_all_in,
+        sort_natural,
     };
     use crate::AppState;
+
+    #[test]
+    fn the_picker_shows_every_kind_the_intake_reads() {
+        for ext in ["zip", "7z", "rar", "oiv", "r00", "001"] {
+            assert!(PICK_EXTS.contains(&ext), "{ext}");
+        }
+    }
 
     #[test]
     fn names_sort_the_way_people_count() {

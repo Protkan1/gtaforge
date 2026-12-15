@@ -40,6 +40,80 @@ pub fn is_script(rel: &str) -> bool {
     }
 }
 
+/// Group of a package's ReShade looks: preset `.ini` files in the game
+/// folder and their `reshade-shaders/` files. Switched like [`SCRIPTS`]
+/// (its files are listed in [`SCRIPTS_OFF`] while off).
+pub const RESHADE: &str = "reshade";
+
+/// Groups by meaning, used instead of one group per game folder when a
+/// package has many folders (GTA 5 Redux: about 190).
+pub const VISUALS: &str = "visuals";
+pub const GAMEPLAY: &str = "gameplay";
+pub const MODELS: &str = "models";
+
+/// More folder groups than this and the Garage groups by meaning.
+pub const MANY_GROUPS: usize = 12;
+
+/// Is `rel`, one of a part's installed files (`files`), a ReShade look:
+/// a `reshade-shaders/` file, or a root `.ini` that no `.asi` of the part
+/// owns, when the part brings shaders?
+pub fn is_reshade(rel: &str, files: &[String]) -> bool {
+    let l = rel.replace('\\', "/").to_ascii_lowercase();
+    if l.starts_with("reshade-shaders/") {
+        return true;
+    }
+    let Some(stem) = l.strip_suffix(".ini").filter(|s| !s.contains('/')) else {
+        return false;
+    };
+    let shaders = files
+        .iter()
+        .any(|f| f.to_ascii_lowercase().starts_with("reshade-shaders/"));
+    shaders
+        && !files
+            .iter()
+            .any(|f| f.eq_ignore_ascii_case(&format!("{stem}.asi")))
+}
+
+/// What an entry is for, by its game path or file name: models and
+/// textures, gameplay data (AI, handling, weapons, police, population) or
+/// visuals (weather, light, effects; everything else).
+pub fn meaning_of(e: &Entry) -> &'static str {
+    let path = e
+        .game_path
+        .as_deref()
+        .unwrap_or(&e.file)
+        .to_ascii_lowercase();
+    let name = path.rsplit('/').next().unwrap_or(&path);
+    let ext = name.rsplit('.').next().unwrap_or_default();
+    if ["ytd", "ydr", "yft", "ydd", "ytyp", "ybn", "ymap"].contains(&ext) {
+        return MODELS;
+    }
+    const GAMEPLAY_NAMES: [&str; 18] = [
+        "handling.meta",
+        "vehicles.meta",
+        "weapons.meta",
+        "weaponcomponents.meta",
+        "loadouts.meta",
+        "dispatch.meta",
+        "pedhealth.meta",
+        "pedperception.meta",
+        "pickups.meta",
+        "popcycle.dat",
+        "popgroups.ymt",
+        "explosion.ymt",
+        "behaviours.xml",
+        "fragment.xml",
+        "object.dat",
+        "traintracks.xml",
+        "materials.dat",
+        "procedural.meta",
+    ];
+    if path.contains("/ai/") || path.contains("/tune/") || GAMEPLAY_NAMES.contains(&name) {
+        return GAMEPLAY;
+    }
+    VISUALS
+}
+
 /// One `<FileReplacement>` of an `install.xml`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -211,6 +285,58 @@ pub fn group_of(e: &Entry, shown: &dyn Fn(&str) -> Option<String>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn many_groups_go_by_meaning() {
+        let e = |gp: Option<&str>, file: &str| Entry {
+            file: file.into(),
+            game_path: gp.map(str::to_string),
+        };
+        for (entry, want) in [
+            (
+                e(Some("update:/common/data/ai/weapons.meta"), "replace/a"),
+                GAMEPLAY,
+            ),
+            (
+                e(Some("update:/x64/data/tune/wantedtuning.ymt"), "replace/b"),
+                GAMEPLAY,
+            ),
+            (
+                e(Some("update:/common/data/handling.meta"), "replace/c"),
+                GAMEPLAY,
+            ),
+            (
+                e(
+                    Some("update:/common/data/timecycle/w_rain.xml"),
+                    "replace/d",
+                ),
+                VISUALS,
+            ),
+            (
+                e(Some("update:/common/data/visualsettings.dat"), "replace/e"),
+                VISUALS,
+            ),
+            (e(None, "replace/x64j/hw1_01.ytd"), MODELS),
+            (e(None, "replace/x64i/prop_tree.ydr"), MODELS),
+        ] {
+            assert_eq!(meaning_of(&entry), want, "{entry:?}");
+        }
+        let files: Vec<String> = [
+            "HeapAdjuster.asi",
+            "HeapAdjuster.ini",
+            "Redux Light.ini",
+            "reshade-shaders/Shaders/Vibrance.fx",
+        ]
+        .map(String::from)
+        .to_vec();
+        assert!(is_reshade("Redux Light.ini", &files));
+        assert!(is_reshade("reshade-shaders/Shaders/Vibrance.fx", &files));
+        assert!(
+            !is_reshade("HeapAdjuster.ini", &files),
+            "the tool's own settings"
+        );
+        assert!(!is_reshade("Other.ini", &files[..2]), "no shaders, no look");
+    }
 
     #[test]
     fn scripts_are_root_asi_files_and_shvdn_scripts() {

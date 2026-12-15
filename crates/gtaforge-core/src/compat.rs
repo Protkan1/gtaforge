@@ -823,6 +823,12 @@ mod tests {
                 .any(|i| i.verdict == Verdict::Works && i.name.contains("NVE.asi"))
         );
         assert!(hashed_file("NVE.asi"));
+        // M6: GTA 5 Redux v1.21 tested on 3889, keyed by a timecycle file.
+        assert!(
+            list.iter()
+                .any(|i| i.verdict == Verdict::Works && i.name.starts_with("GTA 5 Redux"))
+        );
+        assert!(hashed_file("update/update.rpf/w_extrasunny.xml"));
         // M4.5b close: Liberty City V Remix warns, never unticks.
         assert!(
             list.iter()

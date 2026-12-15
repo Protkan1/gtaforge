@@ -28,6 +28,12 @@ export function OivFileGroups({
     if (g.key === "outdated") return t("installed.fileGroupOutdated");
     if (g.key === "scripts" && g.folder === "")
       return t("installed.fileGroupScripts", { title: g.title });
+    if (g.key === "reshade" && g.folder === "")
+      return t("installed.fileGroupReShade", { title: g.title });
+    // Groups by meaning (packages with many game folders, M6 Redux).
+    if (g.key === "visuals") return t("installed.fileGroupVisuals");
+    if (g.key === "gameplay") return t("installed.fileGroupGameplay");
+    if (g.key === "models") return t("installed.fileGroupModels");
     return g.key;
   };
   const toggle = useMutation({

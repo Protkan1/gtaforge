@@ -151,6 +151,19 @@
       "verdict": "warn",
       "issue": "Liberty City V Remix: oyunun 3889 sürümüyle uyumsuz (script'leri 3095 için). Kurulursa hikâye modu sonsuz yüklemede kalabilir. Mod yapımcısının güncellemesi gerekiyor.",
       "source": "Owner tests M4.5b 1-4, Legacy 3889, 2026-12-14: with the scripts on, story mode loads endlessly; with them off the game starts but the city has no collision and missing textures. The package's last update targets build 3095."
+    },
+    {
+      "sha256": "7caae191579b15a29d1ad5e70626163a34722579780747a73a1ebcefc3a6524e",
+      "size": 135294,
+      "name": "GTA 5 Redux v1.21, w_extrasunny.xml",
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "verdict": "works",
+      "issue": "Oyunda test edildi: Redux çalışıyor, dokular daha kaliteli, FPS kaybı yok",
+      "source": "Owner game test M6, Legacy 3889, 2026-12-14 (installed by GTAForge; gameconfig, logo video and sounds left out)"
     }
   ]
 }

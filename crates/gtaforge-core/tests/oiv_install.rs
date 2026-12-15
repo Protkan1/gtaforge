@@ -1619,3 +1619,118 @@ fn walk(dir: &Path) -> Vec<PathBuf> {
     }
     out
 }
+
+/// A Redux-shaped package: textures in many game archives, data files in
+/// `update.rpf`, ReShade presets and shaders in the game folder.
+#[test]
+fn many_folders_group_by_meaning_and_reshade_looks_switch() {
+    let e = env();
+    let p = "Big Overhaul/Big Overhaul.oiv";
+    let mut asm = String::from(
+        "<package version=\"2.1\" target=\"Five\"><metadata><name>Big Overhaul</name></metadata><content>\n",
+    );
+    for i in 0..14 {
+        asm.push_str(&format!(
+            "<archive path=\"x64{c}.rpf\" type=\"RPF7\"><add source=\"t\\{i}.ytd\">levels\\gta5\\t{i}.ytd</add></archive>\n",
+            c = (b'a' + i as u8) as char
+        ));
+        put(&e.downloads, &format!("{p}/content/t/{i}.ytd"), b"RSC7");
+    }
+    asm.push_str(
+        "<archive path=\"update\\update.rpf\" type=\"RPF7\">\
+<add source=\"d\\weapons.meta\">common\\data\\ai\\weapons.meta</add>\
+<add source=\"d\\w_rain.xml\">common\\data\\timecycle\\w_rain.xml</add></archive>\n\
+<add source=\"r\\Look.ini\">Look.ini</add>\
+<add source=\"r\\Look.fx\">reshade-shaders\\Shaders\\Look.fx</add>\n</content></package>",
+    );
+    put(&e.downloads, &format!("{p}/assembly.xml"), asm.as_bytes());
+    put(
+        &e.downloads,
+        &format!("{p}/content/d/weapons.meta"),
+        b"<w/>",
+    );
+    put(&e.downloads, &format!("{p}/content/d/w_rain.xml"), b"<t/>");
+    put(
+        &e.downloads,
+        &format!("{p}/content/r/Look.ini"),
+        b"Techniques=Look@Look.fx\r\n",
+    );
+    put(
+        &e.downloads,
+        &format!("{p}/content/r/Look.fx"),
+        b"technique Look {}",
+    );
+    let m = analyse(&e, "Big Overhaul");
+    let journal = Journal::new(&e.db, &e.backups);
+    let prep =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, std::slice::from_ref(&m), &[], 10)
+            .expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, prep).expect("commit");
+    assert_eq!(
+        read(&e, "reshade-shaders/Shaders/Look.fx"),
+        "technique Look {}"
+    );
+    let id = m.analysis.mod_id.clone();
+    let groups = mod_install::oiv_file_groups(&e.db, &e.game, &id).expect("groups");
+    let mut keys: Vec<&str> = groups.iter().map(|g| g.key.as_str()).collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["gameplay", "models", "reshade", "visuals"]);
+    let size = |k: &str| {
+        groups
+            .iter()
+            .find(|g| g.key == k)
+            .map_or(0, |g| g.files.len())
+    };
+    assert_eq!(
+        (size("models"), size("gameplay"), size("visuals")),
+        (14, 1, 1)
+    );
+
+    let switch = |key: &str, on: bool| {
+        let g = mod_install::oiv_file_groups(&e.db, &e.game, &id)
+            .expect("groups")
+            .into_iter()
+            .find(|g| g.key == key)
+            .expect("group");
+        let p = mod_install::prepare_oiv_files(
+            &e.db, &e.game, &e.work, &id, g.part, &g.folder, &g.key, on,
+        )
+        .expect("prepare")
+        .expect("a change");
+        mod_install::commit_oiv_files(&e.db, |plan| journal.apply(&e.game, plan), p)
+            .expect("commit");
+    };
+    // The gameplay group off: only its entry leaves LML's list.
+    switch("gameplay", false);
+    let folder = &groups
+        .iter()
+        .find(|g| g.key == "gameplay")
+        .expect("g")
+        .folder;
+    let xml = read(&e, &format!("lml/{folder}/install.xml"));
+    assert!(
+        !xml.contains("weapons.meta") && xml.contains("w_rain.xml"),
+        "{xml}"
+    );
+    // The looks off: presets and shaders leave the game folder; the user's
+    // own shader stays.
+    switch("reshade", false);
+    assert!(!e.game.join("Look.ini").exists());
+    assert!(!e.game.join("reshade-shaders/Shaders/Look.fx").exists());
+    assert_eq!(read(&e, "reshade-shaders/Shaders/ReShade.fxh"), "user fxh");
+    switch("reshade", true);
+    assert!(e.game.join("Look.ini").is_file());
+    switch("gameplay", true);
+    assert!(
+        mod_install::oiv_file_groups(&e.db, &e.game, &id)
+            .expect("groups")
+            .iter()
+            .all(|g| g.on)
+    );
+    // Off again, then uninstall: nothing is left behind.
+    switch("reshade", false);
+    let u = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &id).expect("prepare");
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, u).expect("uninstall");
+    assert!(!e.game.join(format!("lml/{folder}")).exists());
+    assert_eq!(read(&e, "reshade-shaders/Shaders/ReShade.fxh"), "user fxh");
+}

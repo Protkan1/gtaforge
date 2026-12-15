@@ -1610,6 +1610,39 @@ pub fn oiv_file_groups(
                 g.0.push(e.file.clone());
                 g.1 = false;
             }
+            // Many folders (GTA 5 Redux): one group per meaning instead.
+            if groups.len() > crate::oiv_files::MANY_GROUPS {
+                let all: Vec<(String, (Vec<String>, bool))> =
+                    std::mem::take(&mut groups).into_iter().collect();
+                let off_files: std::collections::BTreeSet<String> = off
+                    .get(&folder)
+                    .into_iter()
+                    .flatten()
+                    .map(|e| e.file.clone())
+                    .collect();
+                let by_file: BTreeMap<String, crate::oiv_files::Entry> = entries(&xml)
+                    .into_iter()
+                    .chain(off.get(&folder).into_iter().flatten().cloned())
+                    .map(|e| (e.file.clone(), e))
+                    .collect();
+                for (key, (files, _)) in all {
+                    for f in files {
+                        let k = if key == crate::oiv_files::OUTDATED {
+                            key.clone()
+                        } else {
+                            by_file
+                                .get(&f)
+                                .map_or(crate::oiv_files::VISUALS, crate::oiv_files::meaning_of)
+                                .to_string()
+                        };
+                        let g = groups.entry(k).or_insert((Vec::new(), true));
+                        if off_files.contains(&f) {
+                            g.1 = false;
+                        }
+                        g.0.push(f);
+                    }
+                }
+            }
             if groups.len() < 2 {
                 continue;
             }
@@ -1629,14 +1662,30 @@ pub fn oiv_file_groups(
             .filter(|f| crate::oiv_files::is_script(f))
             .cloned()
             .collect();
-        if !scripts.is_empty() {
-            let on = scripts_off(p).is_empty();
+        // Its ReShade looks (presets and shaders), one group (M6, Redux).
+        let looks: Vec<String> = p
+            .files
+            .iter()
+            .filter(|f| crate::oiv_files::is_reshade(f, &p.files))
+            .cloned()
+            .collect();
+        let was_off = scripts_off(p);
+        for (key, files) in [
+            (crate::oiv_files::SCRIPTS, scripts),
+            (crate::oiv_files::RESHADE, looks),
+        ] {
+            if files.is_empty() {
+                continue;
+            }
+            let on = !files
+                .iter()
+                .any(|f| was_off.iter().any(|o| o.eq_ignore_ascii_case(f)));
             out.push(FileGroup {
                 part: p.index,
                 title: p.title.clone(),
                 folder: String::new(),
-                key: crate::oiv_files::SCRIPTS.into(),
-                files: scripts,
+                key: key.into(),
+                files,
                 on,
             });
         }
@@ -1680,7 +1729,7 @@ pub fn prepare_oiv_files(
         .iter()
         .find(|p| p.index == part)
         .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: no part {part}")))?;
-    if g.folder.is_empty() && g.key == crate::oiv_files::SCRIPTS {
+    if g.folder.is_empty() {
         return prepare_oiv_scripts(db, game_root, mod_id, p, &g.files, on);
     }
     let rel = format!("lml/{folder}/install.xml");
@@ -1754,9 +1803,11 @@ fn prepare_oiv_scripts(
 ) -> Result<Option<PreparedFiles>, InstallError> {
     use crate::oiv_files::SCRIPTS_OFF;
     let mut ops = Vec::new();
+    let was = scripts_off(p);
+    let mine = |f: &String| files.iter().any(|g| g.eq_ignore_ascii_case(f));
     let off: Vec<String> = if on {
-        let was = scripts_off(p);
-        if was.is_empty() {
+        let back: Vec<String> = was.iter().filter(|f| mine(f)).cloned().collect();
+        if back.is_empty() {
             return Ok(None);
         }
         let (name, store) = store_of(db, mod_id)?
@@ -1764,7 +1815,7 @@ fn prepare_oiv_scripts(
         let tree = ModTree::from_dir(mod_id, &name, &store)?;
         let pkg = package_of_part(&tree, p)
             .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: {} not in store", p.title)))?;
-        for f in &was {
+        for f in &back {
             if game_root.join(f).exists() {
                 continue;
             }
@@ -1779,9 +1830,9 @@ fn prepare_oiv_scripts(
                 expected_replace: false,
             });
         }
-        Vec::new()
+        was.iter().filter(|f| !mine(f)).cloned().collect()
     } else {
-        if !scripts_off(p).is_empty() {
+        if was.iter().any(mine) {
             return Ok(None);
         }
         for f in files {
@@ -1789,7 +1840,7 @@ fn prepare_oiv_scripts(
                 ops.push(Op::Remove { rel: f.clone() });
             }
         }
-        files.to_vec()
+        was.iter().chain(files.iter()).cloned().collect()
     };
     let mut changes: Vec<AppliedChange> = p
         .changes
@@ -1807,7 +1858,7 @@ fn prepare_oiv_scripts(
     Ok(Some(PreparedFiles {
         plan: Plan {
             kind: "oivFiles".into(),
-            label: format!("{} {} scripts", if on { "+" } else { "-" }, p.title),
+            label: format!("{} {} root files", if on { "+" } else { "-" }, p.title),
             ops,
             data_folders: Vec::new(),
         },
