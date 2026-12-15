@@ -91,6 +91,10 @@ pub struct VehicleDetail {
     /// does not handle). Such a car is installed as shipped.
     #[serde(default)]
     pub keep_apart: Vec<String>,
+    /// Spawn names of the add-on peds in a pack GTAForge builds (A105);
+    /// empty for every other part.
+    #[serde(default)]
+    pub peds: Vec<String>,
 }
 
 /// The add-on vehicle handler. `choices` holds the user's answers to
@@ -321,6 +325,7 @@ fn pack_candidate(tree: &ModTree, f: &ModFile) -> Candidate {
             pack_refs: Vec::new(),
             own_pack: false,
             keep_apart: Vec::new(),
+            peds: Vec::new(),
         },
     };
     if let FileKind::Rpf { encryption } = f.kind
@@ -800,6 +805,7 @@ fn loose_candidates(tree: &ModTree, skip: &dyn Fn(&str) -> bool) -> Vec<Candidat
             pack_refs: Vec::new(),
             own_pack: false,
             keep_apart: Vec::new(),
+            peds: Vec::new(),
         };
         let parse_file = |f: &ModFile, warnings: &mut Vec<Note>| -> Option<Element> {
             let text = tree.read_text(&f.rel, MAX_META).ok()?;

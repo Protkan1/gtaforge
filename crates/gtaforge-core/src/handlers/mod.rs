@@ -1,10 +1,11 @@
 //! Mod-type handlers for the detection engine (`crate::engine`).
 //!
 //! Add-on vehicles (M2), scripts (M3), maps (M4), replacements of
-//! base-game vehicles, weapons and peds (M5a).
+//! base-game vehicles, weapons and peds (M5a), add-on peds (M6, A105).
 
 pub mod map;
 pub mod oiv;
+pub mod ped;
 pub mod replace;
 pub mod reshade_preset;
 pub mod script;
@@ -39,6 +40,9 @@ pub fn with_answers(answers: &std::collections::BTreeMap<String, String>) -> Vec
                 .collect(),
         }),
         Box::new(map::MapHandler {
+            choices: variants.clone(),
+        }),
+        Box::new(ped::PedHandler {
             choices: variants.clone(),
         }),
         Box::new(reshade_preset::ReShadeHandler),

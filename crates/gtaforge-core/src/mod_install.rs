@@ -194,6 +194,7 @@ fn manual_detail() -> VehicleDetail {
         pack_refs: Vec::new(),
         own_pack: false,
         keep_apart: Vec::new(),
+        peds: Vec::new(),
     }
 }
 
@@ -779,7 +780,8 @@ pub fn prepare_install_with(
                     continue;
                 }
                 // Map packs are installed as shipped, never merged (M4).
-                let mut part = PartRow::new(i, &claim.title, "map");
+                let kind = if md.peds.is_empty() { "map" } else { "ped" };
+                let mut part = PartRow::new(i, &claim.title, kind);
                 // Pack facts (name, archives, packs it reads) for conflicts,
                 // the limit advisor and A35 later.
                 part.detail = md.as_pack_detail();
@@ -2851,6 +2853,9 @@ pub struct InstalledPart {
     /// sha256 of their originals (GTAForge's stored copies).
     #[serde(default)]
     pub patched_originals: Vec<String>,
+    /// Spawn names of an add-on ped part (A105).
+    #[serde(default)]
+    pub peds: Vec<String>,
 }
 
 fn load_parts(db: &Db, mod_id: &str) -> Result<Vec<PartRow>, InstallError> {
@@ -3081,6 +3086,7 @@ fn plan_script_part(
         PartKind::ScriptLibrary => "scriptLibrary",
         PartKind::VehicleAddon => "vehicle",
         PartKind::MapAddon => "map",
+        PartKind::PedAddon => "ped",
         PartKind::MenyooPlacement => "menyooPlacement",
         PartKind::MapEditorPlacement => "mapEditorPlacement",
         PartKind::Replace => "replace",
@@ -3287,6 +3293,7 @@ pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
                     .filter(|c| c.kind == crate::compat_patch::CHANGE)
                     .map(|c| c.to.clone())
                     .collect(),
+                peds: p.detail.peds.clone(),
                 kind: p.kind,
             })
             .collect();

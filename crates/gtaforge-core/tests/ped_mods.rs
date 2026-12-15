@@ -1,0 +1,235 @@
+//! M6, A105: loose add-on ped models become one pack per model that
+//! GTAForge builds (peds.meta + PEDSTREAM_FILE archive), installed and
+//! removed through the journal.
+
+use std::path::{Path, PathBuf};
+
+use gtaforge_core::db::Db;
+use gtaforge_core::engine::{self, Handler, PartDetail, PartKind};
+use gtaforge_core::handlers::ped::PedHandler;
+use gtaforge_core::handlers::replace::ReplaceHandler;
+use gtaforge_core::intake::{IntakeLimits, import};
+use gtaforge_core::journal::Journal;
+use gtaforge_core::mod_install::{self, BatchMod};
+use gtaforge_core::modtree::ModTree;
+
+fn rsc(version: u32, payload: &[u8]) -> Vec<u8> {
+    let mut v = b"RSC7".to_vec();
+    v.extend_from_slice(&version.to_le_bytes());
+    v.extend_from_slice(&[0; 8]);
+    v.extend_from_slice(payload);
+    v
+}
+
+fn put(root: &Path, rel: &str, data: &[u8]) {
+    let p = root.join(rel);
+    std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+    std::fs::write(p, data).expect("write");
+}
+
+fn walk(root: &Path) -> Vec<(String, Vec<u8>)> {
+    let mut out = Vec::new();
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).expect("dir") {
+            let p = e.expect("entry").path();
+            if p.is_dir() {
+                stack.push(p);
+            } else {
+                let rel = p
+                    .strip_prefix(root)
+                    .expect("rel")
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                out.push((rel, std::fs::read(&p).expect("read")));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+struct Env {
+    _t: tempfile::TempDir,
+    game: PathBuf,
+    store: PathBuf,
+    work: PathBuf,
+    backups: PathBuf,
+    downloads: PathBuf,
+    db: Db,
+}
+
+fn env() -> Env {
+    let t = tempfile::tempdir().expect("tmp");
+    let root = t.path().to_path_buf();
+    let game = root.join("game");
+    put(&game, "GTA5.exe", b"MZ");
+    put(
+        &game,
+        "lml/mods.xml",
+        b"<ModsManager>\n  <Mods>\n  </Mods>\n  <LoadOrder>\n  </LoadOrder>\n</ModsManager>",
+    );
+    Env {
+        game,
+        store: root.join("store"),
+        work: root.join("work"),
+        backups: root.join("backups"),
+        downloads: root.join("downloads"),
+        db: Db::open_in_memory().expect("db"),
+        _t: t,
+    }
+}
+
+/// A ped mod like Mai Shiranui V: outfits in folders, a ReadMe in a
+/// Windows code page (a 0x95 bullet, not UTF-8).
+fn ped_mod(e: &Env, readme: &[u8], models: &[(&str, &str)]) {
+    for (dir, m) in models {
+        for (ext, ver) in [("yft", 162), ("ydd", 165), ("ytd", 13), ("ymt", 2)] {
+            put(
+                &e.downloads,
+                &format!("Ped Mod/{dir}/{m}.{ext}"),
+                &rsc(ver, format!("{m}.{ext}").as_bytes()),
+            );
+        }
+    }
+    put(&e.downloads, "Ped Mod/ReadMe.txt", readme);
+}
+
+fn analyse(e: &Env) -> BatchMod {
+    let imp = import(
+        &e.downloads.join("Ped Mod"),
+        &e.store,
+        IntakeLimits::default(),
+    )
+    .expect("import");
+    let tree = ModTree::from_import(&imp).expect("tree");
+    let p = PedHandler::default();
+    let r = ReplaceHandler::default();
+    let analysis = engine::analyze(&[&p as &dyn Handler, &r], &tree);
+    BatchMod {
+        tree,
+        analysis,
+        mapped: Default::default(),
+    }
+}
+
+const MAI_README: &[u8] =
+    b"\x95 Added Kimono\n2. Add new peds. Set it Female and False (Is Streamed)\n";
+
+#[test]
+fn each_outfit_is_its_own_ped_pack_and_goes_without_a_trace() {
+    let e = env();
+    ped_mod(&e, MAI_README, &[("Korean", "Mai"), ("SNK", "MaiS")]);
+    let m = analyse(&e);
+    let peds: Vec<_> = m
+        .analysis
+        .claims
+        .iter()
+        .filter(|c| c.kind == PartKind::PedAddon)
+        .collect();
+    assert_eq!(
+        peds.iter().map(|c| c.title.as_str()).collect::<Vec<_>>(),
+        ["Mai", "MaiS"]
+    );
+    for c in &peds {
+        assert!(c.blocker.is_none() && c.question.is_none(), "{c:?}");
+        assert_eq!(c.files.len(), 4);
+    }
+    assert!(
+        !m.analysis.claims.iter().any(|c| c.handler == "replace"),
+        "not a replacement"
+    );
+
+    let journal = Journal::new(&e.db, &e.backups);
+    let before = walk(&e.game);
+    let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &[m], &[], 10).expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+
+    let folder = e.game.join("lml/gtaforge_gfped_mai");
+    let ix = std::fs::read_to_string(folder.join("install.xml")).expect("xml");
+    assert!(ix.contains("<DlcRpf>dlc.rpf</DlcRpf>"));
+    let f = std::fs::File::open(folder.join("dlc.rpf")).expect("pack");
+    let mut a = gtaforge_core::rpf::Archive::open(f).expect("open");
+    let mut files = std::collections::BTreeMap::new();
+    gtaforge_core::vehicle_pack::read_tree(&mut a, "", &mut files).expect("tree");
+    let inner = "x64/models/cdimages/gfped_mai.rpf";
+    for ext in ["yft", "ydd", "ytd", "ymt"] {
+        assert!(
+            files.contains_key(&format!("{inner}/Mai.{ext}")),
+            "{ext}: {:?}",
+            files.keys()
+        );
+    }
+    assert!(
+        !files.keys().any(|k| k.contains("MaiS")),
+        "one model per pack"
+    );
+    let meta = String::from_utf8(files["common/data/peds.meta"].clone()).expect("utf8");
+    assert!(meta.contains("<Name>Mai</Name>"));
+    assert!(meta.contains("<Pedtype>CIVFEMALE</Pedtype>"));
+    let content = String::from_utf8(files["content.xml"].clone()).expect("utf8");
+    assert!(content.contains("<fileType>PED_METADATA_FILE</fileType>"));
+    assert!(
+        content.contains(
+            "<filename>dlc_gfped_mai:/%PLATFORM%/models/cdimages/gfped_mai.rpf</filename>"
+        )
+    );
+    assert!(content.contains("<fileType>PEDSTREAM_FILE</fileType>"));
+    assert!(e.game.join("lml/gtaforge_gfped_mais/dlc.rpf").is_file());
+
+    let list = mod_install::installed(&e.db).expect("list");
+    assert_eq!(list.len(), 1);
+    let parts: Vec<(&str, &[String])> = list[0]
+        .parts
+        .iter()
+        .map(|p| (p.kind.as_str(), p.peds.as_slice()))
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            ("ped", &["Mai".to_string()][..]),
+            ("ped", &["MaiS".to_string()][..])
+        ]
+    );
+    assert!(
+        list[0].parts.iter().all(|p| p.models.is_empty()),
+        "peds are not cars"
+    );
+    for m in list {
+        let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &m.id).expect("plan");
+        mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    }
+    assert_eq!(walk(&e.game), before, "game folder as before");
+}
+
+#[test]
+fn without_readme_settings_the_user_is_asked_and_male_or_streamed_is_blocked() {
+    let e = env();
+    ped_mod(&e, b"Have fun\n", &[("A", "Kira")]);
+    let c = analyse(&e).analysis.claims.remove(0);
+    let q = c.question.expect("asked");
+    assert_eq!(q.code, "ped_gender");
+    assert_eq!(q.key, "variant:ped:kira");
+
+    let e = env();
+    ped_mod(
+        &e,
+        b"Ped Type: male, Is streamed: False\n",
+        &[("A", "Kira")],
+    );
+    let c = analyse(&e).analysis.claims.remove(0);
+    assert_eq!(c.blocker.expect("blocked").code, "ped_male_unsupported");
+
+    let e = env();
+    ped_mod(
+        &e,
+        b"Ped Type: female, Is streamed: True\n",
+        &[("A", "Kira")],
+    );
+    let c = analyse(&e).analysis.claims.remove(0);
+    assert_eq!(c.blocker.expect("blocked").code, "ped_streamed_unsupported");
+    let PartDetail::Map(d) = c.detail else {
+        panic!("detail")
+    };
+    assert_eq!(d.peds, ["Kira"]);
+}

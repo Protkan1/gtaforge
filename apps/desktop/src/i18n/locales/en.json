@@ -234,7 +234,8 @@
     "fileGroupOnMsg": "{{name}} files are on again.",
     "fileGroupOffMsg": "{{name}} files are off.",
     "addonOnMsg": "{{name}} added.",
-    "addonOffMsg": "{{name}} removed."
+    "addonOffMsg": "{{name}} removed.",
+    "pedSpawnNames": "Ped spawn names"
   },
   "packs": {
     "title": "Mod Packs",
@@ -696,7 +697,8 @@
       "oiv_choose_variant": "This mod comes in several layouts. Which one should be installed?",
       "afterAnalysis": "You can choose once the analysis is finished.",
       "foreign_files": "Files of this mod are already in the game and GTAForge did not install them (installed by hand, for example). What should happen?",
-      "choose_replace_copy": "This model's files are in more than one folder. Which one should be installed?"
+      "choose_replace_copy": "This model's files are in more than one folder. Which one should be installed?",
+      "ped_gender": "The ReadMe gives no settings for this ped. What type of ped is it?"
     },
     "evidence": {
       "dlc_rpf_found": "dlc.rpf found: {{a0}}",
@@ -721,7 +723,9 @@
       "replace_map": "Collision file of the game's {{a0}} map block (replaced by name)",
       "replace_minimap": "Pause map and minimap textures ({{a0}} files), replaced by name",
       "reshade_techniques": "ReShade preset: {{a0}} effects",
-      "oiv_package_plan": "{{a0}} new DLC packs, {{a1}} file replacements ({{a2}} by game path), {{a3}} game-folder files"
+      "oiv_package_plan": "{{a0}} new DLC packs, {{a1}} file replacements ({{a2}} by game path), {{a3}} game-folder files",
+      "ped_files_found": "Model files (.yft, .ydd, .ytd, .ymt) found for {{a0}}",
+      "ped_readme_settings": "Ped settings read from the ReadMe: female, not streamed"
     },
     "warning": {
       "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
@@ -771,7 +775,10 @@
       "reshade_preset_exists": "{{a0}} is already in the game folder; it is not overwritten",
       "oiv_package_part": "This part belongs with the mod’s OIV install package. The package cannot be installed, so this part is not installed either; the mod installs as a whole (M6a).",
       "oiv_companion_later": "These files come next to the OIV package. For now GTAForge installs only the package itself; these are not installed.",
-      "oiv_reshade_build": "This is the mod’s own ReShade build; it is not a part of its own. When the box in the package section is ticked it replaces your ReShade, otherwise it is not installed (A90, A92)."
+      "oiv_reshade_build": "This is the mod’s own ReShade build; it is not a part of its own. When the box in the package section is ticked it replaces your ReShade, otherwise it is not installed (A90, A92).",
+      "ped_duplicate": "A ped named {{a0}} is in two folders ({{a1}}, {{a2}}); which one to install is unclear",
+      "ped_streamed_unsupported": "{{a0}}: no template for streamed peds yet, not installed",
+      "ped_male_unsupported": "{{a0}}: no template for male peds yet, not installed"
     },
     "ignoredSummary": "{{count}} unused files (other variants)",
     "info": {
@@ -802,7 +809,6 @@
       "library_newer_in_batch": "{{a0}}: the newer {{a2}} in this batch is installed instead of this mod's {{a1}}",
       "ped_components_unsupported": "Character component files ({{a0}}) are not supported yet: their names do not say which character of the game they belong to.",
       "data_file_unsupported": "{{a0}} is not supported yet: its game path is not confirmed, it is not installed",
-      "ped_addon_unsupported": "Add-on ped (character) models: {{a0}}. GTAForge cannot install add-on peds yet: the archive has no peds.meta.",
       "sound_unsupported": "Sound files ({{a0}}) cannot be installed: it is not known which sound archive they belong to. There is no need to map these files by hand.",
       "sound_encrypted": "Encrypted sound archive ({{a0}}) cannot be installed: GTAForge does not open encrypted archives. The sounds in it stay as they are.",
       "reshade_auto_asi": "ReShade will be set up automatically so it runs on this game version (installed as ReShade.asi, menu key End)",
@@ -828,7 +834,8 @@
       "oiv_reshade_menu_end": "The ReShade menu opens with End (even if the mod's notes say Home; Home opens the Rockstar menu).",
       "oiv_changes_game_settings": "This mod may change the game’s settings (settings.xml) itself. GTAForge keeps a copy when it installs; when the mod is removed, the settings it changed get their old values back.",
       "oiv_heavy_graphics": "This mod may lower FPS noticeably (it replaces the game’s shaders).",
-      "oiv_heavy_graphics_upscaler": "This mod may lower FPS noticeably. For FPS: End → NVE → Graphics → DLSS. DLSS is added to this game from outside, so 2x is the advised Frame Generation; 3x–4x can add input lag and image errors. NVE’s menu has no Reflex option. Do not change settings while ReShade shows “Compiling”."
+      "oiv_heavy_graphics_upscaler": "This mod may lower FPS noticeably. For FPS: End → NVE → Graphics → DLSS. DLSS is added to this game from outside, so 2x is the advised Frame Generation; 3x–4x can add input lag and image errors. NVE’s menu has no Reflex option. Do not change settings while ReShade shows “Compiling”.",
+      "ped_spawn_name": "GTAForge builds this ped its own pack (with peds.meta). Spawn name: {{a0}}"
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -862,7 +869,8 @@
       "mapEditorPlacement": "a Map Editor map",
       "replace": "Replacement",
       "reShadePreset": "ReShade preset",
-      "oivPackage": "OIV package"
+      "oivPackage": "OIV package",
+      "pedAddon": "Add-on ped"
     },
     "runtime": {
       "scriptHookV": "Runs on Script Hook V; goes into the game folder.",
@@ -874,7 +882,9 @@
     "libraries": "Libraries needed: {{names}}",
     "choice": {
       "foreign_keep": "Keep the existing one, do not install this",
-      "foreign_replace": "Replace (the old one is backed up and comes back when the mod is removed)"
+      "foreign_replace": "Replace (the old one is backed up and comes back when the mod is removed)",
+      "ped_gender_female": "{{a0}}: female (not streamed)",
+      "ped_gender_male": "{{a0}}: male"
     },
     "readmes": "Author’s notes ({{count}})",
     "select": "Install {{name}}",
@@ -909,7 +919,6 @@
     "location": "Location: {{coords}}",
     "setting": "Setting to know: {{key}} = {{value}} (suggested: {{suggested}}) — {{about}}. After installing you can change it in the Garage with one click.",
     "unsupportedKind": {
-      "ped_addon_unsupported": "Add-on ped: not supported yet",
       "sound_unsupported": "Sound files: their archive is not known",
       "sound_encrypted": "Encrypted sound archive: cannot be installed",
       "oiv_package_unsupported": "OIV install package: GTAForge cannot install it yet (M6a)"

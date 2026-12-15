@@ -234,7 +234,8 @@
     "fileGroupOnMsg": "{{name}} dosyaları yeniden açıldı.",
     "fileGroupOffMsg": "{{name}} dosyaları kapatıldı.",
     "addonOnMsg": "{{name}} eklendi.",
-    "addonOffMsg": "{{name}} kaldırıldı."
+    "addonOffMsg": "{{name}} kaldırıldı.",
+    "pedSpawnNames": "Ped spawn adları"
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -696,7 +697,8 @@
       "oiv_choose_variant": "Bu mod birden fazla yerleşimle geliyor. Hangisi kurulsun?",
       "afterAnalysis": "Seçim, analiz bitince yapılabilir.",
       "foreign_files": "Bu modun dosyaları oyunda zaten var ve onları GTAForge kurmadı (örneğin elle kurulmuş). Ne yapılsın?",
-      "choose_replace_copy": "Bu modelin dosyaları birden fazla klasörde var. Hangisi kurulsun?"
+      "choose_replace_copy": "Bu modelin dosyaları birden fazla klasörde var. Hangisi kurulsun?",
+      "ped_gender": "ReadMe bu ped için ayar vermiyor. Ped türü nedir?"
     },
     "evidence": {
       "dlc_rpf_found": "dlc.rpf bulundu: {{a0}}",
@@ -721,7 +723,9 @@
       "replace_map": "Oyundaki {{a0}} harita bloğunun çarpışma dosyası (adıyla değiştirilir)",
       "replace_minimap": "Harita ve mini harita dokuları ({{a0}} dosya), adıyla değiştirilir",
       "reshade_techniques": "ReShade preset'i: {{a0}} efekt",
-      "oiv_package_plan": "{{a0}} yeni DLC paketi, {{a1}} dosya değişimi ({{a2}} tanesi oyun yoluyla), {{a3}} oyun klasörü dosyası"
+      "oiv_package_plan": "{{a0}} yeni DLC paketi, {{a1}} dosya değişimi ({{a2}} tanesi oyun yoluyla), {{a3}} oyun klasörü dosyası",
+      "ped_files_found": "{{a0}} için model dosyaları (.yft, .ydd, .ytd, .ymt) bulundu",
+      "ped_readme_settings": "Ped ayarları ReadMe'den okundu: kadın, streamed değil"
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -771,7 +775,10 @@
       "reshade_preset_exists": "{{a0}} oyun klasöründe zaten var; üzerine yazılmaz",
       "oiv_package_part": "Bu parça modun OIV kurulum paketine bağlı. Paket kurulamadığı için bu parça da kurulmaz; mod bir bütün olarak kurulur (M6a).",
       "oiv_companion_later": "Bu dosyalar OIV paketinin yanında geliyor. GTAForge şimdilik yalnızca paketin kendisini kurar; bunlar kurulmaz.",
-      "oiv_reshade_build": "Bu, modun kendi ReShade derlemesi; ayrı bir parça olarak kurulmaz. Paket bölümündeki kutucuk işaretliyse senin ReShade’inin yerine geçer, değilse hiç kurulmaz (A90, A92)."
+      "oiv_reshade_build": "Bu, modun kendi ReShade derlemesi; ayrı bir parça olarak kurulmaz. Paket bölümündeki kutucuk işaretliyse senin ReShade’inin yerine geçer, değilse hiç kurulmaz (A90, A92).",
+      "ped_duplicate": "{{a0}} adlı ped iki klasörde var ({{a1}}, {{a2}}); hangisinin kurulacağı belli değil",
+      "ped_streamed_unsupported": "{{a0}}: streamed ped'ler için henüz şablon yok, kurulmuyor",
+      "ped_male_unsupported": "{{a0}}: erkek ped'ler için henüz şablon yok, kurulmuyor"
     },
     "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)",
     "info": {
@@ -802,7 +809,6 @@
       "library_newer_in_batch": "{{a0}}: bu modun getirdiği {{a1}} yerine partideki daha yeni {{a2}} kurulur",
       "ped_components_unsupported": "Karakter parça dosyaları ({{a0}}) henüz desteklenmiyor: adlarından oyundaki hangi karakterin dosyası olduğu anlaşılamıyor.",
       "data_file_unsupported": "{{a0}} henüz desteklenmiyor: oyundaki yolu doğrulanmadı, kurulmaz",
-      "ped_addon_unsupported": "Add-on ped (karakter) modelleri: {{a0}}. GTAForge add-on ped'leri henüz kuramıyor: arşivde peds.meta yok.",
       "sound_unsupported": "Ses dosyaları ({{a0}}) kurulamıyor: hangi ses arşivine ait oldukları bilinmiyor. Bu dosyaları elle eşleştirmen gerekmiyor.",
       "sound_encrypted": "Şifreli ses arşivi ({{a0}}) kurulamaz: GTAForge şifreli arşivleri açmaz. Bu arşivdeki sesler değişmez.",
       "reshade_auto_asi": "ReShade bu oyun sürümünde çalışsın diye otomatik ayarlanacak (ReShade.asi olarak kurulur, menü tuşu End)",
@@ -828,7 +834,8 @@
       "oiv_reshade_menu_end": "ReShade menüsü End tuşuyla açılır (modun notlarında Home yazsa da; Home Rockstar menüsünü açar).",
       "oiv_changes_game_settings": "Bu mod oyun ayarlarını (settings.xml) kendisi değiştirebilir. GTAForge kurulumda dosyanın yedeğini alır; mod kaldırılınca modun değiştirdiği ayarlar eski haline döner.",
       "oiv_heavy_graphics": "Bu mod FPS’i belirgin düşürebilir (oyunun shader’larını değiştiriyor).",
-      "oiv_heavy_graphics_upscaler": "Bu mod FPS’i belirgin düşürebilir. FPS için: End → NVE → Graphics → DLSS. Bu oyunda DLSS sonradan eklendiği için Frame Generation’da 2x önerilir; 3x–4x gecikme ve görüntü bozulması yapabilir. NVE menüsünde Reflex seçeneği yok. ReShade “Compiling” yazarken ayar değiştirme."
+      "oiv_heavy_graphics_upscaler": "Bu mod FPS’i belirgin düşürebilir. FPS için: End → NVE → Graphics → DLSS. Bu oyunda DLSS sonradan eklendiği için Frame Generation’da 2x önerilir; 3x–4x gecikme ve görüntü bozulması yapabilir. NVE menüsünde Reflex seçeneği yok. ReShade “Compiling” yazarken ayar değiştirme.",
+      "ped_spawn_name": "GTAForge bu ped için kendi paketini (peds.meta dahil) oluşturur. Spawn adı: {{a0}}"
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -862,7 +869,8 @@
       "mapEditorPlacement": "Map Editor haritası",
       "replace": "Değiştirme (replace)",
       "reShadePreset": "ReShade preset'i",
-      "oivPackage": "OIV paketi"
+      "oivPackage": "OIV paketi",
+      "pedAddon": "Add-on ped"
     },
     "runtime": {
       "scriptHookV": "Script Hook V ile çalışır; oyun klasörüne kurulur.",
@@ -874,7 +882,9 @@
     "libraries": "Gereken kütüphaneler: {{names}}",
     "choice": {
       "foreign_keep": "Mevcut olanı koru, bunu kurma",
-      "foreign_replace": "Üzerine yaz (eskisi yedeklenir, mod kaldırılınca geri gelir)"
+      "foreign_replace": "Üzerine yaz (eskisi yedeklenir, mod kaldırılınca geri gelir)",
+      "ped_gender_female": "{{a0}}: kadın (streamed değil)",
+      "ped_gender_male": "{{a0}}: erkek"
     },
     "readmes": "Yazarın notları ({{count}})",
     "select": "{{name}} kurulsun",
@@ -909,7 +919,6 @@
     "location": "Konum: {{coords}}",
     "setting": "Bilmen gereken ayar: {{key}} = {{value}} (öneri: {{suggested}}) — {{about}}. Kurduktan sonra Garaj'dan tek tıkla değiştirebilirsin.",
     "unsupportedKind": {
-      "ped_addon_unsupported": "Add-on ped: henüz desteklenmiyor",
       "sound_unsupported": "Ses dosyaları: hangi arşive ait oldukları bilinmiyor",
       "sound_encrypted": "Şifreli ses arşivi: kurulamaz",
       "oiv_package_unsupported": "OIV kurulum paketi: GTAForge bunu henüz kuramıyor (M6a)"

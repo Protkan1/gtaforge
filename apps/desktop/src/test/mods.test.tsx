@@ -2915,6 +2915,32 @@ describe("installed screen", () => {
     );
   });
 
+  it("shows an add-on ped's spawn name as a plate that copies it (A105)", async () => {
+    const first = mods[0];
+    const part = first?.parts[0];
+    if (!first || !part) throw new Error("fixture");
+    api.modsInstalled.mockResolvedValue([
+      {
+        ...first,
+        id: "mai",
+        name: "Mai.rar",
+        displayName: "Mai",
+        parts: [{ ...part, title: "MaiS", kind: "ped", models: [], peds: ["MaiS"] }],
+      },
+    ]);
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { clipboard: { writeText } });
+    renderAt("/installed");
+    const card = await screen.findByTestId("installed-mod");
+    fireEvent.click(within(card).getByRole("button", { name: "Mai için işlemler" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Ayrıntılar" }));
+    const panel = await screen.findByTestId("details-panel");
+    const peds = within(panel).getByTestId("ped-spawn-names");
+    expect(peds).toHaveTextContent("Ped spawn adları");
+    fireEvent.click(within(peds).getByTestId("plate"));
+    expect(writeText).toHaveBeenCalledWith("MaiS");
+  });
+
   it("lists mods and removes one after confirmation", async () => {
     api.modsInstalled.mockResolvedValue(mods);
     api.modsUninstall.mockResolvedValue("tx2");

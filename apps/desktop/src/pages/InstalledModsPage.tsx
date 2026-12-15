@@ -94,6 +94,7 @@ function DetailsPanel({
   const { t } = useTranslation();
   const date = useDate();
   const models = mod.parts.flatMap((p) => p.models);
+  const peds = mod.parts.flatMap((p) => p.peds ?? []);
   // A hand-mapped part whose files all became shared (A104) shows nothing.
   const parts = mod.parts.filter((p) => !(p.title === "manual" && p.files.length === 0));
   return (
@@ -128,6 +129,16 @@ function DetailsPanel({
           <p className="text-sm text-muted-foreground">{t("installed.models")}</p>
           <div className="flex flex-wrap gap-2">
             {models.map((m) => (
+              <Plate key={m} name={m} />
+            ))}
+          </div>
+        </div>
+      )}
+      {peds.length > 0 && (
+        <div className="space-y-2" data-testid="ped-spawn-names">
+          <p className="text-sm text-muted-foreground">{t("installed.pedSpawnNames")}</p>
+          <div className="flex flex-wrap gap-2">
+            {peds.map((m) => (
               <Plate key={m} name={m} />
             ))}
           </div>

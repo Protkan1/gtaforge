@@ -244,6 +244,7 @@ export interface Claim {
     | "scriptDotNet"
     | "scriptLibrary"
     | "mapAddon"
+    | "pedAddon"
     | "menyooPlacement"
     | "mapEditorPlacement"
     | "replace"
@@ -654,6 +655,8 @@ export interface InstalledMod {
     /** Files installed with the compatibility patch (A42). */
     compatPatched?: string[];
     patchedOriginals?: string[];
+    /** Spawn names of an add-on ped part (A105). */
+    peds?: string[];
   }[];
   /** A library mod's version, shown instead of its archive name. */
   version?: string | null;

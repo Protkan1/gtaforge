@@ -1976,7 +1976,7 @@ a user, removed with its last user. Copies a mod installed as its own
 files (mapped by hand) are moved to the shared record when the app starts
 (`mod_install::link_irrklang`; database only).
 
-## A105 — the peds.meta entry GTAForge would write for an add-on ped · O (2026-12-15)
+## A105 — the peds.meta entry GTAForge writes for an add-on ped · D (2026-12-15)
 
 Loose add-on ped models (Mai Shiranui V) come without `peds.meta`; the
 community writes it with a third-party editor. For GTAForge to install
@@ -1986,3 +1986,28 @@ type, movement clip set, personality, combat info, …). Those defaults
 are not known from documentation GTAForge may use, and the game's own
 `peds.meta` is in an encrypted archive (rule 4). Open: which entry to
 use, and whether the owner wants this at all.
+
+**Decision (owner, 2026-12-15):** GTAForge builds the pack itself.
+Templates the owner chose, inspected (nothing installed):
+
+- *Addon PedSelector 1.19*: its pack has only `setup2.xml`, a content
+  file and an empty `peds.rpf`; the ped entries live in a file its own
+  editor writes outside the game folder. No template.
+- *Custom Female33 (FiveM)*: one entry, `IsStreamedGfx` false, but every
+  value is the male one (`CIVMALE`, `move_m@…`, `STANDARD_MALE`) although
+  the model is female. Not used.
+- *PedFixes v17* (`ffpedfix` pack, Legacy): `common/data/peds.meta` with
+  one complete female, not-streamed entry (`CIVFEMALE`, `move_f@generic`,
+  `STANDARD_FEMALE`, `Streamed_Female`, …), registered as
+  `PED_METADATA_FILE`; the models in an archive registered as
+  `PEDSTREAM_FILE`. **This entry is the template**, copied field for
+  field; only `Name` changes. Its `residentTxd` is kept, its empty
+  `multiTxdRelationships` list is left out.
+
+Rules: one pack per model (`gfped_<model>`, each outfit its own tick
+box), `x64/models/cdimages/<pack>.rpf` holds the four model files; the
+model name is the spawn name (copyable in the Garage). Female / streamed
+come from the mod's ReadMe (the AddonPeds editor line, e.g. "Set it
+Female and False (Is Streamed)"); without it the user is asked.
+**Still open:** male and streamed peds (no template among the three):
+such a part is blocked, not guessed.

@@ -80,6 +80,8 @@ pub enum PartKind {
     ScriptLibrary,
     /// Add-on map pack (M4): own LML pack, never merged.
     MapAddon,
+    /// Add-on ped (A105): a pack GTAForge builds, own LML pack.
+    PedAddon,
     /// Menyoo placement file (`menyooStuff/Spooner/`, A38).
     MenyooPlacement,
     /// Map Editor map (`scripts/AutoloadMaps/`, A38).

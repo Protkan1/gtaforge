@@ -1,0 +1,380 @@
+//! Add-on ped handler (M6, A105): loose ped models (`.yft`, `.ydd`, `.ytd`
+//! and `.ymt` with one name, not named after a base-game ped) become a
+//! small pack GTAForge builds, one pack per model:
+//!
+//! - `x64/models/cdimages/<pack>.rpf` holds the four files and is
+//!   registered as `PEDSTREAM_FILE`;
+//! - `common/data/peds.meta` (`PED_METADATA_FILE`) holds one
+//!   `CPedModelInfo` entry per model; its values are the female,
+//!   not-streamed entry of a released ped pack (A105);
+//! - `setup2.xml` is the one of loose map packs (M5d).
+//!
+//! The model name is the spawn name. Whether a ped is female and streamed
+//! comes from the mod's ReadMe (add-on ped mods name the AddonPeds editor
+//! settings there, e.g. "Set it Female and False (Is Streamed)"); when the
+//! ReadMe does not say, the user is asked. Only female, not-streamed peds
+//! have a template so far: male or streamed peds are blocked, not guessed.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::engine::{Choice, Claim, Handler, Note, PartDetail, PartKind, Question};
+use crate::handlers::map::{BuildEntry, MapDetail};
+use crate::modtree::{FileKind, ModFile, ModTree};
+
+const SCORE: u8 = 95;
+/// Largest ReadMe read for the ped settings.
+const MAX_README: u64 = 256 << 10;
+/// The four files of a ped model.
+pub const PED_EXTS: [&str; 4] = ["yft", "ydd", "ytd", "ymt"];
+/// Where the generated `peds.meta` sits in the pack.
+pub const META_PATH: &str = "common/data/peds.meta";
+/// Answer key prefix (under `variant:`): `ped:<model>` → `female` / `male`.
+pub const ANSWER_PREFIX: &str = "ped:";
+
+/// The ped settings a mod's ReadMe names.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ReadmeFacts {
+    /// `Some(true)` female, `Some(false)` male.
+    pub female: Option<bool>,
+    pub streamed: Option<bool>,
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct PedHandler {
+    /// The user's answers, `variant:` removed.
+    pub choices: BTreeMap<String, String>,
+}
+
+/// Loose add-on ped models: (folder, model name, the four files), sorted.
+pub fn addon_peds(tree: &ModTree) -> Vec<(String, String, Vec<&ModFile>)> {
+    let mut by: BTreeMap<(String, String), Vec<&ModFile>> = BTreeMap::new();
+    for f in &tree.files {
+        if !PED_EXTS.contains(&f.ext().as_str())
+            || !matches!(f.kind, FileKind::Resource { .. })
+            || crate::handlers::replace::match_name(f.name()).is_some()
+        {
+            continue;
+        }
+        let name = f.name();
+        let stem = name.rsplit_once('.').map_or(name, |(s, _)| s);
+        by.entry((f.dir().to_string(), stem.to_string()))
+            .or_default()
+            .push(f);
+    }
+    by.into_iter()
+        .filter(|(_, files)| {
+            let exts: BTreeSet<String> = files.iter().map(|f| f.ext()).collect();
+            exts.len() == PED_EXTS.len() && files.len() == PED_EXTS.len()
+        })
+        .map(|((dir, stem), mut files)| {
+            files.sort_by(|a, b| a.rel.cmp(&b.rel));
+            (dir, stem, files)
+        })
+        .collect()
+}
+
+/// Reads the ped settings from text: a line that names "streamed" and
+/// says female / male and true / false (the AddonPeds editor's fields).
+pub fn readme_facts(text: &str) -> ReadmeFacts {
+    let mut out = ReadmeFacts::default();
+    for line in text.lines() {
+        let l = line.to_ascii_lowercase();
+        if !l.contains("streamed") {
+            continue;
+        }
+        let words: Vec<&str> = l
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .collect();
+        let has = |w: &str| words.contains(&w);
+        if out.female.is_none() {
+            if has("female") {
+                out.female = Some(true);
+            } else if has("male") {
+                out.female = Some(false);
+            }
+        }
+        if out.streamed.is_none() {
+            match (has("true"), has("false")) {
+                (true, false) => out.streamed = Some(true),
+                (false, true) => out.streamed = Some(false),
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
+/// The facts of every small text file of the mod, merged (first wins).
+fn mod_readme(tree: &ModTree) -> ReadmeFacts {
+    let mut out = ReadmeFacts::default();
+    // Any readme-like or `.txt` file: ReadMes in a Windows code page are
+    // not `FileKind::Text` (Mai Shiranui's), so the kind is not asked.
+    for f in tree.files.iter().filter(|f| {
+        f.size <= MAX_README
+            && (f.kind == FileKind::Text || crate::modtree::is_readme(f.name()) || f.ext() == "txt")
+    }) {
+        let Ok(bytes) = std::fs::read(tree.path(&f.rel)) else {
+            continue;
+        };
+        if bytes.contains(&0) {
+            continue;
+        }
+        let r = readme_facts(&String::from_utf8_lossy(&bytes));
+        out.female = out.female.or(r.female);
+        out.streamed = out.streamed.or(r.streamed);
+    }
+    out
+}
+
+/// Pack name of a ped: `gfped_<model>` (lower case, `_` for other
+/// characters).
+pub fn pack_name(model: &str) -> String {
+    let stem: String = model
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '_'
+            }
+        })
+        .take(32)
+        .collect();
+    format!("gfped_{stem}")
+}
+
+impl Handler for PedHandler {
+    fn id(&self) -> &'static str {
+        "ped"
+    }
+
+    fn detect(&self, tree: &ModTree) -> Vec<Claim> {
+        let peds = addon_peds(tree);
+        if peds.is_empty() {
+            return Vec::new();
+        }
+        let readme = mod_readme(tree);
+        let mut seen: BTreeMap<String, String> = BTreeMap::new();
+        let mut claims = Vec::new();
+        for (dir, model, files) in &peds {
+            let name = pack_name(model);
+            let inner = format!("x64/models/cdimages/{name}.rpf");
+            let d = MapDetail {
+                rel: files[0].rel.clone(),
+                dlc_name: Some(name.clone()),
+                device: Some(format!("dlc_{name}")),
+                archives: 2,
+                models: 3,
+                textures: 1,
+                generated: true,
+                build: files
+                    .iter()
+                    .map(|f| BuildEntry {
+                        path: format!("{inner}/{}", f.name()),
+                        source: f.rel.clone(),
+                    })
+                    .collect(),
+                peds: vec![model.clone()],
+                ..MapDetail::default()
+            };
+            let key = format!("{ANSWER_PREFIX}{}", model.to_ascii_lowercase());
+            let female = readme.female.or_else(|| match self.choices.get(&key) {
+                Some(v) if v == "female" => Some(true),
+                Some(v) if v == "male" => Some(false),
+                _ => None,
+            });
+            let question = female.is_none().then(|| Question {
+                key: format!("{}{key}", crate::answers::VARIANT),
+                code: "ped_gender".into(),
+                options: ["female", "male"]
+                    .iter()
+                    .map(|o| Choice {
+                        id: (*o).to_string(),
+                        label: Note::new(&format!("ped_gender_{o}"), &[model]),
+                    })
+                    .collect(),
+                suggested: None,
+            });
+            let blocker = if let Some(other) = seen.insert(model.to_ascii_lowercase(), dir.clone())
+            {
+                Some(Note::new("ped_duplicate", &[model, &other, dir]))
+            } else if readme.streamed == Some(true) {
+                Some(Note::new("ped_streamed_unsupported", &[model]))
+            } else if female == Some(false) {
+                Some(Note::new("ped_male_unsupported", &[model]))
+            } else {
+                None
+            };
+            let mut evidence = vec![Note::new("ped_files_found", &[model])];
+            if readme.female.is_some() {
+                evidence.push(Note::new("ped_readme_settings", &[]));
+            }
+            claims.push(Claim {
+                handler: "ped".into(),
+                kind: PartKind::PedAddon,
+                title: model.clone(),
+                files: files.iter().map(|f| f.rel.clone()).collect(),
+                ignored: Vec::new(),
+                score: SCORE,
+                evidence,
+                warnings: Vec::new(),
+                infos: vec![Note::new("ped_spawn_name", &[model])],
+                needs: vec!["lml".into()],
+                question,
+                blocker,
+                detail: PartDetail::Map(Box::new(d)),
+            });
+        }
+        claims
+    }
+}
+
+/// `content.xml` of an add-on ped pack: its `peds.meta` and its model
+/// archive, enabled at startup (layout of the template pack, A105).
+pub fn content_xml(name: &str) -> String {
+    let meta = format!("dlc_{name}:/{META_PATH}");
+    let rpf = format!("dlc_{name}:/%PLATFORM%/models/cdimages/{name}.rpf");
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<CDataFileMgr__ContentsOfDataFileXml>\n  <disabledFiles />\n  <includedXmlFiles />\n  <includedDataFiles />\n  <dataFiles>\n    <Item>\n      <filename>{meta}</filename>\n      <fileType>PED_METADATA_FILE</fileType>\n      <overlay value=\"false\" />\n      <disabled value=\"true\" />\n      <persistent value=\"false\" />\n    </Item>\n    <Item>\n      <filename>{rpf}</filename>\n      <fileType>PEDSTREAM_FILE</fileType>\n      <overlay value=\"true\" />\n      <disabled value=\"true\" />\n      <persistent value=\"true\" />\n    </Item>\n  </dataFiles>\n  <contentChangeSets>\n    <Item>\n      <changeSetName>{name}_AUTOGEN</changeSetName>\n      <filesToDisable />\n      <filesToEnable>\n        <Item>{meta}</Item>\n        <Item>{rpf}</Item>\n      </filesToEnable>\n      <txdToLoad />\n      <txdToUnload />\n      <residentResources />\n      <unregisterResources />\n    </Item>\n  </contentChangeSets>\n  <patchFiles />\n</CDataFileMgr__ContentsOfDataFileXml>\n"
+    )
+}
+
+/// `peds.meta` with one female, not-streamed entry per model. The values
+/// are the template's entry as shipped, only `Name` changes (A105).
+pub fn peds_meta(models: &[String]) -> String {
+    let mut items = String::new();
+    for m in models {
+        items.push_str(&FEMALE_ITEM.replace("{NAME}", &xml_escape(m)));
+    }
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<CPedModelInfo__InitDataList>\n  <residentTxd>comp_peds_generic</residentTxd>\n  <residentAnims />\n  <InitDatas>\n{items}  </InitDatas>\n</CPedModelInfo__InitDataList>\n"
+    )
+}
+
+fn xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+/// The female, not-streamed `CPedModelInfo` entry of the template pack
+/// (A105), field for field.
+const FEMALE_ITEM: &str = r#"    <Item>
+      <Name>{NAME}</Name>
+      <PropsName>null</PropsName>
+      <ClipDictionaryName>move_f@generic</ClipDictionaryName>
+      <BlendShapeFileName>null</BlendShapeFileName>
+      <ExpressionSetName>expr_set_ambient_female</ExpressionSetName>
+      <ExpressionDictionaryName>null</ExpressionDictionaryName>
+      <ExpressionName>null</ExpressionName>
+      <Pedtype>CIVFEMALE</Pedtype>
+      <MovementClipSet>MOVE_F@GENERIC</MovementClipSet>
+      <StrafeClipSet>move_ped_strafing</StrafeClipSet>
+      <MovementToStrafeClipSet>move_ped_to_strafe</MovementToStrafeClipSet>
+      <InjuredStrafeClipSet>move_strafe_injured</InjuredStrafeClipSet>
+      <FullBodyDamageClipSet>dam_ko</FullBodyDamageClipSet>
+      <AdditiveDamageClipSet>dam_ad</AdditiveDamageClipSet>
+      <DefaultGestureClipSet>ANIM_GROUP_GESTURE_F_GENERIC</DefaultGestureClipSet>
+      <FacialClipsetGroupName>facial_clipset_group_gen_female</FacialClipsetGroupName>
+      <DefaultVisemeClipSet>ANIM_GROUP_VISEMES_F_LO</DefaultVisemeClipSet>
+      <SidestepClipSet>CLIP_SET_ID_INVALID</SidestepClipSet>
+      <PoseMatcherName>Male</PoseMatcherName>
+      <PoseMatcherProneName>Male_prone</PoseMatcherProneName>
+      <GetupSetHash>NMBS_SLOW_GETUPS</GetupSetHash>
+      <CreatureMetadataName>null</CreatureMetadataName>
+      <DecisionMakerName>DEFAULT</DecisionMakerName>
+      <MotionTaskDataSetName>STANDARD_PED</MotionTaskDataSetName>
+      <DefaultTaskDataSetName>STANDARD_PED</DefaultTaskDataSetName>
+      <PedCapsuleName>STANDARD_FEMALE</PedCapsuleName>
+      <PedLayoutName />
+      <PedComponentSetName />
+      <PedComponentClothName />
+      <PedIKSettingsName />
+      <TaskDataName />
+      <IsStreamedGfx value="false" />
+      <AmbulanceShouldRespondTo value="true" />
+      <CanRideBikeWithNoHelmet value="false" />
+      <CanSpawnInCar value="true" />
+      <IsHeadBlendPed value="false" />
+      <bOnlyBulkyItemVariations value="false" />
+      <RelationshipGroup>CIVFEMALE</RelationshipGroup>
+      <NavCapabilitiesName>STANDARD_PED</NavCapabilitiesName>
+      <PerceptionInfo>DEFAULT_PERCEPTION</PerceptionInfo>
+      <DefaultBrawlingStyle>BS_AI</DefaultBrawlingStyle>
+      <DefaultUnarmedWeapon>WEAPON_UNARMED</DefaultUnarmedWeapon>
+      <Personality>Streamed_Female</Personality>
+      <CombatInfo>DEFAULT</CombatInfo>
+      <VfxInfoName>VFXPEDINFO_HUMAN_GENERIC</VfxInfoName>
+      <AmbientClipsForFlee>FLEE</AmbientClipsForFlee>
+      <Radio1>RADIO_GENRE_CLASSIC_ROCK</Radio1>
+      <Radio2>RADIO_GENRE_RIGHT_WING_TALK</Radio2>
+      <FUpOffset value="0.000000" />
+      <RUpOffset value="0.000000" />
+      <FFrontOffset value="0.000000" />
+      <RFrontOffset value="0.147000" />
+      <MinActivationImpulse value="20.000000" />
+      <Stubble value="0.000000" />
+      <HDDist value="3.000000" />
+      <TargetingThreatModifier value="1.000000" />
+      <KilledPerceptionRangeModifer value="-1.000000" />
+      <Sexiness>SF_HOT_PERSON</Sexiness>
+      <Age value="0" />
+      <MaxPassengersInCar value="0" />
+      <ExternallyDrivenDOFs />
+      <PedVoiceGroup>SILENT_PVG</PedVoiceGroup>
+      <AnimalAudioObject />
+      <AbilityType>SAT_NONE</AbilityType>
+      <ThermalBehaviour>TB_WARM</ThermalBehaviour>
+      <SuperlodType>SLOD_HUMAN</SuperlodType>
+      <ScenarioPopStreamingSlot>SCENARIO_POP_STREAMING_NORMAL</ScenarioPopStreamingSlot>
+      <DefaultSpawningPreference>DSP_NORMAL</DefaultSpawningPreference>
+      <DefaultRemoveRangeMultiplier value="1.000000" />
+      <AllowCloseSpawning value="false" />
+    </Item>
+"#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_readme_line_of_the_addonpeds_editor_is_read() {
+        let r = readme_facts("2. Add new peds. Set it Female and False (Is Streamed)\n");
+        assert_eq!(
+            r,
+            ReadmeFacts {
+                female: Some(true),
+                streamed: Some(false)
+            }
+        );
+        let r = readme_facts("Ped Type: male, Is streamed: True");
+        assert_eq!(r.female, Some(false));
+        assert_eq!(r.streamed, Some(true));
+        assert_eq!(
+            readme_facts("a female ped, have fun"),
+            ReadmeFacts::default()
+        );
+    }
+
+    #[test]
+    fn pack_names_are_plain() {
+        assert_eq!(pack_name("MaiS"), "gfped_mais");
+        assert_eq!(pack_name("my ped-1"), "gfped_my_ped_1");
+    }
+
+    #[test]
+    fn peds_meta_names_each_model_and_parses() {
+        let m = peds_meta(&["Mai".into(), "MaiS".into()]);
+        let doc = crate::xmldom::parse(&m).expect("xml");
+        let items: Vec<_> = doc
+            .child("InitDatas")
+            .expect("list")
+            .children_named("Item")
+            .map(|i| i.text_at("Name").unwrap_or_default().to_string())
+            .collect();
+        assert_eq!(items, ["Mai", "MaiS"]);
+        assert!(m.contains("<Pedtype>CIVFEMALE</Pedtype>"));
+        assert!(m.contains("<IsStreamedGfx value=\"false\" />"));
+    }
+}

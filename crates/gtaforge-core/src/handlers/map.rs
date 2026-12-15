@@ -83,6 +83,11 @@ pub struct MapDetail {
     /// Online-map variants (`hei_*` map files, A78) in the pack.
     #[serde(default)]
     pub online: u32,
+    /// A pack of add-on peds GTAForge builds (A105): their model names,
+    /// which are also their spawn names. The pack then holds a generated
+    /// `peds.meta` and one `PEDSTREAM_FILE` archive instead of a map.
+    #[serde(default)]
+    pub peds: Vec<String>,
 }
 
 /// One file of a pack GTAForge builds (A39).
@@ -137,6 +142,7 @@ impl MapDetail {
             pack_refs: self.pack_refs.clone(),
             own_pack: true,
             keep_apart: Vec::new(),
+            peds: self.peds.clone(),
         }
     }
 }
@@ -488,7 +494,19 @@ pub fn build_loose_pack(
 ) -> Result<(), crate::rpf::Error> {
     let name = d.dlc_name.clone().unwrap_or_default();
     let mut b = builder_for(tree, &d.build, "")?;
-    b.add_file("content.xml", loose_content_xml(&name).into_bytes())?;
+    if d.peds.is_empty() {
+        b.add_file("content.xml", loose_content_xml(&name).into_bytes())?;
+    } else {
+        // Add-on peds (A105): their own content.xml and peds.meta.
+        b.add_file(
+            "content.xml",
+            crate::handlers::ped::content_xml(&name).into_bytes(),
+        )?;
+        b.add_file(
+            crate::handlers::ped::META_PATH,
+            crate::handlers::ped::peds_meta(&d.peds).into_bytes(),
+        )?;
+    }
     b.add_file("setup2.xml", loose_setup2_xml(&name).into_bytes())?;
     let mut f = std::fs::File::create(out)?;
     b.write(&mut f)?;
@@ -900,7 +918,8 @@ pub fn verify_built_pack(
                 .replace("%PLATFORM%", "x64")
                 .to_ascii_lowercase();
             match t {
-                "RPF_FILE" => {
+                // Ped models load from a PEDSTREAM_FILE archive (A105).
+                "RPF_FILE" | "PEDSTREAM_FILE" => {
                     rpfs.insert(path);
                 }
                 "DLC_ITYP_REQUEST" => ityps.push(path),
@@ -918,7 +937,7 @@ pub fn verify_built_pack(
         };
         if !arc.ends_with(".rpf") || !rpfs.contains(arc) {
             return Err(format!(
-                "not in an archive content.xml registers (RPF_FILE): {}",
+                "not in an archive content.xml registers (RPF_FILE / PEDSTREAM_FILE): {}",
                 e.path
             ));
         }

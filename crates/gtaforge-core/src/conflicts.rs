@@ -548,6 +548,7 @@ mod tests {
             pack_refs: Vec::new(),
             own_pack: false,
             keep_apart: Vec::new(),
+            peds: Vec::new(),
         }
     }
 
