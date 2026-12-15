@@ -661,6 +661,8 @@ export interface InstalledMod {
   neededBy?: string[];
   /** Installed mods that use this library; the file stays for them (ids). */
   usedBy?: string[];
+  /** Shared libraries this mod uses, with the other mods using them (ids). */
+  libraries?: { name: string; with: string[] }[];
   /** The key that opens a script's menu, when its .ini says so. */
   menuKey?: string | null;
   /** A92: the package's own ReShade build in use (true) or offered (false). */

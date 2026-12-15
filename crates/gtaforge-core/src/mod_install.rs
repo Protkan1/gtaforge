@@ -2727,6 +2727,56 @@ pub struct InstalledMod {
     /// Installed mods that use this library; the file stays for them.
     #[serde(default)]
     pub used_by: Vec<String>,
+    /// Shared libraries this mod uses, with the other mods using them.
+    #[serde(default)]
+    pub libraries: Vec<SharedLibrary>,
+}
+
+/// A shared library an installed mod uses (irrKlang, LemonUI, …).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedLibrary {
+    /// `irrKlang`, or the DLL's file name without `.dll`.
+    pub name: String,
+    /// Ids of the other installed mods that use it.
+    pub with: Vec<String>,
+}
+
+/// The library a shared file belongs to: irrKlang's plugins are irrKlang.
+fn library_of(rel: &str) -> String {
+    if crate::handlers::script::irrklang_target(rel).is_some() {
+        return "irrKlang".into();
+    }
+    let name = rel.rsplit('/').next().unwrap_or(rel);
+    name.rsplit_once('.').map_or(name, |(s, _)| s).to_string()
+}
+
+/// The shared libraries of `id`, from its `shared` files.
+fn libraries_of(db: &Db, id: &str, shared: &[String]) -> Result<Vec<SharedLibrary>, InstallError> {
+    let mut out: Vec<SharedLibrary> = Vec::new();
+    let mut stmt = db.conn.prepare(
+        "SELECT DISTINCT mod_id FROM shared_file WHERE rel = ?1 AND mod_id <> ?2 ORDER BY mod_id",
+    )?;
+    for rel in shared {
+        let name = library_of(rel);
+        let i = match out.iter().position(|l| l.name == name) {
+            Some(i) => i,
+            None => {
+                out.push(SharedLibrary {
+                    name,
+                    with: Vec::new(),
+                });
+                out.len() - 1
+            }
+        };
+        for u in stmt.query_map(params![rel, id], |r| r.get::<_, String>(0))? {
+            let u = u?;
+            if !out[i].with.contains(&u) {
+                out[i].with.push(u);
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// The tool a placement part needs: `(part kind, the tool's file)`.
@@ -3172,6 +3222,7 @@ pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
     let mut out = Vec::new();
     for (id, name, installed_at, display_name, size_bytes) in mods {
         let shared = shared_of(db, &id)?;
+        let id_for_libs = id.clone();
         let parts = load_parts(db, &id)?
             .into_iter()
             .map(|p| InstalledPart {
@@ -3248,6 +3299,7 @@ pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
             parts,
             needed_by: Vec::new(),
             used_by: Vec::new(),
+            libraries: libraries_of(db, &id_for_libs, &shared)?,
         });
     }
     link_dependents(db, &mut out)?;

@@ -185,6 +185,8 @@
     "menuKey": "Menü tuşu",
     "disabledBadge": "Devre dışı",
     "neededBy": "Şu modlar buna bağlı: {{names}}. Bu mod olmadan çalışmazlar.",
+    "sharedLibraries": "Paylaşılan kütüphaneler",
+    "sharedWith": "{{name}} ({{names}} ile ortak)",
     "usedBy": "Bu kütüphaneyi kullanan modlar: {{names}}. Dosya onlar için oyunda kalır.",
     "version": "sürüm {{version}}",
     "riskBadge": "⚠ Bu oyun sürümünde riskli",
@@ -800,6 +802,7 @@
       "library_newer_in_batch": "{{a0}}: bu modun getirdiği {{a1}} yerine partideki daha yeni {{a2}} kurulur",
       "ped_components_unsupported": "Karakter parça dosyaları ({{a0}}) henüz desteklenmiyor: adlarından oyundaki hangi karakterin dosyası olduğu anlaşılamıyor.",
       "data_file_unsupported": "{{a0}} henüz desteklenmiyor: oyundaki yolu doğrulanmadı, kurulmaz",
+      "ped_addon_unsupported": "Add-on ped (karakter) modelleri: {{a0}}. GTAForge add-on ped'leri henüz kuramıyor: arşivde peds.meta yok.",
       "sound_unsupported": "Ses dosyaları ({{a0}}) kurulamıyor: hangi ses arşivine ait oldukları bilinmiyor. Bu dosyaları elle eşleştirmen gerekmiyor.",
       "sound_encrypted": "Şifreli ses arşivi ({{a0}}) kurulamaz: GTAForge şifreli arşivleri açmaz. Bu arşivdeki sesler değişmez.",
       "reshade_auto_asi": "ReShade bu oyun sürümünde çalışsın diye otomatik ayarlanacak (ReShade.asi olarak kurulur, menü tuşu End)",
@@ -906,6 +909,7 @@
     "location": "Konum: {{coords}}",
     "setting": "Bilmen gereken ayar: {{key}} = {{value}} (öneri: {{suggested}}) — {{about}}. Kurduktan sonra Garaj'dan tek tıkla değiştirebilirsin.",
     "unsupportedKind": {
+      "ped_addon_unsupported": "Add-on ped: henüz desteklenmiyor",
       "sound_unsupported": "Ses dosyaları: hangi arşive ait oldukları bilinmiyor",
       "sound_encrypted": "Şifreli ses arşivi: kurulamaz",
       "oiv_package_unsupported": "OIV kurulum paketi: GTAForge bunu henüz kuramıyor (M6a)"

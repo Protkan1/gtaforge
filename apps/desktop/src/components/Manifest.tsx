@@ -50,6 +50,7 @@ const UNSUPPORTED_KINDS = new Set([
   "sound_unsupported",
   "sound_encrypted",
   "oiv_package_unsupported",
+  "ped_addon_unsupported",
 ]);
 
 /** The parts the header names: those that install. Parts left out on

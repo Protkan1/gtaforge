@@ -962,6 +962,11 @@ mod tests {
             .expect("upd");
         assert!(mod_install::link_irrklang(&e.db).expect("link") >= 6);
         assert_eq!(mod_install::link_irrklang(&e.db).expect("again"), 0);
+        let list = mod_install::installed(&e.db).expect("list");
+        let burger = list.iter().find(|m| m.id == "Burger").expect("burger");
+        assert_eq!(burger.libraries.len(), 1, "{:?}", burger.libraries);
+        assert_eq!(burger.libraries[0].name, "irrKlang");
+        assert_eq!(burger.libraries[0].with, ["Club"]);
         remove(&e, &["Burger"]);
         assert!(e.game.join("ikpMP3.dll").is_file(), "Club still uses it");
         assert!(!e.game.join("scripts/Burger.dll").exists());

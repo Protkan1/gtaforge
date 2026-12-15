@@ -2887,6 +2887,34 @@ describe("installed screen", () => {
     expect(api.modsEnable).toHaveBeenCalledTimes(1);
   });
 
+  it("shows shared libraries and hides an empty hand-mapped list (A104)", async () => {
+    const first = mods[0];
+    const part = first?.parts[0];
+    if (!first || !part) throw new Error("fixture");
+    api.modsInstalled.mockResolvedValue([
+      {
+        ...first,
+        id: "burger",
+        name: "Burger.zip",
+        displayName: "Burger",
+        parts: [part, { ...part, title: "manual", kind: "manual", files: [], models: [] }],
+        libraries: [{ name: "irrKlang", with: ["club"] }],
+      },
+      { ...first, id: "club", name: "Club.zip", displayName: "After Hours SP" },
+    ]);
+    renderAt("/installed");
+    const cards = await screen.findAllByTestId("installed-mod");
+    const card = cards.find((c) => c.textContent.includes("Burger"));
+    if (!card) throw new Error("card");
+    fireEvent.click(within(card).getByRole("button", { name: "Burger için işlemler" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Ayrıntılar" }));
+    const panel = await screen.findByTestId("details-panel");
+    expect(within(panel).queryByText("Elle eşlenen dosyalar")).not.toBeInTheDocument();
+    expect(within(panel).getByTestId("shared-libraries")).toHaveTextContent(
+      "irrKlang (After Hours SP ile ortak)",
+    );
+  });
+
   it("lists mods and removes one after confirmation", async () => {
     api.modsInstalled.mockResolvedValue(mods);
     api.modsUninstall.mockResolvedValue("tx2");

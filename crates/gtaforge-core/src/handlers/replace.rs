@@ -607,6 +607,31 @@ fn has_addon_car(tree: &ModTree, excluded: &[(String, &'static str)]) -> bool {
     })
 }
 
+/// Ped models not named after a game ped: a model's `.yft`, `.ydd`,
+/// `.ytd` and `.ymt` side by side (Mai Shiranui's outfits). Without a
+/// `peds.meta` they are add-on peds GTAForge cannot install yet (M6).
+fn addon_ped_models(tree: &ModTree) -> Vec<String> {
+    let mut by: BTreeMap<(String, String), BTreeSet<String>> = BTreeMap::new();
+    for f in &tree.files {
+        let ext = f.ext();
+        if !["yft", "ydd", "ytd", "ymt"].contains(&ext.as_str()) || match_name(f.name()).is_some() {
+            continue;
+        }
+        let name = f.name();
+        let stem = name.rsplit_once('.').map_or(name, |(s, _)| s);
+        by.entry((f.dir().to_ascii_lowercase(), stem.to_string()))
+            .or_default()
+            .insert(ext);
+    }
+    let mut out: Vec<String> = by
+        .into_iter()
+        .filter(|(_, exts)| exts.len() == 4)
+        .map(|((_, stem), _)| stem)
+        .collect();
+    out.dedup();
+    out
+}
+
 /// Folders named like a base-game ped that hold files not named after it
 /// (ped component files).
 fn ped_component_dirs(tree: &ModTree) -> BTreeSet<String> {
@@ -987,6 +1012,10 @@ impl Handler for ReplaceHandler {
                     .iter()
                     .map(|n| Note::new("data_file_unsupported", &[n])),
             );
+        }
+        let peds = addon_ped_models(tree);
+        if !peds.is_empty() {
+            out.push(Note::new("ped_addon_unsupported", &[&peds.join(", ")]));
         }
         let (loose, enc) = sound_leftovers(tree);
         if !loose.is_empty() {
@@ -1425,6 +1454,25 @@ mod tests {
                 ("oiv_kind_whole_archive", "2"),
             ]
         );
+    }
+
+    #[test]
+    fn loose_addon_ped_models_are_named_as_unsupported() {
+        let t = tree(
+            [
+                "MaiS.ydd", "MaiS.yft", "MaiS.ytd", "MaiS.ymt", "Mai.ydd", "Mai.yft", "Mai.ytd",
+                "Mai.ymt", "Half.ytd",
+            ]
+            .iter()
+            .map(|n| res(&format!("Mai Shiranui V/{n}")))
+            .collect(),
+        );
+        let notes = handler().notes(&t);
+        let n = notes
+            .iter()
+            .find(|n| n.code == "ped_addon_unsupported")
+            .expect("note");
+        assert_eq!(n.args, ["Mai, MaiS"]);
     }
 
     #[test]

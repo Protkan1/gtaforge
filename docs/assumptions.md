@@ -1975,3 +1975,14 @@ and NativeUI: written once, every mod that brings it or references it is
 a user, removed with its last user. Copies a mod installed as its own
 files (mapped by hand) are moved to the shared record when the app starts
 (`mod_install::link_irrklang`; database only).
+
+## A105 — the peds.meta entry GTAForge would write for an add-on ped · O (2026-12-15)
+
+Loose add-on ped models (Mai Shiranui V) come without `peds.meta`; the
+community writes it with a third-party editor. For GTAForge to install
+them it must write the `CPedModelInfo` entry itself: name, female or
+male (the readme says), not streamed, and defaults for the rest (ped
+type, movement clip set, personality, combat info, …). Those defaults
+are not known from documentation GTAForge may use, and the game's own
+`peds.meta` is in an encrypted archive (rule 4). Open: which entry to
+use, and whether the owner wants this at all.

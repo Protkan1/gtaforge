@@ -185,6 +185,8 @@
     "menuKey": "Menu key",
     "disabledBadge": "Disabled",
     "neededBy": "These mods need it: {{names}}. They will not work without it.",
+    "sharedLibraries": "Shared libraries",
+    "sharedWith": "{{name}} (shared with {{names}})",
     "usedBy": "Mods that use this library: {{names}}. The file stays in the game for them.",
     "version": "version {{version}}",
     "riskBadge": "⚠ Risky on this game version",
@@ -800,6 +802,7 @@
       "library_newer_in_batch": "{{a0}}: the newer {{a2}} in this batch is installed instead of this mod's {{a1}}",
       "ped_components_unsupported": "Character component files ({{a0}}) are not supported yet: their names do not say which character of the game they belong to.",
       "data_file_unsupported": "{{a0}} is not supported yet: its game path is not confirmed, it is not installed",
+      "ped_addon_unsupported": "Add-on ped (character) models: {{a0}}. GTAForge cannot install add-on peds yet: the archive has no peds.meta.",
       "sound_unsupported": "Sound files ({{a0}}) cannot be installed: it is not known which sound archive they belong to. There is no need to map these files by hand.",
       "sound_encrypted": "Encrypted sound archive ({{a0}}) cannot be installed: GTAForge does not open encrypted archives. The sounds in it stay as they are.",
       "reshade_auto_asi": "ReShade will be set up automatically so it runs on this game version (installed as ReShade.asi, menu key End)",
@@ -906,6 +909,7 @@
     "location": "Location: {{coords}}",
     "setting": "Setting to know: {{key}} = {{value}} (suggested: {{suggested}}) — {{about}}. After installing you can change it in the Garage with one click.",
     "unsupportedKind": {
+      "ped_addon_unsupported": "Add-on ped: not supported yet",
       "sound_unsupported": "Sound files: their archive is not known",
       "sound_encrypted": "Encrypted sound archive: cannot be installed",
       "oiv_package_unsupported": "OIV install package: GTAForge cannot install it yet (M6a)"

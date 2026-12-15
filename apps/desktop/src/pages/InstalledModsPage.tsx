@@ -81,16 +81,21 @@ function DetailsPanel({
   onClose,
   onChangeImage,
   onRemove,
+  names,
 }: {
   mod: InstalledMod;
   thumb: string | null;
   onClose: () => void;
   onChangeImage: () => void;
   onRemove: () => void;
+  /** Names of other installed mods, by id. */
+  names: (ids: string[]) => string;
 }) {
   const { t } = useTranslation();
   const date = useDate();
   const models = mod.parts.flatMap((p) => p.models);
+  // A hand-mapped part whose files all became shared (A104) shows nothing.
+  const parts = mod.parts.filter((p) => !(p.title === "manual" && p.files.length === 0));
   return (
     <motion.aside
       role="dialog"
@@ -129,7 +134,7 @@ function DetailsPanel({
         </div>
       )}
       <dl className="space-y-3 text-sm">
-        {mod.parts.map((p) => (
+        {parts.map((p) => (
           <div key={`${p.title}-${p.folder}`} className="space-y-0.5">
             <dt className="text-muted-foreground">
               {p.kind.startsWith("script")
@@ -162,6 +167,18 @@ function DetailsPanel({
             )}
           </div>
         ))}
+        {(mod.libraries ?? []).length > 0 && (
+          <div className="space-y-0.5" data-testid="shared-libraries">
+            <dt className="text-muted-foreground">{t("installed.sharedLibraries")}</dt>
+            {(mod.libraries ?? []).map((l) => (
+              <dd key={l.name}>
+                {l.with.length > 0
+                  ? t("installed.sharedWith", { name: l.name, names: names(l.with) })
+                  : l.name}
+              </dd>
+            ))}
+          </div>
+        )}
         {mod.menuKey && (
           <div className="flex justify-between gap-4" data-testid="menu-key">
             <dt className="text-muted-foreground">{t("installed.menuKey")}</dt>
@@ -897,6 +914,7 @@ export function InstalledModsPage() {
           <DetailsPanel
             key={details.id}
             mod={details}
+            names={names}
             thumb={thumbOf(details)}
             onClose={() => {
               setDetails(null);
