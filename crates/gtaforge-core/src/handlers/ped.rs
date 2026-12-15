@@ -76,6 +76,30 @@ pub fn addon_peds(tree: &ModTree) -> Vec<(String, String, Vec<&ModFile>)> {
         .collect()
 }
 
+/// The name of a model's folder when it is the only model there and not
+/// the mod's top folder (each outfit in its own folder).
+fn own_folder(peds: &[(String, String, Vec<&ModFile>)], dir: &str) -> Option<String> {
+    if dir.is_empty() || peds.iter().filter(|(d, _, _)| d == dir).count() != 1 {
+        return None;
+    }
+    let name = dir.rsplit('/').next().unwrap_or(dir).trim();
+    (!name.is_empty()).then(|| name.to_string())
+}
+
+/// The first picture (by name) in a model's own folder.
+fn picture_in(
+    tree: &ModTree,
+    peds: &[(String, String, Vec<&ModFile>)],
+    dir: &str,
+) -> Option<String> {
+    own_folder(peds, dir)?;
+    tree.files
+        .iter()
+        .filter(|f| f.dir() == dir && f.kind == FileKind::Image)
+        .map(|f| f.rel.clone())
+        .min()
+}
+
 /// Reads the ped settings from text: a line that names "streamed" and
 /// says female / male and true / false (the AddonPeds editor's fields).
 pub fn readme_facts(text: &str) -> ReadmeFacts {
@@ -179,6 +203,8 @@ impl Handler for PedHandler {
                     })
                     .collect(),
                 peds: vec![model.clone()],
+                ped_label: own_folder(&peds, dir),
+                ped_picture: picture_in(tree, &peds, dir),
                 ..MapDetail::default()
             };
             let key = format!("{ANSWER_PREFIX}{}", model.to_ascii_lowercase());

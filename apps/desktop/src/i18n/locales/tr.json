@@ -239,7 +239,8 @@
     "fileGroupOffMsg": "{{name}} dosyaları kapatıldı.",
     "addonOnMsg": "{{name}} eklendi.",
     "addonOffMsg": "{{name}} kaldırıldı.",
-    "pedSpawnNames": "Ped spawn adları"
+    "pedSpawnNames": "Ped spawn adları",
+    "pedHow": "Nasıl çağırılır — Menyoo: F8 → Player Options → Model Changer → Input Model → spawn adını yaz."
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -939,7 +940,7 @@
     "details": "Ayrıntılar",
     "detailsWarnings_one": "{{count}} uyarı",
     "detailsWarnings_other": "{{count}} uyarı",
-    "pedTick": "{{name}} kurulsun"
+    "pedSpawn": "Spawn adı: {{name}}"
   },
   "mods": {
     "changeImage": "Resmi değiştir"

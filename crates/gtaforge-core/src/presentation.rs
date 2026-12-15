@@ -304,6 +304,21 @@ pub fn thumb_paths(dir: &Path, mod_id: &str) -> (std::path::PathBuf, std::path::
     )
 }
 
+/// Thumbnail of one add-on ped of a mod (its outfit picture, A105).
+pub fn ped_thumb_path(dir: &Path, mod_id: &str, model: &str) -> std::path::PathBuf {
+    let safe: String = model
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    dir.join(format!("{mod_id}.ped.{safe}.jpg"))
+}
+
 /// The thumbnail to show for a mod, user's choice first.
 pub fn thumbnail_url(dir: &Path, mod_id: &str) -> Option<String> {
     let (auto, custom) = thumb_paths(dir, mod_id);

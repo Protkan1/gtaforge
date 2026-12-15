@@ -176,6 +176,19 @@
       "verdict": "works",
       "issue": "Oyunda test edildi: Redux çalışıyor, dokular daha kaliteli, FPS kaybı yok",
       "source": "Owner game test M6, Legacy 3889, 2026-12-14 (installed by GTAForge; gameconfig, logo video and sounds left out)"
+    },
+    {
+      "sha256": "7b96982b830bb85cbb7b0e1ee8514f019796ab272e4999d5aacf56a9ce02a884",
+      "size": 975,
+      "name": "Mai Shiranui V v1.5 (alex189 & saldin93), Mai.ymt",
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "verdict": "works",
+      "issue": "Oyunda test edildi: Mai, MaiS ve MaiT add-on ped olarak çağrılıyor; modeller ve dokular tam",
+      "source": "Owner game test M6, Legacy 3889, 2026-12-15 (GTAForge's own ped packs, A105; textures of 16 MiB or more written by GTAForge, A19)"
     }
   ]
 }

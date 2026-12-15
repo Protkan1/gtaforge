@@ -195,6 +195,7 @@ fn manual_detail() -> VehicleDetail {
         own_pack: false,
         keep_apart: Vec::new(),
         peds: Vec::new(),
+        ped_label: None,
     }
 }
 
@@ -2857,6 +2858,9 @@ pub struct InstalledPart {
     /// Spawn names of an add-on ped part (A105).
     #[serde(default)]
     pub peds: Vec<String>,
+    /// What that ped is (its outfit folder's name), if known.
+    #[serde(default)]
+    pub ped_label: Option<String>,
 }
 
 fn load_parts(db: &Db, mod_id: &str) -> Result<Vec<PartRow>, InstallError> {
@@ -3295,6 +3299,7 @@ pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
                     .map(|c| c.to.clone())
                     .collect(),
                 peds: p.detail.peds.clone(),
+                ped_label: p.detail.ped_label.clone(),
                 kind: p.kind,
             })
             .collect();

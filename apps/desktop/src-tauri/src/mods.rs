@@ -44,6 +44,8 @@ pub struct ModReport {
     pub display_name: Option<String>,
     /// `data:` URL of the thumbnail, if any.
     pub thumbnail: Option<String>,
+    /// Outfit pictures of its add-on peds, model → `data:` URL (A105).
+    pub ped_pictures: std::collections::BTreeMap<String, String>,
     /// The user's mappings of unrecognised files (rel → target).
     pub mapped: std::collections::BTreeMap<String, String>,
     /// Compatibility with the game build (M3.5); set in the full report.
@@ -532,6 +534,39 @@ fn ensure_thumbnail(thumbs: &Path, m: &BatchMod) {
     }
 }
 
+/// Thumbnails of the outfit pictures of a mod's add-on peds (A105).
+fn ensure_ped_thumbs(thumbs: &Path, m: &BatchMod) {
+    for c in &m.analysis.claims {
+        let PartDetail::Map(d) = &c.detail else {
+            continue;
+        };
+        let (Some(model), Some(rel)) = (d.peds.first(), d.ped_picture.as_ref()) else {
+            continue;
+        };
+        let dest = presentation::ped_thumb_path(thumbs, &m.analysis.mod_id, model);
+        if dest.exists() {
+            continue;
+        }
+        if let Err(e) = presentation::make_thumbnail(&m.tree.path(rel), &dest) {
+            tracing::warn!(image = %rel, error = %e, "ped thumbnail not made");
+        }
+    }
+}
+
+/// `data:` URLs of a mod's ped thumbnails, model → picture.
+fn ped_pictures<'a>(
+    thumbs: &Path,
+    mod_id: &str,
+    models: impl Iterator<Item = &'a String>,
+) -> std::collections::BTreeMap<String, String> {
+    models
+        .filter_map(|m| {
+            presentation::data_url(&presentation::ped_thumb_path(thumbs, mod_id, m))
+                .map(|u| (m.clone(), u))
+        })
+        .collect()
+}
+
 fn report_of(thumbs: &Path, m: &BatchMod) -> ModReport {
     let (location, settings) = mod_extras(&m.tree, None);
     ModReport {
@@ -540,6 +575,14 @@ fn report_of(thumbs: &Path, m: &BatchMod) -> ModReport {
         clean_name: presentation::clean_name(&m.analysis.mod_name),
         display_name: presentation::display_name(&m.tree, &m.analysis),
         thumbnail: presentation::thumbnail_url(thumbs, &m.analysis.mod_id),
+        ped_pictures: ped_pictures(
+            thumbs,
+            &m.analysis.mod_id,
+            m.analysis.claims.iter().filter_map(|c| match &c.detail {
+                PartDetail::Map(d) => d.peds.first(),
+                _ => None,
+            }),
+        ),
         mapped: m.mapped.clone(),
         compat: None,
         installable: installable(&m.analysis),
@@ -888,6 +931,7 @@ pub(crate) fn analyze_paths(
                             Ok(m) => {
                                 tracing::info!(item = %name, secs, claims = m.analysis.claims.len(), "mod analysed");
                                 ensure_thumbnail(&thumbs, &m);
+                                ensure_ped_thumbs(&thumbs, &m);
                                 emit(i, "done", None, None, Some(std::sync::Arc::new(report_of(&thumbs, &m))));
                                 Ok(m)
                             }
@@ -1884,6 +1928,11 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
                     addons,
                     clean_name: presentation::clean_name(&m.name),
                     thumbnail: presentation::thumbnail_url(&thumbs, &m.id),
+                    ped_pictures: ped_pictures(
+                        &thumbs,
+                        &m.id,
+                        m.parts.iter().flat_map(|p| p.peds.iter()),
+                    ),
                     menu_key,
                     disabled: false,
                     risk: risks.get(&m.id).cloned(),
@@ -1901,6 +1950,11 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
                     version: library_version(state, &d.snapshot),
                     clean_name: presentation::clean_name(&d.snapshot.name),
                     thumbnail: presentation::thumbnail_url(&thumbs, &d.snapshot.id),
+                    ped_pictures: ped_pictures(
+                        &thumbs,
+                        &d.snapshot.id,
+                        d.snapshot.parts.iter().flat_map(|p| p.peds.iter()),
+                    ),
                     menu_key: None,
                     disabled: true,
                     risk: None,
@@ -1956,6 +2010,7 @@ fn backfill(state: &AppState, thumbs: &Path) {
             tree,
         };
         ensure_thumbnail(thumbs, &bm);
+        ensure_ped_thumbs(thumbs, &bm);
         let display = presentation::display_name(&bm.tree, &bm.analysis);
         let size = bm.tree.files.iter().map(|f| f.size).sum::<u64>().max(1);
         let _ = mod_install::set_presentation(&lock(&state.db), &m.id, display.as_deref(), size);
@@ -1970,6 +2025,8 @@ pub struct InstalledView {
     pub installed: InstalledMod,
     pub clean_name: String,
     pub thumbnail: Option<String>,
+    /// Outfit pictures of its add-on peds, model → `data:` URL (A105).
+    pub ped_pictures: std::collections::BTreeMap<String, String>,
     /// The key that opens a script's menu, when its `.ini` says so.
     pub menu_key: Option<String>,
     /// Disabled for a while (M3.5): out of the game, stored copy kept.

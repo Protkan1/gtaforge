@@ -916,6 +916,7 @@ mod tests {
                 own_pack: false,
                 keep_apart: Vec::new(),
                 peds: Vec::new(),
+                ped_label: None,
             }));
         let base = evaluate(&a, &[], Some(3889), &[], &Vec::new, &[]);
         let c = with_pack_refs(base.clone(), &a, &|n| n == "mpheist");

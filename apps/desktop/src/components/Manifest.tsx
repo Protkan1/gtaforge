@@ -696,10 +696,12 @@ function OivMsaaBox({
  * own), on the closed card. */
 function PedTicks({
   claims,
+  pictures,
   onAnswer,
   busy,
 }: {
   claims: Claim[];
+  pictures: Record<string, string> | undefined;
   onAnswer: AnswerFn | undefined;
   busy: boolean;
 }) {
@@ -710,8 +712,14 @@ function PedTicks({
     <div className="space-y-1 px-3 pb-3" data-testid="ped-ticks">
       {peds.map((c) => {
         const on = c.blocker === null && !isOff(c);
+        const label = c.detail.type === "map" ? (c.detail.pedLabel ?? null) : null;
+        const picture = pictures?.[c.title];
         return (
-          <label key={c.title} className="flex items-center gap-2 rounded-sm px-2 py-1 text-sm">
+          <label
+            key={c.title}
+            className="flex items-center gap-3 rounded-sm px-2 py-1 text-sm"
+            data-testid="ped-tick"
+          >
             <input
               type="checkbox"
               className="size-4 accent-primary"
@@ -721,7 +729,20 @@ function PedTicks({
                 onAnswer?.(pedOffKey(c.title), e.target.checked ? "install" : "skip");
               }}
             />
-            {t("report.pedTick", { name: c.title })}
+            {picture && (
+              <img
+                src={picture}
+                alt=""
+                className="size-10 shrink-0 rounded-sm object-cover"
+                data-testid="ped-picture"
+              />
+            )}
+            <span className="min-w-0">
+              <span className="block truncate">{label ?? c.title}</span>
+              <span className="block text-xs text-muted-foreground">
+                {t("report.pedSpawn", { name: c.title })}
+              </span>
+            </span>
           </label>
         );
       })}
@@ -1055,7 +1076,9 @@ export function ManifestRow({
         </button>
       </div>
       {!open && <PatchTick claims={a.claims} onAnswer={onAnswer} busy={busy} />}
-      {!open && <PedTicks claims={a.claims} onAnswer={onAnswer} busy={busy} />}
+      {!open && (
+        <PedTicks claims={a.claims} pictures={mod.pedPictures} onAnswer={onAnswer} busy={busy} />
+      )}
       <AnimatePresence initial={false}>
         {open && (
           <motion.div

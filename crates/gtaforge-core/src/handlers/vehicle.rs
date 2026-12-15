@@ -95,6 +95,9 @@ pub struct VehicleDetail {
     /// empty for every other part.
     #[serde(default)]
     pub peds: Vec<String>,
+    /// What the add-on ped is (its outfit folder's name), if known.
+    #[serde(default)]
+    pub ped_label: Option<String>,
 }
 
 /// The add-on vehicle handler. `choices` holds the user's answers to
@@ -326,6 +329,7 @@ fn pack_candidate(tree: &ModTree, f: &ModFile) -> Candidate {
             own_pack: false,
             keep_apart: Vec::new(),
             peds: Vec::new(),
+            ped_label: None,
         },
     };
     if let FileKind::Rpf { encryption } = f.kind
@@ -806,6 +810,7 @@ fn loose_candidates(tree: &ModTree, skip: &dyn Fn(&str) -> bool) -> Vec<Candidat
             own_pack: false,
             keep_apart: Vec::new(),
             peds: Vec::new(),
+            ped_label: None,
         };
         let parse_file = |f: &ModFile, warnings: &mut Vec<Note>| -> Option<Element> {
             let text = tree.read_text(&f.rel, MAX_META).ok()?;

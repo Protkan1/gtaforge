@@ -94,7 +94,9 @@ function DetailsPanel({
   const { t } = useTranslation();
   const date = useDate();
   const models = mod.parts.flatMap((p) => p.models);
-  const peds = mod.parts.flatMap((p) => p.peds ?? []);
+  const peds = mod.parts.flatMap((p) =>
+    (p.peds ?? []).map((name) => ({ name, label: p.pedLabel ?? null })),
+  );
   // A hand-mapped part whose files all became shared (A104) shows nothing.
   const parts = mod.parts.filter((p) => !(p.title === "manual" && p.files.length === 0));
   return (
@@ -137,11 +139,26 @@ function DetailsPanel({
       {peds.length > 0 && (
         <div className="space-y-2" data-testid="ped-spawn-names">
           <p className="text-sm text-muted-foreground">{t("installed.pedSpawnNames")}</p>
-          <div className="flex flex-wrap gap-2">
-            {peds.map((m) => (
-              <Plate key={m} name={m} />
+          <div className="space-y-2">
+            {peds.map((p) => (
+              <div key={p.name} className="flex items-center gap-3" data-testid="ped-row">
+                {mod.pedPictures?.[p.name] && (
+                  <img
+                    src={mod.pedPictures[p.name]}
+                    alt=""
+                    className="size-12 shrink-0 rounded-sm object-cover"
+                  />
+                )}
+                <div className="min-w-0 space-y-1">
+                  {p.label && <p className="truncate text-sm">{p.label}</p>}
+                  <Plate name={p.name} size="sm" />
+                </div>
+              </div>
             ))}
           </div>
+          <p className="text-xs text-muted-foreground" data-testid="ped-how">
+            {t("installed.pedHow")}
+          </p>
         </div>
       )}
       <dl className="space-y-3 text-sm">

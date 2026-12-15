@@ -304,6 +304,9 @@ export interface Claim {
         archives: number;
         vehicles: boolean;
         packRefs: string[];
+        /** Add-on ped (A105): spawn names, outfit folder name. */
+        peds?: string[];
+        pedLabel?: string | null;
       }
     | {
         type: "placement";
@@ -450,6 +453,8 @@ export interface ModReport {
   cleanName: string;
   displayName: string | null;
   thumbnail: string | null;
+  /** Outfit pictures of its add-on peds, model -> data URL (A105). */
+  pedPictures?: Record<string, string>;
   /** The user's mappings of unrecognised files: rel → "root" | "scripts". */
   mapped: Record<string, string>;
   /** Compatibility with the game build (M3.5); null while analysing. */
@@ -644,6 +649,8 @@ export interface InstalledMod {
   displayName: string | null;
   cleanName: string;
   thumbnail: string | null;
+  /** Outfit pictures of its add-on peds, model -> data URL (A105). */
+  pedPictures?: Record<string, string>;
   sizeBytes: number;
   installedAt: number;
   parts: {
@@ -664,6 +671,8 @@ export interface InstalledMod {
     patchedOriginals?: string[];
     /** Spawn names of an add-on ped part (A105). */
     peds?: string[];
+    /** What that ped is (its outfit folder's name). */
+    pedLabel?: string | null;
   }[];
   /** A library mod's version, shown instead of its archive name. */
   version?: string | null;

@@ -549,6 +549,7 @@ mod tests {
             own_pack: false,
             keep_apart: Vec::new(),
             peds: Vec::new(),
+            ped_label: None,
         }
     }
 

@@ -606,6 +606,9 @@ export function InstallPage() {
     },
   });
   const start = (paths: string[]) => {
+    // A new analysis replaces the one left from an earlier run: its offer
+    // must not come back once this batch is installed (owner, Mai test).
+    setPending([]);
     precheck.mutate(paths);
   };
   const pick = useMutation({

@@ -1632,6 +1632,8 @@ describe("add-on peds (A105)", () => {
         archives: 2,
         vehicles: false,
         packRefs: [],
+        peds: [title],
+        pedLabel: title === "Mai" ? "Korean Style Custom" : null,
       },
     });
     const mai = {
@@ -1646,6 +1648,7 @@ describe("add-on peds (A105)", () => {
         modName: "Mai.rar",
         claims: [ped("Mai", false), ped("MaiS", true)],
       },
+      pedPictures: { Mai: "data:image/jpeg;base64,AAAA" },
     };
     api.modsCurrent.mockResolvedValue({
       ...report,
@@ -1661,6 +1664,13 @@ describe("add-on peds (A105)", () => {
     expect(ticks).toHaveLength(2);
     expect(ticks[0]).toBeChecked();
     expect(ticks[1]).not.toBeChecked();
+    const rows = within(row).getAllByTestId("ped-tick");
+    expect(rows[0]).toHaveTextContent("Korean Style Custom");
+    expect(rows[0]).toHaveTextContent("Spawn adı: Mai");
+    expect(within(rows[0] as HTMLElement).getByTestId("ped-picture")).toBeInTheDocument();
+    // No description: the model name stays, no picture either.
+    expect(rows[1]).toHaveTextContent("MaiSSpawn adı: MaiS");
+    expect(within(rows[1] as HTMLElement).queryByTestId("ped-picture")).not.toBeInTheDocument();
     const bar = screen.getByTestId("summary-bar");
     expect(bar).toHaveTextContent("1 karakter (ped)");
     expect(bar).not.toHaveTextContent("harita");
@@ -2336,6 +2346,18 @@ describe("M3 fixes", () => {
     });
   });
 
+  it("forgets the unfinished analysis once a new one starts (Mai test)", async () => {
+    api.modsPending.mockResolvedValue(["old.zip"]);
+    api.modsPickFiles.mockResolvedValue(["new.zip"]);
+    api.modsAnalyze.mockImplementation(() => new Promise(() => undefined));
+    renderAt("/");
+    await screen.findByTestId("pending-analysis");
+    fireEvent.click(screen.getByRole("button", { name: /Arşiv seç/ }));
+    await waitFor(() => {
+      expect(screen.queryByTestId("pending-analysis")).not.toBeInTheDocument();
+    });
+  });
+
   it("Vazgeç drops the batch in the backend too", async () => {
     api.modsCurrent.mockResolvedValue(report);
     renderAt("/");
@@ -2996,7 +3018,17 @@ describe("installed screen", () => {
         id: "mai",
         name: "Mai.rar",
         displayName: "Mai",
-        parts: [{ ...part, title: "MaiS", kind: "ped", models: [], peds: ["MaiS"] }],
+        parts: [
+          {
+            ...part,
+            title: "MaiS",
+            kind: "ped",
+            models: [],
+            peds: ["MaiS"],
+            pedLabel: "SNK Shiranui Mai",
+          },
+        ],
+        pedPictures: { MaiS: "data:image/jpeg;base64,AAAA" },
       },
     ]);
     const writeText = vi.fn(() => Promise.resolve());
@@ -3008,6 +3040,11 @@ describe("installed screen", () => {
     const panel = await screen.findByTestId("details-panel");
     const peds = within(panel).getByTestId("ped-spawn-names");
     expect(peds).toHaveTextContent("Ped spawn adları");
+    expect(peds).toHaveTextContent("SNK Shiranui Mai");
+    expect(peds.querySelector("img")).toHaveAttribute("src", "data:image/jpeg;base64,AAAA");
+    expect(within(panel).getByTestId("ped-how")).toHaveTextContent(
+      "Menyoo: F8 → Player Options → Model Changer → Input Model",
+    );
     fireEvent.click(within(peds).getByTestId("plate"));
     expect(writeText).toHaveBeenCalledWith("MaiS");
   });

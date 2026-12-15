@@ -203,6 +203,52 @@ fn each_outfit_is_its_own_ped_pack_and_goes_without_a_trace() {
 }
 
 #[test]
+fn each_ped_is_named_after_its_own_folder_and_shows_its_picture() {
+    let e = env();
+    ped_mod(
+        &e,
+        MAI_README,
+        &[
+            ("Korean Style Custom", "Mai"),
+            ("Korean Style Custom", "MaiX"),
+            ("SNK Shiranui Mai", "MaiS"),
+        ],
+    );
+    put(
+        &e.downloads,
+        "Ped Mod/SNK Shiranui Mai/b.jpg",
+        b"\xFF\xD8\xFF\xE0jpeg",
+    );
+    put(
+        &e.downloads,
+        "Ped Mod/SNK Shiranui Mai/a.png",
+        b"\x89PNG\r\n\x1a\npng",
+    );
+    let m = analyse(&e);
+    let detail = |t: &str| {
+        let c = m
+            .analysis
+            .claims
+            .iter()
+            .find(|c| c.title == t)
+            .expect("claim");
+        let PartDetail::Map(d) = &c.detail else {
+            panic!("detail")
+        };
+        (d.ped_label.clone(), d.ped_picture.clone())
+    };
+    assert_eq!(
+        detail("MaiS"),
+        (
+            Some("SNK Shiranui Mai".to_string()),
+            Some("SNK Shiranui Mai/a.png".to_string())
+        )
+    );
+    // Two models in one folder: the folder says nothing about either.
+    assert_eq!(detail("Mai"), (None, None));
+}
+
+#[test]
 fn without_readme_settings_the_user_is_asked_and_male_or_streamed_is_blocked() {
     let e = env();
     ped_mod(&e, b"Have fun\n", &[("A", "Kira")]);

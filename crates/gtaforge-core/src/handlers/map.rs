@@ -88,6 +88,14 @@ pub struct MapDetail {
     /// `peds.meta` and one `PEDSTREAM_FILE` archive instead of a map.
     #[serde(default)]
     pub peds: Vec<String>,
+    /// What this ped is, for its tick box: the name of the outfit's own
+    /// folder (Mai Shiranui: "Korean Style Custom"); `None` when the model
+    /// does not have a folder of its own.
+    #[serde(default)]
+    pub ped_label: Option<String>,
+    /// A picture next to the model in its own folder (`ModFile::rel`).
+    #[serde(default)]
+    pub ped_picture: Option<String>,
 }
 
 /// One file of a pack GTAForge builds (A39).
@@ -143,6 +151,7 @@ impl MapDetail {
             own_pack: true,
             keep_apart: Vec::new(),
             peds: self.peds.clone(),
+            ped_label: self.ped_label.clone(),
         }
     }
 }

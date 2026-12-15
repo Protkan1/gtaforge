@@ -239,7 +239,8 @@
     "fileGroupOffMsg": "{{name}} files are off.",
     "addonOnMsg": "{{name}} added.",
     "addonOffMsg": "{{name}} removed.",
-    "pedSpawnNames": "Ped spawn names"
+    "pedSpawnNames": "Ped spawn names",
+    "pedHow": "How to spawn — Menyoo: F8 → Player Options → Model Changer → Input Model → type the spawn name."
   },
   "packs": {
     "title": "Mod Packs",
@@ -939,7 +940,7 @@
     "details": "Details",
     "detailsWarnings_one": "{{count}} warning",
     "detailsWarnings_other": "{{count}} warnings",
-    "pedTick": "Install {{name}}"
+    "pedSpawn": "Spawn name: {{name}}"
   },
   "mods": {
     "changeImage": "Change picture"
