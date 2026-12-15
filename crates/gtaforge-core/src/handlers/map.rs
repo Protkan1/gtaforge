@@ -417,7 +417,7 @@ fn loose_claim(tree: &ModTree, skip: &dyn Fn(&str) -> bool) -> Option<Claim> {
     }
     let large: Vec<&str> = files
         .iter()
-        .filter(|f| f.size >= u64::from(crate::rpf::format::SIZE24_MAX))
+        .filter(|f| !can_store(tree, f))
         .map(|f| f.name())
         .collect();
     let blocker = if !dupes.is_empty() {
@@ -757,10 +757,7 @@ fn oiv_claims(tree: &ModTree) -> Vec<(String, Claim)> {
             .collect();
         let large: Vec<&str> = entries
             .iter()
-            .filter(|e| {
-                tree.get(&e.source)
-                    .is_some_and(|f| f.size >= u64::from(crate::rpf::format::SIZE24_MAX))
-            })
+            .filter(|e| tree.get(&e.source).is_some_and(|f| !can_store(tree, f)))
             .map(|e| e.path.as_str())
             .collect();
         let mut files: Vec<String> = entries.iter().map(|e| e.source.clone()).collect();
@@ -948,6 +945,28 @@ pub fn verify_built_pack(
         }
     }
     Ok(())
+}
+
+/// Whether the RPF writer can store this file in a pack GTAForge builds,
+/// checked at analysis so the user never meets it at install (A19). A
+/// resource of 16 MiB or more is stored when its header comes back byte
+/// for byte on reading; files over 4 GiB never fit.
+pub fn can_store(tree: &ModTree, f: &ModFile) -> bool {
+    if f.size > u64::from(u32::MAX) {
+        return false;
+    }
+    if f.size < u64::from(crate::rpf::format::SIZE24_MAX) {
+        return true;
+    }
+    let mut head = [0u8; 16];
+    let read = std::fs::File::open(tree.path(&f.rel))
+        .and_then(|mut file| std::io::Read::read_exact(&mut file, &mut head));
+    match f.kind {
+        FileKind::Resource { .. } => {
+            read.is_ok() && crate::rpf::format::large_header_restorable(&head)
+        }
+        _ => true,
+    }
 }
 
 fn builder_for(

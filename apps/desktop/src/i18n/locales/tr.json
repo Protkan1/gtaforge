@@ -102,7 +102,9 @@
       "oiv_one": "{{count}} OIV paketi",
       "oiv_other": "{{count}} OIV paketi",
       "addons_one": "{{count}} eklenti",
-      "addons_other": "{{count}} eklenti"
+      "addons_other": "{{count}} eklenti",
+      "peds_one": "{{count}} karakter (ped)",
+      "peds_other": "{{count}} karakter (ped)"
     },
     "testHintPresets": "ReShade menüsünü oyunda End ile aç.",
     "doneReplaces_one": "{{count}} değiştirme kuruldu",
@@ -124,7 +126,9 @@
       "text": "Bu script'ler eski ScriptHookVDotNet için yazılmış; yamasız oyunda büyük ihtimalle yüklenmez. Yamayı uygulayıp kurayım mı?",
       "apply": "Yamayı uygula ve kur",
       "without": "Yamasız kur"
-    }
+    },
+    "donePeds_one": "{{count}} karakter (ped) kuruldu",
+    "donePeds_other": "{{count}} karakter (ped) kuruldu"
   },
   "installed": {
     "title": "Garaj",
@@ -769,7 +773,7 @@
       "placement_exists": "{{a0}} zaten var ve GTAForge kurmadı; üzerine yazılmaz",
       "oiv_other_steps": "Bu OIV paketi harita paketi oluşturmaktan başka adımlar da içeriyor ({{a0}}); OIV desteği M6a'da gelecek",
       "oiv_source_missing": "OIV paketinde dosyalar eksik: {{a0}}",
-      "oiv_large_resource": "16 MiB üstü dosya içeriyor ({{a0}}); GTAForge bunları içeren paket oluşturmaz (A19)",
+      "oiv_large_resource": "16 MiB üstü dosya pakete yazılamıyor ({{a0}}): başlığı geri okunduğunda aynı çıkmaz (A19)",
       "map_loose_duplicate": "Aynı adlı harita dosyaları farklı klasörlerde ({{a0}}); hangisinin kurulacağı belli değil",
       "mapeditor_missing": "Map Editor kurulu değil; Map Editor'ı da bu partiye ekle ya da önce onu kur ({{a0}})",
       "reshade_preset_exists": "{{a0}} oyun klasöründe zaten var; üzerine yazılmaz",
@@ -884,7 +888,7 @@
       "foreign_keep": "Mevcut olanı koru, bunu kurma",
       "foreign_replace": "Üzerine yaz (eskisi yedeklenir, mod kaldırılınca geri gelir)",
       "ped_gender_female": "{{a0}}: kadın (streamed değil)",
-      "ped_gender_male": "{{a0}}: erkek"
+      "ped_gender_male": "{{a0}}: erkek (henüz desteklenmiyor, kurulmaz)"
     },
     "readmes": "Yazarın notları ({{count}})",
     "select": "{{name}} kurulsun",
@@ -934,7 +938,8 @@
     "oivMsaaOn": "Seçildi: oyun içi MSAA ve yansıma MSAA’sı kapatılacak — modun belgesi ({{document}}) bunu istiyor. settings.xml yedeklenir; mod kaldırılınca ya da Geri Al ile eski değer geri gelir.",
     "details": "Ayrıntılar",
     "detailsWarnings_one": "{{count}} uyarı",
-    "detailsWarnings_other": "{{count}} uyarı"
+    "detailsWarnings_other": "{{count}} uyarı",
+    "pedTick": "{{name}} kurulsun"
   },
   "mods": {
     "changeImage": "Resmi değiştir"
@@ -980,7 +985,9 @@
     "total": "Toplam: {{size}}",
     "free": "Diskte boş: {{size}}",
     "oiv_one": "{{count}} OIV paketi",
-    "oiv_other": "{{count}} OIV paketi"
+    "oiv_other": "{{count}} OIV paketi",
+    "peds_one": "{{count}} karakter (ped)",
+    "peds_other": "{{count}} karakter (ped)"
   },
   "shutter": {
     "starting": "Kurulum başlıyor…",

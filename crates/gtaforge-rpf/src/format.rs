@@ -203,6 +203,37 @@ pub fn large_resource_size(b: &[u8; 16]) -> u32 {
     u32::from(b[7]) | (u32::from(b[14]) << 8) | (u32::from(b[5]) << 16) | (u32::from(b[2]) << 24)
 }
 
+/// Writes `size` into the four header bytes [`large_resource_size`] reads
+/// (A19: as in real archives whose large resources work in the game).
+pub fn embed_large_size(b: &mut [u8], size: u32) {
+    let [b0, b1, b2, b3] = size.to_le_bytes();
+    b[7] = b0;
+    b[14] = b1;
+    b[5] = b2;
+    b[2] = b3;
+}
+
+/// Gives a large resource read from an archive its loose RSC7 header
+/// back: the magic's third byte, the version's high bytes (0: every
+/// version seen is below 256) and the graphics flags' third byte (from
+/// the entry). The writer only stores resources this restores exactly
+/// (A19).
+pub fn restore_large_header(b: &mut [u8], graphics_flags: u32) {
+    if b.len() < RSC7_HEADER_SIZE {
+        return;
+    }
+    b[2] = RSC7_MAGIC.to_le_bytes()[2];
+    b[5] = 0;
+    b[7] = 0;
+    b[14] = graphics_flags.to_le_bytes()[2];
+}
+
+/// Whether [`restore_large_header`] gives this loose resource back byte for
+/// byte once its size is embedded.
+pub fn large_header_restorable(b: &[u8]) -> bool {
+    b.len() >= RSC7_HEADER_SIZE && b[5] == 0 && b[7] == 0
+}
+
 pub(crate) fn le32(b: &[u8], at: usize) -> u32 {
     let mut w = [0u8; 4];
     if let Some(s) = b.get(at..at + 4) {

@@ -102,7 +102,9 @@
       "oiv_one": "{{count}} OIV package",
       "oiv_other": "{{count}} OIV packages",
       "addons_one": "{{count}} add-on",
-      "addons_other": "{{count}} add-ons"
+      "addons_other": "{{count}} add-ons",
+      "peds_one": "{{count}} character (ped)",
+      "peds_other": "{{count}} character (ped)"
     },
     "testHintPresets": "Open the ReShade menu in game with End.",
     "doneReplaces_one": "{{count}} replacement installed",
@@ -124,7 +126,9 @@
       "text": "These scripts were written for an old ScriptHookVDotNet; without the patch the game will most likely not load them. Apply the patch and install?",
       "apply": "Apply the patch and install",
       "without": "Install without it"
-    }
+    },
+    "donePeds_one": "{{count}} character (ped) installed",
+    "donePeds_other": "{{count}} character (ped) installed"
   },
   "installed": {
     "title": "Garage",
@@ -769,7 +773,7 @@
       "placement_exists": "{{a0}} already exists and GTAForge did not install it; it is not overwritten",
       "oiv_other_steps": "This OIV package does more than build a map pack ({{a0}}); OIV support comes in M6a",
       "oiv_source_missing": "Files missing in the OIV package: {{a0}}",
-      "oiv_large_resource": "Holds files of 16 MiB or more ({{a0}}); GTAForge does not build packs with them (A19)",
+      "oiv_large_resource": "A file of 16 MiB or more cannot go into a pack ({{a0}}): its header would not read back the same (A19)",
       "map_loose_duplicate": "Map files with the same name in different folders ({{a0}}); unclear which one to install",
       "mapeditor_missing": "Map Editor is not installed; add Map Editor to this batch or install it first ({{a0}})",
       "reshade_preset_exists": "{{a0}} is already in the game folder; it is not overwritten",
@@ -884,7 +888,7 @@
       "foreign_keep": "Keep the existing one, do not install this",
       "foreign_replace": "Replace (the old one is backed up and comes back when the mod is removed)",
       "ped_gender_female": "{{a0}}: female (not streamed)",
-      "ped_gender_male": "{{a0}}: male"
+      "ped_gender_male": "{{a0}}: male (not supported yet, not installed)"
     },
     "readmes": "Author’s notes ({{count}})",
     "select": "Install {{name}}",
@@ -934,7 +938,8 @@
     "oivMsaaOn": "Chosen: in-game MSAA and reflection MSAA will be turned off — the mod’s document ({{document}}) asks for it. settings.xml is backed up; the old value comes back on removal or Geri Al.",
     "details": "Details",
     "detailsWarnings_one": "{{count}} warning",
-    "detailsWarnings_other": "{{count}} warnings"
+    "detailsWarnings_other": "{{count}} warnings",
+    "pedTick": "Install {{name}}"
   },
   "mods": {
     "changeImage": "Change picture"
@@ -980,7 +985,9 @@
     "total": "Total: {{size}}",
     "free": "Free on disk: {{size}}",
     "oiv_one": "{{count}} OIV package",
-    "oiv_other": "{{count}} OIV packages"
+    "oiv_other": "{{count}} OIV packages",
+    "peds_one": "{{count}} character (ped)",
+    "peds_other": "{{count}} character (ped)"
   },
   "shutter": {
     "starting": "Starting the install…",

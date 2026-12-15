@@ -233,3 +233,59 @@ fn without_readme_settings_the_user_is_asked_and_male_or_streamed_is_blocked() {
     };
     assert_eq!(d.peds, ["Kira"]);
 }
+
+#[test]
+fn a_large_texture_goes_into_the_pack_and_a_switched_off_outfit_stays_out() {
+    let e = env();
+    ped_mod(&e, MAI_README, &[("Korean", "Mai"), ("SNK", "MaiS")]);
+    // Mai.ytd as in the real mod: 16 MiB or more, graphics flag byte 14 set.
+    let mut big = b"RSC7".to_vec();
+    big.extend_from_slice(&13u32.to_le_bytes());
+    big.extend_from_slice(&0x0002_0000u32.to_le_bytes());
+    big.extend_from_slice(&0xDE04_0C00u32.to_le_bytes());
+    big.extend((0..17_000_000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 24) as u8));
+    put(&e.downloads, "Ped Mod/Korean/Mai.ytd", &big);
+    let imp = import(
+        &e.downloads.join("Ped Mod"),
+        &e.store,
+        IntakeLimits::default(),
+    )
+    .expect("import");
+    let tree = ModTree::from_import(&imp).expect("tree");
+    let p = PedHandler {
+        choices: [("ped-off:mais".to_string(), "skip".to_string())].into(),
+    };
+    let analysis = engine::analyze(&[&p as &dyn Handler], &tree);
+    let mais = analysis
+        .claims
+        .iter()
+        .find(|c| c.title == "MaiS")
+        .expect("MaiS");
+    assert!(mais.is_off());
+    let mai = analysis
+        .claims
+        .iter()
+        .find(|c| c.title == "Mai")
+        .expect("Mai");
+    assert!(mai.blocker.is_none(), "{:?}", mai.blocker);
+    let m = BatchMod {
+        tree,
+        analysis,
+        mapped: Default::default(),
+    };
+    let journal = Journal::new(&e.db, &e.backups);
+    let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &[m], &[], 10).expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    assert!(
+        !e.game.join("lml/gtaforge_gfped_mais").exists(),
+        "switched off"
+    );
+    let f = std::fs::File::open(e.game.join("lml/gtaforge_gfped_mai/dlc.rpf")).expect("pack");
+    let mut a = gtaforge_core::rpf::Archive::open(f).expect("open");
+    let mut files = std::collections::BTreeMap::new();
+    gtaforge_core::vehicle_pack::read_tree(&mut a, "", &mut files).expect("tree");
+    assert!(
+        files["x64/models/cdimages/gfped_mai.rpf/Mai.ytd"] == big,
+        "large texture byte for byte"
+    );
+}

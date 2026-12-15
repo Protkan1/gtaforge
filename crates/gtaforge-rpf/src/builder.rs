@@ -16,6 +16,7 @@ use flate2::Compression as Level;
 use flate2::write::DeflateEncoder;
 
 use crate::error::{Error, Result};
+use crate::format;
 use crate::format::{
     BLOCK_SIZE, ENC_OPEN, ENTRY_SIZE, HEADER_SIZE, Header, MAGIC, NAMES_LEN_MASK, OFFSET_SENTINEL,
     RSC7_HEADER_SIZE, RSC7_MAGIC, RawEntry, SIZE24_MAX, le32,
@@ -276,19 +277,33 @@ impl Builder {
             // Resources are stored verbatim; the RPF entry repeats the flags
             // from the RSC7 header [S3][S4][S5].
             let size = u32::try_from(data.len())
-                .ok()
-                .filter(|&s| s < SIZE24_MAX)
-                .ok_or_else(|| {
-                    Error::Build(format!(
-                        "{path}: resources of 16 MiB or more are not supported yet [A19]"
-                    ))
-                })?;
+                .map_err(|_| Error::Build(format!("{path}: larger than 4 GiB")))?;
+            let graphics_flags = le32(data, 12);
+            if size >= SIZE24_MAX {
+                // A19: the size field holds the sentinel and the real size
+                // goes into four header bytes, as in real archives.
+                if !format::large_header_restorable(data) {
+                    return Err(Error::Build(format!(
+                        "{path}: resource header of a large resource cannot be stored [A19]"
+                    )));
+                }
+                let mut stored = data.to_vec();
+                format::embed_large_size(&mut stored, size);
+                let entry = RawEntry::Resource {
+                    name_offset,
+                    size: SIZE24_MAX,
+                    offset_blocks,
+                    system_flags: le32(data, 8),
+                    graphics_flags,
+                };
+                return Ok((entry, std::borrow::Cow::Owned(stored)));
+            }
             let entry = RawEntry::Resource {
                 name_offset,
                 size,
                 offset_blocks,
                 system_flags: le32(data, 8),
-                graphics_flags: le32(data, 12),
+                graphics_flags,
             };
             return Ok((entry, std::borrow::Cow::Borrowed(data)));
         }

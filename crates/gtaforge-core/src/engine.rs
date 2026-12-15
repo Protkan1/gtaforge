@@ -20,6 +20,10 @@ use crate::modtree::{FileKind, ModTree};
 /// user's confirmation.
 pub const CONFIDENT: u8 = 70;
 
+/// Info note of a part the user switched off in the report (one tick box
+/// per add-on ped, A105): analysed and shown, never installed.
+pub const PART_OFF: &str = "part_off";
+
 /// A message code with arguments, translated by the UI
 /// (`report.<kind>.<code>`).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -121,6 +125,13 @@ pub struct Claim {
     pub blocker: Option<Note>,
     /// Handler-specific facts used for planning and the report.
     pub detail: PartDetail,
+}
+
+impl Claim {
+    /// The user switched this part off ([`PART_OFF`]).
+    pub fn is_off(&self) -> bool {
+        self.infos.iter().any(|n| n.code == PART_OFF)
+    }
 }
 
 /// Handler-specific facts of a claim.

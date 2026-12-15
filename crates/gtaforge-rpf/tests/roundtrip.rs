@@ -305,9 +305,53 @@ fn builder_rejects_bad_paths_and_conflicts() {
 }
 
 #[test]
-fn large_resources_are_refused_for_now() {
+fn large_resources_round_trip_byte_for_byte_a19() {
+    // Header bytes like Mai.ytd's (graphics flags 0xDE040C00: byte 14 set)
+    // and a .yft; sizes on both sides of the sentinel, also inside a nested
+    // archive as in a built pack.
+    let ytd = fake_resource(13, 0x0002_0000, 0xDE04_0C00, &noise(1, 21_448_527 - 16));
+    let yft = fake_resource(162, 0xA000_1000, 0x2000_0000, &noise(2, 16_777_215 - 16));
+    let small = fake_resource(165, 0xA000_0F63, 0x5000_0000, &noise(3, 1000));
+    let mut inner = Builder::new();
+    inner.add_file("Mai.ytd", ytd.clone()).expect("add");
+    inner.add_file("Mai.yft", yft.clone()).expect("add");
     let mut b = Builder::new();
-    let big = fake_resource(1, 0, 0, &vec![0u8; format::SIZE24_MAX as usize]);
+    b.add_file("small.ydd", small.clone()).expect("add");
+    b.add_file("x/big.ytd", ytd.clone()).expect("add");
+    b.add_nested("peds.rpf", inner).expect("nest");
+    let bytes = b.to_bytes().expect("build");
+    let mut a = Archive::from_bytes(bytes.clone()).expect("open");
+    let id = a.find("x/big.ytd").expect("entry");
+    match a.entry(id).expect("e").kind {
+        gtaforge_rpf::EntryKind::Resource {
+            size,
+            graphics_flags,
+            ..
+        } => {
+            assert_eq!(size as usize, ytd.len(), "real size from the header");
+            assert_eq!(graphics_flags, 0xDE04_0C00);
+        }
+        ref k => panic!("{k:?}"),
+    }
+    assert_eq!(a.read_path("x/big.ytd").expect("read"), ytd);
+    assert_eq!(a.read_path("small.ydd").expect("read"), small);
+    let mut n = a.open_nested_path("peds.rpf").expect("nested");
+    assert_eq!(n.read_path("Mai.ytd").expect("read"), ytd);
+    assert_eq!(n.read_path("Mai.yft").expect("read"), yft);
+    // Stored as real archives store it: sentinel, size in header bytes.
+    let pos = bytes
+        .windows(4)
+        .position(|w| w == [0x52, 0x53, 0x01, 0x37])
+        .expect("large header with its size byte");
+    let mut h = [0u8; 16];
+    h.copy_from_slice(&bytes[pos..pos + 16]);
+    assert_eq!(format::large_resource_size(&h) as usize, ytd.len());
+}
+
+#[test]
+fn a_large_resource_whose_header_cannot_come_back_is_refused() {
+    let mut b = Builder::new();
+    let big = fake_resource(0x100, 0, 0, &vec![0u8; format::SIZE24_MAX as usize]);
     b.add_file("big.ytd", big).expect("add");
     assert!(matches!(b.to_bytes(), Err(Error::Build(_))));
 }

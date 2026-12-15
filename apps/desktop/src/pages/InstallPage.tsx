@@ -24,6 +24,7 @@ import {
   compatPatchKey,
   type Conflict,
   inTauri,
+  isOff,
   type LimitAdvice,
   type ItemProgress,
   type ModReport,
@@ -153,7 +154,7 @@ function SummaryBar({
   const scripts = perMod
     ? picked.reduce((n, m) => n + (m.installableScripts ?? 0), 0)
     : report.installableScripts;
-  const maps = perMod
+  const mapsAll = perMod
     ? picked.reduce((n, m) => n + (m.installableMaps ?? 0), 0)
     : (report.installableMaps ?? 0);
   const replaces = perMod
@@ -171,7 +172,13 @@ function SummaryBar({
       n + m.analysis.claims.filter((c) => c.detail.type === "oiv" && c.blocker === null).length,
     0,
   );
-  const others = scripts + maps + replaces + presets + oivs;
+  // A105: add-on peds are map-shaped packs in the backend count.
+  const pedClaims = picked.flatMap((m) =>
+    m.analysis.claims.filter((c) => c.kind === "pedAddon" && c.blocker === null),
+  );
+  const peds = pedClaims.filter((c) => c.question === null && !isOff(c)).length;
+  const maps = mapsAll - pedClaims.filter((c) => c.question === null && !isOff(c)).length;
+  const others = scripts + maps + peds + replaces + presets + oivs;
   const files = report.mapped;
   return (
     <div
@@ -184,6 +191,7 @@ function SummaryBar({
             cars > 0 || others === 0 ? t("summary.cars", { count: cars }) : null,
             scripts > 0 ? t("summary.scripts", { count: scripts }) : null,
             maps > 0 ? t("summary.maps", { count: maps }) : null,
+            peds > 0 ? t("summary.peds", { count: peds }) : null,
             replaces > 0 ? t("summary.replaces", { count: replaces }) : null,
             presets > 0 ? t("summary.presets", { count: presets }) : null,
             oivs > 0 ? t("summary.oiv", { count: oivs }) : null,
@@ -337,7 +345,10 @@ function InstalledCards({
       (n, m) => n + m.analysis.claims.filter((c) => c.blocker === null && pred(c)).length,
       0,
     );
-  const mapParts = countParts((c) => c.detail.type === "map" || c.detail.type === "placement");
+  const mapParts = countParts(
+    (c) => (c.detail.type === "map" || c.detail.type === "placement") && c.kind !== "pedAddon",
+  );
+  const pedParts = countParts((c) => c.kind === "pedAddon" && !isOff(c));
   const replaceParts = countParts((c) => c.detail.type === "replace");
   const oivParts = countParts((c) => c.detail.type === "oiv");
   const parts = [
@@ -348,6 +359,7 @@ function InstalledCards({
         : t("install.doneMixed", { cars, packs: outcome.packs.length, scripts }),
     cars === 0 && scripts > 0 ? t("install.doneScripts", { count: scripts }) : null,
     mapParts > 0 ? t("install.doneMaps", { count: mapParts }) : null,
+    pedParts > 0 ? t("install.donePeds", { count: pedParts }) : null,
     replaceParts > 0 ? t("install.doneReplaces", { count: replaceParts }) : null,
     presets > 0 ? t("install.donePresets", { count: presets }) : null,
     oivParts > 0 ? t("install.doneOiv", { count: oivParts }) : null,
@@ -359,6 +371,7 @@ function InstalledCards({
     cars > 0 ? t("install.doneShort.cars", { count: cars, packs: outcome.packs.length }) : null,
     scripts > 0 ? t("install.doneShort.scripts", { count: scripts }) : null,
     mapParts > 0 ? t("install.doneShort.maps", { count: mapParts }) : null,
+    pedParts > 0 ? t("install.doneShort.peds", { count: pedParts }) : null,
     replaceParts > 0 ? t("install.doneShort.replaces", { count: replaceParts }) : null,
     presets > 0 ? t("install.doneShort.presets", { count: presets }) : null,
     oivParts > 0 ? t("install.doneShort.oiv", { count: oivParts }) : null,

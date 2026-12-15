@@ -288,6 +288,7 @@ fn ready(a: &Analysis, kind: impl Fn(&PartDetail) -> bool) -> usize {
                 && c.blocker.is_none()
                 && c.question.is_none()
                 && c.score >= engine::CONFIDENT
+                && !c.is_off()
         })
         .count()
 }

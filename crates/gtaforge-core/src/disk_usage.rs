@@ -65,7 +65,7 @@ pub fn install_bytes(tree: &ModTree, analysis: &Analysis) -> u64 {
     let rels: BTreeSet<&str> = analysis
         .claims
         .iter()
-        .filter(|c| c.blocker.is_none())
+        .filter(|c| c.blocker.is_none() && !c.is_off())
         .flat_map(|c| c.files.iter().map(String::as_str))
         .collect();
     tree.files

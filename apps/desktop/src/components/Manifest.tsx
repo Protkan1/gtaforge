@@ -9,7 +9,9 @@ import { Dialog } from "@/components/ui/dialog";
 import { NoteBox } from "@/components/ui/note";
 import {
   compatPatchKey,
+  isOff,
   oivMoviesKey,
+  pedOffKey,
   oivAddonKey,
   oivMsaaKey,
   oivReShadeBuildKey,
@@ -690,6 +692,43 @@ function OivMsaaBox({
   );
 }
 
+/** One tick box per add-on ped (A105, owner: each outfit chosen on its
+ * own), on the closed card. */
+function PedTicks({
+  claims,
+  onAnswer,
+  busy,
+}: {
+  claims: Claim[];
+  onAnswer: AnswerFn | undefined;
+  busy: boolean;
+}) {
+  const { t } = useTranslation();
+  const peds = claims.filter((c) => c.kind === "pedAddon");
+  if (peds.length === 0) return null;
+  return (
+    <div className="space-y-1 px-3 pb-3" data-testid="ped-ticks">
+      {peds.map((c) => {
+        const on = c.blocker === null && !isOff(c);
+        return (
+          <label key={c.title} className="flex items-center gap-2 rounded-sm px-2 py-1 text-sm">
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={on}
+              disabled={busy || !onAnswer || c.blocker !== null}
+              onChange={(e) => {
+                onAnswer?.(pedOffKey(c.title), e.target.checked ? "install" : "skip");
+              }}
+            />
+            {t("report.pedTick", { name: c.title })}
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
 /** The patch choice on the closed card too (owner: After Hours SP was
  * installed without it because only "2 uyarı" showed). */
 function PatchTick({
@@ -1016,6 +1055,7 @@ export function ManifestRow({
         </button>
       </div>
       {!open && <PatchTick claims={a.claims} onAnswer={onAnswer} busy={busy} />}
+      {!open && <PedTicks claims={a.claims} onAnswer={onAnswer} busy={busy} />}
       <AnimatePresence initial={false}>
         {open && (
           <motion.div

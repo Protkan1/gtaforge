@@ -1600,6 +1600,77 @@ describe("compatibility (M3.5)", () => {
   });
 });
 
+describe("add-on peds (A105)", () => {
+  it("gives each outfit its own tick box and counts them as characters", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const ped = (title: string, off: boolean) => ({
+      handler: "ped",
+      kind: "pedAddon" as const,
+      title,
+      files: [`${title}.ytd`],
+      ignored: [],
+      score: 95,
+      evidence: [{ code: "ped_files_found", args: [title] }],
+      warnings: [],
+      infos: [
+        { code: "ped_spawn_name", args: [title] },
+        ...(off ? [{ code: "part_off", args: [title] }] : []),
+      ],
+      needs: ["lml"],
+      question: null,
+      blocker: null,
+      detail: {
+        type: "map" as const,
+        dlcName: `gfped_${title.toLowerCase()}`,
+        device: null,
+        ymaps: 0,
+        ytyps: 0,
+        collisions: 0,
+        models: 3,
+        textures: 1,
+        archives: 2,
+        vehicles: false,
+        packRefs: [],
+      },
+    });
+    const mai = {
+      ...first,
+      cleanName: "Mai Shiranui V",
+      installable: 0,
+      installableScripts: 0,
+      installableMaps: 1,
+      analysis: {
+        ...first.analysis,
+        modId: "mai",
+        modName: "Mai.rar",
+        claims: [ped("Mai", false), ped("MaiS", true)],
+      },
+    };
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      installable: 0,
+      installableMaps: 1,
+      mods: [mai],
+    });
+    api.modsAnswer.mockImplementation(() => new Promise(() => undefined));
+    renderAt("/");
+    const row = await screen.findByTestId("mod-report");
+    const ticks = within(within(row).getByTestId("ped-ticks")).getAllByRole("checkbox");
+    expect(ticks).toHaveLength(2);
+    expect(ticks[0]).toBeChecked();
+    expect(ticks[1]).not.toBeChecked();
+    const bar = screen.getByTestId("summary-bar");
+    expect(bar).toHaveTextContent("1 karakter (ped)");
+    expect(bar).not.toHaveTextContent("harita");
+    fireEvent.click(ticks[1] as HTMLElement);
+    await waitFor(() => {
+      expect(api.modsAnswer).toHaveBeenCalledWith("mai", "variant:ped-off:mais", "install");
+    });
+  });
+});
+
 describe("map packs (M4)", () => {
   it("shows a map pack, counts it and lists the result; replacements are only explained", async () => {
     const first = report.mods[0];

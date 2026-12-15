@@ -775,6 +775,7 @@ pub fn prepare_install_with(
                     || claim.blocker.is_some()
                     || claim.question.is_some()
                     || claim.score < CONFIDENT
+                    || claim.is_off()
                 {
                     skipped.push(format!("{}: {}", m.analysis.mod_name, claim.title));
                     continue;
@@ -3600,7 +3601,7 @@ pub fn batch_usage(batch: &[BatchMod]) -> crate::limits::Usage {
     let mut u = crate::limits::Usage::default();
     for m in batch {
         for c in &m.analysis.claims {
-            if c.blocker.is_some() || c.question.is_some() || c.score < CONFIDENT {
+            if c.blocker.is_some() || c.question.is_some() || c.score < CONFIDENT || c.is_off() {
                 continue;
             }
             match &c.detail {

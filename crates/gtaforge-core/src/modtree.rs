@@ -173,7 +173,7 @@ impl ModTree {
         fs::File::open(self.path(rel))?
             .take(max)
             .read_to_end(&mut buf)?;
-        let s = String::from_utf8_lossy(&buf).into_owned();
+        let s = String::from_utf8(buf).unwrap_or_else(|e| windows_1252(e.as_bytes()));
         Ok(s.strip_prefix('\u{feff}').map(str::to_string).unwrap_or(s))
     }
 
@@ -207,6 +207,24 @@ impl ModTree {
             })
             .collect()
     }
+}
+
+/// Text in the Windows-1252 code page (notes of older mods; WHATWG
+/// encoding table); bytes it leaves undefined become U+FFFD.
+pub fn windows_1252(b: &[u8]) -> String {
+    const HIGH: [char; 32] = [
+        '\u{20AC}', '\u{FFFD}', '\u{201A}', '\u{0192}', '\u{201E}', '\u{2026}', '\u{2020}',
+        '\u{2021}', '\u{02C6}', '\u{2030}', '\u{0160}', '\u{2039}', '\u{0152}', '\u{FFFD}',
+        '\u{017D}', '\u{FFFD}', '\u{FFFD}', '\u{2018}', '\u{2019}', '\u{201C}', '\u{201D}',
+        '\u{2022}', '\u{2013}', '\u{2014}', '\u{02DC}', '\u{2122}', '\u{0161}', '\u{203A}',
+        '\u{0153}', '\u{FFFD}', '\u{017E}', '\u{0178}',
+    ];
+    b.iter()
+        .map(|&c| match c {
+            0x80..=0x9F => HIGH[usize::from(c - 0x80)],
+            _ => char::from(c),
+        })
+        .collect()
 }
 
 /// `readme*`, `install*`, `instructions*`, `changelog*` text files.
@@ -306,7 +324,12 @@ pub fn sniff(path: &Path, rel: &str, size: u64) -> io::Result<FileKind> {
     if head.is_empty() && NOTE_EXTS.contains(&ext.as_str()) {
         return Ok(FileKind::Text);
     }
-    let looks_text = !head.is_empty() && !head.contains(&0) && std::str::from_utf8(&head).is_ok();
+    // Notes in a Windows code page (Mai Shiranui's ReadMe: 0x95 bullets) are
+    // notes too; other text types must be UTF-8.
+    let utf8 = std::str::from_utf8(&head).is_ok()
+        || NOTE_EXTS.contains(&ext.as_str())
+        || is_readme(rel.rsplit('/').next().unwrap_or(rel));
+    let looks_text = !head.is_empty() && !head.contains(&0) && utf8;
     if looks_text
         && (TEXT_EXTS.contains(&ext.as_str()) || is_readme(rel.rsplit('/').next().unwrap_or(rel)))
     {
@@ -488,6 +511,9 @@ mod tests {
             FileKind::Text
         );
         assert_eq!(kind_of("README", b"plain"), FileKind::Text);
+        assert_eq!(kind_of("ReadMe.txt", b"\x95 Added Kimono"), FileKind::Text);
+        assert_eq!(windows_1252(b"\x95 caf\xe9"), "\u{2022} caf\u{e9}");
+        assert_eq!(kind_of("settings.ini", b"\x95 bullet"), FileKind::Other);
         assert_eq!(kind_of("shot.png", b"\x89PNG\r\n"), FileKind::Image);
         assert_eq!(kind_of("data.bin", &[0, 1, 2, 3]), FileKind::Other);
     }

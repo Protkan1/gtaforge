@@ -209,7 +209,7 @@ builder therefore stores everything uncompressed by default;
 `Compression::Deflate` is opt-in. Question for the owner: keep "uncompressed"
 as the default for add-on packs, or test compressed packs in the game?
 
-## A19 — Resources of 16 MiB or more · O
+## A19 — Resources of 16 MiB or more · D (writing since 2026-12-15)
 
 **2026-11-29:** no sample yet. The avantcps car (LEGACY and ENHANCED) has no
 resource of 16 MiB or more (largest 11 099 575 bytes). `rpftool inspect`
@@ -232,6 +232,21 @@ owner rule below was applied (the car got its own LML pack, unchanged) and
 the car works in the game (owner, 2026-12-01). Writing such resources
 (merging these cars) stays off: **owner decision 2026-12-01**, the separate
 pack works.
+
+**Writing, 2026-12-15 (owner: the Mai Shiranui ped pack stopped at
+install with a 21 MB `.ytd`):** the writer stores such a resource the way
+the first real sample does: size field `0xFFFFFF`, the real size in
+header bytes 7, 14, 5, 2. Those bytes of the loose file (magic byte 2,
+version bytes 5 and 7, graphics-flags byte 14) are lost in the archive, so
+the reader gives them back: `C`, 0, 0 and byte 2 of the entry's graphics
+flags. The writer only stores a resource this restores exactly (version
+below 256, every version seen so far); otherwise the part is blocked at
+analysis (`can_store`), never at install. Test: a 21 MB `.ytd` and a
+16 MiB − 1 `.yft`, also in a nested archive, read back byte for byte;
+built ped packs are checked byte for byte before install. Game test with
+the Mai pack open. Cars with such resources still get their own pack
+unchanged (owner rule below); map and ped packs GTAForge builds now hold
+them.
 
 **Owner rule until A19 is solved:** a car with any resource of 16 MiB or
 more is never merged and GTAForge writes no RPF for it. A ready OPEN

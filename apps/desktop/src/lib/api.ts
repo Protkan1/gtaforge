@@ -370,6 +370,13 @@ export interface CompatPatch {
 }
 
 /** Answer key of an OIV package's movie choice (A89). */
+/** Answer key of one add-on ped's tick box (A105): `skip` / `install`. */
+export const pedOffKey = (model: string) => `variant:ped-off:${model.toLowerCase()}`;
+
+/** A part the user switched off in the report (core `PART_OFF`). */
+export const isOff = (c: { infos: { code: string }[] }) =>
+  c.infos.some((n) => n.code === "part_off");
+
 export const oivMoviesKey = (dir: string) => `variant:oiv:movies:${dir}`;
 
 /** Answer key of an OIV package's own ReShade build choice (A92). */

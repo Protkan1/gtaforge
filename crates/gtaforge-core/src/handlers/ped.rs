@@ -30,6 +30,9 @@ pub const PED_EXTS: [&str; 4] = ["yft", "ydd", "ytd", "ymt"];
 pub const META_PATH: &str = "common/data/peds.meta";
 /// Answer key prefix (under `variant:`): `ped:<model>` → `female` / `male`.
 pub const ANSWER_PREFIX: &str = "ped:";
+/// Answer key prefix (under `variant:`): `ped-off:<model>` → `skip` leaves
+/// that outfit out (its tick box in the report).
+pub const OFF_PREFIX: &str = "ped-off:";
 
 /// The ped settings a mod's ReadMe names.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -199,6 +202,11 @@ impl Handler for PedHandler {
             let blocker = if let Some(other) = seen.insert(model.to_ascii_lowercase(), dir.clone())
             {
                 Some(Note::new("ped_duplicate", &[model, &other, dir]))
+            } else if let Some(f) = files
+                .iter()
+                .find(|f| !crate::handlers::map::can_store(tree, f))
+            {
+                Some(Note::new("oiv_large_resource", &[f.name()]))
             } else if readme.streamed == Some(true) {
                 Some(Note::new("ped_streamed_unsupported", &[model]))
             } else if female == Some(false) {
@@ -206,6 +214,11 @@ impl Handler for PedHandler {
             } else {
                 None
             };
+            let mut infos = vec![Note::new("ped_spawn_name", &[model])];
+            let off_key = format!("{OFF_PREFIX}{}", model.to_ascii_lowercase());
+            if self.choices.get(&off_key).is_some_and(|v| v == "skip") {
+                infos.push(Note::new(crate::engine::PART_OFF, &[model]));
+            }
             let mut evidence = vec![Note::new("ped_files_found", &[model])];
             if readme.female.is_some() {
                 evidence.push(Note::new("ped_readme_settings", &[]));
@@ -219,7 +232,7 @@ impl Handler for PedHandler {
                 score: SCORE,
                 evidence,
                 warnings: Vec::new(),
-                infos: vec![Note::new("ped_spawn_name", &[model])],
+                infos,
                 needs: vec!["lml".into()],
                 question,
                 blocker,

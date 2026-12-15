@@ -384,8 +384,9 @@ impl<R: Read + Seek> Archive<R> {
     }
 
     /// Reads a file entry. Binary entries are decompressed; resources are
-    /// returned exactly as stored, RSC7 header included, which is the same
-    /// layout as a loose `.ytd`/`.yft` file [S4].
+    /// returned as stored, RSC7 header included, which is the same layout
+    /// as a loose `.ytd`/`.yft` file [S4]; a resource of 16 MiB or more
+    /// gets the header bytes that hold its size back (A19).
     pub fn read(&mut self, id: EntryId) -> Result<Vec<u8>> {
         let entry = self
             .entry(id)
@@ -396,8 +397,16 @@ impl<R: Read + Seek> Archive<R> {
             EntryKind::Resource {
                 offset_blocks,
                 size,
+                graphics_flags,
                 ..
-            } => self.read_stored(offset_blocks, size, &entry.path),
+            } => {
+                let mut data = self.read_stored(offset_blocks, size, &entry.path)?;
+                // A large resource keeps its size in header bytes (A19).
+                if size >= SIZE24_MAX {
+                    format::restore_large_header(&mut data, graphics_flags);
+                }
+                Ok(data)
+            }
             EntryKind::Binary {
                 encrypted: true, ..
             } => Err(Error::EntryEncrypted(entry.path)),
