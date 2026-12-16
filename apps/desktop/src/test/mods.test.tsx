@@ -1692,6 +1692,114 @@ describe("add-on peds (A105)", () => {
   });
 });
 
+describe("add-on peds: one female / male question per mod (M6)", () => {
+  const first = report.mods[0];
+  if (!first) throw new Error("fixture");
+  const ped = (title: string, answered: boolean) => ({
+    handler: "ped",
+    kind: "pedAddon" as const,
+    title,
+    files: [`${title}/${title}.ytd`],
+    ignored: [],
+    score: 95,
+    evidence: [{ code: "ped_files_found", args: [title] }],
+    warnings: [],
+    infos: [{ code: "ped_spawn_name", args: [title] }],
+    needs: ["lml"],
+    question: answered
+      ? null
+      : {
+          key: `variant:ped:${title.toLowerCase()}`,
+          code: "ped_gender",
+          options: ["female", "male"].map((o) => ({
+            id: o,
+            label: { code: `ped_gender_${o}`, args: [title] },
+          })),
+          suggested: null,
+        },
+    blocker: null,
+    detail: {
+      type: "map" as const,
+      dlcName: `gfped_${title.toLowerCase()}`,
+      device: null,
+      ymaps: 0,
+      ytyps: 0,
+      collisions: 0,
+      models: 3,
+      textures: 1,
+      archives: 2,
+      vehicles: false,
+      packRefs: [],
+      peds: [title],
+      pedLabel: title,
+      ...(answered ? { pedMale: true } : {}),
+    },
+  });
+  const spidey = (answered: boolean) => ({
+    ...first,
+    cleanName: "Spider-Man",
+    installable: 0,
+    installableScripts: 0,
+    installableMaps: answered ? 2 : 0,
+    installableReplaces: 0,
+    analysis: {
+      ...first.analysis,
+      modId: "sm",
+      modName: "Spider-Man.rar",
+      claims: [ped("Homecoming", answered), ped("Symbiote", answered)],
+    },
+  });
+
+  it("asks once on the card, counts the outfits and says a choice is needed", async () => {
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      installable: 0,
+      installableMaps: 0,
+      mods: [spidey(false)],
+    });
+    api.modsAnswer.mockImplementation(() => new Promise(() => undefined));
+    renderAt("/");
+    const row = await screen.findByTestId("mod-report");
+    const box = within(row).getByTestId("ped-gender");
+    expect(box).toHaveTextContent("Bu karakter erkek mi, kadın mı?");
+    const bar = screen.getByTestId("summary-bar");
+    expect(bar).toHaveTextContent("2 karakter (ped)");
+    expect(bar).toHaveTextContent("seçim gerekiyor");
+    expect(bar).not.toHaveTextContent("araç");
+    expect(bar).not.toHaveTextContent("uyarı · ");
+    expect(screen.getByRole("button", { name: "Önce seçim yap" })).toBeDisabled();
+    // Nothing left untranslated, and no "streamed" anywhere.
+    expect(document.body.textContent).not.toMatch(/\{\{|streamed/i);
+    fireEvent.click(within(box).getByRole("button", { name: "Erkek" }));
+    await waitFor(() => {
+      expect(api.modsAnswer).toHaveBeenCalledWith("sm", "variant:ped-gender", "male");
+    });
+  });
+
+  it("after the answer installs the characters, each outfit can change", async () => {
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      installable: 0,
+      installableMaps: 2,
+      mods: [spidey(true)],
+    });
+    api.modsAnswer.mockImplementation(() => new Promise(() => undefined));
+    renderAt("/");
+    const row = await screen.findByTestId("mod-report");
+    expect(within(row).queryByTestId("ped-gender")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2 karakteri kur" })).toBeEnabled();
+    const rows = within(row).getAllByTestId("ped-tick");
+    expect(rows[0]).toHaveTextContent("Erkek");
+    expect(document.body.textContent).not.toMatch(/\{\{|streamed/i);
+    fireEvent.click(within(rows[1] as HTMLElement).getByTestId("ped-gender-change"));
+    await waitFor(() => {
+      expect(api.modsAnswer).toHaveBeenCalledWith("sm", "variant:ped:symbiote", "female");
+    });
+  });
+});
+
 describe("add-on weapons (M6)", () => {
   it("shows the spawn name as a plate, counts a weapon and explains Menyoo in the Garage", async () => {
     const first = report.mods[0];

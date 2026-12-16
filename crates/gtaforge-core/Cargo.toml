@@ -34,6 +34,8 @@ zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 # Only to build 7z fixtures in tests (encoder).
 sevenz-rust2 = { version = "0.20.2", default-features = false, features = ["compress"] }
 tempfile = "3.27.0"
+# Real deflate bodies for fake RSC7 resources (checked before install).
+flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"] }
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
 [target."cfg(windows)".dependencies]

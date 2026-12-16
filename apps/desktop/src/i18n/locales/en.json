@@ -132,7 +132,10 @@
     "donePeds_one": "{{count}} character (ped) installed",
     "donePeds_other": "{{count}} character (ped) installed",
     "doneWeapons_one": "{{count}} weapon installed",
-    "doneWeapons_other": "{{count}} weapon installed"
+    "doneWeapons_other": "{{count}} weapon installed",
+    "installPeds_one": "Install {{count}} characters",
+    "installPeds_other": "Install {{count}} characters",
+    "choiceFirst": "Choose first"
   },
   "installed": {
     "title": "Garage",
@@ -736,7 +739,7 @@
       "reshade_techniques": "ReShade preset: {{a0}} effects",
       "oiv_package_plan": "{{a0}} new DLC packs, {{a1}} file replacements ({{a2}} by game path), {{a3}} game-folder files",
       "ped_files_found": "Model files (.yft, .ydd, .ytd, .ymt) found for {{a0}}",
-      "ped_readme_settings": "Ped settings read from the ReadMe: female, not streamed",
+      "ped_readme_settings": "Character settings read from the ReadMe",
       "weapon_pack_found": "Add-on weapon pack (dlc.rpf, weapons.meta): {{a0}}"
     },
     "warning": {
@@ -790,7 +793,7 @@
       "oiv_companion_later": "These files come next to the OIV package. For now GTAForge installs only the package itself; these are not installed.",
       "oiv_reshade_build": "This is the mod’s own ReShade build; it is not a part of its own. When the box in the package section is ticked it replaces your ReShade, otherwise it is not installed (A90, A92).",
       "ped_duplicate": "A ped named {{a0}} is in two folders ({{a1}}, {{a2}}); which one to install is unclear",
-      "ped_streamed_unsupported": "{{a0}}: no template for streamed peds yet, not installed",
+      "ped_streamed_unsupported": "{{a0}}: characters whose clothes come in separate parts are not supported yet, not installed",
       "ped_male_unsupported": "{{a0}}: no template for male peds yet, not installed"
     },
     "ignoredSummary": "{{count}} unused files (other variants)",
@@ -900,8 +903,8 @@
     "choice": {
       "foreign_keep": "Keep the existing one, do not install this",
       "foreign_replace": "Replace (the old one is backed up and comes back when the mod is removed)",
-      "ped_gender_female": "{{a0}}: female (not streamed)",
-      "ped_gender_male": "{{a0}}: male (not streamed)"
+      "ped_gender_female": "{{a0}}: female",
+      "ped_gender_male": "{{a0}}: male"
     },
     "readmes": "Author’s notes ({{count}})",
     "select": "Install {{name}}",
@@ -954,7 +957,13 @@
     "detailsWarnings_other": "{{count}} warnings",
     "pedSpawn": "Spawn name: {{name}}",
     "weaponSpawn": "Spawn name:",
-    "pedAlt": "Alternative texture: {{name}}"
+    "pedAlt": "Alternative texture: {{name}}",
+    "pedGenderAsk": "Is this character male or female?",
+    "pedGender": {
+      "male": "Male",
+      "female": "Female"
+    },
+    "pedGenderChange": "change"
   },
   "mods": {
     "changeImage": "Change picture"
@@ -1004,7 +1013,8 @@
     "peds_one": "{{count}} character (ped)",
     "peds_other": "{{count}} character (ped)",
     "weapons_one": "{{count}} weapon",
-    "weapons_other": "{{count}} weapon"
+    "weapons_other": "{{count}} weapon",
+    "choiceNeeded": "choice needed"
   },
   "shutter": {
     "starting": "Starting the install…",

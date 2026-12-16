@@ -105,14 +105,28 @@ fixtures/                synthetic test data only
    - **Push only when the owner explicitly asks, and only after the privacy
      check (rule 9) has passed.** The remote is
      `github.com/Protkan1/gtaforge` (private).
+   - **Actions minutes are limited (owner, 2026-12-16).** Do not push after
+     every fix. Commit locally; before **every** commit run the full local
+     check (cargo fmt, clippy `-D warnings`, workspace tests, typecheck,
+     lint, format, Vitest) and the privacy scan. Push in one batch **once a
+     day (at the end of the day) or when the owner says "push"**. Docs-only
+     pushes run no CI.
    - **Never push straight to `main`.** Push with
      `sh tools/push-via-ci.sh <topic>`. It runs `tools/check-before-push.sh`,
-     which copies CI (same commands and flags, a short 8.3 `TEMP`, the
-     workspace tests three times in parallel, the frontend checks) and blocks
-     on any failure. Then it pushes the commit to `ci/<topic>` and waits with
-     `gh` for CI there. Only when CI is green does it move `main` to the same
-     commit (fast-forward) and delete the branch. If CI is red, `main` is
-     not touched.
+     which copies CI and blocks on any failure, pushes the commit to the
+     fixed branch `ci/check` and waits with `gh` for CI there. Only when CI
+     is green does it move `main` to the same commit (fast-forward); `main`
+     itself runs no CI (same commit, already checked). If CI is red, `main`
+     is not touched. CI runs frontend, rustfmt and the RPF tests on Linux
+     (minutes count once) and only clippy and the Windows-dependent tests on
+     Windows (minutes count twice).
+   - **When the minutes are used up** (CI stops; there is a $0 budget, so
+     no charge): only with a completely clean local check, push with
+     `sh tools/push-via-ci.sh <topic> --no-ci`, which moves `main` by
+     fast-forward without CI, and write "CI'sız, yerel kontrol temiz" in the
+     commit message (and the milestone note). When the minutes reset (1st of
+     the month), run CI once on `main` (workflow_dispatch) to check
+     everything pushed that way together.
    - Always push with `--bg` and never wait for CI to finish. Carry on, and
      check the result (`.git/push-via-ci-<topic>.log`) in the next message.
    - Commits use the repo-local identity `Protkan1` with the owner's GitHub
@@ -160,7 +174,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | File | What |
 |---|---|
 | `docs/architecture.md` | Module map, current state, history |
-| `docs/assumptions.md` | Every assumption and decision (A1–A108); status D/V/O/X |
+| `docs/assumptions.md` | Every assumption and decision (A1–A110); status D/V/O/X |
 | `docs/rpf-format.md` | Clean-room rules, disclosure, sources, RPF roadmap (a)/(b)/(c) |
 | `docs/rpf-options.md` | RPF-b research: LML can load dlcpacks and replace gameconfig without touching update.rpf; owner test plan T1–T8 |
 | `docs/dependencies.md` | Dependencies screen rules and states |

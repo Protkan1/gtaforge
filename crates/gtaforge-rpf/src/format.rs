@@ -308,3 +308,63 @@ mod tests {
         ));
     }
 }
+
+/// Checks a resource's body the way the game loads it: after the 16-byte
+/// RSC7 header comes one raw deflate stream (S4), which must inflate
+/// without error and end inside the data. Returns the inflated length.
+/// The page sizes the flags promise are not checked: their formula is not
+/// in a public source we may use (A110).
+pub fn check_resource_body(b: &[u8]) -> std::result::Result<u64, String> {
+    use flate2::{Decompress, FlushDecompress, Status};
+    if b.len() < 16 || &b[..4] != b"RSC7" {
+        return Err("no RSC7 header".into());
+    }
+    let mut d = Decompress::new(false);
+    let mut out = vec![0u8; 1 << 16];
+    let input = &b[16..];
+    loop {
+        let before = d.total_in();
+        let at = usize::try_from(before)
+            .unwrap_or(usize::MAX)
+            .min(input.len());
+        let st = d
+            .decompress(&input[at..], &mut out, FlushDecompress::None)
+            .map_err(|e| format!("deflate stream broken: {e}"))?;
+        match st {
+            Status::StreamEnd => return Ok(d.total_out()),
+            _ if d.total_in() == before && d.total_in() as usize >= input.len() => {
+                return Err("deflate stream ends early".into());
+            }
+            _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod body_tests {
+    use super::check_resource_body;
+    use flate2::Compression;
+    use flate2::write::DeflateEncoder;
+    use std::io::Write;
+
+    fn rsc(body: &[u8]) -> Vec<u8> {
+        let mut e = DeflateEncoder::new(Vec::new(), Compression::default());
+        e.write_all(body).expect("deflate");
+        let mut v = b"RSC7".to_vec();
+        v.extend_from_slice(&[0; 12]);
+        v.extend(e.finish().expect("deflate"));
+        v
+    }
+
+    #[test]
+    fn a_whole_stream_inflates_and_a_cut_or_broken_one_is_refused() {
+        let body: Vec<u8> = (0..300_000u32).map(|i| (i * 7 % 251) as u8).collect();
+        let ok = rsc(&body);
+        assert_eq!(check_resource_body(&ok), Ok(body.len() as u64));
+        assert!(check_resource_body(&ok[..ok.len() / 2]).is_err(), "cut");
+        let mut bad = ok.clone();
+        bad[16] = 0xff;
+        assert!(check_resource_body(&bad).is_err(), "broken");
+        assert!(check_resource_body(b"RSC7").is_err());
+    }
+}

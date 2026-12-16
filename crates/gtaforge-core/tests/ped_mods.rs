@@ -17,7 +17,10 @@ fn rsc(version: u32, payload: &[u8]) -> Vec<u8> {
     let mut v = b"RSC7".to_vec();
     v.extend_from_slice(&version.to_le_bytes());
     v.extend_from_slice(&[0; 8]);
-    v.extend_from_slice(payload);
+    // A real deflate body: the pack check inflates every resource.
+    let mut e = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::fast());
+    std::io::Write::write_all(&mut e, payload).expect("deflate");
+    v.extend(e.finish().expect("deflate"));
     v
 }
 
@@ -290,7 +293,14 @@ fn a_large_texture_goes_into_the_pack_and_a_switched_off_outfit_stays_out() {
     big.extend_from_slice(&13u32.to_le_bytes());
     big.extend_from_slice(&0x0002_0000u32.to_le_bytes());
     big.extend_from_slice(&0xDE04_0C00u32.to_le_bytes());
-    big.extend((0..17_000_000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 24) as u8));
+    // A real deflate body of 16 MiB or more (stored blocks), as the pack
+    // check inflates it.
+    let raw: Vec<u8> = (0..17_000_000u32)
+        .map(|i| (i.wrapping_mul(2_654_435_761) >> 24) as u8)
+        .collect();
+    let mut enc = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::none());
+    std::io::Write::write_all(&mut enc, &raw).expect("deflate");
+    big.extend(enc.finish().expect("deflate"));
     put(&e.downloads, "Ped Mod/Korean/Mai.ytd", &big);
     let imp = import(
         &e.downloads.join("Ped Mod"),
@@ -365,8 +375,8 @@ fn male_outfits_get_the_male_entry_and_closed_eyes_is_a_choice() {
     let tree = ModTree::from_import(&imp).expect("tree");
     let p = PedHandler {
         choices: [
-            ("ped:sm_home".to_string(), "male".to_string()),
-            ("ped:sm_homeu".to_string(), "male".to_string()),
+            // One answer for the whole mod (the card's question).
+            ("ped-gender".to_string(), "male".to_string()),
             ("ped-alt:sm_home".to_string(), "on".to_string()),
         ]
         .into(),

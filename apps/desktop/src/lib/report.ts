@@ -26,7 +26,10 @@ export function claimKindKey(claim: Claim): string {
 
 /** Real problems on one claim (A29): warnings, an open question, doubt. */
 export function claimWarnings(c: Claim): number {
-  return c.warnings.length + (c.question ? 1 : 0) + (confidenceOf(c.score) === "high" ? 0 : 1);
+  // The female / male question of add-on peds is a choice on the card,
+  // not a warning.
+  const asks = c.question !== null && c.question.code !== "ped_gender";
+  return c.warnings.length + (asks ? 1 : 0) + (confidenceOf(c.score) === "high" ? 0 : 1);
 }
 
 /** Warnings shown for one mod: its claims, unrecognised files, conflicts. */

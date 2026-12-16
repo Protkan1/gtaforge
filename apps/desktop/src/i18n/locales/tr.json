@@ -132,7 +132,10 @@
     "donePeds_one": "{{count}} karakter (ped) kuruldu",
     "donePeds_other": "{{count}} karakter (ped) kuruldu",
     "doneWeapons_one": "{{count}} silah kuruldu",
-    "doneWeapons_other": "{{count}} silah kuruldu"
+    "doneWeapons_other": "{{count}} silah kuruldu",
+    "installPeds_one": "{{count}} karakteri kur",
+    "installPeds_other": "{{count}} karakteri kur",
+    "choiceFirst": "Önce seçim yap"
   },
   "installed": {
     "title": "Garaj",
@@ -736,7 +739,7 @@
       "reshade_techniques": "ReShade preset'i: {{a0}} efekt",
       "oiv_package_plan": "{{a0}} yeni DLC paketi, {{a1}} dosya değişimi ({{a2}} tanesi oyun yoluyla), {{a3}} oyun klasörü dosyası",
       "ped_files_found": "{{a0}} için model dosyaları (.yft, .ydd, .ytd, .ymt) bulundu",
-      "ped_readme_settings": "Ped ayarları ReadMe'den okundu: kadın, streamed değil",
+      "ped_readme_settings": "Karakter ayarları ReadMe'den okundu",
       "weapon_pack_found": "Add-on silah paketi (dlc.rpf, weapons.meta): {{a0}}"
     },
     "warning": {
@@ -790,7 +793,7 @@
       "oiv_companion_later": "Bu dosyalar OIV paketinin yanında geliyor. GTAForge şimdilik yalnızca paketin kendisini kurar; bunlar kurulmaz.",
       "oiv_reshade_build": "Bu, modun kendi ReShade derlemesi; ayrı bir parça olarak kurulmaz. Paket bölümündeki kutucuk işaretliyse senin ReShade’inin yerine geçer, değilse hiç kurulmaz (A90, A92).",
       "ped_duplicate": "{{a0}} adlı ped iki klasörde var ({{a1}}, {{a2}}); hangisinin kurulacağı belli değil",
-      "ped_streamed_unsupported": "{{a0}}: streamed ped'ler için henüz şablon yok, kurulmuyor",
+      "ped_streamed_unsupported": "{{a0}}: kıyafeti ayrı parçalardan oluşan karakterler henüz desteklenmiyor, kurulmuyor",
       "ped_male_unsupported": "{{a0}}: erkek ped'ler için henüz şablon yok, kurulmuyor"
     },
     "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)",
@@ -900,8 +903,8 @@
     "choice": {
       "foreign_keep": "Mevcut olanı koru, bunu kurma",
       "foreign_replace": "Üzerine yaz (eskisi yedeklenir, mod kaldırılınca geri gelir)",
-      "ped_gender_female": "{{a0}}: kadın (streamed değil)",
-      "ped_gender_male": "{{a0}}: erkek (streamed değil)"
+      "ped_gender_female": "{{a0}}: kadın",
+      "ped_gender_male": "{{a0}}: erkek"
     },
     "readmes": "Yazarın notları ({{count}})",
     "select": "{{name}} kurulsun",
@@ -954,7 +957,13 @@
     "detailsWarnings_other": "{{count}} uyarı",
     "pedSpawn": "Spawn adı: {{name}}",
     "weaponSpawn": "Spawn adı:",
-    "pedAlt": "Alternatif doku: {{name}}"
+    "pedAlt": "Alternatif doku: {{name}}",
+    "pedGenderAsk": "Bu karakter erkek mi, kadın mı?",
+    "pedGender": {
+      "male": "Erkek",
+      "female": "Kadın"
+    },
+    "pedGenderChange": "değiştir"
   },
   "mods": {
     "changeImage": "Resmi değiştir"
@@ -1004,7 +1013,8 @@
     "peds_one": "{{count}} karakter (ped)",
     "peds_other": "{{count}} karakter (ped)",
     "weapons_one": "{{count}} silah",
-    "weapons_other": "{{count}} silah"
+    "weapons_other": "{{count}} silah",
+    "choiceNeeded": "seçim gerekiyor"
   },
   "shutter": {
     "starting": "Kurulum başlıyor…",

@@ -177,6 +177,8 @@ function SummaryBar({
     m.analysis.claims.filter((c) => c.kind === "pedAddon" && c.blocker === null),
   );
   const peds = pedClaims.filter((c) => c.question === null && !isOff(c)).length;
+  // Outfits that wait for the female / male answer: counted, not installable yet.
+  const pedsPending = pedClaims.filter((c) => c.question !== null && !isOff(c)).length;
   // M6: add-on weapon packs too.
   const weapons = picked.reduce(
     (n, m) =>
@@ -187,7 +189,7 @@ function SummaryBar({
     0,
   );
   const maps = mapsAll - peds - weapons;
-  const others = scripts + maps + peds + weapons + replaces + presets + oivs;
+  const others = scripts + maps + peds + pedsPending + weapons + replaces + presets + oivs;
   const files = report.mapped;
   return (
     <div
@@ -200,7 +202,8 @@ function SummaryBar({
             cars > 0 || others === 0 ? t("summary.cars", { count: cars }) : null,
             scripts > 0 ? t("summary.scripts", { count: scripts }) : null,
             maps > 0 ? t("summary.maps", { count: maps }) : null,
-            peds > 0 ? t("summary.peds", { count: peds }) : null,
+            peds + pedsPending > 0 ? t("summary.peds", { count: peds + pedsPending }) : null,
+            pedsPending > 0 ? t("summary.choiceNeeded") : null,
             weapons > 0 ? t("summary.weapons", { count: weapons }) : null,
             replaces > 0 ? t("summary.replaces", { count: replaces }) : null,
             presets > 0 ? t("summary.presets", { count: presets }) : null,
@@ -244,11 +247,15 @@ function SummaryBar({
         <Button disabled={busy || (parts === 0 && files === 0)} onClick={onInstall}>
           {cars > 0 && cars === parts
             ? t("install.installCars", { count: cars })
-            : parts > 0
-              ? t("install.installParts", { count: parts })
-              : files > 0
-                ? t("install.installFiles", { count: files })
-                : t("install.nothing")}
+            : peds > 0 && peds === parts
+              ? t("install.installPeds", { count: peds })
+              : parts === 0 && pedsPending > 0
+                ? t("install.choiceFirst")
+                : parts > 0
+                  ? t("install.installParts", { count: parts })
+                  : files > 0
+                    ? t("install.installFiles", { count: files })
+                    : t("install.nothing")}
         </Button>
       </div>
     </div>

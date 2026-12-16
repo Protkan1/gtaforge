@@ -66,7 +66,10 @@ fn rsc(version: u32, payload: &[u8]) -> Vec<u8> {
     let mut v = b"RSC7".to_vec();
     v.extend_from_slice(&version.to_le_bytes());
     v.extend_from_slice(&[0; 8]);
-    v.extend_from_slice(payload);
+    // A real deflate body: the pack check inflates every resource.
+    let mut e = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::fast());
+    std::io::Write::write_all(&mut e, payload).expect("deflate");
+    v.extend(e.finish().expect("deflate"));
     v
 }
 

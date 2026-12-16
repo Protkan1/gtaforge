@@ -919,6 +919,11 @@ pub fn verify_built_pack(
         if **data != source {
             return Err(format!("differs from its source: {}", e.path));
         }
+        // Open it as the game will: the resource body must inflate whole.
+        if data.starts_with(b"RSC7") {
+            crate::rpf::format::check_resource_body(data)
+                .map_err(|err| format!("{}: {err}", e.path))?;
+        }
     }
     let content = lower
         .get("content.xml")

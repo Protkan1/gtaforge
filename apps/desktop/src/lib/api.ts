@@ -310,6 +310,8 @@ export interface Claim {
         pedLabel?: string | null;
         /** Folder of an alternative texture ("Closed Eyes"), tick box. */
         pedAlt?: string | null;
+        /** The outfit is installed as male (A106). */
+        pedMale?: boolean;
         /** Add-on weapon pack (M6): spawn names (`WEAPON_…`). */
         weapons?: string[];
       }
@@ -381,6 +383,10 @@ export interface CompatPatch {
 /** Answer key of one add-on ped's tick box (A105): `skip` / `install`. */
 export const pedOffKey = (model: string) => `variant:ped-off:${model.toLowerCase()}`;
 /** Answer key of an add-on ped's alternative texture (A106): `on` / `off`. */
+/** Answer key of the mod-wide female / male question (one per mod card). */
+export const pedGenderKey = "variant:ped-gender";
+/** Answer key of one outfit's own female / male choice (an exception). */
+export const pedKey = (model: string) => `variant:ped:${model.toLowerCase()}`;
 export const pedAltKey = (model: string) => `variant:ped-alt:${model.toLowerCase()}`;
 
 /** A part the user switched off in the report (core `PART_OFF`). */

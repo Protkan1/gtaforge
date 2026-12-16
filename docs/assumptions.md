@@ -2143,3 +2143,36 @@ not filled in), one change: `MovementClipSet` `move_m@generic` instead of
 ReadMe or the user says male. Streamed males stay blocked. First use:
 Improved Spider-Man v2.2 (seven outfits; "Closed Eyes" textures as a tick
 box per outfit, `ped-alt:<model>`).
+
+## A109 — deferred (owner, 2026-12-16)
+
+Using an add-on model as a replacement waits; replace (A107) is tested
+first with a real mod that ships game ped names.
+
+## A110 — Spider-Man crash on entering story mode (ERR_GEN_ZLIB_2) · O (2026-12-16)
+
+Owner test: seven Spider-Man outfits installed as male add-on peds;
+the game stops with ERR_GEN_ZLIB_2 ("Failed zlib call") while entering
+story mode. Mai (three packs, same path) works.
+
+Checked on the installed packs (copies, nothing changed in the game
+folder): every resource in all seven packs is byte for byte the mod's
+own file; each one's deflate body inflates whole; content, setup and
+`peds.meta` are stored uncompressed, as in Mai's packs; the archive
+layout matches Mai's. An independent parse of the raw archive bytes
+(public RPF7 layout) agrees. So the packs are written correctly; the
+cause is not in what GTAForge wrote, and is not known.
+
+Not yet tested, for the owner: (1) one outfit only (Homecoming) →
+if it works, the number of packs or one outfit is the cause; (2) the
+outfit alone with the female template (the male entry lacks 34 fields
+the female has, e.g. `PropsName`); (3) the mod's own models outside
+GTAForge (AddonPeds, as its readme says) → shows whether the models
+themselves load on this build.
+
+New check (A110): before install, every resource body in a built pack is
+inflated as the game does (`gtaforge_rpf::format::check_resource_body`).
+The page sizes the RSC7 flags promise are **not** checked: the only
+formula found is in a CodeWalker function (rule 3, not used). The
+diagnosis above compared them with a formula from memory, outside the
+repo, and all matched; that is not evidence the repo may rely on.

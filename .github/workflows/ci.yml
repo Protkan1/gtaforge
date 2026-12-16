@@ -3,8 +3,11 @@ name: CI
 on:
   push:
     # ci/** = every change is checked on its own branch before it reaches
-    # main (tools/push-via-ci.sh, CLAUDE.md rule 7).
-    branches: [main, "ci/**"]
+    # main (tools/push-via-ci.sh, CLAUDE.md rule 7). main itself is not
+    # run again: it only ever moves to a commit CI already passed on a ci/**
+    # branch (or, with --no-ci, one checked locally); a second run of the
+    # same commit doubled the Actions minutes (owner, 2026-12-16).
+    branches: ["ci/**"]
     tags: ["v*"]
     # Docs-only pushes skip CI; tools/push-via-ci.sh then moves main without
     # waiting (owner, 2026-12-12). Nothing in the build reads these files.
@@ -25,9 +28,12 @@ env:
   CARGO_PROFILE_TEST_DEBUG: 0
 
 jobs:
+  # Minutes: Linux runners count once, Windows twice. Only what depends on
+  # Windows (clippy over Windows-only code, core and desktop tests with
+  # Windows paths, registry and links) runs on Windows.
   frontend:
     name: Frontend
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: apps/desktop
@@ -46,6 +52,23 @@ jobs:
 
   # Three parallel jobs (frontend, lint, test). Each Rust job keeps its own
   # cache; only main saves caches (ci/** branches read main's).
+  # Platform-independent: formatting and the pure-Rust RPF library.
+  portable:
+    name: Rust fmt + RPF tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: rustfmt
+        run: cargo fmt --all --check
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci/') }}
+      - name: RPF tests
+        run: cargo test -p gtaforge-rpf
+
   lint:
     name: Rust lint
     runs-on: windows-latest
@@ -53,12 +76,10 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
-      - name: rustfmt
-        run: cargo fmt --all --check
+          components: clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci/') }}
       - name: clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
@@ -70,14 +91,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/ci/') }}
       - name: test
-        run: cargo test --workspace
+        run: cargo test --workspace --exclude gtaforge-rpf
 
   bundle:
     name: Installer
     runs-on: windows-latest
-    needs: [frontend, lint, rust]
+    needs: [frontend, portable, lint, rust]
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     permissions:
       contents: write

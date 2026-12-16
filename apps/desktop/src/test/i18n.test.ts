@@ -52,4 +52,11 @@ describe("i18n", () => {
       }
     }
   });
+  it("never shows the word streamed (owner, M6)", () => {
+    for (const tree of [tr, en] as Tree[]) {
+      for (const key of keys(tree)) {
+        expect(lookup(tree, key).toLowerCase(), key).not.toContain("streamed");
+      }
+    }
+  });
 });

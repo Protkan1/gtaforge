@@ -38,6 +38,9 @@ pub const OFF_PREFIX: &str = "ped-off:";
 /// Answer key prefix (under `variant:`): `ped-alt:<model>` → `on` installs
 /// the model's alternative texture instead of its own.
 pub const ALT_PREFIX: &str = "ped-alt:";
+/// Answer key (under `variant:`): `ped-gender` → `female` / `male` for
+/// every outfit of the mod; an outfit's own `ped:<model>` answer wins.
+pub const GENDER_KEY: &str = "ped-gender";
 
 /// The ped settings a mod's ReadMe names.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -261,11 +264,15 @@ impl Handler for PedHandler {
                 ..MapDetail::default()
             };
             let key = format!("{ANSWER_PREFIX}{}", model.to_ascii_lowercase());
-            let female = readme.female.or_else(|| match self.choices.get(&key) {
+            let answer = |k: &str| match self.choices.get(k) {
                 Some(v) if v == "female" => Some(true),
                 Some(v) if v == "male" => Some(false),
                 _ => None,
-            });
+            };
+            let female = readme
+                .female
+                .or_else(|| answer(&key))
+                .or_else(|| answer(GENDER_KEY));
             let question = female.is_none().then(|| Question {
                 key: format!("{}{key}", crate::answers::VARIANT),
                 code: "ped_gender".into(),

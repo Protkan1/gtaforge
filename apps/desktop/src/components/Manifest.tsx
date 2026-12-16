@@ -13,6 +13,8 @@ import {
   isOff,
   oivMoviesKey,
   pedAltKey,
+  pedGenderKey,
+  pedKey,
   pedOffKey,
   oivAddonKey,
   oivMsaaKey,
@@ -358,7 +360,8 @@ function QuestionBox({
 }) {
   const { t, i18n } = useTranslation();
   const q = claim.question;
-  if (!q || q.code === LAYOUT_QUESTION) return null;
+  // Add-on peds: one question on the mod's card instead (PedGenderBox).
+  if (!q || q.code === LAYOUT_QUESTION || q.code === "ped_gender") return null;
   return (
     <NoteBox level="warning">
       <p>{t(`report.question.${q.code}`)}</p>
@@ -378,7 +381,10 @@ function QuestionBox({
             }}
           >
             {i18n.exists(`report.choice.${o.label.code}`) ? (
-              t(`report.choice.${o.label.code}`)
+              t(
+                `report.choice.${o.label.code}`,
+                Object.fromEntries(o.label.args.map((a, i) => [`a${String(i)}`, a])),
+              )
             ) : (
               <span className="font-mono text-xs">{o.id}</span>
             )}
@@ -694,6 +700,46 @@ function OivMsaaBox({
   );
 }
 
+/** One female / male question for all outfits of a mod, on its card
+ * (owner, M6): the answer applies to every outfit; an outfit's own
+ * "değiştir" makes an exception. */
+function PedGenderBox({
+  claims,
+  onAnswer,
+  busy,
+}: {
+  claims: Claim[];
+  onAnswer: AnswerFn | undefined;
+  busy: boolean;
+}) {
+  const { t } = useTranslation();
+  if (!claims.some((c) => c.kind === "pedAddon" && c.question?.code === "ped_gender")) {
+    return null;
+  }
+  return (
+    <div className="px-3 pb-3" data-testid="ped-gender">
+      <NoteBox level="warning">
+        <p>{t("report.pedGenderAsk")}</p>
+        <div className="mt-2 flex gap-2">
+          {(["male", "female"] as const).map((g) => (
+            <Button
+              key={g}
+              size="sm"
+              variant="secondary"
+              disabled={!onAnswer || busy}
+              onClick={() => {
+                onAnswer?.(pedGenderKey, g);
+              }}
+            >
+              {t(`report.pedGender.${g}`)}
+            </Button>
+          ))}
+        </div>
+      </NoteBox>
+    </div>
+  );
+}
+
 /** One tick box per add-on ped (A105, owner: each outfit chosen on its
  * own), on the closed card. */
 function PedTicks({
@@ -718,6 +764,10 @@ function PedTicks({
         const picture = pictures?.[c.title];
         const alt = c.detail.type === "map" ? (c.detail.pedAlt ?? null) : null;
         const altOn = c.infos.some((n) => n.code === "ped_alt_on");
+        // Female / male chosen by the user (not the ReadMe): changeable here.
+        const male = c.detail.type === "map" ? c.detail.pedMale : undefined;
+        const fromReadme = c.evidence.some((n) => n.code === "ped_readme_settings");
+        const changeable = c.question === null && !fromReadme && male !== undefined;
         return (
           <div key={c.title}>
             <label
@@ -745,6 +795,24 @@ function PedTicks({
                 <span className="block truncate">{label ?? c.title}</span>
                 <span className="block text-xs text-muted-foreground">
                   {t("report.pedSpawn", { name: c.title })}
+                  {changeable && (
+                    <>
+                      {" · "}
+                      {t(male ? "report.pedGender.male" : "report.pedGender.female")}{" "}
+                      <button
+                        type="button"
+                        className="underline underline-offset-2"
+                        disabled={busy || !onAnswer}
+                        data-testid="ped-gender-change"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          onAnswer?.(pedKey(c.title), male ? "female" : "male");
+                        }}
+                      >
+                        {t("report.pedGenderChange")}
+                      </button>
+                    </>
+                  )}
                 </span>
               </span>
             </label>
@@ -1116,6 +1184,7 @@ export function ManifestRow({
       </div>
       {!open && <PatchTick claims={a.claims} onAnswer={onAnswer} busy={busy} />}
       {!open && <WeaponPlates claims={a.claims} />}
+      {!open && <PedGenderBox claims={a.claims} onAnswer={onAnswer} busy={busy} />}
       {!open && (
         <PedTicks claims={a.claims} pictures={mod.pedPictures} onAnswer={onAnswer} busy={busy} />
       )}
