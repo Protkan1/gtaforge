@@ -42,8 +42,8 @@ fn snapshot(root: &Path) -> BTreeMap<String, Vec<u8>> {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let [src, work, game] = args.as_slice() else {
-        eprintln!("usage: try_install <archive> <work> <game>");
+    let [src, work, game, rest @ ..] = args.as_slice() else {
+        eprintln!("usage: try_install <archive> <work> <game> [key=value …]");
         std::process::exit(2);
     };
     let (work, game) = (Path::new(work), Path::new(game));
@@ -56,7 +56,13 @@ fn main() {
     )
     .expect("import");
     let tree = ModTree::from_import(&imp).expect("tree");
-    let hs = gtaforge_core::handlers::all();
+    // `key=value` arguments are the user's answers (`variant:…`).
+    let answers: std::collections::BTreeMap<String, String> = rest
+        .iter()
+        .filter_map(|a| a.split_once('='))
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+    let hs = gtaforge_core::handlers::with_answers(&answers);
     let refs: Vec<&dyn Handler> = hs.iter().map(AsRef::as_ref).collect();
     let m = BatchMod {
         analysis: engine::analyze(&refs, &tree),

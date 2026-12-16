@@ -308,6 +308,8 @@ export interface Claim {
         /** Add-on ped (A105): spawn names, outfit folder name. */
         peds?: string[];
         pedLabel?: string | null;
+        /** Folder of an alternative texture ("Closed Eyes"), tick box. */
+        pedAlt?: string | null;
         /** Add-on weapon pack (M6): spawn names (`WEAPON_…`). */
         weapons?: string[];
       }
@@ -378,6 +380,8 @@ export interface CompatPatch {
 /** Answer key of an OIV package's movie choice (A89). */
 /** Answer key of one add-on ped's tick box (A105): `skip` / `install`. */
 export const pedOffKey = (model: string) => `variant:ped-off:${model.toLowerCase()}`;
+/** Answer key of an add-on ped's alternative texture (A106): `on` / `off`. */
+export const pedAltKey = (model: string) => `variant:ped-alt:${model.toLowerCase()}`;
 
 /** A part the user switched off in the report (core `PART_OFF`). */
 export const isOff = (c: { infos: { code: string }[] }) =>

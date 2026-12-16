@@ -12,8 +12,10 @@
 //! The model name is the spawn name. Whether a ped is female and streamed
 //! comes from the mod's ReadMe (add-on ped mods name the AddonPeds editor
 //! settings there, e.g. "Set it Female and False (Is Streamed)"); when the
-//! ReadMe does not say, the user is asked. Only female, not-streamed peds
-//! have a template so far: male or streamed peds are blocked, not guessed.
+//! ReadMe does not say, the user is asked. Not-streamed female (A105) and
+//! male (A106) peds have a template; streamed peds are blocked, not guessed.
+//! A model's alternative texture in a sub-folder of its own folder
+//! (`Homecoming/Closed Eyes/<model>.ytd`) is offered as a tick box.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -33,6 +35,9 @@ pub const ANSWER_PREFIX: &str = "ped:";
 /// Answer key prefix (under `variant:`): `ped-off:<model>` → `skip` leaves
 /// that outfit out (its tick box in the report).
 pub const OFF_PREFIX: &str = "ped-off:";
+/// Answer key prefix (under `variant:`): `ped-alt:<model>` → `on` installs
+/// the model's alternative texture instead of its own.
+pub const ALT_PREFIX: &str = "ped-alt:";
 
 /// The ped settings a mod's ReadMe names.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -76,14 +81,55 @@ pub fn addon_peds(tree: &ModTree) -> Vec<(String, String, Vec<&ModFile>)> {
         .collect()
 }
 
+/// An alternative texture of a model: `<dir>/<sub>/<model>.ytd`, the only
+/// file of that name in one sub-folder of the model's own folder.
+fn alt_texture<'a>(tree: &'a ModTree, dir: &str, model: &str) -> Option<(String, &'a ModFile)> {
+    let want = format!("{}.ytd", model.to_ascii_lowercase());
+    let mut found = tree.files.iter().filter(|f| {
+        f.name().to_ascii_lowercase() == want
+            && matches!(f.kind, FileKind::Resource { .. })
+            && f.dir()
+                .rsplit_once('/')
+                .map_or(dir.is_empty() && !f.dir().is_empty(), |(parent, _)| {
+                    parent == dir
+                })
+    });
+    let f = found.next()?;
+    if found.next().is_some() {
+        return None;
+    }
+    let sub = f
+        .dir()
+        .rsplit('/')
+        .next()
+        .unwrap_or(f.dir())
+        .trim()
+        .to_string();
+    Some((sub, f))
+}
+
 /// The name of a model's folder when it is the only model there and not
 /// the mod's top folder (each outfit in its own folder).
 fn own_folder(peds: &[(String, String, Vec<&ModFile>)], dir: &str) -> Option<String> {
     if dir.is_empty() || peds.iter().filter(|(d, _, _)| d == dir).count() != 1 {
         return None;
     }
-    let name = dir.rsplit('/').next().unwrap_or(dir).trim();
-    (!name.is_empty()).then(|| name.to_string())
+    let last = |d: &str| d.rsplit('/').next().unwrap_or(d).trim().to_string();
+    let name = last(dir);
+    if name.is_empty() {
+        return None;
+    }
+    // Two outfits in folders of the same name (Spider-Man's "Homecoming"
+    // and "Unmasked/Homecoming"): the whole path tells them apart.
+    if peds.iter().any(|(d, _, _)| d != dir && last(d) == name) {
+        return Some(
+            dir.split('/')
+                .map(str::trim)
+                .collect::<Vec<_>>()
+                .join(" / "),
+        );
+    }
+    Some(name)
 }
 
 /// The first picture (by name) in a model's own folder.
@@ -186,6 +232,9 @@ impl Handler for PedHandler {
         let mut claims = Vec::new();
         for (dir, model, files) in &peds {
             let name = pack_name(model);
+            let alt = alt_texture(tree, dir, model);
+            let alt_key = format!("{ALT_PREFIX}{}", model.to_ascii_lowercase());
+            let alt_on = alt.is_some() && self.choices.get(&alt_key).is_some_and(|v| v == "on");
             let inner = format!("x64/models/cdimages/{name}.rpf");
             let d = MapDetail {
                 rel: files[0].rel.clone(),
@@ -199,12 +248,16 @@ impl Handler for PedHandler {
                     .iter()
                     .map(|f| BuildEntry {
                         path: format!("{inner}/{}", f.name()),
-                        source: f.rel.clone(),
+                        source: match &alt {
+                            Some((_, a)) if alt_on && f.ext() == "ytd" => a.rel.clone(),
+                            _ => f.rel.clone(),
+                        },
                     })
                     .collect(),
                 peds: vec![model.clone()],
                 ped_label: own_folder(&peds, dir),
                 ped_picture: picture_in(tree, &peds, dir),
+                ped_alt: alt.as_ref().map(|(s, _)| s.clone()),
                 ..MapDetail::default()
             };
             let key = format!("{ANSWER_PREFIX}{}", model.to_ascii_lowercase());
@@ -235,12 +288,18 @@ impl Handler for PedHandler {
                 Some(Note::new("oiv_large_resource", &[f.name()]))
             } else if readme.streamed == Some(true) {
                 Some(Note::new("ped_streamed_unsupported", &[model]))
-            } else if female == Some(false) {
-                Some(Note::new("ped_male_unsupported", &[model]))
             } else {
                 None
             };
+            let mut d = d;
+            d.ped_male = female == Some(false);
             let mut infos = vec![Note::new("ped_spawn_name", &[model])];
+            if let Some((sub, _)) = &alt {
+                infos.push(Note::new(
+                    if alt_on { "ped_alt_on" } else { "ped_alt_off" },
+                    &[sub],
+                ));
+            }
             let off_key = format!("{OFF_PREFIX}{}", model.to_ascii_lowercase());
             if self.choices.get(&off_key).is_some_and(|v| v == "skip") {
                 infos.push(Note::new(crate::engine::PART_OFF, &[model]));
@@ -253,7 +312,11 @@ impl Handler for PedHandler {
                 handler: "ped".into(),
                 kind: PartKind::PedAddon,
                 title: model.clone(),
-                files: files.iter().map(|f| f.rel.clone()).collect(),
+                files: files
+                    .iter()
+                    .map(|f| f.rel.clone())
+                    .chain(alt.iter().map(|(_, a)| a.rel.clone()))
+                    .collect(),
                 ignored: Vec::new(),
                 score: SCORE,
                 evidence,
@@ -279,12 +342,13 @@ pub fn content_xml(name: &str) -> String {
     )
 }
 
-/// `peds.meta` with one female, not-streamed entry per model. The values
-/// are the template's entry as shipped, only `Name` changes (A105).
-pub fn peds_meta(models: &[String]) -> String {
+/// `peds.meta` with one not-streamed entry per model, female (A105) or
+/// male (A106). The values are the template's entry, only `Name` changes.
+pub fn peds_meta(models: &[String], male: bool) -> String {
+    let item = if male { MALE_ITEM } else { FEMALE_ITEM };
     let mut items = String::new();
     for m in models {
-        items.push_str(&FEMALE_ITEM.replace("{NAME}", &xml_escape(m)));
+        items.push_str(&item.replace("{NAME}", &xml_escape(m)));
     }
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<CPedModelInfo__InitDataList>\n  <residentTxd>comp_peds_generic</residentTxd>\n  <residentAnims />\n  <InitDatas>\n{items}  </InitDatas>\n</CPedModelInfo__InitDataList>\n"
@@ -296,6 +360,51 @@ fn xml_escape(s: &str) -> String {
         .replace('<', "&lt;")
         .replace('>', "&gt;")
 }
+
+/// The male, not-streamed `CPedModelInfo` entry (A106): a "NORMAL MALES"
+/// entry of the ReNNie addonpeds dlcpack template (2019), field for field
+/// with its 36 fields; the one change the owner approved: `MovementClipSet`
+/// `move_m@generic` (the entry's own `ClipDictionaryName`) instead of
+/// `move_m@business@c`. Missing fields are not filled in.
+const MALE_ITEM: &str = r#"    <Item>
+      <Name>{NAME}</Name>
+      <ClipDictionaryName>move_m@generic</ClipDictionaryName>
+      <ExpressionSetName>expr_set_ambient_male</ExpressionSetName>
+      <Pedtype>CIVMALE</Pedtype>
+      <MovementClipSet>move_m@generic</MovementClipSet>
+      <StrafeClipSet>move_ped_strafing</StrafeClipSet>
+      <MovementToStrafeClipSet>move_ped_to_strafe</MovementToStrafeClipSet>
+      <InjuredStrafeClipSet>move_strafe_injured</InjuredStrafeClipSet>
+      <FullBodyDamageClipSet>dam_ko</FullBodyDamageClipSet>
+      <AdditiveDamageClipSet>dam_ad</AdditiveDamageClipSet>
+      <DefaultGestureClipSet>ANIM_GROUP_GESTURE_M_GENERIC</DefaultGestureClipSet>
+      <FacialClipsetGroupName>facial_clipset_group_gen_male</FacialClipsetGroupName>
+      <DefaultVisemeClipSet>ANIM_GROUP_VISEMES_M_LO</DefaultVisemeClipSet>
+      <PoseMatcherName>Male</PoseMatcherName>
+      <PoseMatcherProneName>Male_prone</PoseMatcherProneName>
+      <GetupSetHash>NMBS_SLOW_GETUPS</GetupSetHash>
+      <CreatureMetadataName>ambientPed_upperWrinkles</CreatureMetadataName>
+      <DecisionMakerName>DEFAULT</DecisionMakerName>
+      <MotionTaskDataSetName>STANDARD_PED</MotionTaskDataSetName>
+      <DefaultTaskDataSetName>STANDARD_PED</DefaultTaskDataSetName>
+      <PedCapsuleName>STANDARD_MALE</PedCapsuleName>
+      <RelationshipGroup>CIVMALE</RelationshipGroup>
+      <NavCapabilitiesName>STANDARD_PED</NavCapabilitiesName>
+      <PerceptionInfo>DEFAULT_PERCEPTION</PerceptionInfo>
+      <DefaultBrawlingStyle>BS_AI</DefaultBrawlingStyle>
+      <DefaultUnarmedWeapon>WEAPON_UNARMED</DefaultUnarmedWeapon>
+      <Personality>SERVICEMALES</Personality>
+      <CombatInfo>DEFAULT</CombatInfo>
+      <VfxInfoName>VFXPEDINFO_HUMAN_GENERIC</VfxInfoName>
+      <AmbientClipsForFlee>FLEE</AmbientClipsForFlee>
+      <AbilityType>SAT_NONE</AbilityType>
+      <ThermalBehaviour>TB_WARM</ThermalBehaviour>
+      <SuperlodType>SLOD_HUMAN</SuperlodType>
+      <ScenarioPopStreamingSlot>SCENARIO_POP_STREAMING_NORMAL</ScenarioPopStreamingSlot>
+      <DefaultSpawningPreference>DSP_NORMAL</DefaultSpawningPreference>
+      <IsStreamedGfx value="false" />
+    </Item>
+"#;
 
 /// The female, not-streamed `CPedModelInfo` entry of the template pack
 /// (A105), field for field.
@@ -404,7 +513,7 @@ mod tests {
 
     #[test]
     fn peds_meta_names_each_model_and_parses() {
-        let m = peds_meta(&["Mai".into(), "MaiS".into()]);
+        let m = peds_meta(&["Mai".into(), "MaiS".into()], false);
         let doc = crate::xmldom::parse(&m).expect("xml");
         let items: Vec<_> = doc
             .child("InitDatas")

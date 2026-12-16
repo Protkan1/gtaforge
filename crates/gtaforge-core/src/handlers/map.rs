@@ -100,6 +100,13 @@ pub struct MapDetail {
     /// `WEAPONINFO_FILE`s, which are the spawn names (`WEAPON_…`).
     #[serde(default)]
     pub weapons: Vec<String>,
+    /// The ped is male: its `peds.meta` entry is the male template (A106).
+    #[serde(default)]
+    pub ped_male: bool,
+    /// Name of the folder with an alternative texture of the model (Spider-
+    /// Man's "Closed Eyes"): offered as a tick box, `ped-alt:<model>`.
+    #[serde(default)]
+    pub ped_alt: Option<String>,
 }
 
 /// One file of a pack GTAForge builds (A39).
@@ -518,7 +525,7 @@ pub fn build_loose_pack(
         )?;
         b.add_file(
             crate::handlers::ped::META_PATH,
-            crate::handlers::ped::peds_meta(&d.peds).into_bytes(),
+            crate::handlers::ped::peds_meta(&d.peds, d.ped_male).into_bytes(),
         )?;
     }
     b.add_file("setup2.xml", loose_setup2_xml(&name).into_bytes())?;

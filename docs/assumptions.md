@@ -2027,7 +2027,7 @@ Female and False (Is Streamed)"); without it the user is asked.
 **Still open:** male and streamed peds (no template among the three):
 such a part is blocked, not guessed.
 
-## A106 — the male add-on ped entry · O (2026-12-16)
+## A106 — the male add-on ped entry · D for not-streamed males (owner, 2026-12-16); streamed males O
 
 A105 left male and streamed peds blocked: no template among the three
 inspected mods. Most superhero characters are male. Plan: the first male
@@ -2135,3 +2135,11 @@ names, `Radio1/2`, offsets, `HDDist`, `Sexiness`, `PedVoiceGroup` (the
 readme says SILENT_PVG, the lines carry none), `IsHeadBlendPed` and
 others; the game then uses its own defaults (not known). Owner to
 approve or reject.
+
+**Decision (owner, 2026-12-16):** the ReNNie "NORMAL MALES" entry is the
+male, not-streamed template, field for field (36 fields, missing fields
+not filled in), one change: `MovementClipSet` `move_m@generic` instead of
+`move_m@business@c`. Code: `handlers/ped.rs` `MALE_ITEM`, chosen when the
+ReadMe or the user says male. Streamed males stay blocked. First use:
+Improved Spider-Man v2.2 (seven outfits; "Closed Eyes" textures as a tick
+box per outfit, `ped-alt:<model>`).

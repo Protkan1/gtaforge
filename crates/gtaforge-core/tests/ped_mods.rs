@@ -249,7 +249,7 @@ fn each_ped_is_named_after_its_own_folder_and_shows_its_picture() {
 }
 
 #[test]
-fn without_readme_settings_the_user_is_asked_and_male_or_streamed_is_blocked() {
+fn without_readme_settings_the_user_is_asked_and_streamed_is_blocked() {
     let e = env();
     ped_mod(&e, b"Have fun\n", &[("A", "Kira")]);
     let c = analyse(&e).analysis.claims.remove(0);
@@ -264,7 +264,8 @@ fn without_readme_settings_the_user_is_asked_and_male_or_streamed_is_blocked() {
         &[("A", "Kira")],
     );
     let c = analyse(&e).analysis.claims.remove(0);
-    assert_eq!(c.blocker.expect("blocked").code, "ped_male_unsupported");
+    assert!(c.blocker.is_none(), "male, not streamed: A106 template");
+    assert!(c.question.is_none());
 
     let e = env();
     ped_mod(
@@ -334,4 +335,103 @@ fn a_large_texture_goes_into_the_pack_and_a_switched_off_outfit_stays_out() {
         files["x64/models/cdimages/gfped_mai.rpf/Mai.ytd"] == big,
         "large texture byte for byte"
     );
+}
+
+/// Spider-Man as shipped: male outfits (the user answers), two in folders
+/// of the same name, and "Closed Eyes" textures beside some of them.
+#[test]
+fn male_outfits_get_the_male_entry_and_closed_eyes_is_a_choice() {
+    let e = env();
+    ped_mod(
+        &e,
+        b"Import all files into peds.rpf\n",
+        &[
+            ("Homecoming", "SM_Home"),
+            ("Unmasked/Homecoming", "SM_HomeU"),
+        ],
+    );
+    let closed = rsc(13, b"closed eyes");
+    put(
+        &e.downloads,
+        "Ped Mod/Homecoming/Closed Eyes/SM_Home.ytd",
+        &closed,
+    );
+    let imp = import(
+        &e.downloads.join("Ped Mod"),
+        &e.store,
+        IntakeLimits::default(),
+    )
+    .expect("import");
+    let tree = ModTree::from_import(&imp).expect("tree");
+    let p = PedHandler {
+        choices: [
+            ("ped:sm_home".to_string(), "male".to_string()),
+            ("ped:sm_homeu".to_string(), "male".to_string()),
+            ("ped-alt:sm_home".to_string(), "on".to_string()),
+        ]
+        .into(),
+    };
+    let analysis = engine::analyze(&[&p as &dyn Handler], &tree);
+    assert!(analysis.unclaimed.is_empty(), "{:?}", analysis.unclaimed);
+    let labels: Vec<_> = analysis
+        .claims
+        .iter()
+        .map(|c| {
+            let PartDetail::Map(d) = &c.detail else {
+                panic!("detail")
+            };
+            (
+                c.title.clone(),
+                d.ped_label.clone(),
+                d.ped_alt.clone(),
+                d.ped_male,
+            )
+        })
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            (
+                "SM_Home".to_string(),
+                Some("Homecoming".to_string()),
+                Some("Closed Eyes".to_string()),
+                true
+            ),
+            (
+                "SM_HomeU".to_string(),
+                Some("Unmasked / Homecoming".to_string()),
+                None,
+                true
+            ),
+        ]
+    );
+    assert!(analysis.claims.iter().all(|c| c.blocker.is_none()));
+    let m = BatchMod {
+        tree,
+        analysis,
+        mapped: Default::default(),
+    };
+    let journal = Journal::new(&e.db, &e.backups);
+    let before = walk(&e.game);
+    let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &[m], &[], 10).expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    let f = std::fs::File::open(e.game.join("lml/gtaforge_gfped_sm_home/dlc.rpf")).expect("pack");
+    let mut a = gtaforge_core::rpf::Archive::open(f).expect("open");
+    let mut files = std::collections::BTreeMap::new();
+    gtaforge_core::vehicle_pack::read_tree(&mut a, "", &mut files).expect("tree");
+    assert!(
+        files["x64/models/cdimages/gfped_sm_home.rpf/SM_Home.ytd"] == closed,
+        "the closed-eyes texture, under the model's name"
+    );
+    let meta = String::from_utf8(files["common/data/peds.meta"].clone()).expect("utf8");
+    assert!(meta.contains("<Name>SM_Home</Name>"));
+    assert!(meta.contains("<Pedtype>CIVMALE</Pedtype>"));
+    assert!(meta.contains("<MovementClipSet>move_m@generic</MovementClipSet>"));
+    assert!(meta.contains("<IsStreamedGfx value=\"false\" />"));
+    assert!(!meta.contains("FEMALE") && !meta.contains("move_f@"));
+    for m in mod_install::installed(&e.db).expect("list") {
+        let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &m.id).expect("plan");
+        mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    }
+    assert_eq!(walk(&e.game), before, "game folder as before");
 }

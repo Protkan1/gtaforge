@@ -1634,6 +1634,7 @@ describe("add-on peds (A105)", () => {
         packRefs: [],
         peds: [title],
         pedLabel: title === "Mai" ? "Korean Style Custom" : null,
+        pedAlt: "Closed Eyes",
       },
     });
     const mai = {
@@ -1660,8 +1661,14 @@ describe("add-on peds (A105)", () => {
     api.modsAnswer.mockImplementation(() => new Promise(() => undefined));
     renderAt("/");
     const row = await screen.findByTestId("mod-report");
-    const ticks = within(within(row).getByTestId("ped-ticks")).getAllByRole("checkbox");
+    const ticks = within(row)
+      .getAllByTestId("ped-tick")
+      .map((r) => within(r).getByRole("checkbox"));
     expect(ticks).toHaveLength(2);
+    // The alternative texture: only under an outfit that is installed (A106).
+    const alts = within(row).getAllByTestId("ped-alt");
+    expect(alts).toHaveLength(1);
+    expect(alts[0]).toHaveTextContent("Alternatif doku: Closed Eyes");
     expect(ticks[0]).toBeChecked();
     expect(ticks[1]).not.toBeChecked();
     const rows = within(row).getAllByTestId("ped-tick");
@@ -1677,6 +1684,10 @@ describe("add-on peds (A105)", () => {
     fireEvent.click(ticks[1] as HTMLElement);
     await waitFor(() => {
       expect(api.modsAnswer).toHaveBeenCalledWith("mai", "variant:ped-off:mais", "install");
+    });
+    fireEvent.click(within(alts[0] as HTMLElement).getByRole("checkbox"));
+    await waitFor(() => {
+      expect(api.modsAnswer).toHaveBeenCalledWith("mai", "variant:ped-alt:mai", "on");
     });
   });
 });

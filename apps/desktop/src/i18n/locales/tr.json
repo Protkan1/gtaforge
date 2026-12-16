@@ -849,7 +849,9 @@
       "oiv_heavy_graphics": "Bu mod FPS’i belirgin düşürebilir (oyunun shader’larını değiştiriyor).",
       "oiv_heavy_graphics_upscaler": "Bu mod FPS’i belirgin düşürebilir. FPS için: End → NVE → Graphics → DLSS. Bu oyunda DLSS sonradan eklendiği için Frame Generation’da 2x önerilir; 3x–4x gecikme ve görüntü bozulması yapabilir. NVE menüsünde Reflex seçeneği yok. ReShade “Compiling” yazarken ayar değiştirme.",
       "ped_spawn_name": "GTAForge bu ped için kendi paketini (peds.meta dahil) oluşturur. Spawn adı: {{a0}}",
-      "weapon_spawn_name": "Paket olduğu gibi kendi LML klasörüne kurulur. Spawn adı: {{a0}}"
+      "weapon_spawn_name": "Paket olduğu gibi kendi LML klasörüne kurulur. Spawn adı: {{a0}}",
+      "ped_alt_off": "Alternatif doku var ({{a0}}); kutucukla seçilebilir",
+      "ped_alt_on": "Alternatif doku kurulacak: {{a0}}"
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -899,7 +901,7 @@
       "foreign_keep": "Mevcut olanı koru, bunu kurma",
       "foreign_replace": "Üzerine yaz (eskisi yedeklenir, mod kaldırılınca geri gelir)",
       "ped_gender_female": "{{a0}}: kadın (streamed değil)",
-      "ped_gender_male": "{{a0}}: erkek (henüz desteklenmiyor, kurulmaz)"
+      "ped_gender_male": "{{a0}}: erkek (streamed değil)"
     },
     "readmes": "Yazarın notları ({{count}})",
     "select": "{{name}} kurulsun",
@@ -951,7 +953,8 @@
     "detailsWarnings_one": "{{count}} uyarı",
     "detailsWarnings_other": "{{count}} uyarı",
     "pedSpawn": "Spawn adı: {{name}}",
-    "weaponSpawn": "Spawn adı:"
+    "weaponSpawn": "Spawn adı:",
+    "pedAlt": "Alternatif doku: {{name}}"
   },
   "mods": {
     "changeImage": "Resmi değiştir"

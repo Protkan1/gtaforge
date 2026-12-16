@@ -849,7 +849,9 @@
       "oiv_heavy_graphics": "This mod may lower FPS noticeably (it replaces the game’s shaders).",
       "oiv_heavy_graphics_upscaler": "This mod may lower FPS noticeably. For FPS: End → NVE → Graphics → DLSS. DLSS is added to this game from outside, so 2x is the advised Frame Generation; 3x–4x can add input lag and image errors. NVE’s menu has no Reflex option. Do not change settings while ReShade shows “Compiling”.",
       "ped_spawn_name": "GTAForge builds this ped its own pack (with peds.meta). Spawn name: {{a0}}",
-      "weapon_spawn_name": "The pack is installed as shipped in its own LML folder. Spawn name: {{a0}}"
+      "weapon_spawn_name": "The pack is installed as shipped in its own LML folder. Spawn name: {{a0}}",
+      "ped_alt_off": "An alternative texture is there ({{a0}}); pick it with the tick box",
+      "ped_alt_on": "The alternative texture is installed: {{a0}}"
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -899,7 +901,7 @@
       "foreign_keep": "Keep the existing one, do not install this",
       "foreign_replace": "Replace (the old one is backed up and comes back when the mod is removed)",
       "ped_gender_female": "{{a0}}: female (not streamed)",
-      "ped_gender_male": "{{a0}}: male (not supported yet, not installed)"
+      "ped_gender_male": "{{a0}}: male (not streamed)"
     },
     "readmes": "Author’s notes ({{count}})",
     "select": "Install {{name}}",
@@ -951,7 +953,8 @@
     "detailsWarnings_one": "{{count}} warning",
     "detailsWarnings_other": "{{count}} warnings",
     "pedSpawn": "Spawn name: {{name}}",
-    "weaponSpawn": "Spawn name:"
+    "weaponSpawn": "Spawn name:",
+    "pedAlt": "Alternative texture: {{name}}"
   },
   "mods": {
     "changeImage": "Change picture"

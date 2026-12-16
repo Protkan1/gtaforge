@@ -12,6 +12,7 @@ import {
   compatPatchKey,
   isOff,
   oivMoviesKey,
+  pedAltKey,
   pedOffKey,
   oivAddonKey,
   oivMsaaKey,
@@ -715,36 +716,56 @@ function PedTicks({
         const on = c.blocker === null && !isOff(c);
         const label = c.detail.type === "map" ? (c.detail.pedLabel ?? null) : null;
         const picture = pictures?.[c.title];
+        const alt = c.detail.type === "map" ? (c.detail.pedAlt ?? null) : null;
+        const altOn = c.infos.some((n) => n.code === "ped_alt_on");
         return (
-          <label
-            key={c.title}
-            className="flex items-center gap-3 rounded-sm px-2 py-1 text-sm"
-            data-testid="ped-tick"
-          >
-            <input
-              type="checkbox"
-              className="size-4 accent-primary"
-              checked={on}
-              disabled={busy || !onAnswer || c.blocker !== null}
-              onChange={(e) => {
-                onAnswer?.(pedOffKey(c.title), e.target.checked ? "install" : "skip");
-              }}
-            />
-            {picture && (
-              <img
-                src={picture}
-                alt=""
-                className="size-10 shrink-0 rounded-sm object-cover"
-                data-testid="ped-picture"
+          <div key={c.title}>
+            <label
+              className="flex items-center gap-3 rounded-sm px-2 py-1 text-sm"
+              data-testid="ped-tick"
+            >
+              <input
+                type="checkbox"
+                className="size-4 accent-primary"
+                checked={on}
+                disabled={busy || !onAnswer || c.blocker !== null}
+                onChange={(e) => {
+                  onAnswer?.(pedOffKey(c.title), e.target.checked ? "install" : "skip");
+                }}
               />
-            )}
-            <span className="min-w-0">
-              <span className="block truncate">{label ?? c.title}</span>
-              <span className="block text-xs text-muted-foreground">
-                {t("report.pedSpawn", { name: c.title })}
+              {picture && (
+                <img
+                  src={picture}
+                  alt=""
+                  className="size-10 shrink-0 rounded-sm object-cover"
+                  data-testid="ped-picture"
+                />
+              )}
+              <span className="min-w-0">
+                <span className="block truncate">{label ?? c.title}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {t("report.pedSpawn", { name: c.title })}
+                </span>
               </span>
-            </span>
-          </label>
+            </label>
+            {alt && on && (
+              <label
+                className="ml-9 flex items-center gap-2 px-2 pb-1 text-xs text-muted-foreground"
+                data-testid="ped-alt"
+              >
+                <input
+                  type="checkbox"
+                  className="size-3.5 accent-primary"
+                  checked={altOn}
+                  disabled={busy || !onAnswer}
+                  onChange={(e) => {
+                    onAnswer?.(pedAltKey(c.title), e.target.checked ? "on" : "off");
+                  }}
+                />
+                {t("report.pedAlt", { name: alt })}
+              </label>
+            )}
+          </div>
         );
       })}
     </div>
