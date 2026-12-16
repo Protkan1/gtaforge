@@ -2115,3 +2115,9 @@ pack must register its peds itself; mostly male characters (Legoshi,
 Louis, Bill). The ReNNie guide (lucienlmy/5mod-tutorials, 2019) links an
 "addonpeds dlcpack template" (mediafire) whose `peds.meta` is edited by
 hand. Either is inspected only when the owner brings it.
+
+**Redux v1.21 checked (2026-12-16):** no `peds.meta`/`peds.ymt`; its ped
+files are `ambientpedmodelsets.meta`, `pedaccuracy.meta`,
+`pedperception.meta`, `pedhealth.meta`, `peddamage.xml` (no
+`CPedModelInfo` entries). Owner: male add-on peds wait; Beastars not
+fetched.
