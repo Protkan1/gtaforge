@@ -2104,3 +2104,14 @@ gesture/facial/viseme sets) but built from the online freemode ped:
 male values (gesture, facial, pose matcher, capsule), so the author did
 not tune them per sex. Not a clean civilian male template; owner to
 decide.
+
+**ExtraPeds rejected (owner, 2026-12-16):** online freemode based, gang
+behaviour, streamed only. A106 stays open.
+
+**Next candidates (2026-12-16), no page says in words that a `peds.meta`
+ships:** *Beastars Ped Pack V1.1* (WolfFire23309): its own dlcpack
+folders (`beastars_peds`, `katana`) added to `dlclist.xml`, so the
+pack must register its peds itself; mostly male characters (Legoshi,
+Louis, Bill). The ReNNie guide (lucienlmy/5mod-tutorials, 2019) links an
+"addonpeds dlcpack template" (mediafire) whose `peds.meta` is edited by
+hand. Either is inspected only when the owner brings it.
