@@ -2121,3 +2121,17 @@ files are `ambientpedmodelsets.meta`, `pedaccuracy.meta`,
 `pedperception.meta`, `pedhealth.meta`, `peddamage.xml` (no
 `CPedModelInfo` entries). Owner: male add-on peds wait; Beastars not
 fetched.
+
+**ReNNie addonpeds template inspected (2026-12-16, nothing installed):**
+`dlc.rpf` with `content.xml` (`PED_METADATA_FILE` + two `PEDSTREAM_FILE`
+archives, the same layout as A105) and a `peds.meta` with commented
+groups: 7 "NORMAL MALES" (`IsStreamedGfx` false) and 8 "STREAMED MALES"
+(true), all `CIVMALE`, `move_m@generic`, `expr_set_ambient_male`,
+`STANDARD_MALE`, `CIVMALE` relationship group, male gesture, facial and
+viseme sets, `Personality` `SERVICEMALES`, walk `move_m@business@c`.
+The seven normal males are identical but for `Name`. Each male entry has
+36 fields, the PedFixes female 70: missing are props, ped component
+names, `Radio1/2`, offsets, `HDDist`, `Sexiness`, `PedVoiceGroup` (the
+readme says SILENT_PVG, the lines carry none), `IsHeadBlendPed` and
+others; the game then uses its own defaults (not known). Owner to
+approve or reject.
