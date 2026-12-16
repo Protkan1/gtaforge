@@ -2073,3 +2073,21 @@ left as unrecognised. Two cases, decided when a mod shows them:
 
 Script mods that read a `.ycd` from their own data folder keep it there
 (A34, A100).
+
+**Candidates (2026-12-16), for the owner to bring:** *ExtraPeds [DLC
+Ready] 1.1* (DgtlBrandxn, gta5-mods.com/tools/extrapeds): a reusable
+add-on DLC with ped personality templates "Cop, Swat, Black Ops, Civ
+Male and Female"; the most promising, its files decide. The alt:V
+streaming guide (docs.altv.mp, stream_peds) links a male template on
+pastebin (8ggPMs2x), not reachable from here. *addon streamedped (Male)
+V0.3* ships no `peds.meta` (needs AddonPeds): not a template.
+
+## A109 — an add-on ped model used as a replace · O (2026-12-16)
+
+Mods titled "Add-On Ped / Replace" (Improved Spider-Man) ship only
+add-on names; for replace the user renames the four files to a game
+ped (`player_zero` …). GTAForge could offer "use as a replacement for
+…" and write the files under the game name through LML. Not known: which
+game peds accept a single-model (non-component) replacement, above all
+the story players, whose models use components. Not built until the
+owner decides and a game test shows it.
