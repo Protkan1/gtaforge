@@ -1785,10 +1785,28 @@ describe("add-on peds: one female / male question per mod (M6)", () => {
       installableMaps: 2,
       mods: [spidey(true)],
     });
-    api.modsAnswer.mockImplementation(() => new Promise(() => undefined));
+    api.modsAnswer.mockImplementation(() =>
+      Promise.resolve({
+        ...report,
+        conflicts: [],
+        installable: 0,
+        installableMaps: 2,
+        mods: [spidey(true)],
+      }),
+    );
     renderAt("/");
     const row = await screen.findByTestId("mod-report");
-    expect(within(row).queryByTestId("ped-gender")).not.toBeInTheDocument();
+    // The choice stays visible on the card, the current one highlighted.
+    const box = within(row).getByTestId("ped-gender");
+    expect(box).toHaveTextContent("Karakter türü: Erkek");
+    expect(within(box).getByRole("button", { name: "Erkek" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(within(box).getByRole("button", { name: "Kadın" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
     expect(screen.getByRole("button", { name: "2 karakteri kur" })).toBeEnabled();
     const rows = within(row).getAllByTestId("ped-tick");
     expect(rows[0]).toHaveTextContent("Erkek");
@@ -1796,6 +1814,17 @@ describe("add-on peds: one female / male question per mod (M6)", () => {
     fireEvent.click(within(rows[1] as HTMLElement).getByTestId("ped-gender-change"));
     await waitFor(() => {
       expect(api.modsAnswer).toHaveBeenCalledWith("sm", "variant:ped:symbiote", "female");
+    });
+    // Unticking an outfit and the card's other choice go through as answers.
+    const ticks = rows.map((r) => within(r).getByRole("checkbox"));
+    fireEvent.click(ticks[1] as HTMLElement);
+    await waitFor(() => {
+      expect(api.modsAnswer).toHaveBeenCalledWith("sm", "variant:ped-off:symbiote", "skip");
+    });
+    fireEvent.click(within(box).getByRole("button", { name: "Kadın" }));
+    await waitFor(() => {
+      expect(api.modsAnswer).toHaveBeenCalledWith("sm", "variant:ped-gender", "female");
+      expect(api.modsAnswer).toHaveBeenCalledWith("sm", "variant:ped:homecoming", "female");
     });
   });
 });

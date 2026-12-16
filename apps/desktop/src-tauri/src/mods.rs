@@ -1408,6 +1408,22 @@ pub(crate) fn answer(
                                     && key == variant(gtaforge_core::oiv::addon_key(&a.dir))
                             }))
                 }
+                // A105/A106: an add-on ped's tick box, its female / male
+                // choice (its own or the mod's) and its alternative texture.
+                PartDetail::Map(d) if !d.peds.is_empty() => {
+                    use gtaforge_core::handlers::ped;
+                    let variant = |k: String| format!("{}{k}", gtaforge_core::answers::VARIANT);
+                    let gender = ["female", "male"].contains(&value.as_str());
+                    d.peds.iter().any(|model| {
+                        let m = model.to_ascii_lowercase();
+                        (["install", "skip"].contains(&value.as_str())
+                            && key == variant(format!("{}{m}", ped::OFF_PREFIX)))
+                            || (gender && key == variant(format!("{}{m}", ped::ANSWER_PREFIX)))
+                            || (["on", "off"].contains(&value.as_str())
+                                && d.ped_alt.is_some()
+                                && key == variant(format!("{}{m}", ped::ALT_PREFIX)))
+                    }) || (gender && key == variant(ped::GENDER_KEY.to_string()))
+                }
                 _ => false,
             }
     });
@@ -2939,6 +2955,91 @@ mod tests {
     }
 
     /// copy; enabling puts it back; a reset removes disabled mods too.
+    /// Owner, M6: unticking an outfit, changing its female / male choice
+    /// and the closed-eyes tick box were refused as "no longer valid";
+    /// each must change in place, and the install then takes one outfit.
+    #[test]
+    fn ped_ticks_and_gender_change_in_place_then_one_outfit_installs() {
+        use super::answer;
+        use gtaforge_core::game::{GameEdition, GameInstall};
+        let t = tempfile::tempdir().expect("tmp");
+        let game_root = t.path().join("game");
+        std::fs::create_dir_all(game_root.join("lml")).expect("game");
+        std::fs::write(game_root.join("GTA5.exe"), b"MZ").expect("exe");
+        let rsc = |ver: u32, body: &[u8]| {
+            let mut v = b"RSC7".to_vec();
+            v.extend_from_slice(&ver.to_le_bytes());
+            v.extend_from_slice(&[0; 8]);
+            let mut e = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::fast());
+            std::io::Write::write_all(&mut e, body).expect("deflate");
+            v.extend(e.finish().expect("deflate"));
+            v
+        };
+        let root = t.path().join("drop").join("Hero");
+        for (dir, m) in [("Home", "HeroHome"), ("Sym", "HeroSym")] {
+            std::fs::create_dir_all(root.join(dir).join("Closed Eyes")).expect("dir");
+            for (ext, ver) in [("yft", 162), ("ydd", 165), ("ytd", 13), ("ymt", 2)] {
+                std::fs::write(
+                    root.join(dir).join(format!("{m}.{ext}")),
+                    rsc(ver, m.as_bytes()),
+                )
+                .expect("w");
+            }
+            std::fs::write(
+                root.join(dir).join("Closed Eyes").join(format!("{m}.ytd")),
+                rsc(13, b"closed"),
+            )
+            .expect("w");
+        }
+        let game = GameInstall {
+            root: game_root.clone(),
+            edition: GameEdition::Legacy,
+            sources: Vec::new(),
+            exe_version: None,
+            build: Some(3889),
+        };
+        let state = AppState::for_test(&t.path().join("app"), Some(game));
+        let r = analyze_paths(
+            &state,
+            vec![root.to_string_lossy().into_owned()],
+            &[],
+            &|_| {},
+        )
+        .expect("analysis");
+        let id = r.mods[0].analysis.mod_id.clone();
+        for (k, v) in [
+            ("variant:ped-gender", "male"),
+            ("variant:ped:herosym", "female"),
+            ("variant:ped:herosym", "male"),
+            ("variant:ped-alt:herohome", "on"),
+            ("variant:ped-alt:herohome", "off"),
+            ("variant:ped-off:herosym", "skip"),
+            ("variant:ped-off:herosym", "install"),
+            ("variant:ped-off:herosym", "skip"),
+        ] {
+            answer(&state, id.clone(), k.into(), v.into())
+                .unwrap_or_else(|e| panic!("{k}={v}: {e:?}"));
+        }
+        assert!(
+            answer(
+                &state,
+                id.clone(),
+                "variant:ped-off:nobody".into(),
+                "skip".into()
+            )
+            .is_err(),
+            "an unknown outfit is still refused"
+        );
+        install_batch(&state, &[], &|_| {}).expect("install");
+        let lml: Vec<String> = std::fs::read_dir(game_root.join("lml"))
+            .expect("lml")
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.starts_with("gtaforge_gfped_"))
+            .collect();
+        assert_eq!(lml, ["gtaforge_gfped_herohome"], "one outfit");
+    }
+
     #[test]
     fn disable_enable_and_reset() {
         use super::{disable_mod, enable_mod, lock};

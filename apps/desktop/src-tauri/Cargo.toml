@@ -23,6 +23,8 @@ tauri-plugin-opener = "2.7.3"
 tracing = "0.1.44"
 
 [dev-dependencies]
+# Real deflate bodies for fake RSC7 resources in tests.
+flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"] }
 tempfile = "3.27.0"
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 

@@ -961,9 +961,11 @@
     "pedGenderAsk": "Is this character male or female?",
     "pedGender": {
       "male": "Male",
-      "female": "Female"
+      "female": "Female",
+      "mixed": "Mixed"
     },
-    "pedGenderChange": "change"
+    "pedGenderChange": "change",
+    "pedGenderNow": "Character type: {{kind}}"
   },
   "mods": {
     "changeImage": "Change picture"

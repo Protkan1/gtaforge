@@ -713,22 +713,43 @@ function PedGenderBox({
   busy: boolean;
 }) {
   const { t } = useTranslation();
-  if (!claims.some((c) => c.kind === "pedAddon" && c.question?.code === "ped_gender")) {
-    return null;
-  }
+  // Outfits whose female / male comes from the user (not the ReadMe).
+  const peds = claims.filter(
+    (c) =>
+      c.kind === "pedAddon" &&
+      c.blocker === null &&
+      !c.evidence.some((n) => n.code === "ped_readme_settings"),
+  );
+  if (peds.length === 0) return null;
+  const asked = peds.some((c) => c.question?.code === "ped_gender");
+  const males = peds.map((c) => (c.detail.type === "map" ? c.detail.pedMale : undefined));
+  const current = asked
+    ? null
+    : males.every((m) => m === true)
+      ? "male"
+      : males.every((m) => m === false)
+        ? "female"
+        : "mixed";
   return (
     <div className="px-3 pb-3" data-testid="ped-gender">
-      <NoteBox level="warning">
-        <p>{t("report.pedGenderAsk")}</p>
-        <div className="mt-2 flex gap-2">
+      <NoteBox level={asked ? "warning" : "info"}>
+        <p className="font-medium">
+          {current === null
+            ? t("report.pedGenderAsk")
+            : t("report.pedGenderNow", { kind: t(`report.pedGender.${current}`) })}
+        </p>
+        <div className="mt-2 flex gap-2" role="group" aria-label={t("report.pedGenderAsk")}>
           {(["male", "female"] as const).map((g) => (
             <Button
               key={g}
-              size="sm"
-              variant="secondary"
+              variant={current === g ? "default" : "secondary"}
+              aria-pressed={current === g}
               disabled={!onAnswer || busy}
               onClick={() => {
                 onAnswer?.(pedGenderKey, g);
+                // The card's choice is for every outfit: it also replaces an
+                // outfit's own earlier exception.
+                for (const c of peds) onAnswer?.(pedKey(c.title), g);
               }}
             >
               {t(`report.pedGender.${g}`)}

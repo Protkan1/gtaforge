@@ -961,9 +961,11 @@
     "pedGenderAsk": "Bu karakter erkek mi, kadın mı?",
     "pedGender": {
       "male": "Erkek",
-      "female": "Kadın"
+      "female": "Kadın",
+      "mixed": "Karışık"
     },
-    "pedGenderChange": "değiştir"
+    "pedGenderChange": "değiştir",
+    "pedGenderNow": "Karakter türü: {{kind}}"
   },
   "mods": {
     "changeImage": "Resmi değiştir"
