@@ -2091,3 +2091,16 @@ ped (`player_zero` …). GTAForge could offer "use as a replacement for
 game peds accept a single-model (non-component) replacement, above all
 the story players, whose models use components. Not built until the
 owner decides and a game test shows it.
+
+**ExtraPeds 1.1 inspected (2026-12-16, nothing run or installed):** the
+`.oiv` adds only a 4 KiB `dlc.rpf` whose `peds.meta` the user fills by
+hand; the batch tool pastes text templates. `civmale.txt` is one complete
+entry (`CIVMALE`, `MOVE_M@MULTIPLAYER`, `STANDARD_PLAYER_MALE`, male
+gesture/facial/viseme sets) but built from the online freemode ped:
+`IsStreamedGfx` true, `IsHeadBlendPed` true, `ExpressionSetName`
+`expr_set_mp_m_freemode_01`, `Personality` Biker, `RelationshipGroup`
+`AMBIENT_GANG_LOST`, `DecisionMakerName` Gang, `PedVoiceGroup`
+`SILENT_MP_PVG`. No not-streamed example. Its female template keeps
+male values (gesture, facial, pose matcher, capsule), so the author did
+not tune them per sex. Not a clean civilian male template; owner to
+decide.
