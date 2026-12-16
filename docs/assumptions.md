@@ -2026,3 +2026,50 @@ come from the mod's ReadMe (the AddonPeds editor line, e.g. "Set it
 Female and False (Is Streamed)"); without it the user is asked.
 **Still open:** male and streamed peds (no template among the three):
 such a part is blocked, not guessed.
+
+## A106 — the male add-on ped entry · O (2026-12-16)
+
+A105 left male and streamed peds blocked: no template among the three
+inspected mods. Most superhero characters are male. Plan: the first male
+add-on ped mod the owner brings is inspected the way PedFixes was. A
+`peds.meta` there with one complete entry whose values are male
+throughout (`Pedtype` `CIVMALE`, `MovementClipSet` `move_m@…`,
+`DefaultTaskDataSetName`/personality `…_MALE`, not a female value left
+in, the Female33 problem) becomes the male template, copied field for
+field, only `Name` changing, the same as the female one. Places to look,
+in order: the mod itself (a ready `dlc.rpf` with `peds.meta`), a male
+entry in a ped-fix pack like PedFixes, an add-on ped pack that ships a
+`peds.meta` for several peds. Until the owner approves one entry, male
+parts stay blocked with the "henüz desteklenmiyor" choice. Streamed peds
+(`IsStreamedGfx` true, component files) stay out until a mod needs them.
+
+## A107 — ped replace in the game · O (2026-12-16)
+
+Ped replace by the game's own model name (`player_zero.yft`,
+`a_m_y_hipster_01.ydd`, props `<model>_p.*`) is supported since M5: a
+name-only LML `<FileReplacement>` (A50, A58). That form was verified in
+the game for cars and weapons (R1–R4), **not yet for peds**. Ped
+component files (`jbib_000_u.ydd` …) inside a folder named after a ped
+are not installed (`ped_components_unsupported`): the name alone does
+not say which ped's file it replaces. Owner test with the first
+character-replace mod: the player or a pedestrian looks like the mod;
+uninstall brings the original back.
+
+## A108 — `.ycd` animation files · O (2026-12-16)
+
+`.ycd` (clip dictionaries) are recognised today only inside a car's
+folder, where they go into the car's pack. A loose `.ycd` elsewhere is
+left as unrecognised. Two cases, decided when a mod shows them:
+
+1. A `.ycd` named like a game clip dictionary (replace): a name-only
+   LML `<FileReplacement>` like the other replace files. Needs a list of
+   game clip dictionary names (from documentation, not from game
+   archives, rule 4) and an owner test.
+2. A new clip dictionary a script uses (add-on): a pack GTAForge builds
+   with the `.ycd` in an archive the content file registers, the way
+   peds go (A105). Which content `fileType` loads clip dictionaries is
+   not known yet; it comes from the mod's own content file or public
+   docs, not guessed.
+
+Script mods that read a `.ycd` from their own data folder keep it there
+(A34, A100).

@@ -189,6 +189,19 @@
       "verdict": "works",
       "issue": "Oyunda test edildi: Mai, MaiS ve MaiT add-on ped olarak çağrılıyor; modeller ve dokular tam",
       "source": "Owner game test M6, Legacy 3889, 2026-12-15 (GTAForge's own ped packs, A105; textures of 16 MiB or more written by GTAForge, A19)"
+    },
+    {
+      "sha256": "1fe35766024fd949f124866e2361bdc9ce5ac33223cffa6988ed57cd6336e747",
+      "size": 19266560,
+      "name": "Hawk & Little Automatic Pistol (HeySlickThatsMe), dlc.rpf",
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "verdict": "works",
+      "issue": "Oyunda test edildi: çalışıyor; silah çarkında ikon yok (modun kendisinden, GTAForge ile ilgisi yok)",
+      "source": "Owner game test M6, Legacy 3889, 2026-12-16 (WEAPON_AUTOMATICPISTOL given with Menyoo, all 8 tints work; installed as shipped in its own LML pack)"
     }
   ]
 }
