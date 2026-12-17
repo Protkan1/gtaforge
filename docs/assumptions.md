@@ -2268,3 +2268,50 @@ Plan, after the owner's yes on the test mod: detect the
 the folder, use the male entry with `IsStreamedGfx` `true`, verify the
 same way as A105 (whole resource bodies, A110), and test in the game
 (spawn, walk, cutscene not required).
+
+## A112 — JulioNIB script mods (`.ndll`, NIBSHDotNet) · O (2026-12-17)
+
+Test mod: "Superman V2.R3c Free" (JulioNIB, archive name; the script's
+own version resource says only 1.0.0.0). Inspected only, nothing
+installed or run. The archive holds three OIV packages and three texts:
+
+| Package | What | GTAForge today |
+|---|---|---|
+| SupermanV2 by JulioNIB | `Scripts/Superman V2.ndll` (2 MB, .NET 4.5.2, obfuscated), `NAudio.dll`, `DirectShowLib-2005.dll`, 107 images / sounds in `Scripts/Superman V2 script files/` | read as an OIV package: 110 files to `Scripts/`; the `.ndll` is not seen as a script, so no needs are checked |
+| Suits INI files | six suit `.ini` files (model per suit) | OIV package, 6 files |
+| Props (replace) | `p_chem_vial_02b_s.ydr`, `p_gcase_s.ydr` replacing props in `x64g.rpf\levels\gta5\generic\cutsobjects.rpf` (game archive) | read as a replace, then **blocked** as a file "next to an OIV package" (`oiv_companion_later`): wrong, it is a package of its own |
+
+Facts:
+- **Script runtime:** `.ndll` is loaded only by JulioNIB's NIBSHDotNet
+  ("my custom version of ScriptHookVDotNet v2.10.9", README), from a
+  Patreon post, plus his NIBMods Menu. The `.ndll` references the v2
+  API assembly (`ScriptHookVDotNet`, namespace `GTA`). ScriptHookV is
+  needed. Not known: whether NIBSHDotNet runs on build 3889, and
+  whether it replaces or sits beside the SHVDN GTAForge manages (A33).
+- **Optional:** the Dismemberment mod (jedijosh920 & CamxxCore,
+  gta5-mods) for hiding body parts; the script calls
+  `DismembermentASI.asi` by name.
+- **No character model in the archive.** Suits name models: `player`
+  (keep the current player, works without any model), `Brightburn`
+  (gta5-mods add-on ped, free), `Superman_JL_Dreadnot`,
+  `superman_black_Dreadnot`, `homelander`, `man_of_steel_black`
+  (Patreon). The model name in the suit's `.ini` must equal the
+  add-on ped's spawn name.
+- **No `.ycd`** in any package and no clip dictionary name in the
+  script: it uses the game's own animations. A108 is not exercised by
+  this mod.
+
+Plan, each step after the owner's yes:
+1. Fix: an OIV replace package in an archive with other OIV packages is
+   installed as its own package (not `oiv_companion_later`); the two
+   props go as name-only LML replacements (A50, like weapons).
+2. NIBSHDotNet as a dependency (metadata only, rule 6; the user
+   installs it from the author's page): a `.ndll` in `Scripts/` needs
+   it; the report says so before install. Its files are inspected
+   first (owner brings them): what it installs, whether it replaces
+   `ScriptHookVDotNet.asi`, which builds it supports.
+3. Dismemberment as an optional need (a hint, not a blocker).
+4. Suits: show the model each suit wants and whether it is installed
+   (an installed add-on ped's spawn name matches); first game test with
+   `0_keepPlayerChar` (no model), then Brightburn as an add-on ped
+   (streamed or not decides A111).
