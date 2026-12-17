@@ -1124,7 +1124,8 @@
       "unverified": "{{name}} bu oyun sürümü için doğrulanmadı.",
       "noKnownRelease": "{{name}}: {{mods}} daha yeni bir sürüm istiyor (en az {{needed}}); GTAForge’un bildiği bir sürüm yok.",
       "library_missing": "{{name}} {{needed}} gerekli ({{mods}}): kütüphanenin arşivini de bırak.",
-      "library_tooOld": "{{name}} eski ({{present}}), en az {{needed}} gerekli: yeni sürümünün arşivini bırak."
+      "library_tooOld": "{{name}} eski ({{present}}), en az {{needed}} gerekli: yeni sürümünün arşivini bırak.",
+      "nib_missing": "{{name}} kurulu değil ({{mods}} için gerekli). Yazarın Patreon yazısından (patreon.com/posts/22783974) resmi zip'i indir ve bu partiye bırak; GTAForge onu da kurar."
     }
   },
   "settingAbout": {

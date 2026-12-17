@@ -274,6 +274,42 @@
       "directDownloadReason": "openiv.com was unreachable (DNS) on 2026-11-28; terms not checked. Page only.",
       "detect": { "anyOf": ["OpenIV.asi"], "verified": true },
       "releases": []
+    },
+    {
+      "id": "nibshdotnet",
+      "name": "NIBSHDotNet + NIBMods Menu (JulioNIB)",
+      "requirement": "optional",
+      "requirementNote": "Needed only by JulioNIB's script mods (.ndll files in Scripts). A custom ScriptHookVDotNet v2.10.9 that loads .ndll files only; the author says it does not replace ScriptHookVDotNet and both run together (its '2 - Installation and instructions.txt'). Needs Script Hook V and the ASI loader. Install: download the official zip from the author's Patreon post and drop it into GTAForge's Install screen; GTAForge installs its OIV package like a mod (A112).",
+      "officialPage": "https://www.patreon.com/posts/22783974",
+      "install": "pageOnly",
+      "directDownload": false,
+      "directDownloadReason": "Patreon post (the author's own page); no direct file link.",
+      "detect": {
+        "anyOf": [
+          "NIBSHDotNet_loader.asi"
+        ],
+        "verified": true
+      },
+      "releases": [
+        {
+          "archive": "zip",
+          "version": "Rel. 11 (Legacy)",
+          "date": "2026-09-06",
+          "builds": {
+            "listed": [],
+            "note": "Author's post: 'NIBMods Menu and .Net plugins - GTA Legacy and Enhanced', Legacy last updated March 2026. Date = newest file date in the package. Not yet run on 3889."
+          },
+          "downloadUrl": null,
+          "files": [
+            {
+              "match": "NIBSHDotNet_loader.asi",
+              "to": "NIBSHDotNet_loader.asi"
+            }
+          ],
+          "sha256": "47cd5e8eec233cdc3e279ab7bb86262b976e7062249b9e224382ee61b2752f60",
+          "sha256Source": "Owner's download of 'NIBmods Menu and Plugins - GTA 5 Legacy (Rel. 11).zip' from the author's Patreon on 2026-12-17 (no published checksum). NIBSHDotNet_loader.asi sha256 752353e3…, NIBSHDotNet.dll e62c080c…."
+        }
+      ]
     }
   ]
 }

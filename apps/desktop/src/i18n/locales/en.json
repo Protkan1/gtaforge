@@ -1124,7 +1124,8 @@
       "unverified": "{{name}} is not confirmed for this game version.",
       "noKnownRelease": "{{name}}: {{mods}} needs a newer version (at least {{needed}}); GTAForge knows none.",
       "library_missing": "{{name}} {{needed}} is needed ({{mods}}): drop the library’s archive too.",
-      "library_tooOld": "{{name}} is old ({{present}}), at least {{needed}} is needed: drop its newer archive."
+      "library_tooOld": "{{name}} is old ({{present}}), at least {{needed}} is needed: drop its newer archive.",
+      "nib_missing": "{{name}} is not installed (needed by {{mods}}). Download the official zip from the author's Patreon post (patreon.com/posts/22783974) and drop it into this batch; GTAForge installs it too."
     }
   },
   "settingAbout": {

@@ -2337,3 +2337,42 @@ setup guide (gtaxscripting.blogspot.com, 2020-09-28) links
 install its "Setup package.oiv". Patreon refuses automated reading, so
 whether NIBSHDotNet replaces or sits beside SHVDN is not known from the
 page; it is read from its files when the owner brings them.
+
+A112 update (2026-12-17, NIBSHDotNet inspected, owner's download from
+the author's Patreon: "NIBmods Menu and Plugins - GTA 5 Legacy (Rel.
+11)"; nothing run). Its "Setup package.oiv" puts:
+
+| File | Where |
+|---|---|
+| `NIBSHDotNet_loader.asi`, `NIBSHDotNet.dll`, `NIBSHDotNet.xml`, `zNIBSHDotNet_closer.asi` (+ readme) | game root |
+| `NIBMods.net.ndll` (the menu), `NAudio.dll`, `NAudio.xml`, `DirectShowLib-2005.dll` | `Scripts/` |
+| `weaponsList.txt` | `Scripts/NIBMods script files/` |
+| `NIBMods.Dev/SpawnMenu/PreviewImages/area.png` | a root folder |
+
+- It does **not** touch `ScriptHookVDotNet.asi` / `.dll`: "doesn't
+  replaces the original ScripthookVDotNet plugin, both can be installed
+  at same time"; it loads only `.ndll` files, "other mods by other people
+  won't be affected" (its installation text). Its own readme warns never
+  to put plugin files (`NIBSHDotNet.dll`, `ScripthookVDotNet.dll`) into
+  `Scripts/`. So SHVDN mods (Menyoo plugins, After Hours, Burger Shot)
+  are not expected to change; to be confirmed in the game test.
+- One risk: regular SHVDN reads every `.dll` in `Scripts/`; `NAudio.dll`
+  and `DirectShowLib-2005.dll` there are plain libraries (other SHVDN
+  mods ship them too), so SHVDN finds no script in them.
+- GTAForge installs the package like any OIV mod; it leaves out
+  `NIBSHDotNet.xml` (IntelliSense docs) and the readme as root files it
+  does not write, and the `NIBMods.Dev` folder (a preview picture of the
+  spawn menu; A34 root folders only next to an `.asi` of their name).
+  `NIBSHDotNet.ini` (optional reload key) is not installed.
+- Requirements in its text: Script Hook V + ASI loader, .NET 4.5.2, VC++
+  2013 and 2015 x64. HELP.txt: test with a clean `Scripts`/`mods`, the
+  "keep player character" suit first; the added-peds limit fix guide.
+
+Done (step 2): `nibshdotnet` in `data/dependencies.json` (page only, the
+author's Patreon post; detected by `NIBSHDotNet_loader.asi`; release Rel.
+11 by sha256, no build listed yet, so it shows "not verified" until the
+owner's test). An OIV package with a `.ndll` in `Scripts/` needs it; the
+NIB package in the same batch satisfies it. Byte-identical `Scripts/*.dll`
+of OIV packages are shared (A104 rule: written once, removed with the
+last user); different copies still clash. Trial on both real archives
+(fake game folder): install and uninstall clean.

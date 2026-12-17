@@ -6,6 +6,14 @@ import type { ScriptNeed } from "@/lib/api";
 
 const FINE: ScriptNeed["state"][] = ["ok", "inBatch"];
 
+/** Own wording: libraries, and NIBSHDotNet when missing (A112). */
+const prefix = (n: ScriptNeed) =>
+  n.id.startsWith("library:")
+    ? "library_"
+    : n.id === "nibshdotnet" && n.state === "missing"
+      ? "nib_"
+      : "";
+
 /**
  * What the scripts of the batch need (M3 3.3): problems as warnings with
  * the way out (Dependencies screen, or drop the library's archive too), the
@@ -34,7 +42,7 @@ export function ScriptNeeds({ needs }: { needs: ScriptNeed[] }) {
           <ul className="mt-1 list-disc space-y-0.5 pl-5">
             {problems.map((n) => (
               <li key={n.id}>
-                {t(`needs.state.${n.id.startsWith("library:") ? "library_" : ""}${n.state}`, {
+                {t(`needs.state.${prefix(n)}${n.state}`, {
                   name: n.name,
                   needed: n.needed ?? "",
                   present: n.present ?? "",

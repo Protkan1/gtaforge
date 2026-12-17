@@ -623,6 +623,9 @@ pub fn prepare_install_with(
     let mut addon_order: Vec<String> = Vec::new();
     // Shared library files already planned in this batch (lower case).
     let mut batch_shared: BTreeSet<String> = BTreeSet::new();
+    // OIV packages' shared `Scripts/` libraries (A112).
+    let mut oiv_shared: BTreeMap<String, String> = BTreeMap::new();
+    let written_now = written_files(db)?;
     let libs = library_files(db, game_root, batch)?;
     // The newest copy of each shared library in the batch (M4 owner test:
     // two mods brought NativeUI 1.0 and 1.9.1; the first one used to win).
@@ -888,6 +891,11 @@ pub fn prepare_install_with(
                     &mut mapped_targets,
                     &mut data_folders,
                     &mut ops,
+                    Some(OivShared {
+                        batch: &mut oiv_shared,
+                        mod_shared: &mut row.shared,
+                        written: &written_now,
+                    }),
                 )?;
                 // M6a: the mod's optional add-ons, each its own part.
                 if !pkg.addons.is_empty() {
@@ -910,6 +918,7 @@ pub fn prepare_install_with(
                         &mut mapped_targets,
                         &mut data_folders,
                         &mut ops,
+                        None,
                     )?;
                     ap.changes.push(AppliedChange {
                         kind: OIV_ADDON.into(),
@@ -1477,6 +1486,7 @@ pub fn prepare_oiv_addon(
             &mut mapped,
             &mut data_folders,
             &mut ops,
+            None,
         )?;
         p.changes.push(AppliedChange {
             kind: OIV_ADDON.into(),
@@ -1904,6 +1914,17 @@ pub fn commit_oiv_files(
 /// game-root files, and the files the package deletes, set aside (backed
 /// up and removed; Geri Al and uninstall put them back).
 #[allow(clippy::too_many_arguments)]
+/// Shared `Scripts/` libraries of OIV packages in one install (A112).
+struct OivShared<'a> {
+    /// Destination (lower case) → sha256 of the copy this batch writes.
+    batch: &'a mut BTreeMap<String, String>,
+    /// The mod's shared files (`shared_file`).
+    mod_shared: &'a mut Vec<String>,
+    /// Files GTAForge wrote for installed mods.
+    written: &'a BTreeMap<String, (String, bool)>,
+}
+
+#[allow(clippy::too_many_arguments)]
 fn plan_oiv_part(
     game_root: &Path,
     work: &Path,
@@ -1915,6 +1936,7 @@ fn plan_oiv_part(
     mapped_targets: &mut BTreeSet<String>,
     data_folders: &mut Vec<String>,
     ops: &mut Vec<Op>,
+    mut shared: Option<OivShared<'_>>,
 ) -> Result<PartRow, InstallError> {
     let mut part = PartRow::new(index, title, "oivPackage");
     // New packs, in the package's order (Part One before Part Two).
@@ -2025,6 +2047,32 @@ fn plan_oiv_part(
             && !data_folders.iter().any(|d| d.eq_ignore_ascii_case(first))
         {
             data_folders.push(first.to_string());
+        }
+        // A112: the same `Scripts/*.dll` in two packages (`NAudio.dll` in
+        // JulioNIB's menu and in each of his mods) is shared, as script
+        // libraries are (A104): the first copy installs as usual and
+        // becomes shared at commit (`adopt_shared`); a byte-identical copy
+        // only adds a user. Different copies still clash.
+        let lower = dest.as_str().to_ascii_lowercase();
+        if let Some(sh) = shared.as_mut()
+            && lower.starts_with("scripts/")
+            && lower.ends_with(".dll")
+        {
+            let sha = crate::hash::sha256_file(&tree.path(&f.source))?;
+            let same = match sh.batch.get(&lower) {
+                Some(prev) => *prev == sha,
+                None => {
+                    let path = game_root.join(dest.as_str());
+                    sh.written.contains_key(&lower)
+                        && path.is_file()
+                        && crate::hash::sha256_file(&path)? == sha
+                }
+            };
+            if same {
+                sh.mod_shared.push(dest.to_string());
+                continue;
+            }
+            sh.batch.entry(lower).or_insert(sha);
         }
         if !mapped_targets.insert(dest.as_str().to_ascii_lowercase()) {
             return Err(InstallError::MapClash(dest.to_string()));

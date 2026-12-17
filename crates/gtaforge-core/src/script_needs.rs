@@ -57,6 +57,9 @@ pub struct ScriptNeed {
     pub action: NeedAction,
 }
 
+/// NIBSHDotNet's loader, as an OIV package puts it (lower case, A112).
+const NIB_LOADER: &str = "nibshdotnet_loader.asi";
+
 fn v4(v: [u16; 4]) -> String {
     let [a, b, c, d] = v;
     format!("{a}.{b}.{c}.{d}")
@@ -81,6 +84,31 @@ pub fn script_needs(
     let mut shvdn_min: Option<[u16; 4]> = None;
     let mut libs: BTreeMap<String, ([u16; 4], Vec<String>)> = BTreeMap::new();
     let mut batch_libs: BTreeMap<String, [u16; 4]> = BTreeMap::new();
+    // A112: JulioNIB's `.ndll` scripts need NIBSHDotNet; a package that
+    // brings its loader satisfies it for the whole batch.
+    let mut nib_users: Vec<String> = Vec::new();
+    let mut nib_in_batch = false;
+    for (name, a) in mods {
+        for c in a.claims.iter().filter(|c| c.blocker.is_none()) {
+            let PartDetail::Oiv(p) = &c.detail else {
+                continue;
+            };
+            let dests: Vec<String> = p
+                .root_files
+                .iter()
+                .map(|f| f.dest.to_ascii_lowercase())
+                .collect();
+            if dests.iter().any(|d| d == NIB_LOADER) {
+                nib_in_batch = true;
+            } else if dests
+                .iter()
+                .any(|d| d.starts_with("scripts/") && d.ends_with(".ndll"))
+                && !nib_users.contains(&(*name).to_string())
+            {
+                nib_users.push((*name).to_string());
+            }
+        }
+    }
     for (name, a) in mods {
         for c in &a.claims {
             let PartDetail::Script(d) = &c.detail else {
@@ -165,6 +193,33 @@ pub fn script_needs(
                 NeedAction::None
             } else {
                 NeedAction::Dependencies
+            },
+        });
+    }
+    if !nib_users.is_empty()
+        && let Some(status) = deps.iter().find(|d| d.id == "nibshdotnet")
+    {
+        let state = if nib_in_batch {
+            NeedState::InBatch
+        } else {
+            match status.state {
+                DepState::Installed | DepState::Outdated => NeedState::Ok,
+                DepState::Missing => NeedState::Missing,
+                DepState::Incompatible => NeedState::Incompatible,
+                DepState::Unverified => NeedState::Unverified,
+            }
+        };
+        out.push(ScriptNeed {
+            id: "nibshdotnet".into(),
+            name: status.name.clone(),
+            state,
+            needed: None,
+            present: status.installed_version.clone(),
+            mods: nib_users,
+            action: if matches!(state, NeedState::Ok | NeedState::InBatch) {
+                NeedAction::None
+            } else {
+                NeedAction::AddArchive
             },
         });
     }

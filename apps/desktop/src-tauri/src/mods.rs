@@ -3578,6 +3578,143 @@ mod tests {
         );
     }
 
+    /// A112: a JulioNIB script (`.ndll`) needs NIBSHDotNet; its package in
+    /// the same batch satisfies it, and both install side by side even
+    /// though both bring the same `Scripts/NAudio.dll`.
+    #[test]
+    fn ndll_scripts_need_nibshdotnet_and_install_beside_it() {
+        use super::{install_batch_again, lock};
+        use gtaforge_core::game::{GameEdition, GameInstall};
+        let t = tempfile::tempdir().expect("tmp");
+        let game_root = t.path().join("game");
+        std::fs::create_dir_all(game_root.join("lml")).expect("game");
+        std::fs::create_dir_all(game_root.join("scripts")).expect("scripts");
+        std::fs::write(game_root.join("GTA5.exe"), b"MZ").expect("exe");
+        let oiv = |dir: &str, name: &str, files: &[(&str, &str, &[u8])]| {
+            let root = t.path().join("drop").join(dir);
+            let pkg = root.join(format!("{name}.oiv"));
+            let mut adds = String::new();
+            for (src, dest, data) in files {
+                let p = pkg.join("content").join(src);
+                std::fs::create_dir_all(p.parent().expect("parent")).expect("dir");
+                std::fs::write(&p, data).expect("file");
+                adds.push_str(&format!("<add source=\"{src}\">{dest}</add>\n"));
+            }
+            std::fs::write(
+                pkg.join("assembly.xml"),
+                format!(
+                    "<?xml version=\"1.0\"?>\n<package version=\"2.0\" target=\"Five\"><metadata><name>{name}</name></metadata>\n<content>\n{adds}</content>\n</package>"
+                ),
+            )
+            .expect("asm");
+            root.to_string_lossy().into_owned()
+        };
+        let naudio: &[u8] = b"MZ naudio";
+        let hero = oiv(
+            "Hero",
+            "Hero",
+            &[
+                ("Hero.ndll", "Scripts\\Hero.ndll", b"MZ hero"),
+                ("NAudio.dll", "Scripts\\NAudio.dll", naudio),
+            ],
+        );
+        let nib = oiv(
+            "Nib",
+            "NIBSHDotNet and NIBMods Menu",
+            &[
+                (
+                    "NIBSHDotNet_loader.asi",
+                    "NIBSHDotNet_loader.asi",
+                    b"MZ loader",
+                ),
+                ("NIBSHDotNet.dll", "NIBSHDotNet.dll", b"MZ nib"),
+                (
+                    "Scripts\\NIBMods.net.ndll",
+                    "Scripts\\NIBMods.net.ndll",
+                    b"MZ menu",
+                ),
+                ("Scripts\\NAudio.dll", "Scripts\\NAudio.dll", naudio),
+            ],
+        );
+        let game = GameInstall {
+            root: game_root.clone(),
+            edition: GameEdition::Legacy,
+            sources: Vec::new(),
+            exe_version: None,
+            build: Some(3889),
+        };
+        let state = AppState::for_test(&t.path().join("app"), Some(game));
+        let need = |r: &super::BatchReport| {
+            r.script_needs
+                .iter()
+                .find(|n| n.id == "nibshdotnet")
+                .map(|n| (n.state, n.mods.clone()))
+        };
+        let alone = analyze_paths(&state, vec![hero.clone()], &[], &|_| {}).expect("analysis");
+        let (st, mods) = need(&alone).expect("need");
+        assert_eq!(st, gtaforge_core::script_needs::NeedState::Missing);
+        assert_eq!(mods.len(), 1, "the NIB package does not need itself");
+        let both = analyze_paths(&state, vec![hero, nib], &[], &|_| {}).expect("analysis");
+        assert_eq!(
+            need(&both).map(|n| n.0),
+            Some(gtaforge_core::script_needs::NeedState::InBatch)
+        );
+        install_batch_again(&state, &[], &[], &|_| {}).expect("both install");
+        assert!(game_root.join("NIBSHDotNet_loader.asi").is_file());
+        assert!(game_root.join("scripts").join("Hero.ndll").is_file());
+        assert_eq!(
+            std::fs::read(game_root.join("scripts").join("NAudio.dll")).expect("naudio"),
+            naudio
+        );
+        let list = gtaforge_core::mod_install::installed(&lock(&state.db)).expect("list");
+        assert_eq!(list.len(), 2);
+        // Removing one keeps the shared library for the other; removing the
+        // last takes it away.
+        let nib_id = list
+            .iter()
+            .find(|m| m.name.contains("Nib"))
+            .expect("nib")
+            .id
+            .clone();
+        let hero_id = list
+            .iter()
+            .find(|m| m.id != nib_id)
+            .expect("hero")
+            .id
+            .clone();
+        super::uninstall_many(&state, &game_root, &[nib_id], &|_| {}).expect("remove nib");
+        assert!(game_root.join("scripts").join("NAudio.dll").is_file());
+        assert!(!game_root.join("NIBSHDotNet_loader.asi").exists());
+        super::uninstall_many(&state, &game_root, &[hero_id], &|_| {}).expect("remove hero");
+        assert!(!game_root.join("scripts").join("NAudio.dll").exists());
+
+        // The other order: the menu installed first, the mod later.
+        let hero = oiv(
+            "Hero2",
+            "Hero",
+            &[
+                ("Hero.ndll", "Scripts\\Hero.ndll", b"MZ hero"),
+                ("NAudio.dll", "Scripts\\NAudio.dll", naudio),
+            ],
+        );
+        let nib = t
+            .path()
+            .join("drop")
+            .join("Nib")
+            .to_string_lossy()
+            .into_owned();
+        analyze_paths(&state, vec![nib], &[], &|_| {}).expect("analysis");
+        install_batch_again(&state, &[], &[], &|_| {}).expect("menu");
+        let r = analyze_paths(&state, vec![hero], &[], &|_| {}).expect("analysis");
+        // Installed; not yet tested on this build by the owner.
+        assert_eq!(
+            need(&r).map(|n| n.0),
+            Some(gtaforge_core::script_needs::NeedState::Unverified)
+        );
+        install_batch_again(&state, &[], &[], &|_| {}).expect("mod after the menu");
+        assert!(game_root.join("scripts").join("Hero.ndll").is_file());
+    }
+
     #[test]
     fn disable_enable_and_reset() {
         use super::{disable_mod, enable_mod, lock};
