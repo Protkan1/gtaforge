@@ -121,6 +121,10 @@ pub struct KnownIssue {
     /// mod (A110): only that outfit is warned about and starts unticked.
     #[serde(default)]
     pub outfit: bool,
+    /// The entry is about one OIV replace package of a mod with several
+    /// packages (A113, Superman props): that package installs switched off.
+    #[serde(default)]
+    pub package: bool,
 }
 
 /// The label a matched entry gives.
@@ -159,8 +163,51 @@ pub fn known_issues() -> Vec<KnownIssue> {
     parse_known_issues(KNOWN_ISSUES_JSON)
         .unwrap_or_default()
         .into_iter()
-        .filter(|i| !i.outfit)
+        .filter(|i| !i.outfit && !i.package)
         .collect()
+}
+
+/// Entries about single replace packages of a mod (A113).
+pub fn package_known_issues() -> Vec<KnownIssue> {
+    parse_known_issues(KNOWN_ISSUES_JSON)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|i| i.package)
+        .collect()
+}
+
+/// Replace packages of `analysis` (OIV packages read as replacements) with
+/// a file a package entry names: (claim index, entry). Only files of a
+/// listed size are hashed.
+pub fn package_hits<'a>(
+    tree: &crate::modtree::ModTree,
+    analysis: &Analysis,
+    issues: &'a [KnownIssue],
+) -> Vec<(usize, &'a KnownIssue)> {
+    let mut out = Vec::new();
+    for (i, c) in analysis.claims.iter().enumerate() {
+        if !matches!(&c.detail, PartDetail::Replace(d)
+            if d.category == crate::handlers::replace::ReplaceCategory::Oiv)
+        {
+            continue;
+        }
+        let hit = c.files.iter().find_map(|rel| {
+            let size = tree.files.iter().find(|f| &f.rel == rel)?.size;
+            let candidates: Vec<&KnownIssue> =
+                issues.iter().filter(|e| e.size == Some(size)).collect();
+            if candidates.is_empty() {
+                return None;
+            }
+            let sha = cached_sha256(&tree.path(rel))?;
+            candidates
+                .into_iter()
+                .find(|e| e.sha256.eq_ignore_ascii_case(&sha))
+        });
+        if let Some(e) = hit {
+            out.push((i, e));
+        }
+    }
+    out
 }
 
 /// Entries about single add-on ped outfits (A110).
@@ -757,6 +804,7 @@ mod tests {
             issue: "crash on load".into(),
             source: "owner test".into(),
             outfit: false,
+            package: false,
         }
     }
 

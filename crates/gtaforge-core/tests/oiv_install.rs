@@ -6,6 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
+use gtaforge_core::compat;
 use gtaforge_core::db::Db;
 use gtaforge_core::engine::{self, Handler, PartDetail, PartKind};
 use gtaforge_core::intake::{IntakeLimits, import};
@@ -1765,9 +1766,7 @@ fn a_script_gets_its_empty_folders_and_they_go_with_it() {
 /// A112: a script package and a props-replace package side by side (the
 /// Superman archive). The props package is a package of its own, not a
 /// file "next to" the other: it is not blocked.
-#[test]
-fn a_replace_package_next_to_a_script_package_is_not_blocked() {
-    let e = env();
+fn hero(e: &Env) -> BatchMod {
     let script = br#"<?xml version="1.0"?>
 <package version="2.0" target="Five"><metadata><name>Hero script</name></metadata>
   <content><add source="Hero.dll">Scripts\Hero.dll</add></content>
@@ -1800,7 +1799,13 @@ fn a_replace_package_next_to_a_script_package_is_not_blocked() {
         "Hero/Props (replace).oiv/content/p_gcase_s.ydr",
         &ydr,
     );
-    let m = analyse(&e, "Hero");
+    analyse(e, "Hero")
+}
+
+#[test]
+fn a_replace_package_next_to_a_script_package_is_not_blocked() {
+    let e = env();
+    let m = hero(&e);
     let p = m
         .analysis
         .claims
@@ -1845,4 +1850,81 @@ fn a_replace_package_next_to_a_script_package_is_not_blocked() {
     uninstall(&e, &id);
     assert!(!e.game.join(&xml).exists(), "nothing left");
     assert!(!e.game.join("scripts/Hero.dll").exists());
+}
+
+/// A113: a replace package with a known problem installs switched off,
+/// its problem is shown with its Garage switch, and it can be switched on.
+#[test]
+fn a_known_broken_package_installs_switched_off() {
+    let e = env();
+    let mut m = hero(&e);
+    let issue: compat::KnownIssue = serde_json::from_value(serde_json::json!({
+        "sha256": compat_sha(&m, "p_gcase_s.ydr"),
+        "size": file_size(&m, "p_gcase_s.ydr"),
+        "name": "Hero props",
+        "package": true,
+        "builds": {"listed": [3889]},
+        "issue": "props crash",
+        "source": "test"
+    }))
+    .expect("entry");
+    let issues = [issue];
+    let hits = compat::package_hits(&m.tree, &m.analysis, &issues);
+    assert_eq!(hits.len(), 1);
+    let (i, hit) = hits[0];
+    m.analysis.claims[i]
+        .warnings
+        .push(gtaforge_core::engine::Note::new(
+            gtaforge_core::oiv_files::PACKAGE_KNOWN_ISSUE,
+            &[hit.issue.as_str()],
+        ));
+    let journal = Journal::new(&e.db, &e.backups);
+    let prep =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, std::slice::from_ref(&m), &[], 10)
+            .expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, prep).expect("commit");
+    let id = m.analysis.mod_id.clone();
+    let g = mod_install::oiv_file_groups(&e.db, &e.game, &id)
+        .expect("groups")
+        .into_iter()
+        .find(|g| g.key == "package")
+        .expect("props group");
+    assert!(!g.on);
+    assert_eq!(g.note.as_deref(), Some("props crash"));
+    let xml = format!("lml/{}/install.xml", g.folder);
+    assert!(!read(&e, &xml).contains("p_gcase_s.ydr"));
+    assert!(
+        e.game
+            .join(format!("lml/{}/replace/p_gcase_s.ydr", g.folder))
+            .is_file()
+    );
+    let p = mod_install::prepare_oiv_files(
+        &e.db, &e.game, &e.work, &id, g.part, &g.folder, &g.key, true,
+    )
+    .expect("prepare")
+    .expect("a change");
+    mod_install::commit_oiv_files(&e.db, |plan| journal.apply(&e.game, plan), p).expect("commit");
+    assert!(read(&e, &xml).contains("<FilePath>replace/p_gcase_s.ydr</FilePath>"));
+    uninstall(&e, &id);
+    assert!(!e.game.join(&xml).exists());
+}
+
+fn file_size(m: &BatchMod, name: &str) -> u64 {
+    m.tree
+        .files
+        .iter()
+        .find(|f| f.rel.ends_with(name))
+        .expect("file")
+        .size
+}
+
+fn compat_sha(m: &BatchMod, name: &str) -> String {
+    let rel = &m
+        .tree
+        .files
+        .iter()
+        .find(|f| f.rel.ends_with(name))
+        .expect("file")
+        .rel;
+    gtaforge_core::hash::sha256_file(&m.tree.path(rel)).expect("sha")
 }

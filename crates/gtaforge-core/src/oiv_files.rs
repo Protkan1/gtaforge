@@ -30,6 +30,13 @@ pub const SCRIPTS: &str = "scripts";
 /// of the same archive (A112): the whole package on or off.
 pub const PACKAGE: &str = "package";
 
+/// Change kind: the known problem a replace package was installed off for
+/// (A113); `to` is the text.
+pub const PACKAGE_ISSUE: &str = "packageIssue";
+
+/// Warning code on a claim: the package installs switched off (A113).
+pub const PACKAGE_KNOWN_ISSUE: &str = "package_known_issue";
+
 /// Is `rel`, a game-root path a package installed, one of its scripts
 /// (an `.asi` in the game folder, or a `.dll` / `.cs` / `.vb` in
 /// `scripts/`)?
@@ -145,6 +152,8 @@ pub struct FileGroup {
     pub files: Vec<String>,
     /// LML uses them now.
     pub on: bool,
+    /// A known problem of the group (A113), shown under its name.
+    pub note: Option<String>,
 }
 
 fn tag(block: &str, name: &str) -> Option<String> {

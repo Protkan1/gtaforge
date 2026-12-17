@@ -166,6 +166,11 @@ cd apps/desktop; npx tauri dev       # run the app
 cd apps/desktop; npx tauri build     # NSIS + MSI in target/release/bundle
 ```
 
+Disk: `target/` grows (old build outputs). `sh tools/target-size.sh` warns
+above 25 GB (also run by `check-before-push.sh`); `--clean` removes
+`target/debug/build` and `target/debug/incremental`. Keep incremental builds
+on (owner, 2026-12-17).
+
 CI (`.github/workflows/ci.yml`, windows-latest) runs the same checks. It
 builds unsigned installers on `v*` tags and on manual runs.
 

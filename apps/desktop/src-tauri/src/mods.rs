@@ -1204,6 +1204,21 @@ fn analyse(state: &AppState, tree: &ModTree) -> engine::Analysis {
                 .push(engine::Note::new("ped_known_issue", &[issue.as_str()]));
         }
     }
+    // A113: a replace package the owner found broken installs switched
+    // off (the Garage switches it on) and carries a warning.
+    let packages = gtaforge_core::compat::package_known_issues();
+    let hits: Vec<(usize, String)> = gtaforge_core::compat::package_hits(tree, &a, &packages)
+        .into_iter()
+        .map(|(i, e)| (i, e.issue.clone()))
+        .collect();
+    for (i, issue) in hits {
+        if let Some(c) = a.claims.get_mut(i) {
+            c.warnings.push(engine::Note::new(
+                gtaforge_core::oiv_files::PACKAGE_KNOWN_ISSUE,
+                &[issue.as_str()],
+            ));
+        }
+    }
     a
 }
 
@@ -3382,6 +3397,7 @@ mod tests {
             issue: "hangs".into(),
             source: "test".into(),
             outfit: true,
+            package: false,
         }];
         let r = analyze_paths(
             &state,

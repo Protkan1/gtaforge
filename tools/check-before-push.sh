@@ -33,6 +33,8 @@ if [ -n "$untracked" ]; then
   exit 1
 fi
 
+# Build folder size: a warning only, never blocks (owner 2026-12-17).
+sh tools/target-size.sh || true
 cargo fmt --all --check || fail "cargo fmt --all --check failed"
 cargo clippy --workspace --all-targets -- -D warnings || fail "clippy failed"
 

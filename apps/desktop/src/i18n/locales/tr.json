@@ -237,7 +237,8 @@
     "fileGroupsLoading": "Gruplar okunuyor…",
     "fileGroupCount": "{{count}} dosya",
     "fileGroupOutdated": "GTAForge'un artık kurmadığı dosyalar (eski kuralla kurulmuş)",
-    "fileGroupPackage": "Paket: {{title}} (kapatınca LML dosyalarını yüklemez; dosyalar diskte kalır)",
+    "fileGroupProps": "Prop'lar",
+    "fileGroupPackageHint": "Kapatınca LML bu dosyaları yüklemez; dosyalar diskte kalır.",
     "fileGroupScripts": "Paketin script'leri: {{title}} (kapatınca oyun klasöründen çıkarılır, yedeği tutulur)",
     "fileGroupReShade": "ReShade görünümleri: {{title}} (preset'ler ve shader'lar; kapatınca oyun klasöründen çıkarılır, yedeği tutulur)",
     "fileGroupVisuals": "Görsel: hava, ışık, timecycle, efektler",
@@ -775,6 +776,7 @@
       "oiv_movie_left_out": "Açılış videosu kurulmuyor: {{a0}}. Bink 2 biçiminde değil; testte bu tür bir dosya oyunu logodan önce dondurdu (A89). Yalnızca açılış logosunu değiştiriyor; istersen aşağıdaki kutucukla yine de kurabilirsin.",
       "oiv_movie_installed": "Açılış videosu senin seçiminle kuruluyor: {{a0}}. Bink 2 biçiminde değil; oyun logodan önce donarsa Ayarlar → Geri Al ile geri dön.",
       "weapon_names_missing": "{{a0}}: silah adı (CWeaponInfo) okunamadı",
+      "package_known_issue": "Bilinen sorun, bu paket kapalı kuruluyor (Garaj'dan açılabilir): {{a0}}",
       "ped_known_issue": "Bilinen sorun, varsayılan olarak kurulmuyor: {{a0}}"
     },
     "blocker": {

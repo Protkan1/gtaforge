@@ -409,6 +409,8 @@ export interface OivFileGroup {
   key: string;
   files: string[];
   on: boolean;
+  /** A known problem of the group (A113), shown under its name. */
+  note?: string | null;
 }
 
 /** An optional add-on package of a mod (M6a). */

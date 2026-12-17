@@ -237,7 +237,8 @@
     "fileGroupsLoading": "Reading the groups…",
     "fileGroupCount": "{{count}} files",
     "fileGroupOutdated": "Files GTAForge no longer installs (installed with an older rule)",
-    "fileGroupPackage": "Package: {{title}} (switched off, LML stops loading its files; they stay on disk)",
+    "fileGroupProps": "Props",
+    "fileGroupPackageHint": "Switched off, LML stops loading these files; they stay on disk.",
     "fileGroupScripts": "The package's scripts: {{title}} (switched off, they leave the game folder; a backup is kept)",
     "fileGroupReShade": "ReShade looks: {{title}} (presets and shaders; switched off they leave the game folder, a backup is kept)",
     "fileGroupVisuals": "Visuals: weather, light, timecycle, effects",
@@ -775,6 +776,7 @@
       "oiv_movie_left_out": "Start-up movie not installed: {{a0}}. It is not Bink 2; in a test such a file froze the game before the logo (A89). It only changes the start-up logo; tick the box below to install it anyway.",
       "oiv_movie_installed": "Start-up movie installed by your choice: {{a0}}. It is not Bink 2; if the game freezes before the logo, use Settings → Geri Al.",
       "weapon_names_missing": "{{a0}}: no weapon name (CWeaponInfo) could be read",
+      "package_known_issue": "Known problem, this package installs switched off (switch it on in the Garage): {{a0}}",
       "ped_known_issue": "Known problem, not installed by default: {{a0}}"
     },
     "blocker": {

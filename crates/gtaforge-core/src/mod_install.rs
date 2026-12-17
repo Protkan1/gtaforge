@@ -970,11 +970,41 @@ pub fn prepare_install_with(
                     part.files.push(rel);
                     targets.push(f.target.clone());
                 }
+                // A113: a package with a known problem installs switched
+                // off; the Garage switches it on.
+                let issue = claim
+                    .warnings
+                    .iter()
+                    .find(|n| n.code == crate::oiv_files::PACKAGE_KNOWN_ISSUE)
+                    .and_then(|n| n.args.first().cloned());
+                let listed = if let Some(text) = issue {
+                    let off: Vec<crate::oiv_files::Entry> = entries
+                        .iter()
+                        .map(|(t, gp)| crate::oiv_files::Entry {
+                            file: format!("replace/{t}"),
+                            game_path: gp.clone(),
+                        })
+                        .collect();
+                    part.changes.push(AppliedChange {
+                        kind: crate::oiv_files::FILES_OFF.into(),
+                        from: name.clone(),
+                        to: serde_json::to_string(&off)
+                            .map_err(|e| InstallError::Corrupt(e.to_string()))?,
+                    });
+                    part.changes.push(AppliedChange {
+                        kind: crate::oiv_files::PACKAGE_ISSUE.into(),
+                        from: String::new(),
+                        to: text,
+                    });
+                    Vec::new()
+                } else {
+                    entries
+                };
                 let install = work.join(&name).join("install.xml");
                 fs::create_dir_all(install.parent().unwrap_or(&work))?;
                 fs::write(
                     &install,
-                    crate::replace_install::install_xml(&rd.model, &entries),
+                    crate::replace_install::install_xml(&rd.model, &listed),
                 )?;
                 ops.push(Op::Put {
                     rel: format!("{folder}/install.xml"),
@@ -1579,6 +1609,14 @@ fn scripts_off(p: &PartRow) -> Vec<String> {
         .collect()
 }
 
+/// The known problem a replace package was installed off for (A113).
+fn package_issue(p: &PartRow) -> Option<String> {
+    p.changes
+        .iter()
+        .find(|c| c.kind == crate::oiv_files::PACKAGE_ISSUE)
+        .map(|c| c.to.clone())
+}
+
 /// Whether removing the part's file `rel` must be skipped: a script the
 /// user switched off in the Garage is already out of the game folder.
 fn already_off(game_root: &Path, p: &PartRow, rel: &str) -> bool {
@@ -1694,6 +1732,7 @@ pub fn oiv_file_groups(
                 key,
                 files,
                 on,
+                note: package_issue(p),
             }));
         }
         // The package's scripts, one group (M4.5b test 4).
@@ -1728,6 +1767,7 @@ pub fn oiv_file_groups(
                 key: key.into(),
                 files,
                 on,
+                note: None,
             });
         }
     }

@@ -2389,3 +2389,12 @@ inside an encrypted archive GTAForge does not read, rule 4), whether the
 script needs them for its powers, or whether NIBSHDotNet or the scripts
 cause it. Owner test in M6.md (switch off only the props package in the
 Garage). Until then no guess goes into code.
+
+A113 update (owner game test 2026-12-17): props on → ERR_GEN_ZLIB_2
+entering story mode; props switched off in the Garage → the game loads,
+flight and HUD (energy / health) work. **Decision (owner):** the props are
+not compatible with 3889 and install switched off. Known-issues entry with
+`package: true` (sha256 of `p_gcase_s.ydr`): that replace package installs
+with its LML entries off, the report warns, the Garage shows "Prop'lar"
+with the problem on its own line and can switch it on. Why they crash is
+not researched for now. Status D for the handling; the cause stays O.

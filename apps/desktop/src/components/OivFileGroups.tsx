@@ -28,7 +28,9 @@ export function OivFileGroups({
     if (g.key === "outdated") return t("installed.fileGroupOutdated");
     if (g.key === "scripts" && g.folder === "")
       return t("installed.fileGroupScripts", { title: g.title });
-    if (g.key === "package") return t("installed.fileGroupPackage", { title: g.title });
+    // A replace package next to other packages: a short name; what it does
+    // goes on its own line (owner, 2026-12-17).
+    if (g.key === "package") return /prop/i.test(g.title) ? t("installed.fileGroupProps") : g.title;
     if (g.key === "reshade" && g.folder === "")
       return t("installed.fileGroupReShade", { title: g.title });
     // Groups by meaning (packages with many game folders, M6 Redux).
@@ -84,6 +86,14 @@ export function OivFileGroups({
                   <span className="text-muted-foreground text-xs">
                     ({t("installed.fileGroupCount", { count: g.files.length })})
                   </span>
+                  {g.key === "package" && (
+                    <span
+                      className="text-muted-foreground block text-xs"
+                      data-testid="file-group-note"
+                    >
+                      {g.note ?? t("installed.fileGroupPackageHint")}
+                    </span>
+                  )}
                   {g.key === "scripts" && g.folder === "" && (
                     <span
                       className="text-muted-foreground block font-mono text-xs break-all"

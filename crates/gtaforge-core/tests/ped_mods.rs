@@ -489,6 +489,7 @@ fn an_outfit_entry_finds_only_that_outfit() {
         issue: "hangs".into(),
         source: "test".into(),
         outfit: true,
+        package: false,
     };
     let entries = [entry];
     let hits = compat::outfit_hits(&tree, &analysis, &entries);
