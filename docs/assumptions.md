@@ -2376,3 +2376,16 @@ NIB package in the same batch satisfies it. Byte-identical `Scripts/*.dll`
 of OIV packages are shared (A104 rule: written once, removed with the
 last user); different copies still clash. Trial on both real archives
 (fake game folder): install and uninstall clean.
+
+## A113 — Superman V2 props on build 3889 · O (2026-12-17)
+
+The props package replaces `p_chem_vial_02b_s.ydr` and `p_gcase_s.ydr`
+in `x64g.rpf\levels\gta5\generic\cutsobjects.rpf` (the package says so).
+GTAForge installs them as name-only LML replacements, the mod's files
+byte for byte (RSC7 v165, bodies inflate whole). Story mode crashed
+(ERR_GEN_ZLIB_2) after the NIB package and Superman V2 were installed
+together. Not known: whether the props cause it (3889's own copies are
+inside an encrypted archive GTAForge does not read, rule 4), whether the
+script needs them for its powers, or whether NIBSHDotNet or the scripts
+cause it. Owner test in M6.md (switch off only the props package in the
+Garage). Until then no guess goes into code.

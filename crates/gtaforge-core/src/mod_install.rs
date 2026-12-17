@@ -1599,7 +1599,14 @@ pub fn oiv_file_groups(
         None => None,
     };
     let mut out = Vec::new();
-    for p in parts.iter().filter(|p| p.kind == "oivPackage") {
+    // With several packages (the Superman archive: script, suits, props
+    // replace), each package can be switched off on its own, even one with
+    // a single group; a replace package's LML folder is listed too (A112).
+    let several = parts.len() > 1;
+    for p in parts
+        .iter()
+        .filter(|p| p.kind == "oivPackage" || (several && p.kind == "replace"))
+    {
         let pkg = tree.as_ref().and_then(|t| package_of_part(t, p));
         let by_name: BTreeMap<String, String> = pkg
             .iter()
@@ -1666,7 +1673,18 @@ pub fn oiv_file_groups(
                     }
                 }
             }
-            if groups.len() < 2 {
+            // A replace package next to other packages: one switch for all
+            // of it, named by the package (A112).
+            if p.kind == "replace" && !groups.is_empty() {
+                let mut files = Vec::new();
+                let mut on = true;
+                for (f, o) in std::mem::take(&mut groups).into_values() {
+                    files.extend(f);
+                    on &= o;
+                }
+                groups.insert(crate::oiv_files::PACKAGE.to_string(), (files, on));
+            }
+            if groups.is_empty() || (groups.len() < 2 && !several) {
                 continue;
             }
             out.extend(groups.into_iter().map(|(key, (files, on))| FileGroup {

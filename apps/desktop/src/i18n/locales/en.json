@@ -237,6 +237,7 @@
     "fileGroupsLoading": "Reading the groups…",
     "fileGroupCount": "{{count}} files",
     "fileGroupOutdated": "Files GTAForge no longer installs (installed with an older rule)",
+    "fileGroupPackage": "Package: {{title}} (switched off, LML stops loading its files; they stay on disk)",
     "fileGroupScripts": "The package's scripts: {{title}} (switched off, they leave the game folder; a backup is kept)",
     "fileGroupReShade": "ReShade looks: {{title}} (presets and shaders; switched off they leave the game folder, a backup is kept)",
     "fileGroupVisuals": "Visuals: weather, light, timecycle, effects",

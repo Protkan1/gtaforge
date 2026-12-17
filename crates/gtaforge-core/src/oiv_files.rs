@@ -26,6 +26,10 @@ pub const SCRIPTS_OFF: &str = "oivScriptsOff";
 /// `scripts/`. Its `folder` is empty (the game folder, not an LML folder).
 pub const SCRIPTS: &str = "scripts";
 
+/// The single group of a replace package installed next to other packages
+/// of the same archive (A112): the whole package on or off.
+pub const PACKAGE: &str = "package";
+
 /// Is `rel`, a game-root path a package installed, one of its scripts
 /// (an `.asi` in the game folder, or a `.dll` / `.cs` / `.vb` in
 /// `scripts/`)?

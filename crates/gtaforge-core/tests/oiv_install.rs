@@ -1809,4 +1809,40 @@ fn a_replace_package_next_to_a_script_package_is_not_blocked() {
         .expect("props claim");
     assert!(p.blocker.is_none(), "{:?}", p.blocker);
     assert!(matches!(p.detail, PartDetail::Replace(_)));
+
+    // Installed: the props package alone can be switched off in the
+    // Garage (one group in its own LML folder), the script stays.
+    let journal = Journal::new(&e.db, &e.backups);
+    let prep =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, std::slice::from_ref(&m), &[], 10)
+            .expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, prep).expect("commit");
+    let id = m.analysis.mod_id.clone();
+    let groups = mod_install::oiv_file_groups(&e.db, &e.game, &id).expect("groups");
+    let g = groups
+        .iter()
+        .find(|g| !g.folder.is_empty())
+        .expect("the props group")
+        .clone();
+    assert_eq!((g.key.as_str(), g.files.len()), ("package", 1), "{g:?}");
+    let xml = format!("lml/{}/install.xml", g.folder);
+    let p = mod_install::prepare_oiv_files(
+        &e.db, &e.game, &e.work, &id, g.part, &g.folder, &g.key, false,
+    )
+    .expect("prepare")
+    .expect("a change");
+    mod_install::commit_oiv_files(&e.db, |plan| journal.apply(&e.game, plan), p).expect("commit");
+    assert!(!read(&e, &xml).contains("p_gcase_s.ydr"));
+    assert_eq!(read(&e, "scripts/Hero.dll"), "MZ script");
+    assert!(
+        !mod_install::oiv_file_groups(&e.db, &e.game, &id)
+            .expect("groups")
+            .iter()
+            .find(|x| x.folder == g.folder)
+            .expect("still listed")
+            .on
+    );
+    uninstall(&e, &id);
+    assert!(!e.game.join(&xml).exists(), "nothing left");
+    assert!(!e.game.join("scripts/Hero.dll").exists());
 }

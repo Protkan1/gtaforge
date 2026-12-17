@@ -3620,6 +3620,7 @@ describe("installed screen", () => {
       g("models"),
       g("visuals"),
       g("reshade", ""),
+      g("package", "gtaforge_rep_props"),
     ]);
     renderAt("/installed");
     const box = await screen.findByTestId("garage-file-groups");
@@ -3629,7 +3630,8 @@ describe("installed screen", () => {
     expect(within(box).getByRole("checkbox", { name: /Dokular ve modeller/ })).toBeChecked();
     expect(
       within(box).getByRole("checkbox", { name: /ReShade görünümleri: GTA 5 Redux/ }),
-    ).toBeChecked();
+    ).toBeChecked(); // A112: a replace package next to other packages, one switch.
+    expect(within(box).getByRole("checkbox", { name: /Paket: GTA 5 Redux/ })).toBeChecked();
   });
 
   it("switches a package's own ReShade build in the Garage (A92)", async () => {

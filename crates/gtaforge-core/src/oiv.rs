@@ -611,6 +611,7 @@ pub fn read_with(tree: &ModTree, dir: &str, install_movies: bool) -> Option<Pack
             pkg.named_folders.push(first);
         }
     }
+    settings_beside(tree, &mut pkg);
     // Root folders GTAForge does not install (A34, A100), listed.
     // Files below `reshade-shaders/` are judged one by one (A91): shaders
     // and textures go in, anything else is listed by name.
@@ -653,6 +654,46 @@ pub fn read_with(tree: &ModTree, dir: &str, install_movies: bool) -> Option<Pack
     pkg.skipped.sort();
     pkg.skipped.dedup();
     Some(pkg)
+}
+
+/// A34 (extended, A112): a `.ini` next to the package (in the package's
+/// own folder or the archive's top) named like a root `.dll`/`.asi` the
+/// package installs (`NIBSHDotNet.ini` for `NIBSHDotNet.dll`) is that
+/// file's settings and goes to the game root with it.
+fn settings_beside(tree: &ModTree, pkg: &mut Package) {
+    let parent = pkg.dir.rsplit_once('/').map_or("", |(p, _)| p);
+    let stems: Vec<String> = pkg
+        .root_files
+        .iter()
+        .filter(|f| !f.dest.contains('/'))
+        .filter_map(|f| {
+            let l = f.dest.to_ascii_lowercase();
+            l.strip_suffix(".dll")
+                .or_else(|| l.strip_suffix(".asi"))
+                .map(str::to_string)
+        })
+        .collect();
+    for f in &tree.files {
+        let (dir, name) = f.rel.rsplit_once('/').unwrap_or(("", f.rel.as_str()));
+        if !(dir.is_empty() || dir == parent) {
+            continue;
+        }
+        let lower = name.to_ascii_lowercase();
+        let Some(stem) = lower.strip_suffix(".ini") else {
+            continue;
+        };
+        if stems.iter().any(|s| s == stem)
+            && !pkg
+                .root_files
+                .iter()
+                .any(|r| r.dest.eq_ignore_ascii_case(name))
+        {
+            pkg.root_files.push(RootFile {
+                source: f.rel.clone(),
+                dest: name.to_string(),
+            });
+        }
+    }
 }
 
 fn walk(
@@ -1008,6 +1049,34 @@ mod tests {
             )]
         );
         assert!(p.skipped.iter().any(|s| s.code == "oiv_skip_gameconfig"));
+    }
+
+    /// A34 extended (A112): `NIBSHDotNet.ini` next to the package that
+    /// installs `NIBSHDotNet.dll` goes to the game root with it; an `.ini`
+    /// named like nothing the package installs does not.
+    #[test]
+    fn settings_named_like_a_root_dll_go_with_it() {
+        let asm = r#"<package><content>
+  <add source="NIBSHDotNet.dll">NIBSHDotNet.dll</add>
+  <add source="Loader.asi">Loader.asi</add>
+</content></package>"#;
+        let o = FileKind::Other;
+        let files = [
+            ("P.oiv/content/NIBSHDotNet.dll", o.clone()),
+            ("P.oiv/content/Loader.asi", o.clone()),
+            ("NIBSHDotNet.ini", o.clone()),
+            ("Other.ini", o.clone()),
+            ("deep/Loader.ini", o),
+        ];
+        let (_t, tree) = tree(&files, asm);
+        let p = read(&tree, "P.oiv").expect("package");
+        let ini: Vec<(&str, &str)> = p
+            .root_files
+            .iter()
+            .filter(|f| f.dest.ends_with(".ini"))
+            .map(|f| (f.source.as_str(), f.dest.as_str()))
+            .collect();
+        assert_eq!(ini, [("NIBSHDotNet.ini", "NIBSHDotNet.ini")]);
     }
 
     #[test]

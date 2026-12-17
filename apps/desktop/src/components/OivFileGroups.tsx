@@ -28,6 +28,7 @@ export function OivFileGroups({
     if (g.key === "outdated") return t("installed.fileGroupOutdated");
     if (g.key === "scripts" && g.folder === "")
       return t("installed.fileGroupScripts", { title: g.title });
+    if (g.key === "package") return t("installed.fileGroupPackage", { title: g.title });
     if (g.key === "reshade" && g.folder === "")
       return t("installed.fileGroupReShade", { title: g.title });
     // Groups by meaning (packages with many game folders, M6 Redux).

@@ -237,6 +237,7 @@
     "fileGroupsLoading": "Gruplar okunuyor…",
     "fileGroupCount": "{{count}} dosya",
     "fileGroupOutdated": "GTAForge'un artık kurmadığı dosyalar (eski kuralla kurulmuş)",
+    "fileGroupPackage": "Paket: {{title}} (kapatınca LML dosyalarını yüklemez; dosyalar diskte kalır)",
     "fileGroupScripts": "Paketin script'leri: {{title}} (kapatınca oyun klasöründen çıkarılır, yedeği tutulur)",
     "fileGroupReShade": "ReShade görünümleri: {{title}} (preset'ler ve shader'lar; kapatınca oyun klasöründen çıkarılır, yedeği tutulur)",
     "fileGroupVisuals": "Görsel: hava, ışık, timecycle, efektler",

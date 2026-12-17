@@ -9,7 +9,7 @@
 //!   label; checked on a real pack (`joaat("bmw")` = the "BMW" entry), A28.
 //! - Images are untrusted: size, dimension and allocation limits apply.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read, Seek};
 use std::path::Path;
 
@@ -128,6 +128,60 @@ pub fn display_name(tree: &ModTree, analysis: &Analysis) -> Option<String> {
 /// An `.oiv` mod: its package name from `assembly.xml`, which is the claim's
 /// title (owner, M5b test).
 fn oiv_name(analysis: &Analysis) -> Option<String> {
+    several_packages_name(analysis).or_else(|| one_oiv_name(analysis))
+}
+
+/// An archive with several OIV packages (A112, Superman: script, suits,
+/// props): the words their names start with, and the author they name
+/// with "by", e.g. "Superman V2 (JulioNIB)". `None` without a shared
+/// start.
+fn several_packages_name(analysis: &Analysis) -> Option<String> {
+    let titles: Vec<&str> = analysis
+        .claims
+        .iter()
+        .filter(|c| {
+            c.kind == crate::engine::PartKind::OivPackage
+                || matches!(&c.detail, PartDetail::Replace(d)
+                    if d.category == crate::handlers::replace::ReplaceCategory::Oiv)
+        })
+        .map(|c| c.title.as_str())
+        .collect();
+    if titles.len() < 2 {
+        return None;
+    }
+    let words: Vec<Vec<&str>> = titles
+        .iter()
+        .map(|t| t.split_whitespace().collect())
+        .collect();
+    let mut n = 0;
+    while words.iter().all(|w| {
+        w.get(n)
+            .is_some_and(|x| x.eq_ignore_ascii_case(words[0][n]))
+    }) {
+        n += 1;
+    }
+    let start = words[0][..n]
+        .join(" ")
+        .trim_end_matches(['-', ':', ',', ' '])
+        .to_string();
+    if start.is_empty() {
+        return None;
+    }
+    let authors: BTreeSet<String> = words
+        .iter()
+        .filter_map(|w| {
+            let i = w.iter().position(|x| x.eq_ignore_ascii_case("by"))?;
+            let a = w.get(i + 1)?.trim_matches(|c: char| !c.is_alphanumeric());
+            (!a.is_empty()).then(|| a.to_string())
+        })
+        .collect();
+    Some(match authors.len() {
+        1 => format!("{start} ({})", authors.iter().next()?),
+        _ => start,
+    })
+}
+
+fn one_oiv_name(analysis: &Analysis) -> Option<String> {
     analysis.claims.iter().find_map(|c| match &c.detail {
         PartDetail::Replace(d) if d.category == crate::handlers::replace::ReplaceCategory::Oiv => {
             Some(c.title.clone())
@@ -362,6 +416,48 @@ mod tests {
             Some("NativeUI")
         );
         assert_eq!(content_name(&a("Working Burger Shot.zip")), None);
+    }
+
+    /// A112: an archive with three packages (Superman) is named by what
+    /// the package names share and their author, not by the props one.
+    #[test]
+    fn several_packages_take_their_shared_name() {
+        let claim = |title: &str| crate::engine::Claim {
+            handler: "oiv".into(),
+            kind: crate::engine::PartKind::OivPackage,
+            title: title.into(),
+            files: Vec::new(),
+            ignored: Vec::new(),
+            score: 95,
+            evidence: Vec::new(),
+            warnings: Vec::new(),
+            infos: Vec::new(),
+            needs: Vec::new(),
+            question: None,
+            blocker: None,
+            detail: PartDetail::None,
+        };
+        let a = |titles: &[&str]| Analysis {
+            mod_id: "x".into(),
+            mod_name: "a93883-Superman V2.R3c Free.zip".into(),
+            claims: titles.iter().map(|t| claim(t)).collect(),
+            overlaps: Vec::new(),
+            unclaimed: Vec::new(),
+            readmes: Vec::new(),
+            extras: Vec::new(),
+            infos: Vec::new(),
+        };
+        assert_eq!(
+            oiv_name(&a(&[
+                "Superman V2 script - Suits INI files setup",
+                "Superman V2 script by JulioNIB - Free version",
+                "Superman v2 props by JulioNIB (Replace)",
+            ]))
+            .as_deref(),
+            Some("Superman V2 (JulioNIB)")
+        );
+        assert_eq!(oiv_name(&a(&["Alpha pack", "Beta pack"])), None);
+        assert_eq!(oiv_name(&a(&["One package by Someone"])), None);
     }
 
     #[test]
