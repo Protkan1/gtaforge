@@ -2201,3 +2201,23 @@ Next owner tests, one at a time (each after removing the last):
    names). Crash → the number of packs or a texture.
 If 1 or 2 crash, a later step could rename the model without brackets
 (the spawn name changes); that is not done without the owner's yes.
+
+A110 update (owner tests 2026-12-17, later): Homecoming + Web Wings works
+(the bracketed name is not the cause); adding both Unmasked outfits made
+story mode hang on a black screen. File comparison (the mod's own files,
+copied byte for byte by GTAForge, every one below 16 MiB, every body
+inflates whole):
+
+| | Homecoming (works) | Unmasked (both share it) |
+|---|---|---|
+| ydd | 520,480 B, 768 KiB inflated | 933,267 B, 1,792 KiB inflated; holds `hair` and `uppr` parts besides `head` |
+| ytd | 2.8 MB, 9.0 MiB inflated | 3.9 MB, 13.0 MiB inflated |
+| yft, ymt | — | byte-identical to Homecoming's |
+
+So the Unmasked model adds parts, but it ships Homecoming's skeleton
+(yft) and component file (ymt), which list none of them. That mismatch
+is the likely cause (not proven, rule 5); either way it is in the mod,
+not in GTAForge. **Decision (owner):** known issue, per outfit: the
+entry's `outfit: true` warns at that outfit and starts it unticked
+(once; the user may tick it again), the rest of the mod is not marked.
+Status D for the handling; the crash cause stays O.

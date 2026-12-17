@@ -445,3 +445,60 @@ fn male_outfits_get_the_male_entry_and_closed_eyes_is_a_choice() {
     }
     assert_eq!(walk(&e.game), before, "game folder as before");
 }
+
+/// A110: an owner entry about one outfit's own file finds that outfit only
+/// (the whole mod is not marked); the real list names the Unmasked model.
+#[test]
+fn an_outfit_entry_finds_only_that_outfit() {
+    use gtaforge_core::compat::{self, KnownIssue};
+    let e = env();
+    ped_mod(
+        &e,
+        b"Import all files into peds.rpf\n",
+        &[
+            ("Homecoming", "SM_Home"),
+            ("Unmasked/Homecoming", "SM_HomeU"),
+        ],
+    );
+    let imp = import(
+        &e.downloads.join("Ped Mod"),
+        &e.store,
+        IntakeLimits::default(),
+    )
+    .expect("import");
+    let tree = ModTree::from_import(&imp).expect("tree");
+    let p = PedHandler {
+        choices: [("ped-gender".to_string(), "male".to_string())].into(),
+    };
+    let analysis = engine::analyze(&[&p as &dyn Handler], &tree);
+    let ydd = tree
+        .files
+        .iter()
+        .find(|f| f.rel.ends_with("SM_HomeU.ydd"))
+        .expect("ydd");
+    let sha = compat::cached_sha256(&tree.path(&ydd.rel)).expect("sha");
+    let entry = KnownIssue {
+        sha256: sha,
+        size: Some(ydd.size),
+        name: "test".into(),
+        no_patch: false,
+        patch_fixes: false,
+        note: None,
+        builds: serde_json::from_str(r#"{"listed":[3889]}"#).expect("builds"),
+        verdict: compat::Verdict::default(),
+        issue: "hangs".into(),
+        source: "test".into(),
+        outfit: true,
+    };
+    let entries = [entry];
+    let hits = compat::outfit_hits(&tree, &analysis, &entries);
+    assert_eq!(hits.len(), 1, "{hits:?}");
+    assert_eq!(hits[0].1, "SM_HomeU");
+    // Outfit entries are not mod-wide entries.
+    assert!(compat::known_issues().iter().all(|i| !i.outfit));
+    assert!(
+        compat::outfit_known_issues()
+            .iter()
+            .any(|i| i.size == Some(933_267))
+    );
+}

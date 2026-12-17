@@ -2743,6 +2743,10 @@ pub struct InstalledMod {
     /// Shared libraries this mod uses, with the other mods using them.
     #[serde(default)]
     pub libraries: Vec<SharedLibrary>,
+    /// Add-on ped outfits the user left unticked (model names in lower
+    /// case), for the Garage's details (owner, M6).
+    #[serde(default)]
+    pub peds_left_out: Vec<String>,
 }
 
 /// A shared library an installed mod uses (irrKlang, LemonUI, …).
@@ -3327,6 +3331,15 @@ pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
             needed_by: Vec::new(),
             used_by: Vec::new(),
             libraries: libraries_of(db, &id_for_libs, &shared)?,
+            peds_left_out: crate::answers::load(db, &id_for_libs)?
+                .into_iter()
+                .filter(|(_, v)| v == "skip")
+                .filter_map(|(k, _)| {
+                    k.strip_prefix(crate::answers::VARIANT)?
+                        .strip_prefix(crate::handlers::ped::OFF_PREFIX)
+                        .map(str::to_string)
+                })
+                .collect(),
         });
     }
     link_dependents(db, &mut out)?;

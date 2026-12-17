@@ -317,8 +317,16 @@ function InstalledCards({
   };
   // A package's own ReShade build is the package's choice box, not a part
   // left out: it is never listed here (owner, T3+T4).
+  // An outfit the user unticked is a choice, not an error: not listed here
+  // (owner, M6); the Garage's details name it.
+  const unticked = (s: string) =>
+    mods.some((m) =>
+      m.analysis.claims.some(
+        (c) => `${m.analysis.modName}: ${c.title}` === s && c.kind === "pedAddon" && isOff(c),
+      ),
+    );
   const skipped = outcome.skipped.filter(
-    (s) => leftOutClaim(s)?.blocker?.code !== "oiv_reshade_build",
+    (s) => leftOutClaim(s)?.blocker?.code !== "oiv_reshade_build" && !unticked(s),
   );
   // M6a: the optional add-ons installed with an OIV package.
   const addons = shown.flatMap((m) =>

@@ -117,6 +117,10 @@ pub struct KnownIssue {
     pub verdict: Verdict,
     pub issue: String,
     pub source: String,
+    /// The entry is about one add-on ped outfit of a mod, not the whole
+    /// mod (A110): only that outfit is warned about and starts unticked.
+    #[serde(default)]
+    pub outfit: bool,
 }
 
 /// The label a matched entry gives.
@@ -152,7 +156,55 @@ struct CompatFile {
 
 /// The embedded known-issues list (checked by a test).
 pub fn known_issues() -> Vec<KnownIssue> {
-    parse_known_issues(KNOWN_ISSUES_JSON).unwrap_or_default()
+    parse_known_issues(KNOWN_ISSUES_JSON)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|i| !i.outfit)
+        .collect()
+}
+
+/// Entries about single add-on ped outfits (A110).
+pub fn outfit_known_issues() -> Vec<KnownIssue> {
+    parse_known_issues(KNOWN_ISSUES_JSON)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|i| i.outfit)
+        .collect()
+}
+
+/// Add-on ped outfits of `analysis` with a file an outfit entry names:
+/// (claim index, model, entry). Only files of a listed size are hashed.
+pub fn outfit_hits<'a>(
+    tree: &crate::modtree::ModTree,
+    analysis: &Analysis,
+    issues: &'a [KnownIssue],
+) -> Vec<(usize, String, &'a KnownIssue)> {
+    let mut out = Vec::new();
+    if issues.is_empty() {
+        return out;
+    }
+    for (i, c) in analysis.claims.iter().enumerate() {
+        let PartDetail::Map(d) = &c.detail else {
+            continue;
+        };
+        let Some(model) = d.peds.first() else {
+            continue;
+        };
+        let hit = c.files.iter().find_map(|rel| {
+            let size = tree.files.iter().find(|f| &f.rel == rel)?.size;
+            let candidates: Vec<&KnownIssue> =
+                issues.iter().filter(|e| e.size == Some(size)).collect();
+            if candidates.is_empty() {
+                return None;
+            }
+            let sha = cached_sha256(&tree.path(rel))?;
+            candidates.into_iter().find(|e| e.sha256 == sha)
+        });
+        if let Some(e) = hit {
+            out.push((i, model.clone(), e));
+        }
+    }
+    out
 }
 
 pub fn parse_known_issues(json: &str) -> Result<Vec<KnownIssue>, String> {
@@ -704,6 +756,7 @@ mod tests {
             },
             issue: "crash on load".into(),
             source: "owner test".into(),
+            outfit: false,
         }
     }
 

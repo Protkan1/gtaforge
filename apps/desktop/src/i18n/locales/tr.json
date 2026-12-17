@@ -249,7 +249,8 @@
     "pedSpawnNames": "Ped spawn adları",
     "pedHow": "Nasıl çağırılır — Menyoo: F8 → Player Options → Model Changer → Input Model → spawn adını yaz.",
     "weaponSpawnNames": "Silah spawn adları",
-    "weaponHow": "Nasıl alınır — Menyoo: F8 → Weapon Options → Individual Weapons & Customisation → Favourites → Add New Weapon → spawn adını yaz (WEAPON_…) ve bir ad ver → listede seç → Equip Weapon. (Favourites ilk açılışta boş görünürse menüyü kapatıp yeniden aç.)"
+    "weaponHow": "Nasıl alınır — Menyoo: F8 → Weapon Options → Individual Weapons & Customisation → Favourites → Add New Weapon → spawn adını yaz (WEAPON_…) ve bir ad ver → listede seç → Equip Weapon. (Favourites ilk açılışta boş görünürse menüyü kapatıp yeniden aç.)",
+    "pedsLeftOut": "Kurulmayan kostümler: {{names}}"
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -772,7 +773,8 @@
       "oiv_skip_missing": "{{a0}} dosya pakette yok: {{a1}}",
       "oiv_movie_left_out": "Açılış videosu kurulmuyor: {{a0}}. Bink 2 biçiminde değil; testte bu tür bir dosya oyunu logodan önce dondurdu (A89). Yalnızca açılış logosunu değiştiriyor; istersen aşağıdaki kutucukla yine de kurabilirsin.",
       "oiv_movie_installed": "Açılış videosu senin seçiminle kuruluyor: {{a0}}. Bink 2 biçiminde değil; oyun logodan önce donarsa Ayarlar → Geri Al ile geri dön.",
-      "weapon_names_missing": "{{a0}}: silah adı (CWeaponInfo) okunamadı"
+      "weapon_names_missing": "{{a0}}: silah adı (CWeaponInfo) okunamadı",
+      "ped_known_issue": "Bilinen sorun, varsayılan olarak kurulmuyor: {{a0}}"
     },
     "blocker": {
       "pack_encrypted": "Paket şifreli, kurulamaz: {{a0}}",
@@ -968,7 +970,7 @@
     "pedGenderNow": "Karakter türü: {{kind}}",
     "installAgain": {
       "off": "Zaten kurulu (Garaj'da: {{name}}). Bu kurulumda atlanacak.",
-      "on": "Zaten kurulu (Garaj'da: {{name}}). Eski kopya kaldırılıp yeniden kurulacak.",
+      "on": "Zaten kurulu (Garaj'da: {{name}}). Yeniden kurulacak; eski kopya ancak yeni kurulum başarıyla bitince yerini bırakır.",
       "button": "Yine de yeniden kur",
       "cancel": "Yeniden kurma"
     }

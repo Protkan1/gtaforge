@@ -151,6 +151,11 @@ function DetailsPanel({
           </p>
         </div>
       )}
+      {(mod.pedsLeftOut ?? []).length > 0 && (
+        <p className="text-sm text-muted-foreground" data-testid="peds-left-out">
+          {t("installed.pedsLeftOut", { names: (mod.pedsLeftOut ?? []).join(", ") })}
+        </p>
+      )}
       {peds.length > 0 && (
         <div className="space-y-2" data-testid="ped-spawn-names">
           <p className="text-sm text-muted-foreground">{t("installed.pedSpawnNames")}</p>

@@ -1082,10 +1082,47 @@ impl Bytes {
 
 /// Analyses `tree` with the handlers configured by the mod's stored answers.
 fn analyse(state: &AppState, tree: &ModTree) -> engine::Analysis {
-    let answers = gtaforge_core::answers::load(&lock(&state.db), &tree.id).unwrap_or_default();
-    let hs = handlers::with_answers(&answers);
-    let refs: Vec<&dyn Handler> = hs.iter().map(AsRef::as_ref).collect();
-    engine::analyze(&refs, tree)
+    let mut answers = gtaforge_core::answers::load(&lock(&state.db), &tree.id).unwrap_or_default();
+    let run = |answers: &std::collections::BTreeMap<String, String>| {
+        let hs = handlers::with_answers(answers);
+        let refs: Vec<&dyn Handler> = hs.iter().map(AsRef::as_ref).collect();
+        engine::analyze(&refs, tree)
+    };
+    let mut a = run(&answers);
+    // A110: an add-on ped outfit the owner found broken starts unticked
+    // (once: the user may tick it again) and carries a warning.
+    let issues = gtaforge_core::compat::outfit_known_issues();
+    let off_key = |model: &str| {
+        format!(
+            "{}{}{}",
+            gtaforge_core::answers::VARIANT,
+            handlers::ped::OFF_PREFIX,
+            model.to_ascii_lowercase()
+        )
+    };
+    let mut changed = false;
+    for (_, model, _) in gtaforge_core::compat::outfit_hits(tree, &a, &issues) {
+        let key = off_key(&model);
+        if let std::collections::btree_map::Entry::Vacant(v) = answers.entry(key) {
+            let _ = gtaforge_core::answers::save(&lock(&state.db), &tree.id, v.key(), Some("skip"));
+            v.insert("skip".into());
+            changed = true;
+        }
+    }
+    if changed {
+        a = run(&answers);
+    }
+    let hits: Vec<(usize, String)> = gtaforge_core::compat::outfit_hits(tree, &a, &issues)
+        .into_iter()
+        .map(|(i, _, e)| (i, e.issue.clone()))
+        .collect();
+    for (i, issue) in hits {
+        if let Some(c) = a.claims.get_mut(i) {
+            c.warnings
+                .push(engine::Note::new("ped_known_issue", &[issue.as_str()]));
+        }
+    }
+    a
 }
 
 fn batch_report(
@@ -1856,32 +1893,71 @@ pub(crate) fn install_batch_again(
             "no analysed mods",
         ));
     }
-    // "Yine de yeniden kur": the installed copy goes first, in its own
-    // transaction, keeping its stored files (the batch reads from them).
+    // "Yine de yeniden kur": the installed copy is disabled (its stored
+    // files and record kept) so the new one can take its place; it is put
+    // back if the install fails and dropped only after it succeeds (owner).
     let old: Vec<String> = batch
         .iter()
         .map(|m| m.analysis.mod_id.clone())
         .filter(|id| installed.contains_key(id))
         .collect();
-    if !old.is_empty() {
-        if let Err(e) = remove_mods(state, &game.root, &old, &|_| {}, true) {
+    let mut set_aside: Vec<(String, i64)> = Vec::new();
+    for id in &old {
+        let at = mod_install::installed(&lock(&state.db))
+            .ok()
+            .and_then(|l| l.into_iter().find(|m| &m.id == id))
+            .map_or(0, |m| m.installed_at);
+        if let Err(e) = disable_mod(state, id, &|_| {}) {
+            put_back(state, &set_aside);
             batch.extend(left);
             *lock(&state.batch) = batch;
             return Err(e);
         }
-        tracing::info!(mods = old.len(), "installed copies removed for a reinstall");
+        set_aside.push((id.clone(), at));
+    }
+    if !set_aside.is_empty() {
+        tracing::info!(
+            mods = set_aside.len(),
+            "installed copies set aside for a reinstall"
+        );
     }
     match install_mods(state, &game, &batch, send) {
         Ok(out) => {
+            let db = lock(&state.db);
+            for (id, at) in &set_aside {
+                // The Garage keeps the first install date.
+                let _ = mod_install::restore_installed_at(&db, id, *at);
+                let _ = mod_install::forget_disabled(&db, id, false);
+            }
+            drop(db);
             let _ = lock(&state.db).delete_meta(gtaforge_core::db::keys::PENDING_ANALYSIS);
             Ok(out)
         }
         Err(e) => {
+            put_back(state, &set_aside);
             batch.extend(left);
             *lock(&state.batch) = batch;
             Err(e)
         }
     }
+}
+
+/// Puts back copies set aside for a reinstall that did not happen.
+fn put_back(state: &AppState, set_aside: &[(String, i64)]) {
+    for (id, _) in set_aside {
+        match enable_mod(state, id, &|_| {}) {
+            Ok(_) => tracing::info!(mod_id = %id, "reinstall failed; installed copy put back"),
+            Err(e) => {
+                tracing::error!(mod_id = %id, error = ?e, "reinstall failed; copy stays disabled");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Fault injection: the next install on this test's thread fails.
+    pub(crate) static FAIL_NEXT_INSTALL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Installs `batch` as one journal transaction (with GTAForge's gameconfig,
@@ -1892,6 +1968,11 @@ fn install_mods(
     batch: &[BatchMod],
     send: &(dyn Fn(InstallProgress) + Sync),
 ) -> CmdResult<ModsInstallOutcome> {
+    // Fault injection (tests): the next install fails before writing.
+    #[cfg(test)]
+    if FAIL_NEXT_INSTALL.with(|f| f.replace(false)) {
+        return Err(CommandError::new("E_TEST", "injected install failure"));
+    }
     let resolutions: Vec<Resolution> = conflicts_of(state, batch)?
         .into_iter()
         .filter_map(|c| c.suggestions.into_iter().next())
@@ -3140,6 +3221,9 @@ mod tests {
             .filter(|n| n.starts_with("gtaforge_gfped_"))
             .collect();
         assert_eq!(lml, ["gtaforge_gfped_herohome"], "one outfit");
+        // The Garage names the outfit left out.
+        let list = gtaforge_core::mod_install::installed(&super::lock(&state.db)).expect("list");
+        assert_eq!(list[0].peds_left_out, ["herosym"]);
     }
 
     /// Owner, M6: six archives dropped, one already installed; the batch
@@ -3203,12 +3287,32 @@ mod tests {
         install_batch_again(&state, &[], &[], &|_| {}).expect("the rest installs");
         assert_eq!(count(), 2);
 
-        // "Yine de yeniden kur".
+        // "Yine de yeniden kur" that fails: the installed copy stays.
+        let pack = || std::fs::read(game_root.join("lml/gtaforge_gfveh001/dlc.rpf")).ok();
+        let before = pack();
+        analyze_paths(&state, vec![car("aga1")], &[], &|_| {}).expect("analysis");
+        super::FAIL_NEXT_INSTALL.with(|f| f.set(true));
+        assert!(install_batch_again(&state, &[], std::slice::from_ref(&old_id), &|_| {}).is_err());
+        assert_eq!(count(), 2, "the old copy is back");
+        assert!(
+            gtaforge_core::mod_install::disabled(&lock(&state.db))
+                .expect("disabled")
+                .is_empty()
+        );
+        assert_eq!(pack().map(|p| p.len()), before.map(|p| p.len()));
+
+        // "Yine de yeniden kur" that succeeds.
         let r = analyze_paths(&state, vec![car("aga1")], &[], &|_| {}).expect("analysis");
         assert_eq!(r.mods[0].analysis.mod_id, old_id);
         install_batch_again(&state, &[], std::slice::from_ref(&old_id), &|_| {})
             .expect("installed again");
         assert_eq!(count(), 2);
+        assert!(
+            gtaforge_core::mod_install::disabled(&lock(&state.db))
+                .expect("disabled")
+                .is_empty(),
+            "no disabled record left after a reinstall"
+        );
         assert!(
             gtaforge_core::mod_install::installed(&lock(&state.db))
                 .expect("list")

@@ -249,7 +249,8 @@
     "pedSpawnNames": "Ped spawn names",
     "pedHow": "How to spawn — Menyoo: F8 → Player Options → Model Changer → Input Model → type the spawn name.",
     "weaponSpawnNames": "Weapon spawn names",
-    "weaponHow": "How to get it — Menyoo: F8 → Weapon Options → Individual Weapons & Customisation → Favourites → Add New Weapon → type the spawn name (WEAPON_…) and a name → pick it in the list → Equip Weapon. (If Favourites is empty the first time, close and reopen it.)"
+    "weaponHow": "How to get it — Menyoo: F8 → Weapon Options → Individual Weapons & Customisation → Favourites → Add New Weapon → type the spawn name (WEAPON_…) and a name → pick it in the list → Equip Weapon. (If Favourites is empty the first time, close and reopen it.)",
+    "pedsLeftOut": "Outfits not installed: {{names}}"
   },
   "packs": {
     "title": "Mod Packs",
@@ -772,7 +773,8 @@
       "oiv_skip_missing": "{{a0}} files are missing from the package: {{a1}}",
       "oiv_movie_left_out": "Start-up movie not installed: {{a0}}. It is not Bink 2; in a test such a file froze the game before the logo (A89). It only changes the start-up logo; tick the box below to install it anyway.",
       "oiv_movie_installed": "Start-up movie installed by your choice: {{a0}}. It is not Bink 2; if the game freezes before the logo, use Settings → Geri Al.",
-      "weapon_names_missing": "{{a0}}: no weapon name (CWeaponInfo) could be read"
+      "weapon_names_missing": "{{a0}}: no weapon name (CWeaponInfo) could be read",
+      "ped_known_issue": "Known problem, not installed by default: {{a0}}"
     },
     "blocker": {
       "pack_encrypted": "Pack is encrypted and cannot be installed: {{a0}}",
@@ -968,7 +970,7 @@
     "pedGenderNow": "Character type: {{kind}}",
     "installAgain": {
       "off": "Already installed (in the Garage: {{name}}). Skipped in this install.",
-      "on": "Already installed (in the Garage: {{name}}). The old copy is removed and it is installed again.",
+      "on": "Already installed (in the Garage: {{name}}). It is installed again; the old copy is replaced only once the new install succeeds.",
       "button": "Install again anyway",
       "cancel": "Don't install again"
     }

@@ -1092,6 +1092,7 @@ fn known_issues_match_map_files_loose_and_inside_packs() {
         },
         issue: "no collision".into(),
         source: "test".into(),
+        outfit: false,
     };
     let loose = analyse(&e, "Loose");
     let sha = gtaforge_core::hash::sha256_bytes(&ymap);

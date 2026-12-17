@@ -215,6 +215,19 @@
       "verdict": "works",
       "issue": "Oyunda test edildi: Homecoming kostümü tek başına çalışıyor; model ve dokular tam, erkek gibi yürüyor/koşuyor. Yedi kostüm birlikte kurulunca oyun çöktü (A110, inceleniyor)",
       "source": "Owner game test M6, Legacy 3889, 2026-12-17 (only Homecoming, male add-on ped entry A106, GTAForge's own ped pack)"
+    },
+    {
+      "sha256": "751ebcbe8b69ce274c71cdd45606119ee7be5c4660a810990cf7616cb1811b4d",
+      "size": 933267,
+      "name": "Improved Spider-Man v2.2 (Spud), Unmasked outfits (Homecoming, Civil War), shared .ydd",
+      "outfit": true,
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "issue": "Spider-Man Unmasked kostümleri oyunu takıyor (yedi kostümle ZLIB çökmesi, dört kostümle sonsuz yükleme)",
+      "source": "Owner game tests M6, Legacy 3889, 2026-12-17 (A110: Homecoming + Web Wings works; adding both Unmasked outfits hangs; their own model file, not GTAForge)"
     }
   ]
 }

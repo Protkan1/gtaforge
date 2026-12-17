@@ -1634,7 +1634,7 @@ describe("compatibility (M3.5)", () => {
     // "Yine de yeniden kur" ticks it; the install asks for it again.
     fireEvent.click(within(row).getByRole("button", { name: "Yine de yeniden kur" }));
     expect(within(row).getByRole("checkbox", { name: "Old Car kurulsun" })).toBeChecked();
-    expect(within(row).getByTestId("already-installed")).toHaveTextContent("yeniden kurulacak");
+    expect(within(row).getByTestId("already-installed")).toHaveTextContent("Yeniden kurulacak");
     fireEvent.click(screen.getByRole("button", { name: "2 aracı kur" }));
     await waitFor(() => {
       expect(api.modsInstall).toHaveBeenCalledWith([], ["o1"]);
@@ -1669,42 +1669,43 @@ describe("compatibility (M3.5)", () => {
 });
 
 describe("add-on peds (A105)", () => {
+  const first = report.mods[0];
+  if (!first) throw new Error("fixture");
+  const ped = (title: string, off: boolean) => ({
+    handler: "ped",
+    kind: "pedAddon" as const,
+    title,
+    files: [`${title}.ytd`],
+    ignored: [],
+    score: 95,
+    evidence: [{ code: "ped_files_found", args: [title] }],
+    // A110: an outfit on the owner's known-problem list.
+    warnings: off ? [{ code: "ped_known_issue", args: ["oyunu takıyor"] }] : [],
+    infos: [
+      { code: "ped_spawn_name", args: [title] },
+      ...(off ? [{ code: "part_off", args: [title] }] : []),
+    ],
+    needs: ["lml"],
+    question: null,
+    blocker: null,
+    detail: {
+      type: "map" as const,
+      dlcName: `gfped_${title.toLowerCase()}`,
+      device: null,
+      ymaps: 0,
+      ytyps: 0,
+      collisions: 0,
+      models: 3,
+      textures: 1,
+      archives: 2,
+      vehicles: false,
+      packRefs: [],
+      peds: [title],
+      pedLabel: title === "Mai" ? "Korean Style Custom" : null,
+      pedAlt: "Closed Eyes",
+    },
+  });
   it("gives each outfit its own tick box and counts them as characters", async () => {
-    const first = report.mods[0];
-    if (!first) throw new Error("fixture");
-    const ped = (title: string, off: boolean) => ({
-      handler: "ped",
-      kind: "pedAddon" as const,
-      title,
-      files: [`${title}.ytd`],
-      ignored: [],
-      score: 95,
-      evidence: [{ code: "ped_files_found", args: [title] }],
-      warnings: [],
-      infos: [
-        { code: "ped_spawn_name", args: [title] },
-        ...(off ? [{ code: "part_off", args: [title] }] : []),
-      ],
-      needs: ["lml"],
-      question: null,
-      blocker: null,
-      detail: {
-        type: "map" as const,
-        dlcName: `gfped_${title.toLowerCase()}`,
-        device: null,
-        ymaps: 0,
-        ytyps: 0,
-        collisions: 0,
-        models: 3,
-        textures: 1,
-        archives: 2,
-        vehicles: false,
-        packRefs: [],
-        peds: [title],
-        pedLabel: title === "Mai" ? "Korean Style Custom" : null,
-        pedAlt: "Closed Eyes",
-      },
-    });
     const mai = {
       ...first,
       cleanName: "Mai Shiranui V",
@@ -1745,6 +1746,10 @@ describe("add-on peds (A105)", () => {
     expect(within(rows[0] as HTMLElement).getByTestId("ped-picture")).toBeInTheDocument();
     // No description: the model name stays, no picture either.
     expect(rows[1]).toHaveTextContent("MaiSSpawn adı: MaiS");
+    expect(within(row).getAllByTestId("ped-known-issue")).toHaveLength(1);
+    expect(within(row).getByTestId("ped-known-issue")).toHaveTextContent(
+      "Bilinen sorun, varsayılan olarak kurulmuyor: oyunu takıyor",
+    );
     expect(within(rows[1] as HTMLElement).queryByTestId("ped-picture")).not.toBeInTheDocument();
     const bar = screen.getByTestId("summary-bar");
     expect(bar).toHaveTextContent("1 karakter (ped)");
@@ -1757,6 +1762,42 @@ describe("add-on peds (A105)", () => {
     await waitFor(() => {
       expect(api.modsAnswer).toHaveBeenCalledWith("mai", "variant:ped-alt:mai", "on");
     });
+  });
+
+  it("an unticked outfit is a choice: not listed as an error when done (M6)", async () => {
+    const mai = {
+      ...first,
+      cleanName: "Mai Shiranui V",
+      installable: 0,
+      installableScripts: 0,
+      installableMaps: 1,
+      analysis: {
+        ...first.analysis,
+        modId: "mai",
+        modName: "Mai.rar",
+        claims: [ped("Mai", false), ped("MaiS", true)],
+      },
+    };
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      installable: 0,
+      installableMaps: 1,
+      mods: [mai],
+    });
+    api.modsInstall.mockResolvedValue({
+      txId: "t",
+      packs: [],
+      skipped: ["Mai.rar: MaiS", "Mai.rar: Broken"],
+      kept: [],
+    });
+    renderAt("/");
+    await screen.findByTestId("mod-report");
+    fireEvent.click(screen.getByRole("button", { name: "1 karakteri kur" }));
+    const done = await screen.findByTestId("install-done");
+    expect(done).not.toHaveTextContent("MaiS");
+    // A real failure is still listed.
+    expect(done).toHaveTextContent("Kurulmadı: Mai.rar: Broken");
   });
 });
 
@@ -3311,6 +3352,7 @@ describe("installed screen", () => {
           },
         ],
         pedPictures: { MaiS: "data:image/jpeg;base64,AAAA" },
+        pedsLeftOut: ["mait"],
       },
     ]);
     const writeText = vi.fn(() => Promise.resolve());
@@ -3323,6 +3365,9 @@ describe("installed screen", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Ayrıntılar" }));
     const panel = await screen.findByTestId("details-panel");
     const peds = within(panel).getByTestId("ped-spawn-names");
+    expect(within(panel).getByTestId("peds-left-out")).toHaveTextContent(
+      "Kurulmayan kostümler: mait",
+    );
     expect(peds).toHaveTextContent("Ped spawn adları");
     expect(peds).toHaveTextContent("SNK Shiranui Mai");
     expect(peds.querySelector("img")).toHaveAttribute("src", "data:image/jpeg;base64,AAAA");

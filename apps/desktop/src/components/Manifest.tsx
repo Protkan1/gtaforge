@@ -774,6 +774,7 @@ function PedTicks({
   busy: boolean;
 }) {
   const { t } = useTranslation();
+  const note = useNote();
   const peds = claims.filter((c) => c.kind === "pedAddon");
   if (peds.length === 0) return null;
   return (
@@ -836,6 +837,13 @@ function PedTicks({
                 </span>
               </span>
             </label>
+            {c.warnings
+              .filter((n) => n.code === "ped_known_issue")
+              .map((n) => (
+                <p key={n.code} className="ml-9 text-xs text-warning" data-testid="ped-known-issue">
+                  {note("warning", n)}
+                </p>
+              ))}
             {alt && on && (
               <label
                 className="ml-9 flex items-center gap-2 px-2 pb-1 text-xs text-muted-foreground"
