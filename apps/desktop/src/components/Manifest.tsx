@@ -746,10 +746,9 @@ function PedGenderBox({
               aria-pressed={current === g}
               disabled={!onAnswer || busy}
               onClick={() => {
+                // One answer: the app also drops each outfit's own
+                // exception, so no in-between "mixed" report is shown.
                 onAnswer?.(pedGenderKey, g);
-                // The card's choice is for every outfit: it also replaces an
-                // outfit's own earlier exception.
-                for (const c of peds) onAnswer?.(pedKey(c.title), g);
               }}
             >
               {t(`report.pedGender.${g}`)}
@@ -1122,7 +1121,13 @@ export function ManifestRow({
         {/* Outside the toggle button: the plate on the picture is a button itself. */}
         <ModThumb
           src={mod.thumbnail}
-          kind={models.length > 0 ? "vehicle" : "other"}
+          kind={
+            models.length > 0
+              ? "vehicle"
+              : a.claims.some((c) => c.kind === "pedAddon")
+                ? "ped"
+                : "other"
+          }
           title={title}
           models={models.map((m) => m.name)}
           vehicleClass={models[0]?.vehicleClass}
@@ -1203,6 +1208,29 @@ export function ManifestRow({
           />
         </button>
       </div>
+      {mod.installedAs && (
+        <div className="px-3 pb-3" data-testid="already-installed">
+          <NoteBox level="info">
+            <p>
+              {selected
+                ? t("report.installAgain.on", { name: mod.installedAs })
+                : t("report.installAgain.off", { name: mod.installedAs })}
+            </p>
+            {onSelect && (
+              <Button
+                className="mt-2"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  onSelect(!selected);
+                }}
+              >
+                {selected ? t("report.installAgain.cancel") : t("report.installAgain.button")}
+              </Button>
+            )}
+          </NoteBox>
+        </div>
+      )}
       {!open && <PatchTick claims={a.claims} onAnswer={onAnswer} busy={busy} />}
       {!open && <WeaponPlates claims={a.claims} />}
       {!open && <PedGenderBox claims={a.claims} onAnswer={onAnswer} busy={busy} />}

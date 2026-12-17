@@ -965,7 +965,13 @@
       "mixed": "Karışık"
     },
     "pedGenderChange": "değiştir",
-    "pedGenderNow": "Karakter türü: {{kind}}"
+    "pedGenderNow": "Karakter türü: {{kind}}",
+    "installAgain": {
+      "off": "Zaten kurulu (Garaj'da: {{name}}). Bu kurulumda atlanacak.",
+      "on": "Zaten kurulu (Garaj'da: {{name}}). Eski kopya kaldırılıp yeniden kurulacak.",
+      "button": "Yine de yeniden kur",
+      "cancel": "Yeniden kurma"
+    }
   },
   "mods": {
     "changeImage": "Resmi değiştir"

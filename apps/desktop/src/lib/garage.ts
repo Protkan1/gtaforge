@@ -1,3 +1,4 @@
+import type { ModKind } from "@/components/ModThumb";
 import type { InstalledMod } from "@/lib/api";
 
 export type GarageSort = "name" | "date" | "size";
@@ -22,6 +23,12 @@ export function kindOf(m: InstalledMod): Exclude<GarageKind, "all" | "disabled" 
   if (m.parts.some((p) => p.kind.startsWith("script"))) return "script";
   if (m.parts.some((p) => p.kind === "map" || p.kind === "menyooPlacement")) return "map";
   return "other";
+}
+
+/** The picture kind: an add-on ped mod shows a character (M6). */
+export function thumbKindOf(m: InstalledMod): ModKind {
+  if (m.parts.some((p) => (p.peds ?? []).length > 0)) return "ped";
+  return kindOf(m);
 }
 
 /** "X, Y, Z" with one decimal, as a teleport field takes it. */

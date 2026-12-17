@@ -485,6 +485,8 @@ export interface ModReport {
   settings?: ModSetting[];
   /** Bytes the mod takes once installed (not the archive size). */
   installBytes?: number;
+  /** Already installed: its name in the Garage (left out unless installed again). */
+  installedAs?: string | null;
 }
 
 export interface Compat {
@@ -795,7 +797,8 @@ export const api = {
   modsOivFileGroups: (id: string) => call<OivFileGroup[]>("mods_oiv_file_groups", { id }),
   modsOivFiles: (id: string, part: number, folder: string, key: string, on: boolean) =>
     call<null>("mods_oiv_files", { id, part, folder, key, on }),
-  modsInstall: (exclude: string[] = []) => call<ModsInstallOutcome>("mods_install", { exclude }),
+  modsInstall: (exclude: string[] = [], reinstall: string[] = []) =>
+    call<ModsInstallOutcome>("mods_install", { exclude, reinstall }),
   modsInstalled: () => call<InstalledMod[]>("mods_installed"),
   diskUsageCached: () => call<DiskUsage | null>("disk_usage_cached"),
   diskUsageScan: () => call<DiskUsage>("disk_usage_scan"),

@@ -2176,3 +2176,28 @@ The page sizes the RSC7 flags promise are **not** checked: the only
 formula found is in a CodeWalker function (rule 3, not used). The
 diagnosis above compared them with a formula from memory, outside the
 repo, and all matched; that is not evidence the repo may rely on.
+
+A110 update (owner test 2026-12-17): **Homecoming alone works** (male
+entry, model and textures whole, moves as a male). Comparison of the
+seven outfits' files (mod's own files, unchanged in the packs):
+
+| Outfits | ydd / yft / ymt | Name |
+|---|---|---|
+| Homecoming (works), Anti-Venom, Civil War, Symbiote | byte-identical to Homecoming's | no brackets |
+| Homecoming (Unmasked), Civil War (Unmasked) | own ydd (shared by the two) | brackets |
+| Homecoming (Web Wings) | own ydd | brackets |
+
+So Anti-Venom, Civil War and Symbiote differ from the working outfit
+only in their texture (ytd). The three outfits whose ydd differs are
+exactly the three with `(` `)` in the model name, so name and model
+cannot be told apart from these files. Not known which of the three
+causes the crash, if any, or whether the number of packs does.
+
+Next owner tests, one at a time (each after removing the last):
+1. Homecoming + Homecoming (Web Wings). Crash → the cause is in Web
+   Wings (its ydd or its bracketed name); works → go to 2.
+2. Homecoming + both Unmasked. Crash → the Unmasked ydd or the name.
+3. Homecoming + Anti-Venom + Civil War + Symbiote (same model, plain
+   names). Crash → the number of packs or a texture.
+If 1 or 2 crash, a later step could rename the model without brackets
+(the spawn name changes); that is not done without the owner's yes.

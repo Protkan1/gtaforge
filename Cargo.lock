@@ -1517,6 +1517,7 @@ name = "gtaforge-core"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
+ "flate2",
  "gtaforge-rpf",
  "image",
  "pelite",
@@ -1543,6 +1544,7 @@ dependencies = [
 name = "gtaforge-desktop"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "gtaforge-core",
  "serde",
  "serde_json",

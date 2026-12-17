@@ -36,6 +36,7 @@ import {
   coordsText,
   garageView,
   kindOf,
+  thumbKindOf,
   kindsOf,
   titleOf,
 } from "@/lib/garage";
@@ -122,7 +123,7 @@ function DetailsPanel({
       </div>
       <ModThumb
         src={thumb}
-        kind={kindOf(mod)}
+        kind={thumbKindOf(mod)}
         title={titleOf(mod)}
         models={models}
         vehicleClass={mod.parts[0]?.classes[0]}
@@ -495,7 +496,7 @@ export function InstalledModsPage() {
   });
   /** Thumbnail kind: a replace-only mod shows its category (M5a). */
   const thumbKind = (m: InstalledMod): ModKind => {
-    const k = kindOf(m);
+    const k = thumbKindOf(m);
     if (k !== "other") return k;
     const c = replaceThumbKind(replaces.get(m.id));
     return c ?? "other";

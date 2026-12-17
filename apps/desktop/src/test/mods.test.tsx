@@ -1598,6 +1598,74 @@ describe("compatibility (M3.5)", () => {
     expect(done).not.toHaveTextContent("Old Map");
     expect(done).toHaveTextContent("1 araç");
   });
+
+  it("an archive already installed is named, unticked, and can be installed again (M6)", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const fresh = {
+      ...first,
+      cleanName: "New Car",
+      analysis: { ...first.analysis, modId: "n1", modName: "new.zip" },
+      installable: 1,
+      installedAs: null,
+    };
+    const old = {
+      ...first,
+      cleanName: "Old Car",
+      analysis: { ...first.analysis, modId: "o1", modName: "old.zip" },
+      installable: 1,
+      installedAs: "Annis Old Car",
+    };
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      installable: 2,
+      mods: [fresh, old],
+    });
+    api.modsInstall.mockResolvedValue({ txId: "t", packs: ["gfveh001"], skipped: [], kept: [] });
+    renderAt("/");
+    const rows = await screen.findAllByTestId("mod-report");
+    const row = rows[1] as HTMLElement;
+    expect(within(row).getByTestId("already-installed")).toHaveTextContent(
+      "Zaten kurulu (Garaj'da: Annis Old Car)",
+    );
+    expect(within(row).getByRole("checkbox", { name: "Old Car kurulsun" })).not.toBeChecked();
+    expect(screen.getByTestId("summary-bar")).toHaveTextContent("1 araç");
+    // "Yine de yeniden kur" ticks it; the install asks for it again.
+    fireEvent.click(within(row).getByRole("button", { name: "Yine de yeniden kur" }));
+    expect(within(row).getByRole("checkbox", { name: "Old Car kurulsun" })).toBeChecked();
+    expect(within(row).getByTestId("already-installed")).toHaveTextContent("yeniden kurulacak");
+    fireEvent.click(screen.getByRole("button", { name: "2 aracı kur" }));
+    await waitFor(() => {
+      expect(api.modsInstall).toHaveBeenCalledWith([], ["o1"]);
+    });
+  });
+
+  it("without the choice, the installed archive stays out and the rest installs (M6)", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const fresh = { ...first, analysis: { ...first.analysis, modId: "n1" }, installable: 1 };
+    const old = {
+      ...first,
+      cleanName: "Old Car",
+      analysis: { ...first.analysis, modId: "o1" },
+      installable: 1,
+      installedAs: "Old Car",
+    };
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      installable: 2,
+      mods: [fresh, old],
+    });
+    api.modsInstall.mockResolvedValue({ txId: "t", packs: ["gfveh001"], skipped: [], kept: [] });
+    renderAt("/");
+    await screen.findAllByTestId("mod-report");
+    fireEvent.click(screen.getByRole("button", { name: "1 aracı kur" }));
+    await waitFor(() => {
+      expect(api.modsInstall).toHaveBeenCalledWith(["o1"]);
+    });
+  });
 });
 
 describe("add-on peds (A105)", () => {
@@ -1824,7 +1892,7 @@ describe("add-on peds: one female / male question per mod (M6)", () => {
     fireEvent.click(within(box).getByRole("button", { name: "Kadın" }));
     await waitFor(() => {
       expect(api.modsAnswer).toHaveBeenCalledWith("sm", "variant:ped-gender", "female");
-      expect(api.modsAnswer).toHaveBeenCalledWith("sm", "variant:ped:homecoming", "female");
+      expect(api.modsAnswer).not.toHaveBeenCalledWith("sm", "variant:ped:homecoming", "female");
     });
   });
 });
@@ -3249,6 +3317,8 @@ describe("installed screen", () => {
     Object.assign(navigator, { clipboard: { writeText } });
     renderAt("/installed");
     const card = await screen.findByTestId("installed-mod");
+    // A character mod without its own picture shows a character, not a box.
+    expect(within(card).getByTestId("ped-icon")).toBeInTheDocument();
     fireEvent.click(within(card).getByRole("button", { name: "Mai için işlemler" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Ayrıntılar" }));
     const panel = await screen.findByTestId("details-panel");

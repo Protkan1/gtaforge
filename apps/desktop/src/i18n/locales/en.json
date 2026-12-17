@@ -965,7 +965,13 @@
       "mixed": "Mixed"
     },
     "pedGenderChange": "change",
-    "pedGenderNow": "Character type: {{kind}}"
+    "pedGenderNow": "Character type: {{kind}}",
+    "installAgain": {
+      "off": "Already installed (in the Garage: {{name}}). Skipped in this install.",
+      "on": "Already installed (in the Garage: {{name}}). The old copy is removed and it is installed again.",
+      "button": "Install again anyway",
+      "cancel": "Don't install again"
+    }
   },
   "mods": {
     "changeImage": "Change picture"

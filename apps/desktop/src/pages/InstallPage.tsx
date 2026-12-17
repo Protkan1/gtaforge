@@ -474,7 +474,13 @@ function InstalledCards({
             >
               <ModThumb
                 src={m.thumbnail}
-                kind={models.length > 0 ? "vehicle" : "other"}
+                kind={
+                  models.length > 0
+                    ? "vehicle"
+                    : m.analysis.claims.some((c) => c.kind === "pedAddon")
+                      ? "ped"
+                      : "other"
+                }
                 title={title}
                 models={models.map((x) => x.name)}
                 vehicleClass={models[0]?.vehicleClass}
@@ -523,7 +529,11 @@ export function InstallPage() {
   const [drops, setDrops] = useState(0);
   const chosen = new Set(
     (report?.mods ?? [])
-      .filter((m) => picks[m.analysis.modId] ?? m.compat?.defaultInstall ?? true)
+      // An archive already installed starts unticked (owner, M6).
+      .filter(
+        (m) =>
+          picks[m.analysis.modId] ?? (m.installedAs ? false : (m.compat?.defaultInstall ?? true)),
+      )
       .map((m) => m.analysis.modId),
   );
 
@@ -583,7 +593,13 @@ export function InstallPage() {
     },
   });
   const install = useMutation({
-    mutationFn: (exclude: string[]) => api.modsInstall(exclude),
+    // Ticked mods that are already installed are installed again.
+    mutationFn: (exclude: string[]) => {
+      const again = (useInstallSession.getState().report?.mods ?? [])
+        .filter((m) => m.installedAs && !exclude.includes(m.analysis.modId))
+        .map((m) => m.analysis.modId);
+      return again.length > 0 ? api.modsInstall(exclude, again) : api.modsInstall(exclude);
+    },
     onMutate: () => {
       useInstallSession.setState({ installProgress: null, installing: true, installError: null });
     },

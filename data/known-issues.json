@@ -202,6 +202,19 @@
       "verdict": "works",
       "issue": "Oyunda test edildi: çalışıyor; silah çarkında ikon yok (modun kendisinden, GTAForge ile ilgisi yok)",
       "source": "Owner game test M6, Legacy 3889, 2026-12-16 (WEAPON_AUTOMATICPISTOL given with Menyoo, all 8 tints work; installed as shipped in its own LML pack)"
+    },
+    {
+      "sha256": "b025cb6d5b91305a16654a292fb92eb7c447519e3c91626d3391043bd63e9985",
+      "size": 2825117,
+      "name": "Improved Spider-Man v2.2 (Spud), Spider-Man_Homecoming.ytd",
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "verdict": "works",
+      "issue": "Oyunda test edildi: Homecoming kostümü tek başına çalışıyor; model ve dokular tam, erkek gibi yürüyor/koşuyor. Yedi kostüm birlikte kurulunca oyun çöktü (A110, inceleniyor)",
+      "source": "Owner game test M6, Legacy 3889, 2026-12-17 (only Homecoming, male add-on ped entry A106, GTAForge's own ped pack)"
     }
   ]
 }

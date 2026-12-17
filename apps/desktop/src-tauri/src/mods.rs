@@ -68,6 +68,9 @@ pub struct ModReport {
     /// What the mod takes on disk once installed: the files of its
     /// installable parts (not the archive size). The Garage shows the same.
     pub install_bytes: u64,
+    /// The same archive is already installed: its name in the Garage. It
+    /// is left out of the install unless the user asks to install it again.
+    pub installed_as: Option<String>,
 }
 
 /// A mod setting the user should know about, with its value.
@@ -567,6 +570,21 @@ fn ped_pictures<'a>(
         .collect()
 }
 
+/// Installed mods by id, with the name the Garage shows.
+fn installed_names(db: &gtaforge_core::db::Db) -> std::collections::BTreeMap<String, String> {
+    mod_install::installed(db)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|m| {
+            let name = m
+                .display_name
+                .clone()
+                .unwrap_or_else(|| presentation::clean_name(&m.name));
+            (m.id, name)
+        })
+        .collect()
+}
+
 fn report_of(thumbs: &Path, m: &BatchMod) -> ModReport {
     let (location, settings) = mod_extras(&m.tree, None);
     ModReport {
@@ -591,6 +609,7 @@ fn report_of(thumbs: &Path, m: &BatchMod) -> ModReport {
         installable_parts: installable_parts(&m.analysis),
         installable_replaces: installable_replaces(&m.analysis),
         install_bytes: gtaforge_core::disk_usage::install_bytes(&m.tree, &m.analysis),
+        installed_as: None,
         readmes: m
             .analysis
             .readmes
@@ -1133,11 +1152,13 @@ fn batch_report(
             packs.extend(name.map(|n| n.to_ascii_lowercase()));
         }
     }
+    let garage_names = installed_names(&lock(&state.db));
     Ok(BatchReport {
         mods: batch
             .iter()
             .map(|m| {
                 let mut r = report_of(thumbs, m);
+                r.installed_as = garage_names.get(&m.analysis.mod_id).cloned();
                 let texts: Vec<String> = r.readmes.iter().map(|x| x.text.clone()).collect();
                 let c = gtaforge_core::compat::evaluate(
                     &m.analysis,
@@ -1434,6 +1455,28 @@ pub(crate) fn answer(
         ));
     }
     gtaforge_core::answers::save(&lock(&state.db), &mod_id, &key, Some(&value))?;
+    // M6: the card's female / male choice is for every outfit, in one step:
+    // it also drops each outfit's own earlier exception.
+    let gender_key = format!(
+        "{}{}",
+        gtaforge_core::answers::VARIANT,
+        gtaforge_core::handlers::ped::GENDER_KEY
+    );
+    if key == gender_key {
+        for c in &m.analysis.claims {
+            if let PartDetail::Map(d) = &c.detail {
+                for model in &d.peds {
+                    let k = format!(
+                        "{}{}{}",
+                        gtaforge_core::answers::VARIANT,
+                        gtaforge_core::handlers::ped::ANSWER_PREFIX,
+                        model.to_ascii_lowercase()
+                    );
+                    gtaforge_core::answers::save(&lock(&state.db), &mod_id, &k, None)?;
+                }
+            }
+        }
+    }
     // M6a: ticking an add-on unticks the ones it cannot go with.
     if value == "on" {
         let variant = |k: String| format!("{}{k}", gtaforge_core::answers::VARIANT);
@@ -1751,9 +1794,13 @@ pub async fn mods_cancel(app: AppHandle) -> CmdResult<()> {
 /// Installs the analysed batch, applying the first suggestion of every
 /// conflict, as one journal transaction.
 #[tauri::command]
-pub async fn mods_install(app: AppHandle, exclude: Vec<String>) -> CmdResult<ModsInstallOutcome> {
+pub async fn mods_install(
+    app: AppHandle,
+    exclude: Vec<String>,
+    reinstall: Option<Vec<String>>,
+) -> CmdResult<ModsInstallOutcome> {
     blocking(app, move |app, state| {
-        install_batch(state, &exclude, &|p| {
+        install_batch_again(state, &exclude, &reinstall.unwrap_or_default(), &|p| {
             let _ = app.emit("mods://install-progress", p);
         })
     })
@@ -1761,18 +1808,41 @@ pub async fn mods_install(app: AppHandle, exclude: Vec<String>) -> CmdResult<Mod
 }
 
 /// The work of [`mods_install`] (also used by tests and the M2-final run).
+#[cfg(test)]
 pub(crate) fn install_batch(
     state: &AppState,
     exclude: &[String],
     send: &(dyn Fn(InstallProgress) + Sync),
 ) -> CmdResult<ModsInstallOutcome> {
+    install_batch_again(state, exclude, &[], send)
+}
+
+/// [`install_batch`]; an archive that is already installed stays out (one
+/// such archive never stops the rest, owner M6), unless it is in `again`:
+/// then its installed copy is removed first (its stored files are kept)
+/// and it is installed anew.
+pub(crate) fn install_batch_again(
+    state: &AppState,
+    exclude: &[String],
+    again: &[String],
+    send: &(dyn Fn(InstallProgress) + Sync),
+) -> CmdResult<ModsInstallOutcome> {
     ensure_game_closed()?;
     let game = current_game(state)?;
+    let installed = installed_names(&lock(&state.db));
     // Only the mods the user ticked (M3.5); the rest stays for a retry.
     let (mut batch, left): (Vec<BatchMod>, Vec<BatchMod>) =
         std::mem::take(&mut *lock(&state.batch))
             .into_iter()
-            .partition(|m| !exclude.contains(&m.analysis.mod_id));
+            .partition(|m| {
+                let id = &m.analysis.mod_id;
+                !exclude.contains(id) && (!installed.contains_key(id) || again.contains(id))
+            });
+    for m in &left {
+        if let Some(name) = installed.get(&m.analysis.mod_id) {
+            tracing::info!(mod_id = %m.analysis.mod_id, garage = %name, "already installed; left out");
+        }
+    }
     // The game may have changed since the report: check again.
     if let Err(e) = check_scripts(state, &mut batch) {
         batch.extend(left);
@@ -1785,6 +1855,21 @@ pub(crate) fn install_batch(
             "E_NOTHING_TO_INSTALL",
             "no analysed mods",
         ));
+    }
+    // "Yine de yeniden kur": the installed copy goes first, in its own
+    // transaction, keeping its stored files (the batch reads from them).
+    let old: Vec<String> = batch
+        .iter()
+        .map(|m| m.analysis.mod_id.clone())
+        .filter(|id| installed.contains_key(id))
+        .collect();
+    if !old.is_empty() {
+        if let Err(e) = remove_mods(state, &game.root, &old, &|_| {}, true) {
+            batch.extend(left);
+            *lock(&state.batch) = batch;
+            return Err(e);
+        }
+        tracing::info!(mods = old.len(), "installed copies removed for a reinstall");
     }
     match install_mods(state, &game, &batch, send) {
         Ok(out) => {
@@ -3020,6 +3105,23 @@ mod tests {
             answer(&state, id.clone(), k.into(), v.into())
                 .unwrap_or_else(|e| panic!("{k}={v}: {e:?}"));
         }
+        // The card's choice drops an outfit's own exception, in one answer.
+        answer(
+            &state,
+            id.clone(),
+            "variant:ped:herohome".into(),
+            "female".into(),
+        )
+        .expect("own");
+        answer(
+            &state,
+            id.clone(),
+            "variant:ped-gender".into(),
+            "male".into(),
+        )
+        .expect("card");
+        let left = gtaforge_core::answers::load(&super::lock(&state.db), &id).expect("answers");
+        assert!(!left.contains_key("variant:ped:herohome"), "{left:?}");
         assert!(
             answer(
                 &state,
@@ -3038,6 +3140,81 @@ mod tests {
             .filter(|n| n.starts_with("gtaforge_gfped_"))
             .collect();
         assert_eq!(lml, ["gtaforge_gfped_herohome"], "one outfit");
+    }
+
+    /// Owner, M6: six archives dropped, one already installed; the batch
+    /// stopped with "Bu mod zaten kurulu." and no name. The report names
+    /// it, the install leaves it out and installs the rest; asked to, it
+    /// installs it again.
+    #[test]
+    fn an_installed_archive_never_stops_the_batch_and_can_be_installed_again() {
+        use super::{install_batch_again, lock};
+        use gtaforge_core::game::{GameEdition, GameInstall};
+        let t = tempfile::tempdir().expect("tmp");
+        let game_root = t.path().join("game");
+        std::fs::create_dir_all(game_root.join("lml")).expect("game");
+        std::fs::write(game_root.join("GTA5.exe"), b"MZ").expect("exe");
+        let car = |model: &str| {
+            let dir = t
+                .path()
+                .join("drop")
+                .join(format!("Car {model}"))
+                .join(model);
+            std::fs::create_dir_all(&dir).expect("dir");
+            std::fs::write(dir.join("dlc.rpf"), car_pack(model)).expect("pack");
+            dir.parent().expect("parent").to_string_lossy().into_owned()
+        };
+        let (a, b) = (car("aga1"), car("aga2"));
+        let game = GameInstall {
+            root: game_root.clone(),
+            edition: GameEdition::Legacy,
+            sources: Vec::new(),
+            exe_version: None,
+            build: Some(3889),
+        };
+        let state = AppState::for_test(&t.path().join("app"), Some(game));
+        analyze_paths(&state, vec![a.clone()], &[], &|_| {}).expect("analysis");
+        install_batch_again(&state, &[], &[], &|_| {}).expect("first install");
+        let count = || {
+            gtaforge_core::mod_install::installed(&lock(&state.db))
+                .expect("list")
+                .len()
+        };
+        assert_eq!(count(), 1);
+
+        // The same archive again, with a new one.
+        let r = analyze_paths(&state, vec![a, b], &[], &|_| {}).expect("analysis");
+        let old = r
+            .mods
+            .iter()
+            .find(|m| m.clean_name.contains("aga1"))
+            .expect("aga1");
+        let new = r
+            .mods
+            .iter()
+            .find(|m| m.clean_name.contains("aga2"))
+            .expect("aga2");
+        assert!(
+            old.installed_as.is_some(),
+            "the report names the installed one"
+        );
+        assert!(new.installed_as.is_none());
+        let old_id = old.analysis.mod_id.clone();
+        install_batch_again(&state, &[], &[], &|_| {}).expect("the rest installs");
+        assert_eq!(count(), 2);
+
+        // "Yine de yeniden kur".
+        let r = analyze_paths(&state, vec![car("aga1")], &[], &|_| {}).expect("analysis");
+        assert_eq!(r.mods[0].analysis.mod_id, old_id);
+        install_batch_again(&state, &[], std::slice::from_ref(&old_id), &|_| {})
+            .expect("installed again");
+        assert_eq!(count(), 2);
+        assert!(
+            gtaforge_core::mod_install::installed(&lock(&state.db))
+                .expect("list")
+                .iter()
+                .any(|m| m.id == old_id)
+        );
     }
 
     #[test]
