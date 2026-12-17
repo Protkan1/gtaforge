@@ -71,6 +71,50 @@ pub struct ModReport {
     /// The same archive is already installed: its name in the Garage. It
     /// is left out of the install unless the user asks to install it again.
     pub installed_as: Option<String>,
+    /// Suits of a superhero script (A112): the character model each one
+    /// wants and whether it is installed (or in this batch).
+    pub suit_models: Vec<SuitModel>,
+}
+
+/// A suit `.ini` of a script mod and the model it names (A112).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SuitModel {
+    pub suit: String,
+    pub model: String,
+    /// `None` for `player` (the current player, no model needed).
+    pub installed: Option<bool>,
+}
+
+/// Suit files a script package puts in `Scripts/…/Suits/` with their
+/// `model=` value (A112).
+fn suits_of(m: &BatchMod) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for c in &m.analysis.claims {
+        let PartDetail::Oiv(p) = &c.detail else {
+            continue;
+        };
+        for f in &p.root_files {
+            let dest = f.dest.to_ascii_lowercase();
+            if !(dest.starts_with("scripts/") && dest.contains("/suits/") && dest.ends_with(".ini"))
+            {
+                continue;
+            }
+            let text = m.tree.read_text(&f.source, 64 * 1024).unwrap_or_default();
+            let name = |key: &str| {
+                text.lines()
+                    .map(str::trim)
+                    .find_map(|l| l.strip_prefix(key).map(|v| v.trim().to_string()))
+                    .filter(|v| !v.is_empty())
+            };
+            if let Some(model) = name("model=") {
+                let suit = name("name=")
+                    .unwrap_or_else(|| f.dest.rsplit('/').next().unwrap_or(&f.dest).to_string());
+                out.push((suit, model));
+            }
+        }
+    }
+    out
 }
 
 /// A mod setting the user should know about, with its value.
@@ -610,6 +654,7 @@ fn report_of(thumbs: &Path, m: &BatchMod) -> ModReport {
         installable_replaces: installable_replaces(&m.analysis),
         install_bytes: gtaforge_core::disk_usage::install_bytes(&m.tree, &m.analysis),
         installed_as: None,
+        suit_models: Vec::new(),
         readmes: m
             .analysis
             .readmes
@@ -1092,6 +1137,9 @@ impl Bytes {
     }
 }
 
+/// The Dismemberment mod's ASI, as a script names it (A112).
+const DISMEMBERMENT: &[u8] = b"DismembermentASI.asi";
+
 /// Analyses `tree` with the handlers configured by the mod's stored answers.
 fn analyse(state: &AppState, tree: &ModTree) -> engine::Analysis {
     let mut answers = gtaforge_core::answers::load(&lock(&state.db), &tree.id).unwrap_or_default();
@@ -1126,6 +1174,25 @@ fn analyse(state: &AppState, tree: &ModTree) -> engine::Analysis {
     }
     if changed {
         a = run(&answers);
+    }
+    // A112: a script that calls the Dismemberment ASI by name works
+    // better with that mod; a hint, never a blocker.
+    for c in &mut a.claims {
+        let PartDetail::Oiv(p) = &c.detail else {
+            continue;
+        };
+        let uses = p.root_files.iter().any(|f| {
+            let d = f.dest.to_ascii_lowercase();
+            d.starts_with("scripts/")
+                && (d.ends_with(".ndll") || d.ends_with(".dll"))
+                && std::fs::metadata(tree.path(&f.source)).is_ok_and(|m| m.len() < 32 << 20)
+                && std::fs::read(tree.path(&f.source))
+                    .is_ok_and(|b| b.windows(DISMEMBERMENT.len()).any(|w| w == DISMEMBERMENT))
+        });
+        if uses {
+            c.infos
+                .push(engine::Note::new("optional_dismemberment", &[]));
+        }
     }
     let hits: Vec<(usize, String)> = gtaforge_core::compat::outfit_hits(tree, &a, &issues)
         .into_iter()
@@ -1205,12 +1272,37 @@ fn batch_report(
         }
     }
     let garage_names = installed_names(&lock(&state.db));
+    // Add-on ped spawn names installed or in this batch (A112 suits).
+    let mut ped_names: Vec<String> = mod_install::installed(&lock(&state.db))
+        .unwrap_or_default()
+        .iter()
+        .flat_map(|m| m.parts.iter().flat_map(|p| p.peds.clone()))
+        .collect();
+    ped_names.extend(batch.iter().flat_map(|m| {
+        m.analysis
+            .claims
+            .iter()
+            .filter(|c| c.blocker.is_none() && !c.is_off())
+            .filter_map(|c| match &c.detail {
+                PartDetail::Map(d) => d.peds.first().cloned(),
+                _ => None,
+            })
+    }));
     Ok(BatchReport {
         mods: batch
             .iter()
             .map(|m| {
                 let mut r = report_of(thumbs, m);
                 r.installed_as = garage_names.get(&m.analysis.mod_id).cloned();
+                r.suit_models = suits_of(m)
+                    .into_iter()
+                    .map(|(suit, model)| SuitModel {
+                        installed: (!model.eq_ignore_ascii_case("player"))
+                            .then(|| ped_names.iter().any(|p| p.eq_ignore_ascii_case(&model))),
+                        suit,
+                        model,
+                    })
+                    .collect();
                 let texts: Vec<String> = r.readmes.iter().map(|x| x.text.clone()).collect();
                 let c = gtaforge_core::compat::evaluate(
                     &m.analysis,
@@ -3414,6 +3506,75 @@ mod tests {
                 .expect("list")
                 .iter()
                 .any(|m| m.id == old_id)
+        );
+    }
+
+    /// A112: a superhero script package names the models its suits want
+    /// (installed or not) and hints at the optional Dismemberment mod.
+    #[test]
+    fn suits_name_their_models_and_dismemberment_is_a_hint() {
+        let t = tempfile::tempdir().expect("tmp");
+        let oiv = t.path().join("drop").join("Hero").join("Hero.oiv");
+        std::fs::create_dir_all(oiv.join("content").join("Suits")).expect("dir");
+        std::fs::write(
+            oiv.join("assembly.xml"),
+            r#"<?xml version="1.0"?>
+<package version="2.0" target="Five"><metadata><name>Hero</name></metadata>
+  <content>
+    <add source="Hero.ndll">Scripts\Hero.ndll</add>
+    <add source="Suits\a.ini">Scripts\Hero files\Suits\a.ini</add>
+    <add source="Suits\b.ini">Scripts\Hero files\Suits\b.ini</add>
+  </content>
+</package>"#,
+        )
+        .expect("asm");
+        std::fs::write(
+            oiv.join("content").join("Hero.ndll"),
+            b"MZ..DismembermentASI.asi..",
+        )
+        .expect("ndll");
+        std::fs::write(
+            oiv.join("content").join("Suits").join("a.ini"),
+            "[general]\r\nname=Keep Player\r\nmodel=player\r\n[parts_1]\r\nmodel=\r\n",
+        )
+        .expect("ini");
+        std::fs::write(
+            oiv.join("content").join("Suits").join("b.ini"),
+            "[general]\r\nmodel=Brightburn\r\nname=Brightburn\r\n",
+        )
+        .expect("ini");
+        let state = AppState::for_test(&t.path().join("app"), None);
+        let r = analyze_paths(
+            &state,
+            vec![
+                t.path()
+                    .join("drop")
+                    .join("Hero")
+                    .to_string_lossy()
+                    .into_owned(),
+            ],
+            &[],
+            &|_| {},
+        )
+        .expect("analysis");
+        let m = &r.mods[0];
+        let suits: Vec<(&str, &str, Option<bool>)> = m
+            .suit_models
+            .iter()
+            .map(|s| (s.suit.as_str(), s.model.as_str(), s.installed))
+            .collect();
+        assert_eq!(
+            suits,
+            [
+                ("Keep Player", "player", None),
+                ("Brightburn", "Brightburn", Some(false))
+            ]
+        );
+        assert!(
+            m.analysis
+                .claims
+                .iter()
+                .any(|c| c.infos.iter().any(|n| n.code == "optional_dismemberment"))
         );
     }
 

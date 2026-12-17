@@ -1245,6 +1245,26 @@ export function ManifestRow({
       {!open && (
         <PedTicks claims={a.claims} pictures={mod.pedPictures} onAnswer={onAnswer} busy={busy} />
       )}
+      {!open && (mod.suitModels ?? []).length > 0 && (
+        <div className="px-3 pb-3 text-sm" data-testid="suit-models">
+          <p className="text-muted-foreground">{t("report.suits.title")}</p>
+          <ul className="mt-1 space-y-0.5">
+            {(mod.suitModels ?? []).map((s) => (
+              <li key={s.suit} data-testid="suit-model">
+                {s.suit} — <span className="font-mono">{s.model}</span>
+                {" · "}
+                <span className={s.installed === false ? "text-warning" : "text-muted-foreground"}>
+                  {s.installed === null
+                    ? t("report.suits.player")
+                    : s.installed
+                      ? t("report.suits.installed")
+                      : t("report.suits.missing")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <AnimatePresence initial={false}>
         {open && (
           <motion.div

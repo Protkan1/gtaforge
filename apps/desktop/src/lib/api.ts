@@ -487,6 +487,8 @@ export interface ModReport {
   installBytes?: number;
   /** Already installed: its name in the Garage (left out unless installed again). */
   installedAs?: string | null;
+  /** Suits of a superhero script and the model each wants (A112). */
+  suitModels?: { suit: string; model: string; installed: boolean | null }[];
 }
 
 export interface Compat {

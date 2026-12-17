@@ -224,8 +224,13 @@ pub fn analyze(handlers: &[&dyn Handler], tree: &ModTree) -> Analysis {
         // shaders (A91). Its own ReShade build stays out when it is one
         // (A90 keeps the user's ReShade).
         for c in &mut claims {
+            // An OIV package of its own read as replacements (A112: the
+            // Superman props package next to its script package) is not a
+            // companion file.
+            let own_oiv = c.evidence.iter().any(|n| n.code == "oiv_replace_steps");
             if c.kind != PartKind::OivPackage
                 && c.kind != PartKind::ReShadePreset
+                && !own_oiv
                 && c.blocker.is_none()
             {
                 let reshade_build = c.files.iter().any(|f| {

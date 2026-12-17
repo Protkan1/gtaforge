@@ -2315,3 +2315,25 @@ Plan, each step after the owner's yes:
    (an installed add-on ped's spawn name matches); first game test with
    `0_keepPlayerChar` (no model), then Brightburn as an add-on ped
    (streamed or not decides A111).
+
+A112 update (owner approved steps 1, 3, 4; 2026-12-17): done.
+1. An OIV package read as replacements (`oiv_replace_steps`) next to
+   another OIV package is installed as its own package. Trial on the
+   real archive (fake game folder): props in their own LML pack, script
+   and suits to `Scripts/`, uninstall clean.
+3. A script in `Scripts/` (`.ndll`/`.dll`) that names
+   `DismembermentASI.asi` gets an info note (optional, never a blocker).
+4. Suit `.ini` files (`Scripts/…/Suits/*.ini`, `[general]` `name=` /
+   `model=`) are listed on the card with "kurulu / kurulu değil"
+   (installed add-on ped spawn names and this batch's peds; `player`
+   needs no model). A base-game ped name would show "kurulu değil";
+   none of this mod's suits uses one.
+Step 2 (NIBSHDotNet as a dependency) waits for its files. Its author's
+pages: the README and "Required plugins" text link
+`https://www.patreon.com/posts/22783974` and
+`https://www.patreon.com/posts/nibmods-menu-22783974`; the author's
+setup guide (gtaxscripting.blogspot.com, 2020-09-28) links
+`https://www.patreon.com/posts/nibmods-menu-and-22783974` and says to
+install its "Setup package.oiv". Patreon refuses automated reading, so
+whether NIBSHDotNet replaces or sits beside SHVDN is not known from the
+page; it is read from its files when the owner brings them.

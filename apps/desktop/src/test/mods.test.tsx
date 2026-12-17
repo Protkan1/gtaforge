@@ -1668,6 +1668,33 @@ describe("compatibility (M3.5)", () => {
   });
 });
 
+describe("superhero script suits (A112)", () => {
+  it("lists each suit's model as installed or not", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      mods: [
+        {
+          ...first,
+          suitModels: [
+            { suit: "Keep Player", model: "player", installed: null },
+            { suit: "Brightburn", model: "Brightburn", installed: false },
+            { suit: "Homelander", model: "homelander", installed: true },
+          ],
+        },
+      ],
+    });
+    renderAt("/");
+    const box = await screen.findByTestId("suit-models");
+    const rows = within(box).getAllByTestId("suit-model");
+    expect(rows[0]).toHaveTextContent("Keep Player — player · mevcut oyuncu, model gerekmez");
+    expect(rows[1]).toHaveTextContent("Brightburn — Brightburn · kurulu değil");
+    expect(rows[2]).toHaveTextContent("Homelander — homelander · kurulu");
+  });
+});
+
 describe("add-on peds (A105)", () => {
   const first = report.mods[0];
   if (!first) throw new Error("fixture");

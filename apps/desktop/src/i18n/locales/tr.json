@@ -856,7 +856,8 @@
       "ped_spawn_name": "GTAForge bu ped için kendi paketini (peds.meta dahil) oluşturur. Spawn adı: {{a0}}",
       "weapon_spawn_name": "Paket olduğu gibi kendi LML klasörüne kurulur. Spawn adı: {{a0}}",
       "ped_alt_off": "Alternatif doku var ({{a0}}); kutucukla seçilebilir",
-      "ped_alt_on": "Alternatif doku kurulacak: {{a0}}"
+      "ped_alt_on": "Alternatif doku kurulacak: {{a0}}",
+      "optional_dismemberment": "İsteğe bağlı: bu script, Dismemberment modu (jedijosh920 & CamxxCore, gta5-mods) kuruluysa vücut parçası gizleme için onu kullanır."
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -973,6 +974,12 @@
       "on": "Zaten kurulu (Garaj'da: {{name}}). Yeniden kurulacak; eski kopya ancak yeni kurulum başarıyla bitince yerini bırakır.",
       "button": "Yine de yeniden kur",
       "cancel": "Yeniden kurma"
+    },
+    "suits": {
+      "title": "Kostümler ve istedikleri karakter modeli",
+      "player": "mevcut oyuncu, model gerekmez",
+      "installed": "kurulu",
+      "missing": "kurulu değil"
     }
   },
   "mods": {

@@ -856,7 +856,8 @@
       "ped_spawn_name": "GTAForge builds this ped its own pack (with peds.meta). Spawn name: {{a0}}",
       "weapon_spawn_name": "The pack is installed as shipped in its own LML folder. Spawn name: {{a0}}",
       "ped_alt_off": "An alternative texture is there ({{a0}}); pick it with the tick box",
-      "ped_alt_on": "The alternative texture is installed: {{a0}}"
+      "ped_alt_on": "The alternative texture is installed: {{a0}}",
+      "optional_dismemberment": "Optional: this script uses the Dismemberment mod (jedijosh920 & CamxxCore, gta5-mods), when installed, to hide body parts."
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -973,6 +974,12 @@
       "on": "Already installed (in the Garage: {{name}}). It is installed again; the old copy is replaced only once the new install succeeds.",
       "button": "Install again anyway",
       "cancel": "Don't install again"
+    },
+    "suits": {
+      "title": "Suits and the character model each wants",
+      "player": "the current player, no model needed",
+      "installed": "installed",
+      "missing": "not installed"
     }
   },
   "mods": {

@@ -1761,3 +1761,52 @@ fn a_script_gets_its_empty_folders_and_they_go_with_it() {
     assert!(!e.game.join("scripts/Club").exists(), "nothing left");
     assert!(e.game.join("scripts").is_dir());
 }
+
+/// A112: a script package and a props-replace package side by side (the
+/// Superman archive). The props package is a package of its own, not a
+/// file "next to" the other: it is not blocked.
+#[test]
+fn a_replace_package_next_to_a_script_package_is_not_blocked() {
+    let e = env();
+    let script = br#"<?xml version="1.0"?>
+<package version="2.0" target="Five"><metadata><name>Hero script</name></metadata>
+  <content><add source="Hero.dll">Scripts\Hero.dll</add></content>
+</package>"#;
+    let props = br#"<?xml version="1.0"?>
+<package version="2.0" target="Five"><metadata><name>Hero props (Replace)</name></metadata>
+  <content>
+    <archive path="x64g.rpf" createIfNotExist="True" type="RPF7">
+      <archive path="levels\gta5\generic\cutsobjects.rpf" createIfNotExist="True" type="RPF7">
+        <add source="p_gcase_s.ydr">p_gcase_s.ydr</add>
+      </archive>
+    </archive>
+  </content>
+</package>"#;
+    let mut ydr = b"RSC7".to_vec();
+    ydr.extend_from_slice(&165u32.to_le_bytes());
+    ydr.extend_from_slice(&[0; 8]);
+    let mut enc = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::fast());
+    std::io::Write::write_all(&mut enc, b"prop").expect("deflate");
+    ydr.extend(enc.finish().expect("deflate"));
+    put(&e.downloads, "Hero/Hero script.oiv/assembly.xml", script);
+    put(
+        &e.downloads,
+        "Hero/Hero script.oiv/content/Hero.dll",
+        b"MZ script",
+    );
+    put(&e.downloads, "Hero/Props (replace).oiv/assembly.xml", props);
+    put(
+        &e.downloads,
+        "Hero/Props (replace).oiv/content/p_gcase_s.ydr",
+        &ydr,
+    );
+    let m = analyse(&e, "Hero");
+    let p = m
+        .analysis
+        .claims
+        .iter()
+        .find(|c| c.title.contains("props"))
+        .expect("props claim");
+    assert!(p.blocker.is_none(), "{:?}", p.blocker);
+    assert!(matches!(p.detail, PartDetail::Replace(_)));
+}
