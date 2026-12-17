@@ -3352,7 +3352,7 @@ describe("installed screen", () => {
           },
         ],
         pedPictures: { MaiS: "data:image/jpeg;base64,AAAA" },
-        pedsLeftOut: ["mait"],
+        pedsLeftOut: ["Unmasked / Civil War"],
       },
     ]);
     const writeText = vi.fn(() => Promise.resolve());
@@ -3366,7 +3366,7 @@ describe("installed screen", () => {
     const panel = await screen.findByTestId("details-panel");
     const peds = within(panel).getByTestId("ped-spawn-names");
     expect(within(panel).getByTestId("peds-left-out")).toHaveTextContent(
-      "Kurulmayan kostümler: mait",
+      "Kurulmayan kostümler: Unmasked / Civil War",
     );
     expect(peds).toHaveTextContent("Ped spawn adları");
     expect(peds).toHaveTextContent("SNK Shiranui Mai");

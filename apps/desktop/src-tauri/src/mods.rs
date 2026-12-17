@@ -941,6 +941,18 @@ pub(crate) fn analyze_paths(
                                 ModTree::from_import(&imp).map_err(|e| ("E_IO".to_string(), e.to_string()))
                             })
                             .map(|tree| {
+                                // A new drop starts with every outfit ticked:
+                                // earlier tick boxes are forgotten, and the
+                                // known-problem ones go off again (owner, M6).
+                                let _ = gtaforge_core::answers::forget_prefix(
+                                    &lock(&state.db),
+                                    &tree.id,
+                                    &format!(
+                                        "{}{}",
+                                        gtaforge_core::answers::VARIANT,
+                                        handlers::ped::OFF_PREFIX
+                                    ),
+                                );
                                 let mut analysis = analyse(state, &tree);
                                 let mapped = mappings_for(state, &tree, &mut analysis);
                                 BatchMod { tree, analysis, mapped }
@@ -1091,7 +1103,10 @@ fn analyse(state: &AppState, tree: &ModTree) -> engine::Analysis {
     let mut a = run(&answers);
     // A110: an add-on ped outfit the owner found broken starts unticked
     // (once: the user may tick it again) and carries a warning.
+    #[cfg(not(test))]
     let issues = gtaforge_core::compat::outfit_known_issues();
+    #[cfg(test)]
+    let issues = lock(&TEST_OUTFIT_ISSUES).clone();
     let off_key = |model: &str| {
         format!(
             "{}{}{}",
@@ -1929,6 +1944,26 @@ pub(crate) fn install_batch_again(
                 let _ = mod_install::restore_installed_at(&db, id, *at);
                 let _ = mod_install::forget_disabled(&db, id, false);
             }
+            // The outfits left unticked, by the name the report showed,
+            // for the Garage's details (owner, M6).
+            for m in &batch {
+                let id = &m.analysis.mod_id;
+                let _ =
+                    gtaforge_core::answers::forget_prefix(&db, id, mod_install::PED_LEFT_PREFIX);
+                for c in m.analysis.claims.iter().filter(|c| c.is_off()) {
+                    if let PartDetail::Map(d) = &c.detail
+                        && let Some(model) = d.peds.first()
+                    {
+                        let label = d.ped_label.clone().unwrap_or_else(|| model.clone());
+                        let key = format!(
+                            "{}{}",
+                            mod_install::PED_LEFT_PREFIX,
+                            model.to_ascii_lowercase()
+                        );
+                        let _ = gtaforge_core::answers::save(&db, id, &key, Some(&label));
+                    }
+                }
+            }
             drop(db);
             let _ = lock(&state.db).delete_meta(gtaforge_core::db::keys::PENDING_ANALYSIS);
             Ok(out)
@@ -1953,6 +1988,12 @@ fn put_back(state: &AppState, set_aside: &[(String, i64)]) {
         }
     }
 }
+
+/// Outfit known issues added by a test (analysis runs on worker threads;
+/// entries name files only that test has, so other tests are untouched).
+#[cfg(test)]
+pub(crate) static TEST_OUTFIT_ISSUES: std::sync::Mutex<Vec<gtaforge_core::compat::KnownIssue>> =
+    std::sync::Mutex::new(Vec::new());
 
 #[cfg(test)]
 thread_local! {
@@ -3221,9 +3262,64 @@ mod tests {
             .filter(|n| n.starts_with("gtaforge_gfped_"))
             .collect();
         assert_eq!(lml, ["gtaforge_gfped_herohome"], "one outfit");
-        // The Garage names the outfit left out.
+        // The Garage names the outfit left out as the report did.
         let list = gtaforge_core::mod_install::installed(&super::lock(&state.db)).expect("list");
-        assert_eq!(list[0].peds_left_out, ["herosym"]);
+        assert_eq!(list[0].peds_left_out, ["Sym"]);
+
+        // A new drop: every outfit ticked again, except one on the owner's
+        // known-problem list, even though it was ticked before (owner, M6).
+        let ydd = root.join("Home").join("HeroHome.ydd");
+        let sha = gtaforge_core::compat::cached_sha256(&ydd).expect("sha");
+        let size = std::fs::metadata(&ydd).expect("size").len();
+        gtaforge_core::answers::save(
+            &super::lock(&state.db),
+            &id,
+            "variant:ped-off:herohome",
+            Some("install"),
+        )
+        .expect("ticked before");
+        *super::lock(&super::TEST_OUTFIT_ISSUES) = vec![gtaforge_core::compat::KnownIssue {
+            sha256: sha,
+            size: Some(size),
+            name: "test".into(),
+            no_patch: false,
+            patch_fixes: false,
+            note: None,
+            builds: serde_json::from_str(r#"{"listed":[3889]}"#).expect("builds"),
+            verdict: gtaforge_core::compat::Verdict::default(),
+            issue: "hangs".into(),
+            source: "test".into(),
+            outfit: true,
+        }];
+        let r = analyze_paths(
+            &state,
+            vec![root.to_string_lossy().into_owned()],
+            &[],
+            &|_| {},
+        )
+        .expect("analysis");
+        let off: Vec<(String, bool)> = r.mods[0]
+            .analysis
+            .claims
+            .iter()
+            .map(|c| (c.title.clone(), c.is_off()))
+            .collect();
+        assert!(
+            off.iter().any(|(t, o)| t.contains("HeroSym") && !o),
+            "{off:?}"
+        );
+        assert!(
+            off.iter().any(|(t, o)| t.contains("HeroHome") && *o),
+            "{off:?}"
+        );
+        let home = r.mods[0]
+            .analysis
+            .claims
+            .iter()
+            .find(|c| c.title.contains("HeroHome"))
+            .expect("home");
+        assert!(home.warnings.iter().any(|n| n.code == "ped_known_issue"));
+        super::lock(&super::TEST_OUTFIT_ISSUES).clear();
     }
 
     /// Owner, M6: six archives dropped, one already installed; the batch

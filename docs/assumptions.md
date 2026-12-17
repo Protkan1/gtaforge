@@ -2074,6 +2074,15 @@ left as unrecognised. Two cases, decided when a mod shows them:
 Script mods that read a `.ycd` from their own data folder keep it there
 (A34, A100).
 
+**Preparation (2026-12-17), for the superhero test mod:** a superhero
+mod usually ships a script (`.asi` / `.dll`), the character and its own
+animations. Checklist when it arrives: (1) where the mod's ReadMe puts
+each `.ycd` (a script data folder → kept with the script, works today;
+a game clip dictionary name → replace case 1; a new name → case 2);
+(2) for case 2, the `fileType` its own content file or install text
+uses; (3) whether its script loads the clip dictionary by name (then the
+name must not change). Nothing is built before the mod is inspected.
+
 **Candidates (2026-12-16), for the owner to bring:** *ExtraPeds [DLC
 Ready] 1.1* (DgtlBrandxn, gta5-mods.com/tools/extrapeds): a reusable
 add-on DLC with ped personality templates "Cop, Swat, Black Ops, Civ
@@ -2149,7 +2158,7 @@ box per outfit, `ped-alt:<model>`).
 Using an add-on model as a replacement waits; replace (A107) is tested
 first with a real mod that ships game ped names.
 
-## A110 — Spider-Man crash on entering story mode (ERR_GEN_ZLIB_2) · O (2026-12-16)
+## A110 — Spider-Man crash on entering story mode (ERR_GEN_ZLIB_2) · V (closed 2026-12-17)
 
 Owner test: seven Spider-Man outfits installed as male add-on peds;
 the game stops with ERR_GEN_ZLIB_2 ("Failed zlib call") while entering
@@ -2221,3 +2230,41 @@ not in GTAForge. **Decision (owner):** known issue, per outfit: the
 entry's `outfit: true` warns at that outfit and starts it unticked
 (once; the user may tick it again), the rest of the mod is not marked.
 Status D for the handling; the crash cause stays O.
+
+A110 closed (owner test 2026-12-17): the five outfits without the
+Unmasked ones (Anti-Venom, Civil War, Homecoming, Web Wings, Symbiote)
+installed together all work. The cause is the mod's two Unmasked
+outfits; GTAForge's packs were right. Handling: known issue per outfit
+(above). Also fixed: a new drop forgets earlier outfit tick boxes, so
+every outfit starts ticked and the known-problem ones off.
+
+## A111 — streamed add-on peds (component folders) · O (2026-12-17)
+
+Preparation for the superhero test mod (owner brings it). What is known:
+
+- **Entry:** in the ReNNie template (A106) the "STREAMED MALES" entries
+  differ from the approved "NORMAL MALES" entry in exactly one field,
+  `IsStreamedGfx` `true` (checked field by field on all 49 entries; the
+  `Name` aside, nothing else differs, `MovementClipSet` included). So a
+  streamed male would be `MALE_ITEM` with that one value, nothing filled
+  in. Streamed females: the PedFixes female (A105) has no streamed
+  variant; its `Personality` is already `Streamed_Female`, so the female
+  case needs its own check before it is offered.
+- **Files:** the template's own comment says a streamed ped is "a folder
+  + yft + ymt": `<model>.yft`, `<model>.ymt` and a folder `<model>/`
+  with the component drawables and textures (`head_000_r.ydd`,
+  `head_diff_000_a_whi.ytd`, `uppr_…`, `lowr_…`, props `p_head_…`). The
+  `PEDSTREAM_FILE` archive layout then is the same as today plus that
+  folder. Not known yet, taken from the test mod and not guessed:
+  whether the folder sits beside the yft in the archive (the template
+  comment says so; the readme of the test mod decides), and whether the
+  `.ymt` must list exactly the component files shipped.
+- **Today:** a ReadMe that says streamed blocks the ped
+  (`ped_streamed_unsupported`); component files in a folder named like a
+  ped are not claimed as add-on peds (they are left as unrecognised).
+
+Plan, after the owner's yes on the test mod: detect the
+`<model>.yft` + `<model>.ymt` + `<model>/` shape, build the pack with
+the folder, use the male entry with `IsStreamedGfx` `true`, verify the
+same way as A105 (whole resource bodies, A110), and test in the game
+(spawn, walk, cutscene not required).

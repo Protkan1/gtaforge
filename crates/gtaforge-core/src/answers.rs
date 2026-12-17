@@ -32,6 +32,15 @@ pub fn load(db: &Db, mod_id: &str) -> Result<BTreeMap<String, String>, DbError> 
 }
 
 /// Stores (or replaces) one answer; `None` removes it.
+/// Drops the answers of `mod_id` whose key starts with `prefix`.
+pub fn forget_prefix(db: &Db, mod_id: &str, prefix: &str) -> Result<(), DbError> {
+    db.conn.execute(
+        "DELETE FROM mod_answer WHERE mod_id = ?1 AND substr(key, 1, length(?2)) = ?2",
+        params![mod_id, prefix],
+    )?;
+    Ok(())
+}
+
 pub fn save(db: &Db, mod_id: &str, key: &str, value: Option<&str>) -> Result<(), DbError> {
     match value {
         Some(v) => db.conn.execute(

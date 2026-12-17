@@ -2743,11 +2743,16 @@ pub struct InstalledMod {
     /// Shared libraries this mod uses, with the other mods using them.
     #[serde(default)]
     pub libraries: Vec<SharedLibrary>,
-    /// Add-on ped outfits the user left unticked (model names in lower
-    /// case), for the Garage's details (owner, M6).
+    /// Add-on ped outfits the user left unticked, by the name the report
+    /// showed, for the Garage's details (owner, M6).
     #[serde(default)]
     pub peds_left_out: Vec<String>,
 }
+
+/// Stored per mod at install: an add-on ped outfit left unticked, with the
+/// name the report showed (`ped-left:<model>` → label; not a handler
+/// answer, so it has no `variant:` prefix).
+pub const PED_LEFT_PREFIX: &str = "ped-left:";
 
 /// A shared library an installed mod uses (irrKlang, LemonUI, …).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -3333,12 +3338,8 @@ pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
             libraries: libraries_of(db, &id_for_libs, &shared)?,
             peds_left_out: crate::answers::load(db, &id_for_libs)?
                 .into_iter()
-                .filter(|(_, v)| v == "skip")
-                .filter_map(|(k, _)| {
-                    k.strip_prefix(crate::answers::VARIANT)?
-                        .strip_prefix(crate::handlers::ped::OFF_PREFIX)
-                        .map(str::to_string)
-                })
+                .filter(|(k, _)| k.starts_with(PED_LEFT_PREFIX))
+                .map(|(_, label)| label)
                 .collect(),
         });
     }

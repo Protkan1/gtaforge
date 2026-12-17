@@ -666,7 +666,7 @@ export interface InstalledMod {
   thumbnail: string | null;
   /** Outfit pictures of its add-on peds, model -> data URL (A105). */
   pedPictures?: Record<string, string>;
-  /** Add-on ped outfits the user left unticked (lower case). */
+  /** Add-on ped outfits the user left unticked, as the report named them. */
   pedsLeftOut?: string[];
   sizeBytes: number;
   installedAt: number;
