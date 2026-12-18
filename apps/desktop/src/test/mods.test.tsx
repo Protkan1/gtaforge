@@ -1817,7 +1817,7 @@ describe("add-on peds (A105)", () => {
       cleanName: "Lara",
       installable: 0,
       installableScripts: 0,
-      installableMaps: 1,
+      installableMaps: 2,
       analysis: {
         ...first.analysis,
         modId: "lara",
@@ -1836,6 +1836,25 @@ describe("add-on peds (A105)", () => {
               ],
             },
           },
+          {
+            ...lara,
+            kind: "menyooPlacement" as const,
+            title: "Menyoo outfits",
+            question: null,
+            blocker: null,
+            warnings: [],
+            detail: {
+              type: "placement" as const,
+              rel: "Extras/o/a.xml",
+              target: "menyooStuff/Outfit/a.xml",
+              placements: 0,
+              tool: "menyooOutfit",
+              more: Array.from({ length: 6 }, (_, i) => ({
+                rel: `Extras/o/${String(i)}.xml`,
+                target: `menyooStuff/Outfit/${String(i)}.xml`,
+              })),
+            },
+          },
         ],
       },
     };
@@ -1843,12 +1862,16 @@ describe("add-on peds (A105)", () => {
       ...report,
       conflicts: [],
       installable: 0,
-      installableMaps: 1,
+      installableMaps: 2,
       mods: [mod],
     });
     api.modsAnswer.mockImplementation(() => new Promise(() => undefined));
     renderAt("/");
     const box = await screen.findByTestId("ped-parts");
+    // Saved outfits are not a map pack (owner, Lara).
+    const bar = screen.getByTestId("summary-bar");
+    expect(bar).toHaveTextContent("Menyoo kıyafetleri (7)");
+    expect(bar).not.toHaveTextContent("harita");
     expect(box).toHaveTextContent("Alternatif parçalar");
     const rows = within(box).getAllByTestId("ped-part");
     expect(rows.map((r) => r.textContent)).toEqual(["Kot ceket", "Tayt (doku)", "Silah kılıfı"]);

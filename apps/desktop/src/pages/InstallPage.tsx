@@ -40,6 +40,7 @@ import {
   conflictTotal,
   modBlocked,
   modWarnings,
+  outfitCount,
   patchesNotChosen,
   vehicleModels,
 } from "@/lib/report";
@@ -188,8 +189,15 @@ function SummaryBar({
       ).length,
     0,
   );
-  const maps = mapsAll - peds - weapons;
-  const others = scripts + maps + peds + pedsPending + weapons + replaces + presets + oivs;
+  // A114: saved Menyoo outfits are a placement part in the backend count,
+  // not a map (owner, Lara).
+  const outfitClaims = picked.flatMap((m) =>
+    m.analysis.claims.filter((c) => outfitCount(c) > 0 && c.blocker === null && !isOff(c)),
+  );
+  const outfits = outfitClaims.reduce((n, c) => n + outfitCount(c), 0);
+  const maps = mapsAll - peds - weapons - outfitClaims.length;
+  const others =
+    outfits + scripts + maps + peds + pedsPending + weapons + replaces + presets + oivs;
   const files = report.mapped;
   return (
     <div
@@ -205,6 +213,7 @@ function SummaryBar({
             peds + pedsPending > 0 ? t("summary.peds", { count: peds + pedsPending }) : null,
             pedsPending > 0 ? t("summary.choiceNeeded") : null,
             weapons > 0 ? t("summary.weapons", { count: weapons }) : null,
+            outfits > 0 ? t("summary.outfits", { count: outfits }) : null,
             replaces > 0 ? t("summary.replaces", { count: replaces }) : null,
             presets > 0 ? t("summary.presets", { count: presets }) : null,
             oivs > 0 ? t("summary.oiv", { count: oivs }) : null,
@@ -376,7 +385,16 @@ function InstalledCards({
     (c) =>
       (c.detail.type === "map" || c.detail.type === "placement") &&
       c.kind !== "pedAddon" &&
-      c.kind !== "weaponAddon",
+      c.kind !== "weaponAddon" &&
+      outfitCount(c) === 0,
+  );
+  const outfits = shown.reduce(
+    (n, m) =>
+      n +
+      m.analysis.claims
+        .filter((c) => c.blocker === null && !isOff(c))
+        .reduce((k, c) => k + outfitCount(c), 0),
+    0,
   );
   const weaponParts = countParts((c) => c.kind === "weaponAddon");
   const pedParts = countParts((c) => c.kind === "pedAddon" && !isOff(c));
@@ -392,6 +410,7 @@ function InstalledCards({
     mapParts > 0 ? t("install.doneMaps", { count: mapParts }) : null,
     pedParts > 0 ? t("install.donePeds", { count: pedParts }) : null,
     weaponParts > 0 ? t("install.doneWeapons", { count: weaponParts }) : null,
+    outfits > 0 ? t("install.doneOutfits", { count: outfits }) : null,
     replaceParts > 0 ? t("install.doneReplaces", { count: replaceParts }) : null,
     presets > 0 ? t("install.donePresets", { count: presets }) : null,
     oivParts > 0 ? t("install.doneOiv", { count: oivParts }) : null,
@@ -405,6 +424,7 @@ function InstalledCards({
     mapParts > 0 ? t("install.doneShort.maps", { count: mapParts }) : null,
     pedParts > 0 ? t("install.doneShort.peds", { count: pedParts }) : null,
     weaponParts > 0 ? t("install.doneShort.weapons", { count: weaponParts }) : null,
+    outfits > 0 ? t("install.doneShort.outfits", { count: outfits }) : null,
     replaceParts > 0 ? t("install.doneShort.replaces", { count: replaceParts }) : null,
     presets > 0 ? t("install.doneShort.presets", { count: presets }) : null,
     oivParts > 0 ? t("install.doneShort.oiv", { count: oivParts }) : null,

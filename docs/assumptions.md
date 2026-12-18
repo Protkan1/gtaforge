@@ -2428,3 +2428,27 @@ Owner game test (one): install Lara, spawn `LaraX` in Menyoo, walk, change
 a few clothes / hair in Menyoo's ped component menu. Works → A114 V;
 invisible, T-pose or crash → the streamed female entry needs more than the
 one value.
+
+A114 update (owner game test 2026-12-18): Lara installed (no alternative
+parts, Menyoo outfits on) → ERR_GEN_ZLIB_2 on "Entering Story Mode",
+before the ped was spawned. Checked on the installed pack (a copy, nothing
+changed in the game folder):
+- all 131 resources in the ped archive are byte for byte the mod's own
+  files; every `.ydd` / `.ytd` / `.yft` / `.ymt` in the mod is RSC7
+  (versions 165 / 13 / 162 / 2), none is 16 MiB or larger, none is unpacked;
+- the outer and inner archive tables are well formed (block offsets and
+  sizes agree); the inner ped archive is 111 MB (the working Spider-Man
+  ones are about 3 MB);
+- the Menyoo outfits are seven plain XML files in `menyooStuff/Outfit/`,
+  not a pack; the finish screen counted them as "1 map pack" (label bug,
+  fixed: "Menyoo kıyafetleri (7)").
+
+Not known: whether the game accepts a streamed component folder in an
+add-on `PEDSTREAM_FILE` archive this way, whether the female streamed
+entry needs more fields, or whether the mod itself loads on 3889.
+Common point with A80 / A110 / A113: in each, the files are the mod's own,
+copied unchanged; Road Fix and the Superman props did not go through
+GTAForge's archive writer at all, and five Spider-Man packs built by it
+work. So on this evidence the writer is not a shared cause; the cause
+here stays O. Next owner test: the mod installed its own way (AddonPeds,
+as its ReadMe says) outside GTAForge.

@@ -106,7 +106,9 @@
       "peds_one": "{{count}} character (ped)",
       "peds_other": "{{count}} character (ped)",
       "weapons_one": "{{count}} weapon",
-      "weapons_other": "{{count}} weapon"
+      "weapons_other": "{{count}} weapon",
+      "outfits_one": "Menyoo outfits ({{count}})",
+      "outfits_other": "Menyoo outfits ({{count}})"
     },
     "testHintPresets": "Open the ReShade menu in game with End.",
     "doneReplaces_one": "{{count}} replacement installed",
@@ -135,7 +137,9 @@
     "doneWeapons_other": "{{count}} weapon installed",
     "installPeds_one": "Install {{count}} characters",
     "installPeds_other": "Install {{count}} characters",
-    "choiceFirst": "Choose first"
+    "choiceFirst": "Choose first",
+    "doneOutfits_one": "Menyoo outfits installed ({{count}})",
+    "doneOutfits_other": "Menyoo outfits installed ({{count}})"
   },
   "installed": {
     "title": "Garage",
@@ -899,7 +903,8 @@
       "reShadePreset": "ReShade preset",
       "oivPackage": "OIV package",
       "pedAddon": "Add-on ped",
-      "weaponAddon": "Add-on weapon"
+      "weaponAddon": "Add-on weapon",
+      "menyooOutfit": "Menyoo outfits"
     },
     "runtime": {
       "scriptHookV": "Runs on Script Hook V; goes into the game folder.",
@@ -1049,7 +1054,9 @@
     "peds_other": "{{count}} character (ped)",
     "weapons_one": "{{count}} weapon",
     "weapons_other": "{{count}} weapon",
-    "choiceNeeded": "choice needed"
+    "choiceNeeded": "choice needed",
+    "outfits_one": "Menyoo outfits ({{count}})",
+    "outfits_other": "Menyoo outfits ({{count}})"
   },
   "shutter": {
     "starting": "Starting the install…",

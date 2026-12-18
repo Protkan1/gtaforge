@@ -106,7 +106,9 @@
       "peds_one": "{{count}} karakter (ped)",
       "peds_other": "{{count}} karakter (ped)",
       "weapons_one": "{{count}} silah",
-      "weapons_other": "{{count}} silah"
+      "weapons_other": "{{count}} silah",
+      "outfits_one": "Menyoo kıyafetleri ({{count}})",
+      "outfits_other": "Menyoo kıyafetleri ({{count}})"
     },
     "testHintPresets": "ReShade menüsünü oyunda End ile aç.",
     "doneReplaces_one": "{{count}} değiştirme kuruldu",
@@ -135,7 +137,9 @@
     "doneWeapons_other": "{{count}} silah kuruldu",
     "installPeds_one": "{{count}} karakteri kur",
     "installPeds_other": "{{count}} karakteri kur",
-    "choiceFirst": "Önce seçim yap"
+    "choiceFirst": "Önce seçim yap",
+    "doneOutfits_one": "Menyoo kıyafetleri kuruldu ({{count}})",
+    "doneOutfits_other": "Menyoo kıyafetleri kuruldu ({{count}})"
   },
   "installed": {
     "title": "Garaj",
@@ -899,7 +903,8 @@
       "reShadePreset": "ReShade preset'i",
       "oivPackage": "OIV paketi",
       "pedAddon": "Add-on ped",
-      "weaponAddon": "Add-on silah"
+      "weaponAddon": "Add-on silah",
+      "menyooOutfit": "Menyoo kıyafetleri"
     },
     "runtime": {
       "scriptHookV": "Script Hook V ile çalışır; oyun klasörüne kurulur.",
@@ -1049,7 +1054,9 @@
     "peds_other": "{{count}} karakter (ped)",
     "weapons_one": "{{count}} silah",
     "weapons_other": "{{count}} silah",
-    "choiceNeeded": "seçim gerekiyor"
+    "choiceNeeded": "seçim gerekiyor",
+    "outfits_one": "Menyoo kıyafetleri ({{count}})",
+    "outfits_other": "Menyoo kıyafetleri ({{count}})"
   },
   "shutter": {
     "starting": "Kurulum başlıyor…",

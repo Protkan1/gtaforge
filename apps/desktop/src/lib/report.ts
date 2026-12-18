@@ -21,7 +21,16 @@ export function conflictTotal(report: BatchReport): number {
 export function claimKindKey(claim: Claim): string {
   if (claim.detail.type === "script" && claim.kind === "scriptAsi")
     return claim.detail.runtime === "scriptHookV" ? "shvScript" : "asiPlugin";
+  if (claim.detail.type === "placement" && claim.detail.tool === "menyooOutfit")
+    return "menyooOutfit";
   return claim.kind;
+}
+
+/** Saved Menyoo outfits a claim installs (A114): its file and the rest. */
+export function outfitCount(claim: Claim): number {
+  return claim.detail.type === "placement" && claim.detail.tool === "menyooOutfit"
+    ? 1 + (claim.detail.more?.length ?? 0)
+    : 0;
 }
 
 /** Real problems on one claim (A29): warnings, an open question, doubt. */

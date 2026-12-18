@@ -325,6 +325,8 @@ export interface Claim {
         target: string;
         placements: number;
         tool?: string;
+        /** Further files of the part (Menyoo outfits, A114). */
+        more?: { rel: string; target: string }[];
       }
     | {
         type: "replace";
