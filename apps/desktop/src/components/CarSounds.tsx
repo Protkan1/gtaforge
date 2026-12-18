@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { api, QK, type CarSound, type SoundAssignment } from "@/lib/api";
-import { useCarSounds } from "@/lib/carSounds";
+import { soundTitle, useCarSounds } from "@/lib/carSounds";
 import { useErrorText } from "@/lib/useErrorText";
 
 const carKey = (c: CarSound) => `${c.modId}#${String(c.partIndex)}#${c.model}`;
@@ -34,6 +34,20 @@ function useSetSounds(onMessage: (text: string) => void, done?: () => void) {
       void qc.invalidateQueries({ queryKey: QK.sounds });
     },
   });
+}
+
+/** The chosen sound's archive name, small, under the box; wraps, never
+ * widens the panel. */
+function ArchiveLine({ name }: { name: string | undefined }) {
+  if (!name) return null;
+  return (
+    <span
+      className="block w-full min-w-0 break-all text-xs text-muted-foreground"
+      data-testid="sound-archive"
+    >
+      {name}
+    </span>
+  );
 }
 
 /** The small line on a car's card: "Ses: adder". */
@@ -72,7 +86,7 @@ export function CarSoundPicker({
   const [picked, setPicked] = useState<Record<string, string>>({});
   if (cars.length === 0) return null;
   return (
-    <div className="space-y-2" data-testid="details-sound">
+    <div className="min-w-0 space-y-2" data-testid="details-sound">
       <p className="text-sm text-muted-foreground">{t("sounds.detailsTitle")}</p>
       {cars.map((c) => {
         const choice = picked[carKey(c)] ?? "";
@@ -97,9 +111,9 @@ export function CarSoundPicker({
             ) : sounds.length === 0 ? (
               <p className="text-xs text-muted-foreground">{t("sounds.none")}</p>
             ) : (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <select
-                  className="rounded border bg-background px-2 py-1 font-mono text-xs"
+                  className="w-full min-w-0 max-w-full truncate rounded border bg-background px-2 py-1 text-xs sm:w-auto sm:max-w-xs"
                   value={choice}
                   disabled={busy || set.isPending}
                   aria-label={t("sounds.pick")}
@@ -113,7 +127,7 @@ export function CarSoundPicker({
                     .filter((s) => s.name !== c.sound)
                     .map((s) => (
                       <option key={s.name} value={s.name}>
-                        {s.name} — {s.modName}
+                        {soundTitle(s.name, s.modName)}
                       </option>
                     ))}
                 </select>
@@ -126,6 +140,7 @@ export function CarSoundPicker({
                 >
                   {t("sounds.applyOne")}
                 </Button>
+                <ArchiveLine name={sounds.find((s) => s.name === choice)?.modName} />
               </div>
             )}
             {c.changeable && c.sound !== c.original && (
@@ -235,10 +250,10 @@ export function CarSoundsDialog({
             {t("sounds.none")}
           </p>
         ) : (
-          <label className="flex items-center gap-2">
+          <label className="flex min-w-0 flex-col gap-1">
             <span>{t("sounds.pick")}</span>
             <select
-              className="rounded border bg-background px-2 py-1 font-mono text-xs"
+              className="w-full min-w-0 truncate rounded border bg-background px-2 py-1 text-xs"
               value={chosen}
               disabled={working}
               data-testid="sound-select"
@@ -249,10 +264,11 @@ export function CarSoundsDialog({
               <option value="">{t("sounds.pickNone")}</option>
               {sounds.map((s) => (
                 <option key={s.name} value={s.name}>
-                  {s.name} — {s.modName}
+                  {soundTitle(s.name, s.modName)}
                 </option>
               ))}
             </select>
+            <ArchiveLine name={sounds.find((s) => s.name === chosen)?.modName} />
           </label>
         )}
         <label className="flex items-center gap-2 border-b pb-1 font-medium">

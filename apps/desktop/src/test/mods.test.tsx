@@ -3801,7 +3801,13 @@ describe("installed screen", () => {
     });
     const view = (lastBatch: [string, number] | null = null) => ({
       cars: [car("cara", "ADDER"), car("carb", "aq68lam52v10"), car("carc", "ADDER", false)],
-      sounds: [{ name: "aq68lam52v10", modId: "v10", modName: "Lamborghini V10" }],
+      sounds: [
+        {
+          name: "aq68lam52v10",
+          modId: "v10",
+          modName: "be5c3b-Lamborghini 5.2L V10 Engine Sound by Aquaphobic v3.0.rar",
+        },
+      ],
       lastBatch,
     });
 
@@ -3820,6 +3826,13 @@ describe("installed screen", () => {
       fireEvent.change(within(box).getByTestId("sound-select"), {
         target: { value: "aq68lam52v10" },
       });
+      // A short, readable name in the box; the archive name small below it.
+      expect(
+        within(box).getByRole("option", { name: "Lamborghini V10 (aq68lam52v10)" }),
+      ).toBeInTheDocument();
+      expect(within(box).getByTestId("sound-archive")).toHaveTextContent(
+        "be5c3b-Lamborghini 5.2L V10 Engine Sound by Aquaphobic v3.0.rar",
+      );
       fireEvent.click(screen.getByRole("button", { name: "Seçilen 2 araca uygula" }));
       await waitFor(() => {
         expect(api.soundsSet).toHaveBeenCalledWith([
