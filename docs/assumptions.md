@@ -2269,6 +2269,12 @@ the folder, use the male entry with `IsStreamedGfx` `true`, verify the
 same way as A105 (whole resource bodies, A110), and test in the game
 (spawn, walk, cutscene not required).
 
+A111 note (2026-12-18): the female side is verified in the game (A114,
+Lara: female entry with `IsStreamedGfx` true, component folder in the
+ped archive). The male side uses the same method with the male entry
+(the one-value difference shown in the ReNNie template), so it will very
+likely work too; still to be confirmed with a streamed male mod.
+
 ## A112 — JulioNIB script mods (`.ndll`, NIBSHDotNet) · O (2026-12-17)
 
 Test mod: "Superman V2.R3c Free" (JulioNIB, archive name; the script's
@@ -2399,7 +2405,7 @@ with its LML entries off, the report warns, the Garage shows "Prop'lar"
 with the problem on its own line and can switch it on. Why they crash is
 not researched for now. Status D for the handling; the cause stays O.
 
-## A114 — streamed female add-on ped entry (Lara Style II) · O, deferred (2026-12-18)
+## A114 — streamed female add-on ped entry (Lara Style II) · V (closed 2026-12-18)
 
 Test mod: Lara Style II v2.0a (alex189): `LaraX.yft`, `LaraX.ymt`, folder
 `LaraX/` with 129 component files; ReadMe: AddonPeds, "Ped Type: Female",
@@ -2460,6 +2466,18 @@ Lara starts unticked with the warning "Oyun hikâye modu yüklenirken
 try a second streamed add-on ped mod. If it crashes too, the cause is in
 GTAForge's streamed ped pack; if it works, the cause is in Lara. Listed in
 `docs/release-blockers.md`.
+
+A114 closed (owner game test 2026-12-18, later): Lara works. The first
+start gave ERR_GEN_ZLIB_2; the second start of the game loaded fine, so
+the crash is occasional, not every time. `LaraX` spawns, walks, no T-pose;
+the Menyoo outfits (goth girl, aesthetic casual, real estate agent) load
+with the right parts; a fresh spawn wears the 0 parts (hat, T-shirt),
+which is normal. So the streamed female entry (female template with
+`IsStreamedGfx` true) and GTAForge's streamed ped pack are right. The
+report no longer warns "not tested"; the known-issues entry is now
+`works` with a note about the one load error on the first start (keyed by
+`LaraX/accs_diff_001_a_uni.ytd`), installed ticked. Why the first start
+failed is not known; listed in `docs/release-blockers.md`.
 
 ## A115 — add-on engine sounds and "put this sound on that car" · O (2026-12-18)
 

@@ -789,7 +789,6 @@
       "oiv_movie_installed": "Açılış videosu senin seçiminle kuruluyor: {{a0}}. Bink 2 biçiminde değil; oyun logodan önce donarsa Ayarlar → Geri Al ile geri dön.",
       "weapon_names_missing": "{{a0}}: silah adı (CWeaponInfo) okunamadı",
       "package_known_issue": "Bilinen sorun, bu paket kapalı kuruluyor (Garaj'dan açılabilir): {{a0}}",
-      "ped_streamed_untested": "{{a0}}: parçalı kadın karakter girişi oyunda henüz denenmedi (A114). Çağırıp yürüt, kıyafet değiştir; sorun olursa Garaj'dan kaldır.",
       "ped_known_issue": "Bilinen sorun, varsayılan olarak kurulmuyor: {{a0}}",
       "sound_names_missing": "{{a0}}: ses adı okunamadı; paket kurulur ama araca takılacak ses listede görünmez"
     },

@@ -256,17 +256,18 @@
       "source": "Owner game test M6, Legacy 3889, 2026-12-18 (props off: flight, HUD and powers work; after 10-15 minutes the game closes without a message, in the air or fighting; old mod on NIBSHDotNet, not GTAForge)"
     },
     {
-      "sha256": "d0a01be06c350f89a9abce752e59911ba6c842359aefb5c90fdc10974f58c725",
-      "size": 2344,
-      "name": "Lara Style II v2.0a (alex189), streamed female add-on ped, LaraX.ymt",
-      "outfit": true,
+      "sha256": "7b6e87fc2b7934985cb8cb951eca6e48bac136db6b4e4bd2f844663bb90ef879",
+      "size": 1635649,
+      "name": "Lara Style II v2.0a (alex189), streamed female add-on ped, LaraX/accs_diff_001_a_uni.ytd",
       "builds": {
         "listed": [
           3889
         ]
       },
-      "issue": "Oyun hikâye modu yüklenirken çöküyor (ERR_GEN_ZLIB_2); sebebi araştırılıyor (mod 3889 ile uyumsuz olabilir ya da parçalı karakter paketi)",
-      "source": "Owner game test M6, Legacy 3889, 2026-12-18 (A114: installed without alternative parts, crash on Entering Story Mode before spawning; pack files byte for byte the mod's own; cause not known, deferred)"
+      "verdict": "works",
+      "issue": "Oyunda test edildi: LaraX çağrılıyor, yürüyor; Menyoo kıyafetleri ve parçalar doğru",
+      "note": "Bilgin olsun: ilk açılışta bir kez yükleme hatası (ERR_GEN_ZLIB_2) görüldü, oyunu ikinci kez açınca düzeldi",
+      "source": "Owner game test M6, Legacy 3889, 2026-12-18 (A114 closed: spawn, walk, no T-pose, Menyoo outfits load; one ERR_GEN_ZLIB_2 on the first start, the second start loaded fine)"
     }
   ]
 }

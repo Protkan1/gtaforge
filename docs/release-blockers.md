@@ -14,9 +14,9 @@ Status: **open** / **closed (date, how)**.
 
 | # | Item | Ref | Status | What closes it |
 |---|---|---|---|---|
-| 1 | Lara Style II (streamed female add-on ped) crashes the game while story mode loads (ERR_GEN_ZLIB_2). Pack files are the mod's own, byte for byte; cause unknown: the mod on 3889, or GTAForge's streamed ped pack. Today: known issue, starts unticked with a warning. | A114, A111 | open (deferred) | Install a second streamed add-on ped mod. Crash → fix GTAForge's streamed pack; works → Lara's cause stated to the user. |
-| 2 | Superman V2 props crash 3889 while story mode loads (ERR_GEN_ZLIB_2). Today: the props package installs switched off. Why they crash is not researched. | A113 | open | Cause found (e.g. the props differ from 3889's own) and explained, or fixed. |
-| 3 | Improved Spider-Man: the two Unmasked outfits hang the game (their model adds parts that the shipped yft / ymt do not list; likely, not proven). Today: per-outfit known issue, unticked. | A110 | open | Cause proven and explained in the warning, or a safe fix (owner's yes). |
+| 1 | Lara Style II works (A114 closed), but **occasionally ERR_GEN_ZLIB_2 on the first start**; the second start loaded fine. Today: installed ticked, note in the report. | A114 | open | Find why the first start sometimes fails (Lara only, or any big ped pack / any mod set), or state it plainly to the user. |
+| 2 | Superman V2 props crash 3889 while story mode loads (ERR_GEN_ZLIB_2). Today: the props package installs switched off. Why they crash is not researched. **Re-test: starting the game once more may change the result** (Lara's ZLIB_2 was gone on the second start). | A113 | open | Cause found (e.g. the props differ from 3889's own) and explained, or fixed. |
+| 3 | Improved Spider-Man: the two Unmasked outfits hang the game (their model adds parts that the shipped yft / ymt do not list; likely, not proven). Today: per-outfit known issue, unticked. **Re-test: starting the game once more may change the result** (as with Lara). | A110 | open | Cause proven and explained in the warning, or a safe fix (owner's yes). |
 | 4 | Superman V2 (`Superman V2.ndll`) may crash at random after 10–15 minutes of play. Assumed to be the mod / NIBSHDotNet, not shown. | A112, M6 | open | Cause shown or the warning states plainly what is known. |
 | 5 | Liberty City V Remix does not work on 3889 (scripts built for 3095). Today: warning. | M4.5b | open | Warning text checked as the final explanation, or a working version. |
 
@@ -44,7 +44,7 @@ Each must be settled (V / D / X) or its limit explained to the user.
 | 16 | Ped replace by game model name not tested in the game. | A107 | open |
 | 17 | `.ycd` animation files outside a car folder are not installed. | A108 | open |
 | 18 | Add-on ped model used as a replace: not built. | A109 | open |
-| 19 | Streamed add-on peds (male and female entries) not verified in the game. | A111, A114 | open |
+| 19 | Streamed add-on peds: female verified (Lara, A114); male not yet tested in the game (same method, very likely works). | A111 | open |
 | 20 | NIBSHDotNet: builds supported, relation to the managed SHVDN. | A112 | open |
 | 21 | Co-op (RAGECOOP-V): model-hash sync, 3889 support, installer behaviour. Only if co-op ships in the first release. | A86–A88 | open |
 | 22 | Add-on engine sounds: the RB26 sound name is checked by hash only (the `.rel` format is not documented to us); "put this sound on that car" not yet confirmed in the game. | A115 | open |

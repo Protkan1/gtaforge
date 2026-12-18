@@ -789,7 +789,6 @@
       "oiv_movie_installed": "Start-up movie installed by your choice: {{a0}}. It is not Bink 2; if the game freezes before the logo, use Settings → Geri Al.",
       "weapon_names_missing": "{{a0}}: no weapon name (CWeaponInfo) could be read",
       "package_known_issue": "Known problem, this package installs switched off (switch it on in the Garage): {{a0}}",
-      "ped_streamed_untested": "{{a0}}: the entry for a female character with clothes in separate parts is not tested in the game yet (A114). Spawn it, walk, change clothes; if anything is wrong, remove it in the Garage.",
       "ped_known_issue": "Known problem, not installed by default: {{a0}}",
       "sound_names_missing": "{{a0}}: sound name could not be read; the pack installs but its sound is not offered for cars"
     },

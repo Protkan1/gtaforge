@@ -668,13 +668,8 @@ impl PedHandler {
                 ignored: Vec::new(),
                 score: SCORE,
                 evidence,
-                // A114: the streamed female entry is not confirmed in the
-                // game yet (one owner test).
-                warnings: if female == Some(false) {
-                    Vec::new()
-                } else {
-                    vec![Note::new("ped_streamed_untested", &[model])]
-                },
+                // A114 closed: the streamed female entry works in the game.
+                warnings: Vec::new(),
                 infos,
                 needs: vec!["lml".into()],
                 question,

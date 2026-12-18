@@ -502,12 +502,19 @@ fn an_outfit_entry_finds_only_that_outfit() {
             .iter()
             .any(|i| i.size == Some(933_267))
     );
-    // A114 deferred: Lara Style II crashes the game on load; keyed by its
-    // own `LaraX.ymt`, so it starts unticked with a warning.
+    // A114 closed: Lara Style II works (tested), installed ticked, with a
+    // note about one load error on the first start; keyed by a texture.
     assert!(
         compat::outfit_known_issues()
             .iter()
-            .any(|i| i.size == Some(2_344) && i.name.contains("LaraX.ymt"))
+            .all(|i| !i.name.contains("LaraX"))
+    );
+    assert!(
+        compat::known_issues()
+            .iter()
+            .any(|i| i.size == Some(1_635_649)
+                && i.verdict == compat::Verdict::Works
+                && i.note.is_some())
     );
 }
 
@@ -619,7 +626,8 @@ fn a_streamed_ped_installs_with_its_folder_and_chosen_extras() {
         .expect("ped");
     assert_eq!(c.title, "LaraX");
     assert!(c.blocker.is_none() && c.question.is_none(), "{c:?}");
-    assert!(c.warnings.iter().any(|n| n.code == "ped_streamed_untested"));
+    // A114 closed (owner game test): no "untested" warning any more.
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
     // A known-issue outfit entry keyed by `<model>.ymt` (A114) can match.
     assert!(
         c.files.iter().any(|f| f.ends_with("LaraX.ymt")),
