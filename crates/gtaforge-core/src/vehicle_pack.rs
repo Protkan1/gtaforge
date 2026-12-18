@@ -389,8 +389,7 @@ pub fn build_pack(pack: &str, cars: &[&CarFiles]) -> Result<Builder, PackError> 
     build_pack_ordered(pack, cars, DEFAULT_ORDER)
 }
 
-/// [`build_pack`] with the pack's `setup2.xml` `order` (A116: a pack with
-/// a car that uses an add-on sound loads after that sound's pack).
+/// [`build_pack`] with the pack's `setup2.xml` `order`.
 pub fn build_pack_ordered(
     pack: &str,
     cars: &[&CarFiles],

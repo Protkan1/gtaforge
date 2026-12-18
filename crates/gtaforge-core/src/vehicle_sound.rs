@@ -164,6 +164,74 @@ pub fn audio_in_files(files: &BTreeMap<String, Vec<u8>>, model: &str) -> Option<
         .find_map(|(_, d)| audio_name_in(std::str::from_utf8(d).ok()?, model))
 }
 
+/// `setup2.xml` `order` GTAForge gives its copy of an add-on sound pack
+/// (A116): below the car packs' [`crate::vehicle_pack::DEFAULT_ORDER`], so
+/// the sound is there before any car that uses it. Car packs keep theirs.
+pub const SOUND_ORDER: u32 = crate::vehicle_pack::DEFAULT_ORDER - 1;
+
+/// Writes to `out` a copy of the sound pack `src` whose `setup2.xml`
+/// `order` is [`SOUND_ORDER`] (A116). Only the number in `<order value=…>`
+/// changes; every other entry keeps its bytes (stored without compression,
+/// which every RPF7 reader accepts [A18]). `Ok(false)`: the pack's order is
+/// already at most [`SOUND_ORDER`], nothing written, install it as shipped.
+/// A pack with resources or nested archives is refused (sound packs have
+/// none; never guess how to copy them).
+pub fn early_copy(src: &std::path::Path, out: &std::path::Path) -> Result<bool, String> {
+    let mut a = crate::rpf::Archive::open(std::fs::File::open(src).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
+    let id = a.find("setup2.xml").ok_or("no setup2.xml")?;
+    let setup = String::from_utf8(a.read(id).map_err(|e| e.to_string())?)
+        .map_err(|_| "setup2.xml is not UTF-8")?;
+    let Some((patched, order)) = with_order(&setup, SOUND_ORDER) else {
+        return Err("no <order value> in setup2.xml".into());
+    };
+    if order <= SOUND_ORDER {
+        return Ok(false);
+    }
+    let mut b = crate::rpf::Builder::new();
+    let entries: Vec<_> = a
+        .list()
+        .into_iter()
+        .map(|(id, e)| (id, e.path.clone(), e.kind))
+        .collect();
+    for (id, path, kind) in entries {
+        match kind {
+            crate::rpf::EntryKind::Directory { .. } => b.add_dir(&path),
+            crate::rpf::EntryKind::Binary {
+                encrypted: false, ..
+            } => {
+                if path.eq_ignore_ascii_case("setup2.xml") {
+                    b.add_file(&path, patched.clone().into_bytes())
+                } else if path.to_ascii_lowercase().ends_with(".rpf") {
+                    return Err(format!("nested archive {path}"));
+                } else {
+                    b.add_file(&path, a.read(id).map_err(|e| e.to_string())?)
+                }
+            }
+            _ => return Err(format!("entry {path} cannot be copied")),
+        }
+        .map_err(|e| e.to_string())?;
+    }
+    let mut f = std::fs::File::create(out).map_err(|e| e.to_string())?;
+    b.write(&mut f).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+/// `setup` with the number of its first `<order value="N"` set to `order`,
+/// and the old number; everything else byte for byte.
+fn with_order(setup: &str, order: u32) -> Option<(String, u32)> {
+    let lower = setup.to_ascii_lowercase();
+    let tag = lower.find("<order")?;
+    let attr = tag + lower[tag..].find("value")?;
+    let q = attr + lower[attr..].find('"')? + 1;
+    let end = q + setup[q..].find('"')?;
+    if lower[tag..attr].contains('>') {
+        return None;
+    }
+    let old = setup[q..end].trim().parse().ok()?;
+    Some((format!("{}{order}{}", &setup[..q], &setup[end..]), old))
+}
+
 /// A pack's `setup2.xml` `nameHash` and `order` value (A116).
 pub fn setup2_order(path: &std::path::Path) -> Option<(String, u32)> {
     let mut a = crate::rpf::Archive::open(std::fs::File::open(path).ok()?).ok()?;
@@ -183,6 +251,48 @@ mod tests {
     use super::*;
 
     const META: &str = "<?xml version=\"1.0\"?>\n<CVehicleModelInfo__InitDataList>\n  <InitDatas>\n    <Item>\n      <modelName>carA</modelName>\n      <audioNameHash>ADDER</audioNameHash>\n      <drivers><Item><driverName>S_M_Y_Cop_01</driverName></Item></drivers>\n    </Item>\n    <!-- <Item><modelName>carB</modelName> -->\n    <Item>\n      <audioNameHash>  turismor </audioNameHash>\n      <flags>FLAG_A</flags>\n      <modelName>CarB</modelName>\n      <rewards />\n    </Item>\n  </InitDatas>\n</CVehicleModelInfo__InitDataList>\n";
+
+    #[test]
+    fn sets_only_the_order_number() {
+        let x = "<SSetupData>\r\n  <nameHash>x</nameHash>\r\n  <order value=\"52\" />  \r\n</SSetupData>";
+        let (out, old) = with_order(x, 8).expect("order");
+        assert_eq!(old, 52);
+        assert_eq!(out, x.replace("\"52\"", "\"8\""));
+        assert!(with_order("<SSetupData />", 8).is_none());
+    }
+
+    #[test]
+    fn early_copy_changes_only_setup2() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let setup =
+            "<SSetupData>\n  <nameHash>v10</nameHash>\n  <order value=\"52\" />\n</SSetupData>";
+        let mut b = crate::rpf::Builder::new().with_compression(crate::rpf::Compression::Deflate);
+        b.add_file("setup2.xml", setup.as_bytes().to_vec())
+            .expect("a");
+        b.add_file("content.xml", b"<c/>".to_vec()).expect("a");
+        b.add_file("x64/audio/sfx/dlc_v10/v10.awc", vec![7; 5000])
+            .expect("a");
+        let src = dir.path().join("in.rpf");
+        b.write(&mut std::fs::File::create(&src).expect("c"))
+            .expect("w");
+        let out = dir.path().join("out.rpf");
+        assert_eq!(early_copy(&src, &out), Ok(true));
+        let mut a = crate::rpf::Archive::open(std::fs::File::open(&out).expect("o")).expect("rpf");
+        assert_eq!(
+            a.read_path("setup2.xml").expect("s"),
+            setup.replace("\"52\"", "\"8\"").into_bytes()
+        );
+        assert_eq!(a.read_path("content.xml").expect("c"), b"<c/>");
+        assert_eq!(
+            a.read_path("x64/audio/sfx/dlc_v10/v10.awc").expect("w"),
+            vec![7; 5000]
+        );
+        assert_eq!(a.list().len(), 7);
+        // Already early: nothing written.
+        let again = dir.path().join("again.rpf");
+        assert_eq!(early_copy(&out, &again), Ok(false));
+        assert!(!again.exists());
+    }
 
     #[test]
     fn reads_the_sound_of_each_car() {

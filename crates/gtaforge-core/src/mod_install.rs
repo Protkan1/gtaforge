@@ -839,6 +839,11 @@ pub fn prepare_install_with(
                         .map_err(|e| InstallError::Corrupt(format!("{}: {e}", claim.title)))?;
                     out
                 };
+                let source = if kind == "sound" {
+                    early_sound_pack(&source, &work, &format!("sound-{}-{i}", mods.len()))?
+                } else {
+                    source
+                };
                 own_pack(
                     game_root,
                     &work,
@@ -2037,19 +2042,29 @@ fn plan_oiv_part(
     let mut first_folder = None;
     for pack in &pkg.packs {
         let mut p = PartRow::new(index, &pack.name, "map");
+        let sound = crate::handlers::map::sound_facts_at(&tree.path(&pack.source));
+        let source = if sound.as_ref().is_some_and(|d| !d.sounds.is_empty()) {
+            early_sound_pack(
+                &tree.path(&pack.source),
+                work,
+                &format!("oiv-sound-{index}-{}", safe_folder_name(&pack.name)),
+            )?
+        } else {
+            tree.path(&pack.source)
+        };
         own_pack(
             game_root,
             work,
             folders_used,
             &pack.name,
-            &tree.path(&pack.source),
+            &source,
             ops,
             &mut p,
         )?;
         first_folder = first_folder.or(p.folder.clone());
         part.files.extend(p.files);
         // A115: a sound pack inside the package (Aquaphobic's engine sounds).
-        if let Some(d) = crate::handlers::map::sound_facts_at(&tree.path(&pack.source)) {
+        if let Some(d) = sound {
             for s in d.sounds {
                 part.changes.push(AppliedChange {
                     kind: crate::vehicle_sound::SOUND_CHANGE.into(),
@@ -4037,7 +4052,6 @@ pub fn prepare_uninstall_many(
     for (done, (pack, others)) in rebuild.into_iter().enumerate() {
         let folder = pack_folder(&pack);
         let mut cars = Vec::new();
-        let mut all_changes = Vec::new();
         for (other_id, idx, other_name, other_store) in others {
             let tree = ModTree::from_dir(&other_id, &other_name, Path::new(&other_store))?;
             let part = load_parts(db, &other_id)?
@@ -4045,14 +4059,11 @@ pub fn prepare_uninstall_many(
                 .find(|p| p.index as i64 == idx)
                 .ok_or_else(|| InstallError::Corrupt(format!("{other_id}#{idx}")))?;
             cars.push(load_car(&tree, &part.detail, &part.changes)?);
-            all_changes.extend(part.changes);
         }
-        let order = merged_order(&all_changes, &sound_pack_orders(db, game_root)?);
         let dir = work.join(format!("{FOLDER_PREFIX}{pack}"));
         fs::create_dir_all(&dir)?;
         let mut f = fs::File::create(dir.join("dlc.rpf"))?;
-        vehicle_pack::build_pack_ordered(&pack, &cars.iter().collect::<Vec<_>>(), order)?
-            .write(&mut f)?;
+        vehicle_pack::build_pack(&pack, &cars.iter().collect::<Vec<_>>())?.write(&mut f)?;
         drop(f);
         ops.push(Op::Put {
             rel: format!("{folder}/dlc.rpf"),
@@ -4522,7 +4533,7 @@ pub struct PreparedSounds {
 /// every merged pack holding one of them is rebuilt from the stored mods.
 pub fn prepare_set_sounds(
     db: &Db,
-    game_root: &Path,
+    _game_root: &Path,
     work_root: &Path,
     list: &[SoundAssignment],
 ) -> Result<PreparedSounds, InstallError> {
@@ -4605,7 +4616,6 @@ pub fn prepare_set_sounds(
     let work = work_root.join(uuid::Uuid::new_v4().to_string());
     fs::create_dir_all(&work)?;
     let mut ops = Vec::new();
-    let orders = sound_pack_orders(db, game_root)?;
     for pack in &packs {
         let mut stmt = db.conn.prepare(
             "SELECT p.mod_id, p.part_index, m.name, m.store_dir FROM installed_part p JOIN installed_mod m ON m.id = p.mod_id
@@ -4617,7 +4627,6 @@ pub fn prepare_set_sounds(
             })?
             .collect::<Result<Vec<_>, _>>()?;
         let mut cars = Vec::new();
-        let mut all_changes = Vec::new();
         for (id, idx, name, store) in members {
             let tree = ModTree::from_dir(&id, &name, Path::new(&store))?;
             let part = load_parts(db, &id)?
@@ -4629,14 +4638,11 @@ pub fn prepare_set_sounds(
                 .cloned()
                 .unwrap_or(part.changes.clone());
             cars.push(load_car(&tree, &part.detail, &changes)?);
-            all_changes.extend(changes);
         }
-        let order = merged_order(&all_changes, &orders);
         let dir = work.join(format!("{FOLDER_PREFIX}{pack}"));
         fs::create_dir_all(&dir)?;
         let mut f = fs::File::create(dir.join("dlc.rpf"))?;
-        vehicle_pack::build_pack_ordered(pack, &cars.iter().collect::<Vec<_>>(), order)?
-            .write(&mut f)?;
+        vehicle_pack::build_pack(pack, &cars.iter().collect::<Vec<_>>())?.write(&mut f)?;
         drop(f);
         ops.push(Op::Put {
             rel: format!("{}/dlc.rpf", pack_folder(pack)),
@@ -4776,48 +4782,15 @@ pub fn commit_undo_sounds(
     Ok(out)
 }
 
-/// `setup2.xml` `order` of the installed packs that bring sounds, by sound
-/// name (lower case), read from the packs in the game folder (A116).
-fn sound_pack_orders(db: &Db, game_root: &Path) -> Result<BTreeMap<String, u32>, InstallError> {
-    let mut out = BTreeMap::new();
-    for (id, _) in installed_mod_names(db)? {
-        for p in load_parts(db, &id)? {
-            let sounds: Vec<&AppliedChange> = p
-                .changes
-                .iter()
-                .filter(|c| c.kind == crate::vehicle_sound::SOUND_CHANGE)
-                .collect();
-            if sounds.is_empty() {
-                continue;
-            }
-            let packs: Vec<(String, u32)> = p
-                .files
-                .iter()
-                .filter(|f| f.to_ascii_lowercase().ends_with("/dlc.rpf"))
-                .filter_map(|f| crate::vehicle_sound::setup2_order(&game_root.join(f)))
-                .collect();
-            for c in sounds {
-                let order = packs
-                    .iter()
-                    .find(|(name, _)| name.eq_ignore_ascii_case(&c.from))
-                    .or_else(|| (packs.len() == 1).then(|| &packs[0]))
-                    .map(|(_, o)| *o);
-                if let Some(o) = order {
-                    out.insert(c.to.to_ascii_lowercase(), o);
-                }
-            }
-        }
+/// GTAForge's copy of an add-on sound pack loads before every car pack
+/// (A116): the pack with its `setup2.xml` `order` lowered, written to
+/// `work/<name>.rpf`, or `source` itself when it is already that early.
+/// The mod's own file is never changed.
+fn early_sound_pack(source: &Path, work: &Path, name: &str) -> Result<PathBuf, InstallError> {
+    let out = work.join(format!("{name}.rpf"));
+    match crate::vehicle_sound::early_copy(source, &out) {
+        Ok(true) => Ok(out),
+        Ok(false) => Ok(source.to_path_buf()),
+        Err(e) => Err(InstallError::Corrupt(format!("{}: {e}", source.display()))),
     }
-    Ok(out)
-}
-
-/// The `order` of a merged pack whose cars carry `changes`: after every
-/// add-on sound pack one of its cars uses (A116), else the default.
-fn merged_order(changes: &[AppliedChange], orders: &BTreeMap<String, u32>) -> u32 {
-    changes
-        .iter()
-        .filter(|c| c.kind == crate::vehicle_sound::AUDIO_CHANGE)
-        .filter_map(|c| orders.get(&c.to.to_ascii_lowercase()))
-        .map(|o| o.saturating_add(1))
-        .fold(vehicle_pack::DEFAULT_ORDER, u32::max)
 }

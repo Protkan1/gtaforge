@@ -212,6 +212,30 @@ fn a_sound_pack_is_recognised_installed_and_listed() {
     assert_eq!(c.ignored.len(), 2);
     install(&e, &["V10"]);
     assert!(e.game.join("lml/gtaforge_v10test/dlc.rpf").is_file());
+    // A116: GTAForge's copy loads before every car pack (52 -> 8); the
+    // sound files themselves are unchanged.
+    assert_eq!(order_of(&e.game, "lml/gtaforge_v10test"), Some(8));
+    let mut a = gtaforge_core::rpf::Archive::open(
+        std::fs::File::open(e.game.join("lml/gtaforge_v10test/dlc.rpf")).expect("open"),
+    )
+    .expect("rpf");
+    let mut b = gtaforge_core::rpf::Archive::from_bytes(sound_pack("v10test")).expect("rpf");
+    for (_, en) in b
+        .list()
+        .into_iter()
+        .map(|(i, en)| (i, en.clone()))
+        .collect::<Vec<_>>()
+    {
+        if en.kind.is_dir() || en.path == "setup2.xml" {
+            continue;
+        }
+        assert_eq!(
+            a.read_path(&en.path).expect("copy"),
+            b.read_path(&en.path).expect("orig"),
+            "{}",
+            en.path
+        );
+    }
     let sounds = mod_install::installed_sounds(&e.db).expect("sounds");
     assert_eq!(sounds.len(), 1);
     assert_eq!(sounds[0].name, "v10test");
@@ -269,8 +293,8 @@ fn sounds_are_set_undone_and_put_back_car_by_car() {
     .expect("prepare");
     assert_eq!((p.cars, p.packs.len()), (2, 1));
     let tx = mod_install::commit_set_sounds(&e.db, &journal, &e.game, p).expect("commit");
-    // A116: the car pack now loads after the sound pack (order 52).
-    assert_eq!(order_of(&e.game, PACK), Some(53));
+    // A116: the car pack keeps its order; the sound pack is the early one.
+    assert_eq!(order_of(&e.game, PACK), Some(9));
     assert_eq!(
         installed_sound(&e.game, PACK, "cara").as_deref(),
         Some("v10test")
@@ -307,7 +331,7 @@ fn sounds_are_set_undone_and_put_back_car_by_car() {
         installed_sound(&e.game, PACK, "cara").as_deref(),
         Some("v10test")
     );
-    assert_eq!(order_of(&e.game, PACK), Some(53), "kept on a rebuild");
+    assert_eq!(order_of(&e.game, PACK), Some(9), "kept on a rebuild");
 
     // Undo the batch in one step.
     let (last, _, n) = mod_install::last_sound_batch(&e.db)

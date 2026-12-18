@@ -2537,24 +2537,40 @@ encoding, CRLF line ends and indentation kept. The undo is a rebuild by
 the same code and loads, so the rebuild itself is not the cause. Next
 cause checked: A116.
 
-## A116 — a car pack must load after the add-on sound pack it uses · O (2026-12-18)
+## A116 — an add-on sound pack loads before every car pack · O (2026-12-18, changed same day)
 
-GTAForge's merged packs have `setup2.xml` `<order value="9" />`; the V10
-sound pack has `order` 52 (the RB26 343). In LML's own list the sound pack
-is first, but LML's order and the `setup2.xml` order are different things,
-and no source we use says which one decides when the game mounts packs,
-or whether a car whose `audioNameHash` names a sound of a pack mounted
-later makes the game close. **Assumed** (fits S1: only the sound names
-changed): the `order` decides and a pack is mounted after packs with a
-lower one, so the cars' packs (9) came before the sound (52).
+GTAForge's merged car packs have `setup2.xml` `<order value="9" />`; the
+V10 sound pack ships with `order` 52 (the RB26 343). No source we use
+says how the game orders packs or what happens when a car names a sound
+of a pack that is mounted later. **Assumed** (fits the owner's tests):
+`order` decides, and the sound must be mounted before the cars using it.
 
-Done (GTAForge's own packs only, nothing in the mod's files): a merged
-pack with a car that uses an add-on sound gets `order` = the highest
-`order` of those sound packs + 1 (read from the installed sound pack's
-`setup2.xml`); back to 9 when no car in it uses one. Kept on every
-rebuild (removing another car, undo). On the real setup: the V10's 52
-gives the car pack 53. Owner test S1b in `docs/milestones/M6.md` decides:
-works → A116 V; still closes → the order is not the cause.
+First fix (dropped): a car pack using an add-on sound got the sound's
+order + 1 (53). S1b: one car (bcps) at 53 loads and the V10 is heard;
+nine cars at 53 hang on a black loading screen. S1c: only xk599xx and
+xkf40competizione at 53 hang the same way. These two are the only packs
+with `x64/data/lang/*dlc.rpf` language archives; that they need an early
+position is the owner's reading, not proven.
+
+Now (owner, 2026-12-18): **car packs never change their `order`** (always
+9). Instead GTAForge's installed copy of an add-on sound pack gets
+`order` 8 (`vehicle_sound::SOUND_ORDER`, one below the car packs), at
+install, for a ready `dlc.rpf` and for a pack inside an `.oiv`. Only the
+number in `setup2.xml` changes; all other entries keep their bytes and
+are stored without compression (the V10 ships its small files deflated,
+the `.awc` stored; uncompressed entries are valid RPF7, A18). A pack that
+already has 8 or less is installed as shipped. The mod's files in the
+store never change. A pack with resources or nested archives is refused
+(sound packs have none).
+
+Is an earlier sound pack safe? It only adds its own names (`AUDIO_…`
+files with its own `dlc_<name>` wave folder) and replaces nothing, and at
+52 it was already before many packs. Not known: whether a sound pack
+whose data refers to a later Rockstar DLC's audio would then break; the
+V10 and RB26 show no such reference we can read (the `.rel` format is not
+documented to us). Limit: a mod's own car pack with `order` 8 or less
+(none on the owner's machine; all at 9) would still load before the
+sound. Owner test S1d in `docs/milestones/M6.md`: works → A116 V.
 
 Cars installed with their mod's own pack (A19, A35, A36: 13 of the
 owner's 22) are not changed: that would mean rewriting the mod's pack
