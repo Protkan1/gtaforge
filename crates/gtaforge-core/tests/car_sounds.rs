@@ -24,6 +24,10 @@ fn rsc(version: u32, payload: &[u8]) -> Vec<u8> {
 }
 
 fn car_pack(model: &str) -> Vec<u8> {
+    car_pack_flags(model, "FLAG_SPORTS")
+}
+
+fn car_pack_flags(model: &str, flags: &str) -> Vec<u8> {
     let content = format!(
         "<CDataFileMgr__ContentsOfDataFileXml><dataFiles>\
          <Item><filename>dlc_{model}:/common/data/vehicles.meta</filename><fileType>VEHICLE_METADATA_FILE</fileType></Item>\
@@ -31,7 +35,7 @@ fn car_pack(model: &str) -> Vec<u8> {
          </dataFiles></CDataFileMgr__ContentsOfDataFileXml>"
     );
     let meta = format!(
-        "<CVehicleModelInfo__InitDataList>\n <InitDatas>\n  <Item>\n   <modelName>{model}</modelName>\n   <txdName>{model}</txdName>\n   <handlingId>{model}</handlingId>\n   <gameName>{model}</gameName>\n   <audioNameHash>ADDER</audioNameHash>\n  </Item>\n </InitDatas>\n</CVehicleModelInfo__InitDataList>"
+        "<CVehicleModelInfo__InitDataList>\n <InitDatas>\n  <Item>\n   <modelName>{model}</modelName>\n   <txdName>{model}</txdName>\n   <handlingId>{model}</handlingId>\n   <gameName>{model}</gameName>\n   <audioNameHash>ADDER</audioNameHash>\n   <flags>{flags}</flags>\n  </Item>\n </InitDatas>\n</CVehicleModelInfo__InitDataList>"
     );
     let mut veh = Builder::new();
     veh.add_file(&format!("{model}.yft"), rsc(162, model.as_bytes()))
@@ -383,32 +387,14 @@ fn sounds_are_set_undone_and_put_back_car_by_car() {
     );
     let cars = mod_install::car_sounds(&e.db).expect("cars");
     assert!(cars.iter().all(|c| c.sound == "ADDER"));
-    // Only the last change is offered ("back to own sound" -> V10 again),
-    // named plainly; after its undo nothing older is offered.
-    let (last, _, list) = mod_install::last_sound_batch(&e.db)
-        .expect("last")
-        .expect("batch");
-    assert_eq!(
-        list,
-        [mod_install::SoundUndoCar {
-            model: "carb".into(),
-            now: "ADDER".into(),
-            back: "v10test".into()
-        }]
-    );
-    let p = mod_install::prepare_undo_sounds(&e.db, &e.game, &e.work, &last).expect("undo");
-    mod_install::commit_undo_sounds(&e.db, &journal, &e.game, &last, p).expect("undo");
+    // "Back to own sound" is itself an undo: it is never offered for undo
+    // (that would put the V10 back), and older changes are not offered.
     assert!(
         mod_install::last_sound_batch(&e.db)
             .expect("last")
             .is_none(),
-        "older changes are not walked back into"
+        "going back is not offered as a change to undo"
     );
-    let cars = mod_install::car_sounds(&e.db).expect("cars");
-    let p = mod_install::prepare_set_sounds(&e.db, &e.game, &e.work, &[set("carb", None, &cars)])
-        .expect("prepare");
-    mod_install::commit_set_sounds(&e.db, &journal, &e.game, p).expect("commit");
-    let cars = mod_install::car_sounds(&e.db).expect("cars");
     // Nothing to change: refused, nothing written.
     assert!(matches!(
         mod_install::prepare_set_sounds(&e.db, &e.game, &e.work, &[set("carb", None, &cars)]),
@@ -528,4 +514,61 @@ fn a_failing_sound_write_changes_nothing() {
                 .is_none()
         );
     }
+}
+
+#[test]
+fn no_add_on_sound_on_a_car_that_spawns_on_trailers() {
+    // A116: the add-on sound hangs story mode on such cars (owner S1b-S1e).
+    let e = env();
+    put(
+        &e.downloads,
+        "V10/sound_v10test/dlc.rpf",
+        &sound_pack("v10test"),
+    );
+    put(
+        &e.downloads,
+        "Car T/cart/dlc.rpf",
+        &car_pack_flags("cart", "FLAG_SPORTS FLAG_SPAWN_ON_TRAILER FLAG_RICH_CAR"),
+    );
+    put(&e.downloads, "Car A/cara/dlc.rpf", &car_pack("cara"));
+    install(&e, &["V10", "Car T", "Car A"]);
+    let journal = Journal::new(&e.db, &e.backups);
+    let cars = mod_install::car_sounds_at(&e.db, Some(&e.game)).expect("cars");
+    let t = cars.iter().find(|c| c.model == "cart").expect("t");
+    let a = cars.iter().find(|c| c.model == "cara").expect("a");
+    assert!(t.addon_blocked && t.changeable);
+    assert!(!a.addon_blocked);
+    // Refused for the add-on sound, nothing written.
+    let before = std::fs::read(e.game.join(PACK).join("dlc.rpf")).ok();
+    assert!(
+        mod_install::prepare_set_sounds(
+            &e.db,
+            &e.game,
+            &e.work,
+            &[set("cart", Some("v10test"), &cars)]
+        )
+        .is_err()
+    );
+    assert_eq!(
+        std::fs::read(e.game.join(PACK).join("dlc.rpf")).ok(),
+        before
+    );
+    // A base-game sound is still allowed.
+    let p = mod_install::prepare_set_sounds(
+        &e.db,
+        &e.game,
+        &e.work,
+        &[set("cart", Some("turismo2"), &cars)],
+    )
+    .expect("base-game sound");
+    mod_install::commit_set_sounds(&e.db, &journal, &e.game, p).expect("commit");
+    // The other car can still get the add-on sound.
+    let cars = mod_install::car_sounds_at(&e.db, Some(&e.game)).expect("cars");
+    mod_install::prepare_set_sounds(
+        &e.db,
+        &e.game,
+        &e.work,
+        &[set("cara", Some("v10test"), &cars)],
+    )
+    .expect("allowed");
 }

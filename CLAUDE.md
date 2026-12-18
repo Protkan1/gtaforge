@@ -150,6 +150,18 @@ fixtures/                synthetic test data only
      **and the whole history** for the items above, check `.gitignore`, show
      the owner the result, and push only after the owner approves.
 
+10. **Bug loop.** If a bug is not fixed after two of the owner's game
+    tests, do not ask for another test. Close it with a safe rule (block,
+    warn or off by default), write the cause and the possible fix into
+    `docs/release-blockers.md`, and move on. Before every test, check
+    locally first, then ask for one test at most.
+11. **Token saving.** Leave broad searches (finding files, words or
+    symbols, scanning folders, "where is X used") to the Explore subagent
+    (fast, cheap model) and take only its result. Writing code, design
+    decisions, debugging and reading one file whose place you already
+    know stay with you. When giving the subagent a task, say exactly what
+    to look for and how deep to look.
+
 ## Commands
 
 Run the commands from the repo root (`<REPO_DIR>`; the real path is in

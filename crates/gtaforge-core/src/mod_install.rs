@@ -4402,6 +4402,10 @@ pub struct CarSound {
     /// The car uses a sound GTAForge put on it whose mod is no longer
     /// installed: the car may have no engine sound.
     pub sound_missing: bool,
+    /// No add-on sound may be put on this car (its `FLAG_SPAWN_ON_TRAILER`
+    /// hangs story mode with one, A116); its own sound and base-game
+    /// sounds are still allowed.
+    pub addon_blocked: bool,
 }
 
 /// A sound an installed mod brings (A115).
@@ -4443,6 +4447,12 @@ fn model_as_installed(p: &PartRow, model: &str) -> String {
 
 /// Every installed add-on car with its sound.
 pub fn car_sounds(db: &Db) -> Result<Vec<CarSound>, InstallError> {
+    car_sounds_at(db, None)
+}
+
+/// [`car_sounds`]; with the game folder, also which cars may not get an
+/// add-on sound (read from their installed packs, A116).
+pub fn car_sounds_at(db: &Db, game_root: Option<&Path>) -> Result<Vec<CarSound>, InstallError> {
     let known: Vec<String> = installed_sounds(db)?.into_iter().map(|s| s.name).collect();
     let mut out = Vec::new();
     for (id, name) in installed_mod_names(db)? {
@@ -4466,7 +4476,17 @@ pub fn car_sounds(db: &Db) -> Result<Vec<CarSound>, InstallError> {
                             && c.from.eq_ignore_ascii_case(&model)
                     })
                     .map_or_else(|| original.clone(), |c| c.to.clone());
+                let addon_blocked = match (game_root, &p.pack, &p.car_key) {
+                    (Some(root), Some(pack), Some(key)) => crate::vehicle_sound::pack_car_has_flag(
+                        &root.join(pack_folder(pack)).join("dlc.rpf"),
+                        key,
+                        &model,
+                        crate::vehicle_sound::TRAILER_FLAG,
+                    ),
+                    _ => false,
+                };
                 out.push(CarSound {
+                    addon_blocked,
                     mod_id: id.clone(),
                     mod_name: name.clone(),
                     part_index: p.index,
@@ -4525,6 +4545,9 @@ pub struct PreparedSounds {
     updates: Vec<(String, usize, Vec<AppliedChange>)>,
     /// What to set to undo this batch.
     before: Vec<SoundAssignment>,
+    /// Every car only goes back to its own sound: an undo-like step, never
+    /// itself offered for undo (owner, 2026-12-18).
+    back_only: bool,
     work: PathBuf,
 }
 
@@ -4533,12 +4556,12 @@ pub struct PreparedSounds {
 /// every merged pack holding one of them is rebuilt from the stored mods.
 pub fn prepare_set_sounds(
     db: &Db,
-    _game_root: &Path,
+    game_root: &Path,
     work_root: &Path,
     list: &[SoundAssignment],
 ) -> Result<PreparedSounds, InstallError> {
     let known: Vec<String> = installed_sounds(db)?.into_iter().map(|s| s.name).collect();
-    let cars = car_sounds(db)?;
+    let cars = car_sounds_at(db, Some(game_root))?;
     // (mod id, part index) -> changes after this batch.
     let mut changed: BTreeMap<(String, usize), Vec<AppliedChange>> = BTreeMap::new();
     let mut before = Vec::new();
@@ -4572,6 +4595,16 @@ pub fn prepare_set_sounds(
             && !crate::vanilla::is_vanilla_vehicle(&target)
         {
             return Err(InstallError::Corrupt(format!("unknown sound {target}")));
+        }
+        // A116: an add-on sound on such a car hangs story mode while it loads.
+        if car.addon_blocked
+            && !target.eq_ignore_ascii_case(&car.original)
+            && known.iter().any(|k| k.eq_ignore_ascii_case(&target))
+        {
+            return Err(InstallError::Corrupt(format!(
+                "{}: an add-on sound on this car hangs the game while it loads (A116)",
+                car.model
+            )));
         }
         let key = (a.mod_id.clone(), a.part_index);
         if !changed.contains_key(&key) {
@@ -4664,6 +4697,7 @@ pub fn prepare_set_sounds(
             .map(|((id, idx), c)| (id, idx, c))
             .collect(),
         before,
+        back_only: list.iter().all(|a| a.sound.is_none()),
         work,
     })
 }
@@ -4686,6 +4720,7 @@ pub fn commit_set_sounds_with(
     p: PreparedSounds,
     record: bool,
 ) -> Result<String, InstallError> {
+    let record = record && !p.back_only;
     let result = apply(&p.plan);
     let _ = fs::remove_dir_all(&p.work);
     let tx = result?;
@@ -4699,6 +4734,11 @@ pub fn commit_set_sounds_with(
                 *idx as i64
             ],
         )?;
+    }
+    if p.back_only {
+        // Going back clears what could be undone: an older batch would now
+        // put the sound back on (owner, 2026-12-18).
+        db.conn.execute("DELETE FROM sound_batch", [])?;
     }
     if record {
         // Only the last change can be undone: older ones are forgotten, so

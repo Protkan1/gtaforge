@@ -1301,6 +1301,7 @@
     "undoOne": "Önceki değişikliği geri al: {{model}} → {{sound}}",
     "undoMany": "Önceki değişikliği geri al ({{count}} araç)",
     "undoCar": "{{model}} → {{sound}}",
+    "blocked": "Bu araca eklenti ses takmak şu an oyunun yüklenmesini takıyor; ileride düzeltilecek.",
     "line": "Ses: {{sound}}",
     "missingShort": "sesin modu kurulu değil",
     "detailsTitle": "Motor sesi",

@@ -4083,9 +4083,10 @@ pub struct SoundUndo {
 #[tauri::command]
 pub async fn sounds_list(app: AppHandle) -> CmdResult<CarSoundsView> {
     blocking(app, move |_, state| {
+        let game_root = lock(&state.game).as_ref().map(|g| g.root.clone());
         let db = lock(&state.db);
         Ok(CarSoundsView {
-            cars: mod_install::car_sounds(&db)?,
+            cars: mod_install::car_sounds_at(&db, game_root.as_deref())?,
             sounds: mod_install::installed_sounds(&db)?,
             last_batch: mod_install::last_sound_batch(&db)?
                 .map(|(tx, _, cars)| SoundUndo { tx, cars }),

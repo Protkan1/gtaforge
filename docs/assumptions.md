@@ -2599,6 +2599,20 @@ Checked offline after S1d (backups of every version of both xk packs):
   hangs it. Owner test S1e in `docs/milestones/M6.md` (r820 alone: the
   flag, no language archives) separates the two ideas.
 
+S1e (owner, 2026-12-18): the V10 on r820 alone hangs the same way. The
+language archives are ruled out; the cause is **not proven, but a strong
+sign**: every car that hung has `FLAG_SPAWN_ON_TRAILER`, bcps (loads)
+has not.
+
+Closed with a safety rule (owner, 2026-12-18; no more test rounds): a car
+whose `vehicles.meta` entry has `FLAG_SPAWN_ON_TRAILER` (read from its
+installed pack) cannot get an add-on sound. The Garage shows it greyed
+with "Bu araca eklenti ses takmak şu an oyunun yüklenmesini takıyor;
+ileride düzeltilecek."; the core refuses it too. Its own sound and
+base-game sounds stay allowed. Possible fixes (release blockers, not
+tried): drop the flag in GTAForge's copy when an add-on sound is put on
+the car, or find what about the flag and the sound hangs the load.
+
 
 Cars installed with their mod's own pack (A19, A35, A36: 13 of the
 owner's 22) are not changed: that would mean rewriting the mod's pack

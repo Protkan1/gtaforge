@@ -1301,6 +1301,7 @@
     "undoOne": "Undo the previous change: {{model}} → {{sound}}",
     "undoMany": "Undo the previous change ({{count}} cars)",
     "undoCar": "{{model}} → {{sound}}",
+    "blocked": "Putting an add-on sound on this car currently hangs the game while it loads; this will be fixed later.",
     "line": "Sound: {{sound}}",
     "missingShort": "its sound mod is not installed",
     "detailsTitle": "Engine sound",

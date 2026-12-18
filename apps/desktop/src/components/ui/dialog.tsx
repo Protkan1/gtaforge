@@ -43,7 +43,7 @@ export function Dialog({
       >
         <h2 className="mb-3 text-lg font-semibold">{title}</h2>
         <div className="text-sm">{children}</div>
-        {footer && <div className="mt-5 flex justify-end gap-2">{footer}</div>}
+        {footer && <div className="mt-5 flex min-w-0 flex-wrap justify-end gap-2">{footer}</div>}
       </div>
     </div>
   );

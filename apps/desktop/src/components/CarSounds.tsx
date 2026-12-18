@@ -108,6 +108,10 @@ export function CarSoundPicker({
               <p className="text-xs text-muted-foreground" data-testid="sound-fixed">
                 {t("sounds.fixed")}
               </p>
+            ) : c.addonBlocked ? (
+              <p className="text-xs text-muted-foreground" data-testid="sound-blocked">
+                {t("sounds.blocked")}
+              </p>
             ) : sounds.length === 0 ? (
               <p className="text-xs text-muted-foreground">{t("sounds.none")}</p>
             ) : (
@@ -205,8 +209,9 @@ export function CarSoundsDialog({
   const cars = view.data?.cars ?? [];
   const sounds = view.data?.sounds ?? [];
   const last = view.data?.lastBatch ?? null;
-  const changeable = cars.filter((c) => c.changeable);
-  const fixed = cars.length - changeable.length;
+  const changeable = cars.filter((c) => c.changeable && !c.addonBlocked);
+  const blocked = cars.filter((c) => c.changeable && c.addonBlocked);
+  const fixed = cars.length - changeable.length - blocked.length;
   const all = changeable.length > 0 && changeable.every((c) => picked.has(carKey(c)));
   const working = busy || apply.isPending || undo.isPending;
   const chosen = sounds.some((s) => s.name === sound) ? sound : "";
@@ -221,6 +226,7 @@ export function CarSoundsDialog({
           {last && (
             <Button
               variant="secondary"
+              className="h-auto max-w-full whitespace-normal text-left"
               disabled={working}
               data-testid="sounds-undo"
               onClick={() => {
@@ -305,6 +311,16 @@ export function CarSoundsDialog({
                 <span className="font-mono text-xs">{c.model}</span>
                 <span className="ml-auto font-mono text-xs text-muted-foreground">{c.sound}</span>
               </label>
+            </li>
+          ))}
+          {blocked.map((c) => (
+            <li key={carKey(c)} data-testid="sound-car-blocked" className="opacity-60">
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={false} disabled />
+                <span className="font-mono text-xs">{c.model}</span>
+                <span className="ml-auto font-mono text-xs text-muted-foreground">{c.sound}</span>
+              </label>
+              <p className="pl-6 text-xs text-muted-foreground">{t("sounds.blocked")}</p>
             </li>
           ))}
         </ul>

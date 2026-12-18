@@ -3799,9 +3799,15 @@ describe("installed screen", () => {
       original: "ADDER",
       changeable,
       soundMissing: false,
+      addonBlocked: model === "card",
     });
     const view = (lastBatch: SoundUndo | null = null) => ({
-      cars: [car("cara", "ADDER"), car("carb", "aq68lam52v10"), car("carc", "ADDER", false)],
+      cars: [
+        car("cara", "ADDER"),
+        car("carb", "aq68lam52v10"),
+        car("carc", "ADDER", false),
+        car("card", "ADDER"),
+      ],
       sounds: [
         {
           name: "aq68lam52v10",
@@ -3830,6 +3836,11 @@ describe("installed screen", () => {
       const box = await screen.findByTestId("car-sounds");
       // Only cars whose sound can change are listed; the rest are counted.
       expect(within(box).getAllByTestId("sound-car")).toHaveLength(2);
+      // A car on which an add-on sound hangs the game: grey, explained, not ticked.
+      const blocked = within(box).getByTestId("sound-car-blocked");
+      expect(blocked).toHaveTextContent("card");
+      expect(blocked).toHaveTextContent("oyunun yüklenmesini takıyor");
+      expect(within(blocked).getByRole("checkbox")).toBeDisabled();
       expect(within(box).getByTestId("sounds-fixed-count")).toHaveTextContent("1 araç listede yok");
       fireEvent.click(within(box).getByTestId("sounds-all"));
       fireEvent.change(within(box).getByTestId("sound-select"), {
