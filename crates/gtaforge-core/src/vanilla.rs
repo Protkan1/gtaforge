@@ -9,6 +9,26 @@ use std::sync::OnceLock;
 const JSON: &str = include_str!("../../../data/vanilla-vehicles.json");
 const PEDS: &str = include_str!("../../../data/vanilla-peds.json");
 const WEAPONS: &str = include_str!("../../../data/vanilla-weapons.json");
+const SOUNDS: &str = include_str!("../../../data/vanilla-sounds.json");
+
+/// One class of base-game road vehicles (`data/vanilla-sounds.json`).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SoundClass {
+    pub name: String,
+    pub models: Vec<String>,
+}
+
+/// The base-game sounds the sound picker offers, by vehicle class: a base
+/// car's model name is accepted as a sound name (A118).
+pub fn base_sounds() -> Vec<SoundClass> {
+    #[derive(serde::Deserialize)]
+    struct F {
+        classes: Vec<SoundClass>,
+    }
+    serde_json::from_str::<F>(SOUNDS)
+        .map(|f| f.classes)
+        .unwrap_or_default()
+}
 
 #[derive(serde::Deserialize)]
 struct File {
@@ -64,6 +84,20 @@ pub fn count() -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn base_sounds_are_base_game_road_cars() {
+        let classes = base_sounds();
+        assert_eq!(classes.len(), 11);
+        let all: Vec<&String> = classes.iter().flat_map(|c| &c.models).collect();
+        assert!(all.len() > 500, "{}", all.len());
+        assert!(
+            all.iter().all(|m| is_vanilla_vehicle(m)),
+            "accepted by the core"
+        );
+        assert!(all.iter().any(|m| *m == "adder"));
+        assert!(!all.iter().any(|m| *m == "blimp"), "no aircraft");
+    }
 
     #[test]
     fn list_loads_and_answers() {

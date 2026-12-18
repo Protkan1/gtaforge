@@ -1291,6 +1291,8 @@
     "hint": "Pick a sound, tick cars and apply. Only GTAForge's own car packs change; the mods' files stay as they are. All of it is one step and can be undone in one click.",
     "none": "No sound mod installed. Install an engine sound mod first.",
     "pick": "Sound:",
+    "groupAddons": "Add-on sounds",
+    "groupBase": "The game's own sounds — {{group}}",
     "pickNone": "Pick a sound…",
     "apply_one": "Apply to {{count}} ticked car",
     "apply_other": "Apply to {{count}} ticked cars",

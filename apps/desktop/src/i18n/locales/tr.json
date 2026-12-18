@@ -1291,6 +1291,8 @@
     "hint": "Bir ses seç, araçları işaretle ve uygula. Yalnızca GTAForge'un kendi araç paketleri değişir; modların dosyaları değişmez. Hepsi tek işlemle yazılır ve tek tıkla geri alınabilir.",
     "none": "Kurulu ses modu yok. Önce bir motor sesi modu kur.",
     "pick": "Ses:",
+    "groupAddons": "Eklenti sesler",
+    "groupBase": "Oyunun kendi sesleri — {{group}}",
     "pickNone": "Ses seç…",
     "apply_one": "Seçilen {{count}} araca uygula",
     "apply_other": "Seçilen {{count}} araca uygula",

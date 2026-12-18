@@ -4,11 +4,52 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { api, QK, type CarSound, type SoundAssignment } from "@/lib/api";
+import { api, QK, type CarSound, type InstalledSound, type SoundAssignment } from "@/lib/api";
 import { soundTitle, useCarSounds } from "@/lib/carSounds";
 import { useErrorText } from "@/lib/useErrorText";
 
 const carKey = (c: CarSound) => `${c.modId}#${String(c.partIndex)}#${c.model}`;
+
+type BaseSounds = { name: string; models: string[] }[];
+
+/** The options of a sound picker: the add-on sounds, then the game's own
+ * sounds by vehicle class (A118). `skip` is the car's sound now. */
+function SoundOptions({
+  addons,
+  base,
+  skip,
+}: {
+  addons: InstalledSound[];
+  base: BaseSounds;
+  skip?: string;
+}) {
+  const { t } = useTranslation();
+  const own = (n: string) => n.toLowerCase() !== (skip ?? "").toLowerCase();
+  return (
+    <>
+      {addons.length > 0 && (
+        <optgroup label={t("sounds.groupAddons")}>
+          {addons
+            .filter((s) => own(s.name))
+            .map((s) => (
+              <option key={s.name} value={s.name}>
+                {soundTitle(s.name, s.modName)}
+              </option>
+            ))}
+        </optgroup>
+      )}
+      {base.map((c) => (
+        <optgroup key={c.name} label={t("sounds.groupBase", { group: c.name })}>
+          {c.models.filter(own).map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </>
+  );
+}
 
 const assignment = (c: CarSound, sound: string | null): SoundAssignment => ({
   modId: c.modId,
@@ -82,6 +123,7 @@ export function CarSoundPicker({
   const errorText = useErrorText();
   const view = useCarSounds();
   const sounds = view.data?.sounds ?? [];
+  const base = view.data?.baseSounds ?? [];
   const set = useSetSounds(onMessage);
   const [picked, setPicked] = useState<Record<string, string>>({});
   if (cars.length === 0) return null;
@@ -108,14 +150,15 @@ export function CarSoundPicker({
               <p className="text-xs text-muted-foreground" data-testid="sound-fixed">
                 {t("sounds.fixed")}
               </p>
-            ) : c.addonBlocked ? (
-              <p className="text-xs text-muted-foreground" data-testid="sound-blocked">
-                {t("sounds.blocked")}
-              </p>
-            ) : sounds.length === 0 ? (
+            ) : sounds.length === 0 && base.length === 0 ? (
               <p className="text-xs text-muted-foreground">{t("sounds.none")}</p>
             ) : (
               <div className="flex min-w-0 flex-wrap items-center gap-2">
+                {c.addonBlocked && (
+                  <p className="w-full text-xs text-muted-foreground" data-testid="sound-blocked">
+                    {t("sounds.blocked")}
+                  </p>
+                )}
                 <select
                   className="w-full min-w-0 max-w-full truncate rounded border bg-background px-2 py-1 text-xs sm:w-auto sm:max-w-xs"
                   value={choice}
@@ -127,13 +170,7 @@ export function CarSoundPicker({
                   }}
                 >
                   <option value="">{t("sounds.pickNone")}</option>
-                  {sounds
-                    .filter((s) => s.name !== c.sound)
-                    .map((s) => (
-                      <option key={s.name} value={s.name}>
-                        {soundTitle(s.name, s.modName)}
-                      </option>
-                    ))}
+                  <SoundOptions addons={c.addonBlocked ? [] : sounds} base={base} skip={c.sound} />
                 </select>
                 <Button
                   size="sm"
@@ -208,13 +245,15 @@ export function CarSoundsDialog({
   });
   const cars = view.data?.cars ?? [];
   const sounds = view.data?.sounds ?? [];
+  const base = view.data?.baseSounds ?? [];
   const last = view.data?.lastBatch ?? null;
   const changeable = cars.filter((c) => c.changeable && !c.addonBlocked);
   const blocked = cars.filter((c) => c.changeable && c.addonBlocked);
   const fixed = cars.length - changeable.length - blocked.length;
   const all = changeable.length > 0 && changeable.every((c) => picked.has(carKey(c)));
   const working = busy || apply.isPending || undo.isPending;
-  const chosen = sounds.some((s) => s.name === sound) ? sound : "";
+  const chosen =
+    sounds.some((s) => s.name === sound) || base.some((c) => c.models.includes(sound)) ? sound : "";
   const error = apply.error ?? undo.error;
   return (
     <Dialog
@@ -253,7 +292,7 @@ export function CarSoundsDialog({
     >
       <div className="space-y-3" data-testid="car-sounds">
         <p className="text-xs text-muted-foreground">{t("sounds.hint")}</p>
-        {sounds.length === 0 ? (
+        {sounds.length === 0 && base.length === 0 ? (
           <p className="text-xs" data-testid="no-sounds">
             {t("sounds.none")}
           </p>
@@ -270,11 +309,7 @@ export function CarSoundsDialog({
               }}
             >
               <option value="">{t("sounds.pickNone")}</option>
-              {sounds.map((s) => (
-                <option key={s.name} value={s.name}>
-                  {soundTitle(s.name, s.modName)}
-                </option>
-              ))}
+              <SoundOptions addons={sounds} base={base} />
             </select>
             <ArchiveLine name={sounds.find((s) => s.name === chosen)?.modName} />
           </label>

@@ -933,6 +933,8 @@ export interface InstalledSound {
 export interface CarSoundsView {
   cars: CarSound[];
   sounds: InstalledSound[];
+  /** The game's own sounds (base-game road car model names) by class. */
+  baseSounds?: { name: string; models: string[] }[];
   /** The last sound change, only if undoing it would still change a car. */
   lastBatch: SoundUndo | null;
 }

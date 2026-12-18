@@ -3915,6 +3915,37 @@ describe("installed screen", () => {
       });
     });
 
+    it("offers the game's own sounds by class", async () => {
+      const first = mods[0];
+      if (!first) throw new Error("fixture");
+      api.modsInstalled.mockResolvedValue([first]);
+      api.soundsList.mockResolvedValue({
+        ...view(),
+        sounds: [],
+        baseSounds: [{ name: "Super", models: ["adder", "turismo2"] }],
+        cars: [car("m3car", "ADDER", true, first.id)],
+      });
+      api.soundsSet.mockResolvedValue("tx3");
+      renderAt("/installed");
+      const cards = await screen.findAllByTestId("installed-mod");
+      const card = cards[0];
+      if (!card) throw new Error("card");
+      fireEvent.click(within(card).getByRole("button", { name: /için işlemler/ }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Ayrıntılar" }));
+      const panel = await screen.findByTestId("details-panel");
+      const select = within(panel).getByTestId("details-sound-select");
+      const group = within(select).getByRole("group", { name: "Oyunun kendi sesleri — Super" });
+      // The car's sound now is not offered again.
+      expect(within(group).queryByRole("option", { name: "adder" })).not.toBeInTheDocument();
+      fireEvent.change(select, { target: { value: "turismo2" } });
+      fireEvent.click(within(panel).getByRole("button", { name: "Bu sesi tak" }));
+      await waitFor(() => {
+        expect(api.soundsSet).toHaveBeenCalledWith([
+          { modId: first.id, partIndex: 0, model: "m3car", sound: "turismo2" },
+        ]);
+      });
+    });
+
     it("explains plainly why a car's sound cannot change", async () => {
       const first = mods[0];
       if (!first) throw new Error("fixture");

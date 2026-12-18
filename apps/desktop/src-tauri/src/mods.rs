@@ -4071,6 +4071,8 @@ pub async fn mods_export_report(
 pub struct CarSoundsView {
     pub cars: Vec<mod_install::CarSound>,
     pub sounds: Vec<mod_install::InstalledSound>,
+    /// The game's own sounds by vehicle class (A118).
+    pub base_sounds: Vec<gtaforge_core::vanilla::SoundClass>,
     /// The last sound change, if undoing it would still change a car:
     /// its transaction and the cars with their sound now and back.
     pub last_batch: Option<SoundUndo>,
@@ -4092,6 +4094,7 @@ pub async fn sounds_list(app: AppHandle) -> CmdResult<CarSoundsView> {
         Ok(CarSoundsView {
             cars: mod_install::car_sounds_at(&db, game_root.as_deref())?,
             sounds: mod_install::installed_sounds(&db)?,
+            base_sounds: gtaforge_core::vanilla::base_sounds(),
             last_batch: mod_install::last_sound_batch(&db)?
                 .map(|(tx, _, cars)| SoundUndo { tx, cars }),
         })

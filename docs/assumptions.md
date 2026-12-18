@@ -2637,3 +2637,21 @@ owner's 22) are not changed: that would mean rewriting the mod's pack
 - `<package><gameversion>enhanced</gameversion>` (OIV 2.2, seen in
   "Improved Seminole" 2.2) marks a package for GTA V Enhanced: shown,
   not installed. `gameconfig.xml` edit steps are left out (A32).
+
+## A118 — the game's own engine sounds in the sound picker · D (owner, 2026-12-18)
+
+- The game's own data files (`vehicles.meta` in `update.rpf` and the base
+  archives) are encrypted; reading their `audioNameHash` is out of scope
+  (rule 4). So the list is **not read from the game**.
+- Source: the class headings of the FiveM docs vehicle model page (the same
+  page `data/vanilla-vehicles.json` comes from), commit recorded in
+  `data/vanilla-sounds.json`: 11 road classes (Compacts … Open Wheels,
+  599 names), only names already in `vanilla-vehicles.json`.
+- GTAForge already accepted a base-game car's **model name** as a sound
+  name (A115, `is_vanilla_vehicle`). **Assumption:** each listed car's
+  sound is reachable under its model name. Most base cars use their own
+  name; a few may share another car's sound, which then still gives
+  *a* game sound. Not checked in the game car by car.
+- The picker shows "Eklenti sesler" first, then "Oyunun kendi sesleri —
+  <class>". Cars that cannot get an add-on sound (A116) still get the
+  game's own sounds.
