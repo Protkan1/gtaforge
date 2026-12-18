@@ -241,6 +241,19 @@
       },
       "issue": "Bu prop'lar 3889'da hikâye yüklenirken oyunu çökertiyor (ERR_GEN_ZLIB_2); güçler prop'suz çalışıyor",
       "source": "Owner game test M6, Legacy 3889, 2026-12-17 (A113: props on → ERR_GEN_ZLIB_2 entering story mode; props switched off in the Garage → loads, flight and HUD work)"
+    },
+    {
+      "sha256": "0a586e5c5276ce9cdb02de09262a97194d402ff5c83b570d5dcf1027c02b13a3",
+      "size": 2145280,
+      "name": "Superman V2 (JulioNIB), Superman V2.ndll",
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "verdict": "warn",
+      "issue": "Çalışıyor, ama uzun oyunda rastgele çökebilir (modun kendisinden)",
+      "source": "Owner game test M6, Legacy 3889, 2026-12-18 (props off: flight, HUD and powers work; after 10-15 minutes the game closes without a message, in the air or fighting; old mod on NIBSHDotNet, not GTAForge)"
     }
   ]
 }
