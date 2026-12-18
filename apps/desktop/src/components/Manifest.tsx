@@ -12,6 +12,7 @@ import {
   compatPatchKey,
   isOff,
   oivMoviesKey,
+  oivShadersKey,
   pedAltKey,
   pedPartKey,
   type PedPart,
@@ -519,6 +520,7 @@ function hasChoice(c: Claim): boolean {
   return (
     (c.detail.variants ?? []).length > 0 ||
     c.detail.movies.length > 0 ||
+    c.detail.shaders != null ||
     c.detail.reshadeBuild != null ||
     c.detail.msaaOff != null ||
     (c.detail.addons ?? []).length > 0
@@ -551,6 +553,7 @@ function ClaimChoices({
       <QuestionBox claim={claim} onAnswer={onAnswer} busy={busy} />
       <CompatPatchBox claim={claim} onAnswer={onAnswer} busy={busy} />
       <OivMovieBox claim={claim} onAnswer={onAnswer} busy={busy} />
+      <OivShaderBox claim={claim} onAnswer={onAnswer} busy={busy} />
       <OivReShadeBuildBox claim={claim} onAnswer={onAnswer} busy={busy} />
       <OivMsaaBox claim={claim} onAnswer={onAnswer} busy={busy} />
       {claim.detail.type === "oiv" && (claim.detail.addons ?? []).length > 0 && (
@@ -634,6 +637,39 @@ function ClaimDetails({ claim }: { claim: Claim }) {
  * A42: the compatibility patch of a legacy SHVDN v2 DLL. Not a blocking
  * question: "Hayır" (the original) is the default and needs no click.
  */
+/** The package's shader files: off by default unless the package is known
+ * to work; installed either way, switched in the Garage. */
+function OivShaderBox({
+  claim,
+  onAnswer,
+  busy,
+}: {
+  claim: Claim;
+  onAnswer: AnswerFn | undefined;
+  busy: boolean;
+}) {
+  const { t } = useTranslation();
+  if (claim.detail.type !== "oiv" || claim.detail.shaders == null) return null;
+  const { on, knownWorks } = claim.detail.shaders;
+  const key = oivShadersKey(claim.detail.dir);
+  return (
+    <NoteBox level={knownWorks ? "info" : "warning"}>
+      <label className="flex items-start gap-2" data-testid="oiv-shaders">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={on}
+          disabled={!onAnswer || busy}
+          onChange={() => {
+            onAnswer?.(key, on ? "skip" : "install");
+          }}
+        />
+        <span>{t(knownWorks ? "report.oivShadersKnown" : "report.oivShaders")}</span>
+      </label>
+    </NoteBox>
+  );
+}
+
 /** A89: a package's start-up movie that is not Bink 2, off by default. */
 function OivMovieBox({
   claim,

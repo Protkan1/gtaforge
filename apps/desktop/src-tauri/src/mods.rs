@@ -1569,6 +1569,10 @@ pub(crate) fn answer(
                     (["install", "skip"].contains(&value.as_str())
                         && !p.movies.is_empty()
                         && key == variant(gtaforge_core::oiv::movies_key(&p.dir)))
+                        // The package's shader files, ticked in or not.
+                        || (["install", "skip"].contains(&value.as_str())
+                            && p.shaders.is_some()
+                            && key == variant(gtaforge_core::oiv::shaders_key(&p.dir)))
                         // A92: the package's own ReShade build, or the user's.
                         || (["use", "keep"].contains(&value.as_str())
                             && p.reshade_build.is_some()

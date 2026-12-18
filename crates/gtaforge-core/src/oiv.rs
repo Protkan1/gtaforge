@@ -128,6 +128,11 @@ pub struct Package {
     /// it off in `settings.xml` unless the user unticks it.
     #[serde(default)]
     pub msaa_off: Option<MsaaOff>,
+    /// The package replaces the game's shader files (`.fxc`): installed
+    /// switched off unless the user ticks them in or the package is known
+    /// to work (`known-issues.json`, verdict works). Switched in the Garage.
+    #[serde(default)]
+    pub shaders: Option<Shaders>,
     /// A95: a file the package puts in the game folder names the game's
     /// `settings.xml`; these are the fields it names. GTAForge keeps a copy
     /// of the file and puts those fields back when the mod goes.
@@ -251,6 +256,44 @@ pub struct Movie {
     pub format: String,
     /// The user ticked it in: it is among the replacements.
     pub installed: bool,
+}
+
+/// The package's shader files and whether they go in switched on.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Shaders {
+    /// Where the package puts them (`update.rpf/common/shaders/…`).
+    pub files: Vec<String>,
+    pub on: bool,
+    /// A file of the mod is in `known-issues.json` as working.
+    pub known_works: bool,
+}
+
+/// Is this a game shader file (`default.fxc` and the rest)?
+pub fn is_shader(name: &str) -> bool {
+    name.to_ascii_lowercase().ends_with(".fxc")
+}
+
+/// The answer key (below `answers::VARIANT`) for a package's shaders:
+/// `install` / `skip`.
+pub fn shaders_key(dir: &str) -> String {
+    format!("oiv:shaders:{dir}")
+}
+
+/// Fills [`Package::shaders`]: on when the user said so, else on only for
+/// a package known to work.
+pub fn mark_shaders(pkg: &mut Package, choice: Option<&str>, known_works: bool) {
+    let files: Vec<String> = pkg
+        .replacements
+        .iter()
+        .filter(|r| is_shader(r.target.file_name()))
+        .map(|r| r.shown.clone())
+        .collect();
+    pkg.shaders = (!files.is_empty()).then(|| Shaders {
+        files,
+        on: choice.map_or(known_works, |c| c == "install"),
+        known_works,
+    });
 }
 
 /// The answer key (below `answers::VARIANT`) for a package's movies.
@@ -1244,6 +1287,32 @@ mod tests {
         assert_eq!(p.launchers, ["Start Fake.bat"]);
         assert_eq!(p.deletes, ["d3d11.dll", "old-shaders"]);
         assert!(p.skipped.is_empty(), "{:?}", p.skipped);
+    }
+
+    #[test]
+    fn shaders_are_off_unless_ticked_or_known_to_work() {
+        let mut p = Package {
+            replacements: vec![Replacement {
+                source: "s".into(),
+                inner: None,
+                target: Target::GamePath(
+                    "update:/common/shaders/win32_40_final/default.fxc".into(),
+                ),
+                shown: "update/update.rpf/common/shaders/win32_40_final/default.fxc".into(),
+            }],
+            ..Package::default()
+        };
+        mark_shaders(&mut p, None, false);
+        assert!(!p.shaders.as_ref().expect("shaders").on);
+        mark_shaders(&mut p, None, true);
+        assert!(p.shaders.as_ref().expect("shaders").on);
+        mark_shaders(&mut p, Some("skip"), true);
+        assert!(!p.shaders.as_ref().expect("shaders").on);
+        mark_shaders(&mut p, Some("install"), false);
+        assert!(p.shaders.as_ref().expect("shaders").on);
+        p.replacements.clear();
+        mark_shaders(&mut p, None, true);
+        assert!(p.shaders.is_none());
     }
 
     #[test]

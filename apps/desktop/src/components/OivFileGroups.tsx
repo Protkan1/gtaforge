@@ -34,6 +34,7 @@ export function OivFileGroups({
     if (g.key === "reshade" && g.folder === "")
       return t("installed.fileGroupReShade", { title: g.title });
     // Groups by meaning (packages with many game folders, M6 Redux).
+    if (g.key === "shaders") return t("installed.fileGroupShaders");
     if (g.key === "visuals") return t("installed.fileGroupVisuals");
     if (g.key === "gameplay") return t("installed.fileGroupGameplay");
     if (g.key === "models") return t("installed.fileGroupModels");

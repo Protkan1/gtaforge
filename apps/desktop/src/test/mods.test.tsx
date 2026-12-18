@@ -1237,6 +1237,11 @@ describe("install screen", () => {
         movies: [
           { shown: "update/update.rpf/x64/movies/rockstar_logos.bik", format: "BIKi", installed },
         ],
+        shaders: {
+          files: ["update/update2.rpf/common/shaders/win32_40_final/default.fxc"],
+          on: false,
+          knownWorks: false,
+        },
         reshadeBuild: { source: "ReShade Shaders/dxgi.asi", used: false },
         msaaOff: { document: "README - Install Guide.html", turnOff: true },
         addons: [
@@ -1293,6 +1298,7 @@ describe("install screen", () => {
                 detail: {
                   ...oivClaim(installed).detail,
                   movies: [],
+                  shaders: null,
                   reshadeBuild: null,
                   msaaOff: null,
                   addons: [],
@@ -1323,6 +1329,14 @@ describe("install screen", () => {
       expect(api.modsAnswer).toHaveBeenCalledWith("fv", "variant:oiv:movies:P.oiv", "install");
     });
     expect(await within(row).findByText(/senin seçiminle kuruluyor/)).toBeInTheDocument();
+    // Shaders of an untested package: off, with the plain warning.
+    const shaders = within(row).getByTestId("oiv-shaders");
+    expect(shaders).toHaveTextContent("görüntü bozulabilir ya da oyun açılmayabilir");
+    expect(within(shaders).getByRole("checkbox")).not.toBeChecked();
+    fireEvent.click(within(shaders).getByRole("checkbox"));
+    await waitFor(() => {
+      expect(api.modsAnswer).toHaveBeenCalledWith("fv", "variant:oiv:shaders:P.oiv", "install");
+    });
     // A92: the package's own ReShade build, off by default.
     const build = within(row).getByTestId("oiv-reshade-build");
     expect(build).toHaveTextContent("dxgi.asi");

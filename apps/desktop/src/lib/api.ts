@@ -364,6 +364,8 @@ export interface Claim {
         deletes: string[];
         skipped: { code: string; what: string }[];
         movies: { shown: string; format: string; installed: boolean }[];
+        /** The package's shader files (`.fxc`): off unless ticked or known to work. */
+        shaders?: { files: string[]; on: boolean; knownWorks: boolean } | null;
         reshadeBuild?: { source: string; used: boolean } | null;
         /** A94: the mod's documents ask for in-game MSAA off. */
         msaaOff?: { document: string; turnOff: boolean } | null;
@@ -413,6 +415,7 @@ export const isOff = (c: { infos: { code: string }[] }) =>
   c.infos.some((n) => n.code === "part_off");
 
 export const oivMoviesKey = (dir: string) => `variant:oiv:movies:${dir}`;
+export const oivShadersKey = (dir: string) => `variant:oiv:shaders:${dir}`;
 
 /** Answer key of an OIV package's own ReShade build choice (A92). */
 export const oivReShadeBuildKey = (dir: string) => `variant:oiv:reshade_build:${dir}`;

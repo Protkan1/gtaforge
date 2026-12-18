@@ -288,6 +288,7 @@ impl Handler for OivHandler {
     fn detect(&self, tree: &ModTree) -> Vec<Claim> {
         let mut mains: Vec<oiv::Package> = Vec::new();
         let mut refused: Vec<Claim> = Vec::new();
+        let mut works: Option<bool> = None;
         for dir in tree.oiv_dirs() {
             if oiv::role(&dir) != Role::Main || taken_elsewhere(tree, &dir) {
                 continue;
@@ -297,9 +298,21 @@ impl Handler for OivHandler {
                 .choices
                 .get(&oiv::movies_key(&dir))
                 .is_some_and(|v| v == "install");
-            let Some(pkg) = oiv::read_with(tree, &dir, movies) else {
+            let Some(mut pkg) = oiv::read_with(tree, &dir, movies) else {
                 continue;
             };
+            if pkg
+                .replacements
+                .iter()
+                .any(|r| oiv::is_shader(r.target.file_name()))
+            {
+                let known = *works.get_or_insert_with(|| known_to_work(tree));
+                let choice = self
+                    .choices
+                    .get(&oiv::shaders_key(&dir))
+                    .map(String::as_str);
+                oiv::mark_shaders(&mut pkg, choice, known);
+            }
             if pkg.for_enhanced {
                 // GTAForge installs for Legacy only.
                 let mut c = claim(tree, &dir, pkg);
@@ -579,6 +592,23 @@ pub fn annotate(game_root: &std::path::Path, batch: &mut [crate::mod_install::Ba
     }
 }
 
+/// Is a file of the mod in `known-issues.json` as tested and working?
+fn known_to_work(tree: &ModTree) -> bool {
+    let list: Vec<crate::compat::KnownIssue> = crate::compat::known_issues()
+        .into_iter()
+        .filter(|i| i.verdict == crate::compat::Verdict::Works)
+        .collect();
+    if list.is_empty() {
+        return false;
+    }
+    let mine = crate::compat::tree_hashes_sized(
+        tree,
+        &crate::compat::sizes_of(list.iter().map(|i| i.size)),
+    );
+    list.iter()
+        .any(|i| mine.iter().any(|h| h.eq_ignore_ascii_case(&i.sha256)))
+}
+
 /// The game data files a package edits inside (`<xml>` / `<text>` steps
 /// other than `dlclist.xml`), or `None` when it edits none.
 pub(crate) fn data_edits(pkg: &oiv::Package) -> Option<String> {
@@ -722,6 +752,13 @@ fn claim(tree: &ModTree, dir: &str, pkg: oiv::Package) -> Claim {
         infos.push(Note::new("oiv_reshade_menu_end", &[]));
     }
     let mut warnings = Vec::new();
+    if let Some(s) = &pkg.shaders {
+        if s.known_works {
+            infos.push(Note::new("oiv_shaders_known_works", &[]));
+        } else {
+            warnings.push(Note::new("oiv_shaders_warning", &[]));
+        }
+    }
     if !pkg.movies.is_empty() {
         let list: Vec<&str> = pkg.movies.iter().map(|m| m.shown.as_str()).collect();
         let code = if pkg.movies.iter().all(|m| m.installed) {

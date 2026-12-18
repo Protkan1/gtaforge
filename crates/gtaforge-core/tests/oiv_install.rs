@@ -422,6 +422,12 @@ fn movies_update2_and_a_second_heap_adjuster() {
         .expect("oiv");
     let codes: Vec<&str> = oiv.warnings.iter().map(|n| n.code.as_str()).collect();
     assert!(codes.contains(&"oiv_movie_left_out"), "{codes:?}");
+    assert!(codes.contains(&"oiv_shaders_warning"), "{codes:?}");
+    let shaders = match &oiv.detail {
+        gtaforge_core::engine::PartDetail::Oiv(p) => p.shaders.clone().expect("shaders"),
+        _ => panic!("oiv detail"),
+    };
+    assert!(!shaders.on && !shaders.known_works);
     let infos: Vec<&str> = oiv.infos.iter().map(|n| n.code.as_str()).collect();
     assert!(infos.contains(&"oiv_heavy_graphics"), "{infos:?}");
     let mut batch = vec![m];
@@ -444,9 +450,14 @@ fn movies_update2_and_a_second_heap_adjuster() {
     mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
     let files = "lml/gtaforge_fake_visuals_-_part_one_files";
     let ix = read(&e, &format!("{files}/install.xml"));
+    // Shaders of an untested package: written, switched off.
+    assert!(!ix.contains("default.fxc"), "{ix}");
     assert!(
-        ix.contains("<GamePath>update2:/common/shaders/win32_40_final/default.fxc</GamePath>"),
-        "{ix}"
+        e.game
+            .join(format!(
+                "{files}/replace/update2/common/shaders/win32_40_final/default.fxc"
+            ))
+            .is_file()
     );
     assert!(!ix.contains("rockstar_logos"), "A89: movie left out: {ix}");
     assert!(!e.game.join("GTAV.HeapAdjuster.asi").exists(), "A90");
@@ -782,6 +793,85 @@ fn a_ticked_movie_is_installed() {
     mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
     let ix = read(&e, "lml/gtaforge_fake_visuals_-_part_one_files/install.xml");
     assert!(ix.contains("<GamePath>update:/x64/movies/rockstar_logos.bik</GamePath>"));
+}
+
+/// Shaders installed switched off are switched on and off in the Garage;
+/// an uninstall leaves nothing behind.
+#[test]
+fn shaders_installed_off_are_switched_in_the_garage() {
+    let e = env();
+    fake_package(&e);
+    let id = install_plain(&e);
+    let journal = Journal::new(&e.db, &e.backups);
+    let groups = mod_install::oiv_file_groups(&e.db, &e.game, &id).expect("groups");
+    let g = groups
+        .iter()
+        .find(|g| g.key == "shaders")
+        .expect("shader group")
+        .clone();
+    assert!(!g.on, "{groups:?}");
+    let xml = format!("lml/{}/install.xml", g.folder);
+    let set = |on: bool| {
+        let p = mod_install::prepare_oiv_files(
+            &e.db, &e.game, &e.work, &id, g.part, &g.folder, &g.key, on,
+        )
+        .expect("prepare")
+        .expect("a change");
+        mod_install::commit_oiv_files(&e.db, |plan| journal.apply(&e.game, plan), p)
+            .expect("commit");
+    };
+    set(true);
+    assert!(
+        read(&e, &xml)
+            .contains("<GamePath>update2:/common/shaders/win32_40_final/default.fxc</GamePath>")
+    );
+    set(false);
+    assert!(!read(&e, &xml).contains("default.fxc"));
+    uninstall(&e, &id);
+    assert!(!e.game.join("lml").join(&g.folder).exists());
+}
+
+/// A ticked shader box installs them switched on.
+#[test]
+fn ticked_shaders_install_on() {
+    let e = env();
+    fake_package(&e);
+    let imp = import(
+        &e.downloads.join("Fake Visuals"),
+        &e.store,
+        IntakeLimits::default(),
+    )
+    .expect("import");
+    let tree = ModTree::from_import(&imp).expect("tree");
+    let dir = tree
+        .oiv_dirs()
+        .into_iter()
+        .find(|d| d.contains("PART ONE"))
+        .expect("dir");
+    let mut answers = std::collections::BTreeMap::new();
+    answers.insert(
+        format!(
+            "{}{}",
+            gtaforge_core::answers::VARIANT,
+            gtaforge_core::oiv::shaders_key(&dir)
+        ),
+        "install".to_string(),
+    );
+    let hs = gtaforge_core::handlers::with_answers(&answers);
+    let refs: Vec<&dyn Handler> = hs.iter().map(AsRef::as_ref).collect();
+    let analysis = engine::analyze(&refs, &tree);
+    let m = BatchMod {
+        analysis,
+        tree,
+        mapped: Default::default(),
+    };
+    let journal = Journal::new(&e.db, &e.backups);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, std::slice::from_ref(&m), &[], 10)
+            .expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    let ix = read(&e, "lml/gtaforge_fake_visuals_-_part_one_files/install.xml");
+    assert!(ix.contains("<GamePath>update2:/common/shaders/win32_40_final/default.fxc</GamePath>"));
 }
 
 /// A85: a root `.bin` alone (no `.asi` of its name) is still refused.

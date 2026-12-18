@@ -2618,3 +2618,22 @@ Cars installed with their mod's own pack (A19, A35, A36: 13 of the
 owner's 22) are not changed: that would mean rewriting the mod's pack
 (GTAForge's installed copy, not the store). Possible later (only
 `vehicles.meta` inside it changes, the rest as shipped), after S1b.
+
+## A117 — game shader files (`.fxc`) of a package · D (owner, 2026-12-18)
+
+- A `.oiv` package that replaces the game's shader files (`default.fxc`
+  and other `.fxc`, by game path through LML; original files untouched)
+  shows a plain warning: the picture may break or the game may not start;
+  the Garage removes it with one click.
+- The tick box is **off by default**. Off: the shader files are still
+  written to the package's LML folder but listed as switched off
+  (`oivFilesOff`, as A113), so the Garage switches them on without a new
+  install. A package with a file listed as `works` in
+  `known-issues.json` (NVE) gets the box **on** by default.
+- The Garage shows them as one group ("Ana görüntü dosyaları (shader)").
+- **Loose `.fxc` files** (outside a `.oiv`) are not installed: their place
+  (`win32_40_final`, `win32_40_lq_final`, `update` / `update2`) is not
+  known without a sample (rule 5). Waits for a real archive.
+- `<package><gameversion>enhanced</gameversion>` (OIV 2.2, seen in
+  "Improved Seminole" 2.2) marks a package for GTA V Enhanced: shown,
+  not installed. `gameconfig.xml` edit steps are left out (A32).

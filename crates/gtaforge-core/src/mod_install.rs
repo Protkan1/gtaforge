@@ -2120,6 +2120,27 @@ fn plan_oiv_part(
             part.files.push(rel);
             entries.push((file, game_path));
         }
+        // Shaders not ticked in: written, but switched off (the Garage
+        // switches them on), like a package with a known problem (A113).
+        if pkg.shaders.as_ref().is_some_and(|s| !s.on) {
+            let (off, on): (Vec<_>, Vec<_>) = entries
+                .into_iter()
+                .partition(|(f, _)| crate::oiv::is_shader(f));
+            entries = on;
+            let off: Vec<crate::oiv_files::Entry> = off
+                .into_iter()
+                .map(|(f, gp)| crate::oiv_files::Entry {
+                    file: format!("replace/{f}"),
+                    game_path: gp,
+                })
+                .collect();
+            part.changes.push(AppliedChange {
+                kind: crate::oiv_files::FILES_OFF.into(),
+                from: folder_name.clone(),
+                to: serde_json::to_string(&off)
+                    .map_err(|e| InstallError::Corrupt(e.to_string()))?,
+            });
+        }
         let install = work.join(&folder_name).join("install.xml");
         fs::create_dir_all(install.parent().unwrap_or(work))?;
         fs::write(

@@ -61,6 +61,8 @@ pub const RESHADE: &str = "reshade";
 pub const VISUALS: &str = "visuals";
 pub const GAMEPLAY: &str = "gameplay";
 pub const MODELS: &str = "models";
+/// The game's shader files (`.fxc`): one group of their own.
+pub const SHADERS: &str = "shaders";
 
 /// More folder groups than this and the Garage groups by meaning.
 pub const MANY_GROUPS: usize = 12;
@@ -96,6 +98,9 @@ pub fn meaning_of(e: &Entry) -> &'static str {
         .to_ascii_lowercase();
     let name = path.rsplit('/').next().unwrap_or(&path);
     let ext = name.rsplit('.').next().unwrap_or_default();
+    if ext == "fxc" {
+        return SHADERS;
+    }
     if ["ytd", "ydr", "yft", "ydd", "ytyp", "ybn", "ymap"].contains(&ext) {
         return MODELS;
     }
@@ -267,6 +272,9 @@ pub fn with(xml: &str, add: &[Entry]) -> String {
 /// where the package puts it (`common.rpf/data/…/water.xml`); `None` when
 /// the package's current reading does not install it.
 pub fn group_of(e: &Entry, shown: &dyn Fn(&str) -> Option<String>) -> String {
+    if crate::oiv::is_shader(&e.file) {
+        return SHADERS.to_string();
+    }
     if let Some(gp) = &e.game_path {
         let lower = gp.to_ascii_lowercase();
         if let Some((device, rest)) = lower.split_once(":/")
