@@ -31,6 +31,7 @@ import { OivAddons } from "@/components/OivAddons";
 import { confidenceOf, type ConfidenceLevel } from "@/lib/confidence";
 import {
   claimKindKey,
+  soundNames,
   conflictsFor,
   modBlocked,
   modWarnings,
@@ -74,6 +75,12 @@ function ConfidenceLabel({ claims }: { claims: Claim[] }) {
   const kind = [...new Set(claims.map((c) => t(`report.kind.${claimKindKey(c)}`)))].join(" + ");
   const claim = weakest;
   const Icon = LEVEL_ICON[level];
+  // A115: an engine sound says what it is and its sound name.
+  const sounds = claims.flatMap(soundNames);
+  const label =
+    level === "high" && sounds.length > 0 && claims.every((c) => soundNames(c).length > 0)
+      ? t("report.engineSound", { names: sounds.join(", ") })
+      : t(`report.confidence.${level}`, { kind });
   return (
     <span
       className={cn("inline-flex items-center gap-1.5 text-sm", LEVEL_STYLE[level])}
@@ -82,7 +89,7 @@ function ConfidenceLabel({ claims }: { claims: Claim[] }) {
       data-level={level}
     >
       <Icon className="size-4" aria-hidden />
-      {t(`report.confidence.${level}`, { kind })}
+      {label}
     </span>
   );
 }

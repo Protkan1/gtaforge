@@ -167,9 +167,29 @@ const UNCONFIRMED_DATA: &[&str] = &[
 /// 4). `(loose, encrypted)` file names.
 fn sound_leftovers(tree: &ModTree) -> (Vec<String>, Vec<String>) {
     let has_sound = !sound_archives(tree).is_empty();
+    // A115: copies of an add-on sound pack's own files (FiveM resource,
+    // documentation) are not loose sound files; the sound handler lists
+    // them as copies.
+    let variants = crate::handlers::vehicle::variant_roots(tree);
+    let pack_sounds: Vec<String> = tree
+        .files
+        .iter()
+        .filter(|f| f.name().eq_ignore_ascii_case("dlc.rpf"))
+        .filter_map(|f| crate::handlers::map::sound_facts(tree, f))
+        .flat_map(|d| d.sounds)
+        .map(|s| s.to_ascii_lowercase())
+        .collect();
     let (mut loose, mut enc) = (Vec::new(), Vec::new());
     for f in &tree.files {
         let lower = f.rel.to_ascii_lowercase();
+        let name = f.name().to_ascii_lowercase();
+        let copy = variants
+            .iter()
+            .any(|(d, _)| !d.is_empty() && f.rel.starts_with(&format!("{d}/")))
+            || pack_sounds.iter().any(|s| name.starts_with(s.as_str()));
+        if lower.ends_with(".awc") && copy {
+            continue;
+        }
         if lower.ends_with(".awc") {
             loose.push(f.name().to_string());
         } else if lower.ends_with(".rpf")

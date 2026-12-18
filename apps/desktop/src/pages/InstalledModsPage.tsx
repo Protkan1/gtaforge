@@ -18,7 +18,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { EmptyGarage } from "@/components/EmptyGarage";
 import { type ModKind, ModThumb } from "@/components/ModThumb";
-import { CarSounds } from "@/components/CarSounds";
+import { CarSoundLine, CarSoundPicker, CarSoundsDialog } from "@/components/CarSounds";
 import { PageHeader } from "@/components/PageHeader";
 import { RemovalOverlay } from "@/components/RemovalOverlay";
 import { Renamed } from "@/components/Renamed";
@@ -27,7 +27,7 @@ import { Plate } from "@/components/Plate";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { ActionMenu } from "@/components/ui/menu";
-import { api, type InstalledMod, QK } from "@/lib/api";
+import { api, type CarSound, type InstalledMod, QK } from "@/lib/api";
 import { OivAddons } from "@/components/OivAddons";
 import { OivFileGroups } from "@/components/OivFileGroups";
 import { formatBytes } from "@/lib/format";
@@ -43,6 +43,7 @@ import {
 } from "@/lib/garage";
 import { useMotionOff } from "@/lib/motion";
 import { conflictModelOf, replaceThumbKind, useModReplaces, useUseThis } from "@/lib/replaces";
+import { useCarSounds } from "@/lib/carSounds";
 import { useErrorText } from "@/lib/useErrorText";
 import { useNote } from "@/lib/useNote";
 import { useRemoveProgress } from "@/lib/useRemoveProgress";
@@ -84,8 +85,15 @@ function DetailsPanel({
   onChangeImage,
   onRemove,
   names,
+  sounds,
+  busy,
+  onMessage,
 }: {
   mod: InstalledMod;
+  /** A115: the mod's add-on cars and their sounds. */
+  sounds: CarSound[];
+  busy: boolean;
+  onMessage: (text: string) => void;
   thumb: string | null;
   onClose: () => void;
   onChangeImage: () => void;
@@ -139,6 +147,7 @@ function DetailsPanel({
           </div>
         </div>
       )}
+      <CarSoundPicker cars={sounds} busy={busy} onMessage={onMessage} />
       {weapons.length > 0 && (
         <div className="space-y-2" data-testid="weapon-spawn-names">
           <p className="text-sm text-muted-foreground">{t("installed.weaponSpawnNames")}</p>
@@ -345,6 +354,12 @@ function VirtualRows({
 export function InstalledModsPage() {
   const { t } = useTranslation();
   const errorText = useErrorText();
+  // A115: add-on cars with their sounds, for the cards, Details and the
+  // bulk window.
+  const soundsView = useCarSounds();
+  const carsOf = (id: string): CarSound[] =>
+    (soundsView.data?.cars ?? []).filter((c) => c.modId === id);
+  const [soundsOpen, setSoundsOpen] = useState(false);
   const date = useDate();
   const off = useMotionOff();
   const qc = useQueryClient();
@@ -586,6 +601,7 @@ export function InstalledModsPage() {
               </p>
             )}
             <Renamed pairs={renamedOf(m)} />
+            <CarSoundLine cars={carsOf(m.id)} />
             <p className="text-xs text-muted-foreground tabular-nums">{meta.join(" · ")}</p>
             {!m.disabled && rs.length > 0 && (
               <ReplaceBadges
@@ -854,6 +870,14 @@ export function InstalledModsPage() {
           ))}
         </div>
       </PageHeader>
+      <CarSoundsDialog
+        open={soundsOpen}
+        busy={busy}
+        onClose={() => {
+          setSoundsOpen(false);
+        }}
+        onMessage={setMessage}
+      />
       {enable.isPending && (
         <p className="mb-3 text-sm text-muted-foreground" role="status" data-testid="garage-busy">
           {t("installed.enabling", { name: enabling ? titleOf(enabling) : "" })}
@@ -870,9 +894,20 @@ export function InstalledModsPage() {
         </p>
       )}
       {list.data?.length === 0 && <EmptyGarage />}
-      {all.length > 0 && <CarSounds busy={busy} onMessage={setMessage} />}
       {all.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="garage-toolbar">
+          {(soundsView.data?.cars.length ?? 0) > 0 && (
+            <Button
+              size="sm"
+              variant="secondary"
+              data-testid="sounds-open"
+              onClick={() => {
+                setSoundsOpen(true);
+              }}
+            >
+              {t("sounds.bulkOpen")}
+            </Button>
+          )}
           <label className="relative min-w-56 flex-1">
             <span className="sr-only">{t("installed.search")}</span>
             <Search
@@ -965,6 +1000,9 @@ export function InstalledModsPage() {
             key={details.id}
             mod={details}
             names={names}
+            sounds={carsOf(details.id)}
+            busy={busy}
+            onMessage={setMessage}
             thumb={thumbOf(details)}
             onClose={() => {
               setDetails(null);

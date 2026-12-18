@@ -912,7 +912,8 @@
       "pedAddon": "Add-on ped",
       "weaponAddon": "Add-on silah",
       "menyooOutfit": "Menyoo kıyafetleri",
-      "soundAddon": "Add-on ses"
+      "soundAddon": "Add-on ses",
+      "engineSound": "Add-on motor sesi"
     },
     "runtime": {
       "scriptHookV": "Script Hook V ile çalışır; oyun klasörüne kurulur.",
@@ -1010,7 +1011,8 @@
       "player": "mevcut oyuncu, model gerekmez",
       "installed": "kurulu",
       "missing": "kurulu değil"
-    }
+    },
+    "engineSound": "Add-on motor sesi · Ses adı: {{names}}"
   },
   "mods": {
     "changeImage": "Resmi değiştir"
@@ -1279,9 +1281,7 @@
     "lspdfr_compatibility_patch": "LSPDFR ile uyumluluk yaması; LSPDFR kullanmıyorsan gerekmez."
   },
   "sounds": {
-    "title_one": "Araç sesleri ({{count}} araç)",
-    "title_other": "Araç sesleri ({{count}} araç)",
-    "hint": "Bir ses seç, araçları işaretle ve uygula. Değişiklik yalnızca GTAForge'un kendi araç paketlerinde yapılır; modların kendi dosyaları değişmez. Hepsi tek işlemle yazılır ve tek tıkla geri alınabilir.",
+    "hint": "Bir ses seç, araçları işaretle ve uygula. Yalnızca GTAForge'un kendi araç paketleri değişir; modların dosyaları değişmez. Hepsi tek işlemle yazılır ve tek tıkla geri alınabilir.",
     "none": "Kurulu ses modu yok. Önce bir motor sesi modu kur.",
     "pick": "Ses:",
     "pickNone": "Ses seç…",
@@ -1291,15 +1291,22 @@
     "undo_other": "Son ses değişikliğini geri al ({{count}} araç)",
     "working": "Araç paketleri yeniden yazılıyor…",
     "all": "Tümünü seç",
-    "current": "Ses:",
     "own": "kendi sesi",
     "originalWas": "orijinali: {{sound}}",
     "back": "Orijinal sese döndür",
     "missing": "Bu sesin modu artık kurulu değil; araç sessiz kalabilir. Orijinal sese döndür.",
-    "fixed": "Kendi klasöründe olduğu gibi kurulu; sesi değiştirilemez.",
+    "fixed": "Bu araç modun kendi paketiyle, olduğu gibi kuruldu (oyunu çökertmemesi için GTAForge onu ayrı tutuyor). Sesini değiştirmek o paketin içini değiştirmeyi gerektiriyor; GTAForge bunu şimdilik yapmıyor.",
     "appliedMsg_one": "{{sound}} sesi {{count}} araca takıldı.",
     "appliedMsg_other": "{{sound}} sesi {{count}} araca takıldı.",
     "backMsg": "{{name}} kendi sesine döndü.",
-    "undoneMsg": "Son ses değişikliği geri alındı."
+    "undoneMsg": "Son ses değişikliği geri alındı.",
+    "line": "Ses: {{sound}}",
+    "missingShort": "sesin modu kurulu değil",
+    "detailsTitle": "Motor sesi",
+    "applyOne": "Bu sesi tak",
+    "bulkOpen": "Toplu ses değiştir",
+    "bulkTitle": "Araç sesleri: toplu değiştir",
+    "fixedCount_one": "{{count}} araç listede yok: modun kendi paketiyle olduğu gibi kuruldu, sesi şimdilik değiştirilemiyor.",
+    "fixedCount_other": "{{count}} araç listede yok: modlarının kendi paketiyle olduğu gibi kuruldu, sesleri şimdilik değiştirilemiyor."
   }
 }

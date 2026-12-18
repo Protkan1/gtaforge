@@ -23,7 +23,16 @@ export function claimKindKey(claim: Claim): string {
     return claim.detail.runtime === "scriptHookV" ? "shvScript" : "asiPlugin";
   if (claim.detail.type === "placement" && claim.detail.tool === "menyooOutfit")
     return "menyooOutfit";
+  // A115: an OIV package that only brings an engine sound.
+  if (soundNames(claim).length > 0) return "engineSound";
   return claim.kind;
+}
+
+/** Sound names an add-on sound pack (or an OIV holding one) brings (A115). */
+export function soundNames(claim: Claim): string[] {
+  const info = claim.infos.find((n) => n.code === "sound_name");
+  const names = info?.args[0] ?? "";
+  return names === "" ? [] : names.split(", ");
 }
 
 /** Saved Menyoo outfits a claim installs (A114): its file and the rest. */

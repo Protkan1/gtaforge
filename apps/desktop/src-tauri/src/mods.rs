@@ -4097,7 +4097,7 @@ pub async fn sounds_set(
         let db = lock(&state.db);
         let backups = crate::commands::backups(&db, state);
         let work = state.paths.build_dir().join("car-sounds");
-        let p = mod_install::prepare_set_sounds(&db, &work, &list)?;
+        let p = mod_install::prepare_set_sounds(&db, &game.root, &work, &list)?;
         let (cars, packs) = (p.cars, p.packs.len());
         let journal = Journal::new(&db, backups);
         let tx = mod_install::commit_set_sounds(&db, &journal, &game.root, p)?;
@@ -4117,7 +4117,7 @@ pub async fn sounds_undo(app: AppHandle, tx: String) -> CmdResult<()> {
         let db = lock(&state.db);
         let backups = crate::commands::backups(&db, state);
         let work = state.paths.build_dir().join("car-sounds");
-        match mod_install::prepare_undo_sounds(&db, &work, &tx) {
+        match mod_install::prepare_undo_sounds(&db, &game.root, &work, &tx) {
             Ok(p) => {
                 let journal = Journal::new(&db, backups);
                 let done = mod_install::commit_undo_sounds(&db, &journal, &game.root, &tx, p)?;

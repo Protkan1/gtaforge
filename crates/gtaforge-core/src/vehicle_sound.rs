@@ -164,6 +164,20 @@ pub fn audio_in_files(files: &BTreeMap<String, Vec<u8>>, model: &str) -> Option<
         .find_map(|(_, d)| audio_name_in(std::str::from_utf8(d).ok()?, model))
 }
 
+/// A pack's `setup2.xml` `nameHash` and `order` value (A116).
+pub fn setup2_order(path: &std::path::Path) -> Option<(String, u32)> {
+    let mut a = crate::rpf::Archive::open(std::fs::File::open(path).ok()?).ok()?;
+    let id = a.find("setup2.xml")?;
+    if a.entry(id).is_some_and(|e| e.kind.size() > 1 << 20) {
+        return None;
+    }
+    let bytes = a.read(id).ok()?;
+    let doc = crate::xmldom::parse(&String::from_utf8_lossy(&bytes)).ok()?;
+    let name = doc.text_at("nameHash")?.trim().to_string();
+    let order = doc.child("order")?.attr("value")?.trim().parse().ok()?;
+    Some((name, order))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

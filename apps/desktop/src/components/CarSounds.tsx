@@ -1,9 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { api, QK, type CarSound, type SoundAssignment } from "@/lib/api";
+import { useCarSounds } from "@/lib/carSounds";
 import { useErrorText } from "@/lib/useErrorText";
 
 const carKey = (c: CarSound) => `${c.modId}#${String(c.partIndex)}#${c.model}`;
@@ -15,72 +17,224 @@ const assignment = (c: CarSound, sound: string | null): SoundAssignment => ({
   sound,
 });
 
-/** A115: "put this sound on that car". The Garage's add-on cars with the
- * sound each uses; ticked cars get the chosen sound in one step, which can
- * be undone in one step; each car can go back to its own sound alone. */
-export function CarSounds({
+/** Sets sounds; refreshes the list and reports in plain words. */
+function useSetSounds(onMessage: (text: string) => void, done?: () => void) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (list: SoundAssignment[]) => api.soundsSet(list),
+    onSuccess: (_tx, list) => {
+      const first = list[0];
+      onMessage(
+        list.length === 1 && first?.sound === null
+          ? t("sounds.backMsg", { name: first.model })
+          : t("sounds.appliedMsg", { count: list.length, sound: first?.sound ?? "" }),
+      );
+      done?.();
+      void qc.invalidateQueries({ queryKey: QK.sounds });
+    },
+  });
+}
+
+/** The small line on a car's card: "Ses: adder". */
+export function CarSoundLine({ cars }: { cars: CarSound[] }) {
+  const { t } = useTranslation();
+  if (cars.length === 0) return null;
+  return (
+    <p className="truncate text-xs text-muted-foreground" data-testid="card-sound">
+      {cars
+        .map((c) =>
+          cars.length > 1 ? `${c.model}: ${c.sound}` : t("sounds.line", { sound: c.sound }),
+        )
+        .join(" · ")}
+      {cars.some((c) => c.soundMissing) && (
+        <span className="text-warning"> · {t("sounds.missingShort")}</span>
+      )}
+    </p>
+  );
+}
+
+/** In a car's Details: its sound, a change, and back to its own sound. */
+export function CarSoundPicker({
+  cars,
   busy,
   onMessage,
 }: {
+  cars: CarSound[];
   busy: boolean;
+  onMessage: (text: string) => void;
+}) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const view = useCarSounds();
+  const sounds = view.data?.sounds ?? [];
+  const set = useSetSounds(onMessage);
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  if (cars.length === 0) return null;
+  return (
+    <div className="space-y-2" data-testid="details-sound">
+      <p className="text-sm text-muted-foreground">{t("sounds.detailsTitle")}</p>
+      {cars.map((c) => {
+        const choice = picked[carKey(c)] ?? "";
+        return (
+          <div key={carKey(c)} className="space-y-1 text-sm">
+            <p>
+              {cars.length > 1 && <span className="font-mono text-xs">{c.model}: </span>}
+              <span className="font-mono">{c.sound}</span>{" "}
+              <span className="text-xs text-muted-foreground">
+                (
+                {c.sound === c.original
+                  ? t("sounds.own")
+                  : t("sounds.originalWas", { sound: c.original })}
+                )
+              </span>
+            </p>
+            {c.soundMissing && <p className="text-xs text-warning">{t("sounds.missing")}</p>}
+            {!c.changeable ? (
+              <p className="text-xs text-muted-foreground" data-testid="sound-fixed">
+                {t("sounds.fixed")}
+              </p>
+            ) : sounds.length === 0 ? (
+              <p className="text-xs text-muted-foreground">{t("sounds.none")}</p>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  className="rounded border bg-background px-2 py-1 font-mono text-xs"
+                  value={choice}
+                  disabled={busy || set.isPending}
+                  aria-label={t("sounds.pick")}
+                  data-testid="details-sound-select"
+                  onChange={(e) => {
+                    setPicked((p) => ({ ...p, [carKey(c)]: e.target.value }));
+                  }}
+                >
+                  <option value="">{t("sounds.pickNone")}</option>
+                  {sounds
+                    .filter((s) => s.name !== c.sound)
+                    .map((s) => (
+                      <option key={s.name} value={s.name}>
+                        {s.name} — {s.modName}
+                      </option>
+                    ))}
+                </select>
+                <Button
+                  size="sm"
+                  disabled={busy || set.isPending || choice === ""}
+                  onClick={() => {
+                    set.mutate([assignment(c, choice)]);
+                  }}
+                >
+                  {t("sounds.applyOne")}
+                </Button>
+              </div>
+            )}
+            {c.changeable && c.sound !== c.original && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy || set.isPending}
+                data-testid="sound-back"
+                onClick={() => {
+                  set.mutate([assignment(c, null)]);
+                }}
+              >
+                {t("sounds.back")}
+              </Button>
+            )}
+          </div>
+        );
+      })}
+      {set.isPending && (
+        <p className="text-xs text-muted-foreground" role="status">
+          {t("sounds.working")}
+        </p>
+      )}
+      {set.error && (
+        <p role="alert" className="text-xs text-destructive">
+          {errorText(set.error)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The bulk change: a separate, simple window. Tick cars, pick a sound,
+ * apply in one step; the last bulk change is undone in one step. */
+export function CarSoundsDialog({
+  open,
+  busy,
+  onClose,
+  onMessage,
+}: {
+  open: boolean;
+  busy: boolean;
+  onClose: () => void;
   onMessage: (text: string) => void;
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const errorText = useErrorText();
-  const view = useQuery({ queryKey: QK.sounds, queryFn: api.soundsList });
+  const view = useCarSounds();
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [sound, setSound] = useState("");
-  const done = (text: string) => {
-    onMessage(text);
+  const apply = useSetSounds(onMessage, () => {
     setPicked(new Set());
-    void qc.invalidateQueries({ queryKey: QK.sounds });
-  };
-  const apply = useMutation({
-    mutationFn: (list: SoundAssignment[]) => api.soundsSet(list),
-    onSuccess: (_tx, list) => {
-      done(
-        list.length === 1 && list[0]?.sound === null
-          ? t("sounds.backMsg", { name: list[0].model })
-          : t("sounds.appliedMsg", { count: list.length, sound }),
-      );
-    },
   });
   const undo = useMutation({
     mutationFn: (tx: string) => api.soundsUndo(tx),
     onSuccess: () => {
-      done(t("sounds.undoneMsg"));
+      onMessage(t("sounds.undoneMsg"));
+      void qc.invalidateQueries({ queryKey: QK.sounds });
     },
   });
   const cars = view.data?.cars ?? [];
-  if (cars.length === 0) return null;
   const sounds = view.data?.sounds ?? [];
   const last = view.data?.lastBatch ?? null;
   const changeable = cars.filter((c) => c.changeable);
+  const fixed = cars.length - changeable.length;
   const all = changeable.length > 0 && changeable.every((c) => picked.has(carKey(c)));
   const working = busy || apply.isPending || undo.isPending;
   const chosen = sounds.some((s) => s.name === sound) ? sound : "";
-  const toggle = (c: CarSound) => {
-    setPicked((prev) => {
-      const next = new Set(prev);
-      if (next.has(carKey(c))) next.delete(carKey(c));
-      else next.add(carKey(c));
-      return next;
-    });
-  };
   const error = apply.error ?? undo.error;
   return (
-    <details className="mb-4 rounded-md border p-3 text-sm" data-testid="car-sounds">
-      <summary className="cursor-pointer font-medium">
-        {t("sounds.title", { count: cars.length })}
-      </summary>
-      <p className="mt-1 text-xs text-muted-foreground">{t("sounds.hint")}</p>
-      {sounds.length === 0 ? (
-        <p className="mt-2 text-xs" data-testid="no-sounds">
-          {t("sounds.none")}
-        </p>
-      ) : (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+    <Dialog
+      open={open}
+      title={t("sounds.bulkTitle")}
+      onClose={onClose}
+      footer={
+        <>
+          {last && (
+            <Button
+              variant="secondary"
+              disabled={working}
+              data-testid="sounds-undo"
+              onClick={() => {
+                undo.mutate(last[0]);
+              }}
+            >
+              {t("sounds.undo", { count: last[1] })}
+            </Button>
+          )}
+          <Button
+            disabled={working || chosen === "" || picked.size === 0}
+            onClick={() => {
+              apply.mutate(
+                changeable.filter((c) => picked.has(carKey(c))).map((c) => assignment(c, chosen)),
+              );
+            }}
+          >
+            {t("sounds.apply", { count: picked.size })}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3" data-testid="car-sounds">
+        <p className="text-xs text-muted-foreground">{t("sounds.hint")}</p>
+        {sounds.length === 0 ? (
+          <p className="text-xs" data-testid="no-sounds">
+            {t("sounds.none")}
+          </p>
+        ) : (
           <label className="flex items-center gap-2">
             <span>{t("sounds.pick")}</span>
             <select
@@ -100,103 +254,58 @@ export function CarSounds({
               ))}
             </select>
           </label>
-          <Button
-            size="sm"
-            disabled={working || chosen === "" || picked.size === 0}
-            onClick={() => {
-              apply.mutate(
-                changeable.filter((c) => picked.has(carKey(c))).map((c) => assignment(c, chosen)),
-              );
+        )}
+        <label className="flex items-center gap-2 border-b pb-1 font-medium">
+          <input
+            type="checkbox"
+            checked={all}
+            disabled={working || changeable.length === 0}
+            data-testid="sounds-all"
+            onChange={() => {
+              setPicked(all ? new Set() : new Set(changeable.map(carKey)));
             }}
-          >
-            {t("sounds.apply", { count: picked.size })}
-          </Button>
-        </div>
-      )}
-      {last && (
-        <Button
-          className="mt-2"
-          size="sm"
-          variant="secondary"
-          disabled={working}
-          data-testid="sounds-undo"
-          onClick={() => {
-            undo.mutate(last[0]);
-          }}
-        >
-          {t("sounds.undo", { count: last[1] })}
-        </Button>
-      )}
-      {(apply.isPending || undo.isPending) && (
-        <p className="mt-2 text-xs text-muted-foreground" role="status">
-          {t("sounds.working")}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="mt-2 text-xs text-destructive">
-          {errorText(error)}
-        </p>
-      )}
-      <label className="mt-3 flex items-center gap-2 border-b pb-1 font-medium">
-        <input
-          type="checkbox"
-          checked={all}
-          disabled={working || changeable.length === 0}
-          data-testid="sounds-all"
-          onChange={() => {
-            setPicked(all ? new Set() : new Set(changeable.map(carKey)));
-          }}
-        />
-        {t("sounds.all")}
-      </label>
-      <ul className="mt-1 space-y-1">
-        {cars.map((c) => (
-          <li key={carKey(c)} className="flex flex-wrap items-center gap-2" data-testid="sound-car">
-            <label className="flex flex-1 items-center gap-2">
-              <input
-                type="checkbox"
-                checked={picked.has(carKey(c))}
-                disabled={working || !c.changeable}
-                onChange={() => {
-                  toggle(c);
-                }}
-              />
-              <span className="font-mono text-xs">{c.model}</span>
-              <span className="text-xs text-muted-foreground">{c.modName}</span>
-            </label>
-            <span className="text-xs" data-testid="car-sound">
-              {t("sounds.current")} <span className="font-mono">{c.sound}</span>
-              {c.sound === c.original ? (
-                <span className="text-muted-foreground"> ({t("sounds.own")})</span>
-              ) : (
-                <span className="text-muted-foreground">
-                  {" "}
-                  ({t("sounds.originalWas", { sound: c.original })})
-                </span>
-              )}
-            </span>
-            {c.soundMissing && (
-              <span className="w-full text-xs text-warning">{t("sounds.missing")}</span>
-            )}
-            {!c.changeable && (
-              <span className="w-full text-xs text-muted-foreground">{t("sounds.fixed")}</span>
-            )}
-            {c.changeable && c.sound !== c.original && (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={working}
-                data-testid="sound-back"
-                onClick={() => {
-                  apply.mutate([assignment(c, null)]);
-                }}
-              >
-                {t("sounds.back")}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
-    </details>
+          />
+          {t("sounds.all")}
+        </label>
+        <ul className="max-h-72 space-y-1 overflow-y-auto">
+          {changeable.map((c) => (
+            <li key={carKey(c)} data-testid="sound-car">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={picked.has(carKey(c))}
+                  disabled={working}
+                  onChange={() => {
+                    setPicked((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(carKey(c))) next.delete(carKey(c));
+                      else next.add(carKey(c));
+                      return next;
+                    });
+                  }}
+                />
+                <span className="font-mono text-xs">{c.model}</span>
+                <span className="ml-auto font-mono text-xs text-muted-foreground">{c.sound}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        {fixed > 0 && (
+          <p className="text-xs text-muted-foreground" data-testid="sounds-fixed-count">
+            {t("sounds.fixedCount", { count: fixed })}
+          </p>
+        )}
+        {(apply.isPending || undo.isPending) && (
+          <p className="text-xs text-muted-foreground" role="status">
+            {t("sounds.working")}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="text-xs text-destructive">
+            {errorText(error)}
+          </p>
+        )}
+      </div>
+    </Dialog>
   );
 }

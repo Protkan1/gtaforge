@@ -912,7 +912,8 @@
       "pedAddon": "Add-on ped",
       "weaponAddon": "Add-on weapon",
       "menyooOutfit": "Menyoo outfits",
-      "soundAddon": "Add-on sound"
+      "soundAddon": "Add-on sound",
+      "engineSound": "Add-on engine sound"
     },
     "runtime": {
       "scriptHookV": "Runs on Script Hook V; goes into the game folder.",
@@ -1010,7 +1011,8 @@
       "player": "the current player, no model needed",
       "installed": "installed",
       "missing": "not installed"
-    }
+    },
+    "engineSound": "Add-on engine sound · Sound name: {{names}}"
   },
   "mods": {
     "changeImage": "Change picture"
@@ -1279,9 +1281,7 @@
     "lspdfr_compatibility_patch": "Compatibility patch for LSPDFR; not needed without LSPDFR."
   },
   "sounds": {
-    "title_one": "Car sounds ({{count}} car)",
-    "title_other": "Car sounds ({{count}} cars)",
-    "hint": "Pick a sound, tick cars and apply. Only GTAForge's own car packs change; the mods' own files stay as they are. All of it is one step and can be undone in one click.",
+    "hint": "Pick a sound, tick cars and apply. Only GTAForge's own car packs change; the mods' files stay as they are. All of it is one step and can be undone in one click.",
     "none": "No sound mod installed. Install an engine sound mod first.",
     "pick": "Sound:",
     "pickNone": "Pick a sound…",
@@ -1291,15 +1291,22 @@
     "undo_other": "Undo the last sound change ({{count}} cars)",
     "working": "Rewriting car packs…",
     "all": "Select all",
-    "current": "Sound:",
     "own": "its own",
     "originalWas": "original: {{sound}}",
     "back": "Back to its own sound",
     "missing": "This sound's mod is no longer installed; the car may have no engine sound. Put its own sound back.",
-    "fixed": "Installed as shipped in its own folder; its sound cannot be changed.",
+    "fixed": "This car is installed with its mod's own pack, as shipped (GTAForge keeps it apart so it does not crash the game). Changing its sound means changing inside that pack; GTAForge does not do that yet.",
     "appliedMsg_one": "{{sound}} put on {{count}} car.",
     "appliedMsg_other": "{{sound}} put on {{count}} cars.",
     "backMsg": "{{name}} has its own sound back.",
-    "undoneMsg": "The last sound change was undone."
+    "undoneMsg": "The last sound change was undone.",
+    "line": "Sound: {{sound}}",
+    "missingShort": "its sound mod is not installed",
+    "detailsTitle": "Engine sound",
+    "applyOne": "Use this sound",
+    "bulkOpen": "Change sounds in bulk",
+    "bulkTitle": "Car sounds: bulk change",
+    "fixedCount_one": "{{count}} car is not listed: installed with its mod's own pack, its sound cannot be changed yet.",
+    "fixedCount_other": "{{count}} cars are not listed: installed with their mods' own packs, their sounds cannot be changed yet."
   }
 }

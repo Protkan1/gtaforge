@@ -381,8 +381,21 @@ pub fn assign(cars: &[CarFiles], per_pack: usize) -> Vec<Vec<usize>> {
     packs.into_iter().map(|(m, _)| m).collect()
 }
 
+/// `setup2.xml` `order` of GTAForge's merged packs.
+pub const DEFAULT_ORDER: u32 = 9;
+
 /// Writes one merged pack named `pack` (also its `dlc_<pack>` device).
 pub fn build_pack(pack: &str, cars: &[&CarFiles]) -> Result<Builder, PackError> {
+    build_pack_ordered(pack, cars, DEFAULT_ORDER)
+}
+
+/// [`build_pack`] with the pack's `setup2.xml` `order` (A116: a pack with
+/// a car that uses an add-on sound loads after that sound's pack).
+pub fn build_pack_ordered(
+    pack: &str,
+    cars: &[&CarFiles],
+    order: u32,
+) -> Result<Builder, PackError> {
     let mut b = Builder::new().with_compression(Compression::Deflate);
     let mut items: Vec<(String, String)> = Vec::new();
     let mut seen: BTreeSet<String> = BTreeSet::new();
@@ -474,7 +487,7 @@ pub fn build_pack(pack: &str, cars: &[&CarFiles]) -> Result<Builder, PackError> 
     });
     items.dedup();
     b.add_file("content.xml", content_xml(pack, &items).into_bytes())?;
-    b.add_file("setup2.xml", setup2_xml(pack).into_bytes())?;
+    b.add_file("setup2.xml", setup2_xml_ordered(pack, order).into_bytes())?;
     Ok(b)
 }
 
@@ -514,8 +527,13 @@ pub fn content_xml(pack: &str, items: &[(String, String)]) -> String {
 
 /// `setup2.xml` in the form real packs use.
 pub fn setup2_xml(pack: &str) -> String {
+    setup2_xml_ordered(pack, DEFAULT_ORDER)
+}
+
+/// [`setup2_xml`] with its `order` value.
+pub fn setup2_xml_ordered(pack: &str, order: u32) -> String {
     format!(
-        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<SSetupData>\n\t<deviceName>dlc_{pack}</deviceName>\n\t<datFile>content.xml</datFile>\n\t<timeStamp>00/00/0000 00:00:00</timeStamp>\n\t<nameHash>{pack}</nameHash>\n\t<contentChangeSetGroups>\n\t\t<Item>\n\t\t\t<NameHash>GROUP_STARTUP</NameHash>\n\t\t\t<ContentChangeSets>\n\t\t\t\t<Item>{pack}_AUTOGEN</Item>\n\t\t\t</ContentChangeSets>\n\t\t</Item>\n\t</contentChangeSetGroups>\n\t<type>EXTRACONTENT_COMPAT_PACK</type>\n\t<order value=\"9\" />\n</SSetupData>\n"
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<SSetupData>\n\t<deviceName>dlc_{pack}</deviceName>\n\t<datFile>content.xml</datFile>\n\t<timeStamp>00/00/0000 00:00:00</timeStamp>\n\t<nameHash>{pack}</nameHash>\n\t<contentChangeSetGroups>\n\t\t<Item>\n\t\t\t<NameHash>GROUP_STARTUP</NameHash>\n\t\t\t<ContentChangeSets>\n\t\t\t\t<Item>{pack}_AUTOGEN</Item>\n\t\t\t</ContentChangeSets>\n\t\t</Item>\n\t</contentChangeSetGroups>\n\t<type>EXTRACONTENT_COMPAT_PACK</type>\n\t<order value=\"{order}\" />\n</SSetupData>\n"
     )
 }
 

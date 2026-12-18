@@ -3789,8 +3789,8 @@ describe("installed screen", () => {
   });
 
   describe("car sounds in the Garage (A115)", () => {
-    const car = (model: string, sound: string, changeable = true) => ({
-      modId: `id-${model}`,
+    const car = (model: string, sound: string, changeable = true, modId = `id-${model}`) => ({
+      modId,
       modName: `Mod ${model}`,
       partIndex: 0,
       model,
@@ -3805,23 +3805,22 @@ describe("installed screen", () => {
       lastBatch,
     });
 
-    it("puts a sound on every ticked car in one step", async () => {
+    it("changes sounds in bulk in a separate window, in one step", async () => {
       api.modsInstalled.mockResolvedValue(mods);
-      api.soundsList.mockResolvedValue(view());
+      api.soundsList.mockResolvedValue(view(["tx9", 2]));
       api.soundsSet.mockResolvedValue("tx1");
+      api.soundsUndo.mockResolvedValue(null);
       renderAt("/installed");
+      fireEvent.click(await screen.findByTestId("sounds-open"));
       const box = await screen.findByTestId("car-sounds");
-      expect(within(box).getByText(/Araç sesleri \(3 araç\)/)).toBeInTheDocument();
-      // Each car shows the sound it uses now.
-      const rows = within(box).getAllByTestId("car-sound");
-      expect(rows[0]).toHaveTextContent("ADDER (kendi sesi)");
-      expect(rows[1]).toHaveTextContent("aq68lam52v10 (orijinali: ADDER)");
-      expect(within(box).getByText(/sesi değiştirilemez/)).toBeInTheDocument();
+      // Only cars whose sound can change are listed; the rest are counted.
+      expect(within(box).getAllByTestId("sound-car")).toHaveLength(2);
+      expect(within(box).getByTestId("sounds-fixed-count")).toHaveTextContent("1 araç listede yok");
       fireEvent.click(within(box).getByTestId("sounds-all"));
       fireEvent.change(within(box).getByTestId("sound-select"), {
         target: { value: "aq68lam52v10" },
       });
-      fireEvent.click(within(box).getByRole("button", { name: "Seçilen 2 araca uygula" }));
+      fireEvent.click(screen.getByRole("button", { name: "Seçilen 2 araca uygula" }));
       await waitFor(() => {
         expect(api.soundsSet).toHaveBeenCalledWith([
           { modId: "id-cara", partIndex: 0, model: "cara", sound: "aq68lam52v10" },
@@ -3829,36 +3828,63 @@ describe("installed screen", () => {
         ]);
       });
       expect(await screen.findByText("aq68lam52v10 sesi 2 araca takıldı.")).toBeInTheDocument();
-    });
-
-    it("puts one car's own sound back and undoes the last change", async () => {
-      api.modsInstalled.mockResolvedValue(mods);
-      api.soundsList.mockResolvedValue(view(["tx9", 2]));
-      api.soundsSet.mockResolvedValue("tx2");
-      api.soundsUndo.mockResolvedValue(null);
-      renderAt("/installed");
-      const box = await screen.findByTestId("car-sounds");
-      const back = within(box).getAllByTestId("sound-back");
-      expect(back).toHaveLength(1);
-      fireEvent.click(back[0] as HTMLElement);
-      await waitFor(() => {
-        expect(api.soundsSet).toHaveBeenCalledWith([
-          { modId: "id-carb", partIndex: 0, model: "carb", sound: null },
-        ]);
-      });
-      fireEvent.click(
-        within(box).getByRole("button", { name: /Son ses değişikliğini geri al \(2 araç\)/ }),
-      );
+      fireEvent.click(screen.getByTestId("sounds-undo"));
       await waitFor(() => {
         expect(api.soundsUndo).toHaveBeenCalledWith("tx9");
       });
     });
 
-    it("is hidden without add-on cars", async () => {
+    it("shows the sound on the card and changes it in Details", async () => {
+      const first = mods[0];
+      if (!first) throw new Error("fixture");
+      api.modsInstalled.mockResolvedValue([first]);
+      api.soundsList.mockResolvedValue({
+        ...view(),
+        cars: [car("m3car", "aq68lam52v10", true, first.id)],
+      });
+      api.soundsSet.mockResolvedValue("tx2");
+      renderAt("/installed");
+      const cards = await screen.findAllByTestId("installed-mod");
+      const card = cards[0];
+      if (!card) throw new Error("card");
+      expect(await within(card).findByTestId("card-sound")).toHaveTextContent("Ses: aq68lam52v10");
+      fireEvent.click(within(card).getByRole("button", { name: /için işlemler/ }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Ayrıntılar" }));
+      const panel = await screen.findByTestId("details-panel");
+      const sound = within(panel).getByTestId("details-sound");
+      expect(sound).toHaveTextContent("orijinali: ADDER");
+      fireEvent.click(within(sound).getByTestId("sound-back"));
+      await waitFor(() => {
+        expect(api.soundsSet).toHaveBeenCalledWith([
+          { modId: first.id, partIndex: 0, model: "m3car", sound: null },
+        ]);
+      });
+    });
+
+    it("explains plainly why a car's sound cannot change", async () => {
+      const first = mods[0];
+      if (!first) throw new Error("fixture");
+      api.modsInstalled.mockResolvedValue([first]);
+      api.soundsList.mockResolvedValue({
+        ...view(),
+        cars: [car("m3car", "ADDER", false, first.id)],
+      });
+      renderAt("/installed");
+      const cards = await screen.findAllByTestId("installed-mod");
+      const card = cards[0];
+      if (!card) throw new Error("card");
+      fireEvent.click(within(card).getByRole("button", { name: /için işlemler/ }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Ayrıntılar" }));
+      const panel = await screen.findByTestId("details-panel");
+      expect(within(panel).getByTestId("sound-fixed")).toHaveTextContent("modun kendi paketiyle");
+      expect(within(panel).queryByTestId("details-sound-select")).not.toBeInTheDocument();
+    });
+
+    it("has no bulk button without add-on cars", async () => {
       api.modsInstalled.mockResolvedValue(mods);
       renderAt("/installed");
       await screen.findByTestId("garage-toolbar");
-      expect(screen.queryByTestId("car-sounds")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("sounds-open")).not.toBeInTheDocument();
     });
   });
 });
@@ -4188,5 +4214,73 @@ describe("byte progress of one large archive (owner re-test 2026-12-04)", () => 
       "data-stage",
       "unpacking",
     );
+  });
+});
+
+describe("add-on engine sounds (A115)", () => {
+  it("names the sound on the card and counts a sound, not a map", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const rb26 = {
+      ...first,
+      cleanName: "RB26",
+      installable: 0,
+      installableScripts: 0,
+      installableMaps: 1,
+      analysis: {
+        ...first.analysis,
+        modId: "rb26",
+        modName: "rb26.zip",
+        claims: [
+          {
+            handler: "sound",
+            kind: "soundAddon" as const,
+            title: "str020rb26",
+            files: ["add-on/sound_str020rb26/dlc.rpf"],
+            ignored: [
+              {
+                rel: "fivem/sound_str020rb26/sfx/dlc_str020rb26/str020rb26.awc",
+                reason: { code: "sound_copy_unused", args: [] },
+              },
+            ],
+            score: 95,
+            evidence: [{ code: "sound_pack_found", args: ["str020rb26"] }],
+            warnings: [],
+            infos: [{ code: "sound_name", args: ["str020rb26"] }],
+            needs: ["lml"],
+            question: null,
+            blocker: null,
+            detail: {
+              type: "map" as const,
+              dlcName: "str020rb26",
+              device: "dlc_str020rb26",
+              ymaps: 0,
+              ytyps: 0,
+              collisions: 0,
+              models: 0,
+              textures: 0,
+              archives: 1,
+              vehicles: false,
+              packRefs: [],
+            },
+          },
+        ],
+      },
+    };
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      installable: 0,
+      installableMaps: 1,
+      mods: [rb26],
+    });
+    renderAt("/");
+    const row = await screen.findByTestId("mod-report");
+    expect(within(row).getByTestId("confidence")).toHaveTextContent(
+      "Add-on motor sesi · Ses adı: str020rb26",
+    );
+    const bar = screen.getByTestId("summary-bar");
+    expect(bar).toHaveTextContent("1 ses");
+    expect(bar).not.toHaveTextContent("harita");
   });
 });

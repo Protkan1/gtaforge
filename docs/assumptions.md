@@ -2525,3 +2525,38 @@ What GTAForge does (owner's plan, 2026-12-18):
   LML loads both as add-on packs. Settled by the owner's game test.
 
 Owner game test (one), in `docs/milestones/M6.md`. Works → A115 V.
+
+A115 update (owner game test S1, 2026-12-18): the V10 put on nine cars in
+GTAForge packs → story mode loads about 10 s, then the game closes without
+a message (twice). "Undo" → the game loads; the V10 pack stays installed.
+Checked offline (a copy of the app's database, nothing written to the
+game folder): the packs GTAForge builds with the sound differ from the
+undone ones **only** in each car's `<audioNameHash>` value; same entries,
+order, sizes, compression, other cars, `content.xml` and `setup2.xml`;
+encoding, CRLF line ends and indentation kept. The undo is a rebuild by
+the same code and loads, so the rebuild itself is not the cause. Next
+cause checked: A116.
+
+## A116 — a car pack must load after the add-on sound pack it uses · O (2026-12-18)
+
+GTAForge's merged packs have `setup2.xml` `<order value="9" />`; the V10
+sound pack has `order` 52 (the RB26 343). In LML's own list the sound pack
+is first, but LML's order and the `setup2.xml` order are different things,
+and no source we use says which one decides when the game mounts packs,
+or whether a car whose `audioNameHash` names a sound of a pack mounted
+later makes the game close. **Assumed** (fits S1: only the sound names
+changed): the `order` decides and a pack is mounted after packs with a
+lower one, so the cars' packs (9) came before the sound (52).
+
+Done (GTAForge's own packs only, nothing in the mod's files): a merged
+pack with a car that uses an add-on sound gets `order` = the highest
+`order` of those sound packs + 1 (read from the installed sound pack's
+`setup2.xml`); back to 9 when no car in it uses one. Kept on every
+rebuild (removing another car, undo). On the real setup: the V10's 52
+gives the car pack 53. Owner test S1b in `docs/milestones/M6.md` decides:
+works → A116 V; still closes → the order is not the cause.
+
+Cars installed with their mod's own pack (A19, A35, A36: 13 of the
+owner's 22) are not changed: that would mean rewriting the mod's pack
+(GTAForge's installed copy, not the store). Possible later (only
+`vehicles.meta` inside it changes, the rest as shipped), after S1b.
