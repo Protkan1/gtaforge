@@ -928,8 +928,14 @@ export interface InstalledSound {
 export interface CarSoundsView {
   cars: CarSound[];
   sounds: InstalledSound[];
-  /** Transaction of the last sound change and how many cars it changed. */
-  lastBatch: [string, number] | null;
+  /** The last sound change, only if undoing it would still change a car. */
+  lastBatch: SoundUndo | null;
+}
+
+/** What "undo" would do: each car's sound now and the one it gets back. */
+export interface SoundUndo {
+  tx: string;
+  cars: { model: string; now: string; back: string }[];
 }
 
 /** One car's new sound; `null` puts its own sound back. */

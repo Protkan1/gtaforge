@@ -8,6 +8,7 @@ import type {
   InstalledMod,
   ItemProgress,
   Precheck,
+  SoundUndo,
 } from "@/lib/api";
 import { makeQueryClient } from "@/lib/queryClient";
 import { routes } from "@/router";
@@ -3799,7 +3800,7 @@ describe("installed screen", () => {
       changeable,
       soundMissing: false,
     });
-    const view = (lastBatch: [string, number] | null = null) => ({
+    const view = (lastBatch: SoundUndo | null = null) => ({
       cars: [car("cara", "ADDER"), car("carb", "aq68lam52v10"), car("carc", "ADDER", false)],
       sounds: [
         {
@@ -3813,7 +3814,15 @@ describe("installed screen", () => {
 
     it("changes sounds in bulk in a separate window, in one step", async () => {
       api.modsInstalled.mockResolvedValue(mods);
-      api.soundsList.mockResolvedValue(view(["tx9", 2]));
+      api.soundsList.mockResolvedValue(
+        view({
+          tx: "tx9",
+          cars: [
+            { model: "cara", now: "aq68lam52v10", back: "ADDER" },
+            { model: "carb", now: "aq68lam52v10", back: "ADDER" },
+          ],
+        }),
+      );
       api.soundsSet.mockResolvedValue("tx1");
       api.soundsUndo.mockResolvedValue(null);
       renderAt("/installed");
@@ -3841,6 +3850,13 @@ describe("installed screen", () => {
         ]);
       });
       expect(await screen.findByText("aq68lam52v10 sesi 2 araca takıldı.")).toBeInTheDocument();
+      // The undo says plainly what it does.
+      expect(screen.getByTestId("sounds-undo")).toHaveTextContent(
+        "Önceki değişikliği geri al (2 araç)",
+      );
+      expect(within(box).getByTestId("sounds-undo-list")).toHaveTextContent(
+        "cara → ADDER · carb → ADDER",
+      );
       fireEvent.click(screen.getByTestId("sounds-undo"));
       await waitFor(() => {
         expect(api.soundsUndo).toHaveBeenCalledWith("tx9");

@@ -334,10 +334,18 @@ fn sounds_are_set_undone_and_put_back_car_by_car() {
     assert_eq!(order_of(&e.game, PACK), Some(9), "kept on a rebuild");
 
     // Undo the batch in one step.
-    let (last, _, n) = mod_install::last_sound_batch(&e.db)
+    let (last, _, list) = mod_install::last_sound_batch(&e.db)
         .expect("last")
         .expect("batch");
-    assert_eq!((last.as_str(), n), (tx.as_str(), 2));
+    assert_eq!((last.as_str(), list.len()), (tx.as_str(), 2));
+    assert_eq!(
+        list[0],
+        mod_install::SoundUndoCar {
+            model: "cara".into(),
+            now: "v10test".into(),
+            back: "ADDER".into()
+        }
+    );
     let p = mod_install::prepare_undo_sounds(&e.db, &e.game, &e.work, &last).expect("undo");
     mod_install::commit_undo_sounds(&e.db, &journal, &e.game, &last, p).expect("undo");
     assert_eq!(
@@ -375,6 +383,32 @@ fn sounds_are_set_undone_and_put_back_car_by_car() {
     );
     let cars = mod_install::car_sounds(&e.db).expect("cars");
     assert!(cars.iter().all(|c| c.sound == "ADDER"));
+    // Only the last change is offered ("back to own sound" -> V10 again),
+    // named plainly; after its undo nothing older is offered.
+    let (last, _, list) = mod_install::last_sound_batch(&e.db)
+        .expect("last")
+        .expect("batch");
+    assert_eq!(
+        list,
+        [mod_install::SoundUndoCar {
+            model: "carb".into(),
+            now: "ADDER".into(),
+            back: "v10test".into()
+        }]
+    );
+    let p = mod_install::prepare_undo_sounds(&e.db, &e.game, &e.work, &last).expect("undo");
+    mod_install::commit_undo_sounds(&e.db, &journal, &e.game, &last, p).expect("undo");
+    assert!(
+        mod_install::last_sound_batch(&e.db)
+            .expect("last")
+            .is_none(),
+        "older changes are not walked back into"
+    );
+    let cars = mod_install::car_sounds(&e.db).expect("cars");
+    let p = mod_install::prepare_set_sounds(&e.db, &e.game, &e.work, &[set("carb", None, &cars)])
+        .expect("prepare");
+    mod_install::commit_set_sounds(&e.db, &journal, &e.game, p).expect("commit");
+    let cars = mod_install::car_sounds(&e.db).expect("cars");
     // Nothing to change: refused, nothing written.
     assert!(matches!(
         mod_install::prepare_set_sounds(&e.db, &e.game, &e.work, &[set("carb", None, &cars)]),

@@ -224,10 +224,12 @@ export function CarSoundsDialog({
               disabled={working}
               data-testid="sounds-undo"
               onClick={() => {
-                undo.mutate(last[0]);
+                undo.mutate(last.tx);
               }}
             >
-              {t("sounds.undo", { count: last[1] })}
+              {last.cars.length === 1 && last.cars[0]
+                ? t("sounds.undoOne", { model: last.cars[0].model, sound: last.cars[0].back })
+                : t("sounds.undoMany", { count: last.cars.length })}
             </Button>
           )}
           <Button
@@ -306,6 +308,13 @@ export function CarSoundsDialog({
             </li>
           ))}
         </ul>
+        {last && last.cars.length > 1 && (
+          <p className="text-xs text-muted-foreground" data-testid="sounds-undo-list">
+            {last.cars
+              .map((c) => t("sounds.undoCar", { model: c.model, sound: c.back }))
+              .join(" · ")}
+          </p>
+        )}
         {fixed > 0 && (
           <p className="text-xs text-muted-foreground" data-testid="sounds-fixed-count">
             {t("sounds.fixedCount", { count: fixed })}

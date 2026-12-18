@@ -2537,7 +2537,7 @@ encoding, CRLF line ends and indentation kept. The undo is a rebuild by
 the same code and loads, so the rebuild itself is not the cause. Next
 cause checked: A116.
 
-## A116 — an add-on sound pack loads before every car pack · O (2026-12-18, changed same day)
+## A116 — an add-on sound pack loads before every car pack; xk hang open · O (2026-12-18, changed same day)
 
 GTAForge's merged car packs have `setup2.xml` `<order value="9" />`; the
 V10 sound pack ships with `order` 52 (the RB26 343). No source we use
@@ -2570,7 +2570,35 @@ whose data refers to a later Rockstar DLC's audio would then break; the
 V10 and RB26 show no such reference we can read (the `.rel` format is not
 documented to us). Limit: a mod's own car pack with `order` 8 or less
 (none on the owner's machine; all at 9) would still load before the
-sound. Owner test S1d in `docs/milestones/M6.md`: works → A116 V.
+sound.
+
+S1d (owner, 2026-12-18): sound pack reinstalled at 8, V10 on bcps,
+xk599xx and xkf40competizione (car packs at 9) → first start
+ERR_GEN_ZLIB_2 on "Entering Story Mode", second start the black
+loading screen again. **The order is not the cause of the xk hang.** The
+order rule stays (sound at 8, car packs untouched): it is harmless and
+S1 (nine cars at 9, sound at 52, game closed) still fits it.
+
+Checked offline after S1d (backups of every version of both xk packs):
+- The pack that loads (no sound change) and the pack that hangs (V10,
+  order 9) differ **only** in `vehicles.meta` (its data blocks and its
+  TOC size fields); every other byte, the nested language archives
+  included, is the same. So the rebuild for a sound change does not
+  damage the language archives.
+- Against the mod's own pack in the store: `americandlc.rpf` (which our
+  reader cannot open) is copied byte for byte; the other language
+  archives are rebuilt since the first install (stored without
+  compression, `global.gxt2` text identical). That pack has always
+  loaded, so this is not the cause either.
+- The only change that makes the game hang is the sound name on these
+  cars. Of the cars tried, the ones that hang or were in the nine-car
+  hang and bcps (loads) differ in `FLAG_SPAWN_ON_TRAILER` (xk599xx,
+  xkf40competizione, r820 and one of bmwm8 / jesko have it; bcps not).
+  **Assumption, not proven:** a car with that flag can be created by the
+  game while story mode loads, and doing that with this add-on sound
+  hangs it. Owner test S1e in `docs/milestones/M6.md` (r820 alone: the
+  flag, no language archives) separates the two ideas.
+
 
 Cars installed with their mod's own pack (A19, A35, A36: 13 of the
 owner's 22) are not changed: that would mean rewriting the mod's pack

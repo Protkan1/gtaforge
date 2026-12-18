@@ -4701,6 +4701,9 @@ pub fn commit_set_sounds_with(
         )?;
     }
     if record {
+        // Only the last change can be undone: older ones are forgotten, so
+        // "undo" never walks back into the history (owner, 2026-12-18).
+        db.conn.execute("DELETE FROM sound_batch", [])?;
         db.conn.execute(
             "INSERT INTO sound_batch (tx_id, at, before_json) VALUES (?1, ?2, ?3)",
             params![
@@ -4713,8 +4716,20 @@ pub fn commit_set_sounds_with(
     Ok(tx)
 }
 
-/// The last sound batch that can be undone: (transaction, when, cars).
-pub fn last_sound_batch(db: &Db) -> Result<Option<(String, i64, usize)>, InstallError> {
+/// One car an undo would change: its sound now and the one it gets back.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundUndoCar {
+    pub model: String,
+    pub now: String,
+    pub back: String,
+}
+
+/// The last sound batch, if undoing it would still change a car:
+/// (transaction, when, the cars it changes). A batch whose cars are gone
+/// or already have those sounds is not offered.
+#[allow(clippy::type_complexity)]
+pub fn last_sound_batch(db: &Db) -> Result<Option<(String, i64, Vec<SoundUndoCar>)>, InstallError> {
     let row: Option<(String, i64, String)> = db
         .conn
         .query_row(
@@ -4723,10 +4738,28 @@ pub fn last_sound_batch(db: &Db) -> Result<Option<(String, i64, usize)>, Install
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
         .ok();
-    Ok(row.map(|(tx, at, json)| {
-        let n = serde_json::from_str::<Vec<SoundAssignment>>(&json).map_or(0, |v| v.len());
-        (tx, at, n)
-    }))
+    let Some((tx, at, json)) = row else {
+        return Ok(None);
+    };
+    let before = serde_json::from_str::<Vec<SoundAssignment>>(&json).unwrap_or_default();
+    let cars = car_sounds(db)?;
+    let list: Vec<SoundUndoCar> = before
+        .iter()
+        .filter_map(|b| {
+            let c = cars.iter().find(|c| {
+                c.mod_id == b.mod_id
+                    && c.part_index == b.part_index
+                    && c.model.eq_ignore_ascii_case(&b.model)
+            })?;
+            let back = b.sound.clone().unwrap_or_else(|| c.original.clone());
+            (!back.eq_ignore_ascii_case(&c.sound)).then(|| SoundUndoCar {
+                model: c.model.clone(),
+                now: c.sound.clone(),
+                back,
+            })
+        })
+        .collect();
+    Ok((!list.is_empty()).then_some((tx, at, list)))
 }
 
 /// Plans undoing sound batch `tx`: every car of it gets its sound from
@@ -4777,8 +4810,9 @@ pub fn commit_undo_sounds(
     p: PreparedSounds,
 ) -> Result<String, InstallError> {
     let out = commit_set_sounds_with(db, |plan| journal.apply(game_root, plan), p, false)?;
-    db.conn
-        .execute("DELETE FROM sound_batch WHERE tx_id = ?1", params![tx])?;
+    // After an undo nothing is left to undo (no walking back in history).
+    let _ = tx;
+    db.conn.execute("DELETE FROM sound_batch", [])?;
     Ok(out)
 }
 

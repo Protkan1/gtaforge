@@ -4067,8 +4067,17 @@ pub async fn mods_export_report(
 pub struct CarSoundsView {
     pub cars: Vec<mod_install::CarSound>,
     pub sounds: Vec<mod_install::InstalledSound>,
-    /// Transaction of the last sound batch and how many cars it changed.
-    pub last_batch: Option<(String, usize)>,
+    /// The last sound change, if undoing it would still change a car:
+    /// its transaction and the cars with their sound now and back.
+    pub last_batch: Option<SoundUndo>,
+}
+
+/// What "undo" would do (A115).
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundUndo {
+    pub tx: String,
+    pub cars: Vec<mod_install::SoundUndoCar>,
 }
 
 #[tauri::command]
@@ -4078,7 +4087,8 @@ pub async fn sounds_list(app: AppHandle) -> CmdResult<CarSoundsView> {
         Ok(CarSoundsView {
             cars: mod_install::car_sounds(&db)?,
             sounds: mod_install::installed_sounds(&db)?,
-            last_batch: mod_install::last_sound_batch(&db)?.map(|(tx, _, n)| (tx, n)),
+            last_batch: mod_install::last_sound_batch(&db)?
+                .map(|(tx, _, cars)| SoundUndo { tx, cars }),
         })
     })
     .await
