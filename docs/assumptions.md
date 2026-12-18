@@ -2460,3 +2460,50 @@ Lara starts unticked with the warning "Oyun hikâye modu yüklenirken
 try a second streamed add-on ped mod. If it crashes too, the cause is in
 GTAForge's streamed ped pack; if it works, the cause is in Lara. Listed in
 `docs/release-blockers.md`.
+
+## A115 — add-on engine sounds and "put this sound on that car" · O (2026-12-18)
+
+Test mods (inspected, nothing run): "Lamborghini 5.2L V10 Engine Sound"
+v3.0 (Aquaphobic) and "Streiter V12 / Nissan Skyline RB26 Engine Sound"
+(PantaRei).
+
+| | V10 (Aquaphobic) | RB26 (PantaRei) |
+|---|---|---|
+| Single player form | `.oiv`: one `<add>` of `mod/aq68lam52v10/dlc.rpf` to `update\x64\dlcpacks\aq68lam52v10\dlc.rpf` plus the `dlclist.xml` line | ready `add-on/sound_str020rb26/dlc.rpf` (classic dlcpacks folder) |
+| `dlc.rpf` | `content.xml`, `setup2.xml`, `x64/audio/<n>_game.dat151.rel`, `<n>_sounds.dat54.rel`, two `.nametable`, `x64/audio/sfx/dlc_<n>/<n>.awc` + `<n>_npc.awc` | same, without the `.nametable` files |
+| `content.xml` | `AUDIO_GAMEDATA` (`…/audio/<n>_game.dat`), `AUDIO_SOUNDDATA`, `AUDIO_WAVEPACK` (`…/audio/sfx/dlc_<n>`), nothing else | same |
+| Other copies | `FiveM Resource/` (with `fxmanifest.lua`), `Documentation/` (`.rel.xml`, `.nametable`) | `fivem/sound_str020rb26/` (with `fxmanifest.lua`) |
+| Sound name | `aq68lam52v10`: readme ("replace this line with `<audioNameHash>aq68lam52v10</audioNameHash>`"), the package description and `Documentation/…dat151.rel.xml` (`Item type="Vehicle"`, `Name` `aq68lam52v10`) | no readme; `setup2.xml` `nameHash` `str020rb26`; its joaat hash is in `str020rb26_game.dat151.rel` at the same place as the V10's `Vehicle` item hash in its own file |
+
+What GTAForge does (owner's plan, 2026-12-18):
+- **Recognising:** a `dlc.rpf` whose `content.xml` lists only `AUDIO_…`
+  files, one `AUDIO_GAMEDATA`, is a sound pack. Sound names are the
+  pack's `nameHash` and the stem of `<stem>_game.dat`, **kept only when
+  the name's joaat hash is in that `.rel` file's bytes**. This is a
+  check, not a reading of the `.rel` format: the format itself is not
+  documented in any source we use, so which item the hash belongs to
+  (a `Vehicle` item) is known for the V10 from its own XML and **assumed
+  for the RB26** (the hash sits where the V10's does). The owner's game
+  test with one of them settles it for both.
+- **Install:** the pack unchanged in its own LML folder (`<DlcRpf>`,
+  like weapons). The V10 keeps its OIV path (A39/A81: the `dlclist.xml`
+  line becomes LML's own load). FiveM and documentation copies are left
+  out with a reason.
+- **"Put this sound on that car":** a car's sound is its `audioNameHash`
+  in `vehicles.meta` (both readmes say so; A29 already reads it). The car
+  part gets an `audio` change (model → sound); the car's merged pack is
+  rebuilt from the stored mod with every change applied (renames first),
+  through the journal, like a rename (M2). Only the text inside that car's
+  own `<audioNameHash>` changes; the mod's files in the store never do.
+  Several cars are one transaction; the values before are stored
+  (`sound_batch`, DB v12) so the batch is undone in one step (a new
+  transaction). One car can go back to its own sound alone. Only sounds of
+  installed mods, base-game car names (A29 list) or the car's own sound
+  are accepted. Cars installed as shipped in their own folder (A19, A35,
+  A36) are not changed: their pack is the mod's own file. A car whose
+  sound mod was removed is flagged ("may have no engine sound").
+- **Not known:** whether the game needs anything else for a car to use an
+  add-on sound (for example the sound pack loaded before the car pack);
+  LML loads both as add-on packs. Settled by the owner's game test.
+
+Owner game test (one), in `docs/milestones/M6.md`. Works → A115 V.

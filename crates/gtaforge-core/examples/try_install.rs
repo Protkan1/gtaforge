@@ -89,6 +89,9 @@ fn main() {
     )
     .expect("prepare");
     mod_install::commit_install(&db, &journal, game, p).expect("commit");
+    for s in mod_install::installed_sounds(&db).expect("sounds") {
+        println!("sound: {} ({})", s.name, s.mod_name);
+    }
     let after = snapshot(game);
     let added: Vec<&String> = after.keys().filter(|k| !before.contains_key(*k)).collect();
     let changed: Vec<&String> = after

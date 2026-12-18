@@ -337,6 +337,8 @@ fn load_car(
         .unwrap_or_else(|| "car".into());
     for c in changes {
         match c.kind.as_str() {
+            // Applied after every rename, below (A115).
+            crate::vehicle_sound::AUDIO_CHANGE => {}
             "rename" => {
                 let is_model = detail
                     .models
@@ -364,6 +366,14 @@ fn load_car(
                 conflicts::reassign_carcols_id(&mut files, k, from, to);
             }
         }
+    }
+    // A115: a sound the user put on a car, in GTAForge's copy only.
+    for c in changes
+        .iter()
+        .filter(|c| c.kind == crate::vehicle_sound::AUDIO_CHANGE)
+    {
+        crate::vehicle_sound::set_in_files(&mut files, &c.from, &c.to)
+            .map_err(|e| InstallError::Corrupt(e.to_string()))?;
     }
     Ok(if is_pack {
         vehicle_pack::car_from_pack(&key, &files)
@@ -788,6 +798,8 @@ pub fn prepare_install_with(
                 // Map packs are installed as shipped, never merged (M4).
                 let kind = if !md.peds.is_empty() {
                     "ped"
+                } else if claim.kind == crate::engine::PartKind::SoundAddon {
+                    "sound"
                 } else if !md.weapons.is_empty()
                     || claim.kind == crate::engine::PartKind::WeaponAddon
                 {
@@ -799,6 +811,15 @@ pub fn prepare_install_with(
                 // Pack facts (name, archives, packs it reads) for conflicts,
                 // the limit advisor and A35 later.
                 part.detail = md.as_pack_detail();
+                // A115: the sounds this pack brings, for "put this sound on
+                // that car".
+                for s in &md.sounds {
+                    part.changes.push(AppliedChange {
+                        kind: crate::vehicle_sound::SOUND_CHANGE.into(),
+                        from: md.dlc_name.clone().unwrap_or_default(),
+                        to: s.clone(),
+                    });
+                }
                 let base = md.dlc_name.clone().unwrap_or_else(|| claim.title.clone());
                 // A ready pack as shipped, or the pack of an OIV map package
                 // built from its loose files (A39).
@@ -2027,6 +2048,16 @@ fn plan_oiv_part(
         )?;
         first_folder = first_folder.or(p.folder.clone());
         part.files.extend(p.files);
+        // A115: a sound pack inside the package (Aquaphobic's engine sounds).
+        if let Some(d) = crate::handlers::map::sound_facts_at(&tree.path(&pack.source)) {
+            for s in d.sounds {
+                part.changes.push(AppliedChange {
+                    kind: crate::vehicle_sound::SOUND_CHANGE.into(),
+                    from: pack.name.clone(),
+                    to: s,
+                });
+            }
+        }
     }
     // Replacements: one folder; game-path files mirror their path so two
     // files of one name never meet.
@@ -3235,6 +3266,7 @@ fn plan_script_part(
         PartKind::MapAddon => "map",
         PartKind::PedAddon => "ped",
         PartKind::WeaponAddon => "weapon",
+        PartKind::SoundAddon => "sound",
         PartKind::MenyooPlacement => "menyooPlacement",
         PartKind::MapEditorPlacement => "mapEditorPlacement",
         PartKind::Replace => "replace",
@@ -4331,4 +4363,404 @@ pub fn forget_disabled(db: &Db, id: &str, delete_store: bool) -> Result<bool, In
         let _ = fs::remove_dir_all(parent);
     }
     Ok(true)
+}
+
+// ---------------------------------------------------------------------------
+// Car sounds (M6, A115): "put this sound on that car".
+
+/// One add-on car and its sound, for the sound screen.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CarSound {
+    pub mod_id: String,
+    pub mod_name: String,
+    pub part_index: usize,
+    /// Model (spawn) name as installed.
+    pub model: String,
+    /// The sound the car uses now (`audioNameHash`).
+    pub sound: String,
+    /// The car's own sound, as the mod ships it.
+    pub original: String,
+    /// GTAForge can change it: the car is in one of GTAForge's merged packs.
+    /// A car installed as shipped in its own folder is left as it is.
+    pub changeable: bool,
+    /// The car uses a sound GTAForge put on it whose mod is no longer
+    /// installed: the car may have no engine sound.
+    pub sound_missing: bool,
+}
+
+/// A sound an installed mod brings (A115).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledSound {
+    pub name: String,
+    pub mod_id: String,
+    pub mod_name: String,
+}
+
+/// One car's sound to set: `sound` `None` = back to the car's own sound.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundAssignment {
+    pub mod_id: String,
+    pub part_index: usize,
+    pub model: String,
+    pub sound: Option<String>,
+}
+
+fn installed_mod_names(db: &Db) -> Result<Vec<(String, String)>, InstallError> {
+    let mut stmt = db
+        .conn
+        .prepare("SELECT id, COALESCE(display_name, name) FROM installed_mod ORDER BY name")?;
+    let rows = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<Vec<(String, String)>, _>>()?;
+    Ok(rows)
+}
+
+/// Model name as installed (after a rename).
+fn model_as_installed(p: &PartRow, model: &str) -> String {
+    p.changes
+        .iter()
+        .find(|c| c.kind == "rename" && c.from.eq_ignore_ascii_case(model))
+        .map_or_else(|| model.to_string(), |c| c.to.clone())
+}
+
+/// Every installed add-on car with its sound.
+pub fn car_sounds(db: &Db) -> Result<Vec<CarSound>, InstallError> {
+    let known: Vec<String> = installed_sounds(db)?.into_iter().map(|s| s.name).collect();
+    let mut out = Vec::new();
+    for (id, name) in installed_mod_names(db)? {
+        for p in load_parts(db, &id)? {
+            if p.kind != "vehicle" {
+                continue;
+            }
+            for m in &p.detail.models {
+                let model = model_as_installed(&p, &m.model_name);
+                // A rename also renames a sound named like the model (A21).
+                let original = if m.audio_name.eq_ignore_ascii_case(&m.model_name) {
+                    model.clone()
+                } else {
+                    m.audio_name.clone()
+                };
+                let sound = p
+                    .changes
+                    .iter()
+                    .find(|c| {
+                        c.kind == crate::vehicle_sound::AUDIO_CHANGE
+                            && c.from.eq_ignore_ascii_case(&model)
+                    })
+                    .map_or_else(|| original.clone(), |c| c.to.clone());
+                out.push(CarSound {
+                    mod_id: id.clone(),
+                    mod_name: name.clone(),
+                    part_index: p.index,
+                    model,
+                    original: original.clone(),
+                    changeable: p.pack.is_some() && p.car_key.is_some(),
+                    sound_missing: !sound.eq_ignore_ascii_case(&original)
+                        && !known.iter().any(|k| k.eq_ignore_ascii_case(&sound))
+                        && !crate::vanilla::is_vanilla_vehicle(&sound),
+                    sound,
+                });
+            }
+        }
+    }
+    out.sort_by(|a, b| {
+        a.model
+            .to_ascii_lowercase()
+            .cmp(&b.model.to_ascii_lowercase())
+    });
+    Ok(out)
+}
+
+/// Every sound installed mods bring.
+pub fn installed_sounds(db: &Db) -> Result<Vec<InstalledSound>, InstallError> {
+    let mut out: Vec<InstalledSound> = Vec::new();
+    for (id, name) in installed_mod_names(db)? {
+        for p in load_parts(db, &id)? {
+            for c in p
+                .changes
+                .iter()
+                .filter(|c| c.kind == crate::vehicle_sound::SOUND_CHANGE)
+            {
+                if !out.iter().any(|s| s.name.eq_ignore_ascii_case(&c.to)) {
+                    out.push(InstalledSound {
+                        name: c.to.clone(),
+                        mod_id: id.clone(),
+                        mod_name: name.clone(),
+                    });
+                }
+            }
+        }
+    }
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(out)
+}
+
+/// A sound change ready to be written. Nothing has touched the game yet.
+#[derive(Debug)]
+pub struct PreparedSounds {
+    pub plan: Plan,
+    /// Cars whose sound changes.
+    pub cars: usize,
+    /// Packs rebuilt.
+    pub packs: Vec<String>,
+    /// (mod id, part index, new changes).
+    updates: Vec<(String, usize, Vec<AppliedChange>)>,
+    /// What to set to undo this batch.
+    before: Vec<SoundAssignment>,
+    work: PathBuf,
+}
+
+/// Plans setting the sounds of `list` as **one** transaction: each car's
+/// part gets (or loses) its [`crate::vehicle_sound::AUDIO_CHANGE`], and
+/// every merged pack holding one of them is rebuilt from the stored mods.
+pub fn prepare_set_sounds(
+    db: &Db,
+    work_root: &Path,
+    list: &[SoundAssignment],
+) -> Result<PreparedSounds, InstallError> {
+    let known: Vec<String> = installed_sounds(db)?.into_iter().map(|s| s.name).collect();
+    let cars = car_sounds(db)?;
+    // (mod id, part index) -> changes after this batch.
+    let mut changed: BTreeMap<(String, usize), Vec<AppliedChange>> = BTreeMap::new();
+    let mut before = Vec::new();
+    let mut count = 0;
+    for a in list {
+        let car = cars
+            .iter()
+            .find(|c| {
+                c.mod_id == a.mod_id
+                    && c.part_index == a.part_index
+                    && c.model.eq_ignore_ascii_case(&a.model)
+            })
+            .ok_or_else(|| InstallError::Corrupt(format!("no car {}", a.model)))?;
+        if !car.changeable {
+            return Err(InstallError::Corrupt(format!(
+                "{}: installed as shipped, its sound is not changed",
+                car.model
+            )));
+        }
+        let target = a.sound.clone().unwrap_or_else(|| car.original.clone());
+        if target.eq_ignore_ascii_case(&car.sound) {
+            continue;
+        }
+        if !crate::vehicle_sound::valid_sound_name(&target) {
+            return Err(InstallError::Corrupt(format!("invalid sound {target}")));
+        }
+        // A sound GTAForge does not know (neither installed nor a base-game
+        // car's own) is refused: the car would have no engine sound.
+        if !target.eq_ignore_ascii_case(&car.original)
+            && !known.iter().any(|k| k.eq_ignore_ascii_case(&target))
+            && !crate::vanilla::is_vanilla_vehicle(&target)
+        {
+            return Err(InstallError::Corrupt(format!("unknown sound {target}")));
+        }
+        let key = (a.mod_id.clone(), a.part_index);
+        if !changed.contains_key(&key) {
+            let p = load_parts(db, &a.mod_id)?
+                .into_iter()
+                .find(|p| p.index == a.part_index)
+                .ok_or_else(|| InstallError::Corrupt(format!("{}#{}", a.mod_id, a.part_index)))?;
+            changed.insert(key.clone(), p.changes);
+        }
+        let changes = changed.get_mut(&key).expect("inserted above");
+        changes.retain(|c| {
+            !(c.kind == crate::vehicle_sound::AUDIO_CHANGE
+                && c.from.eq_ignore_ascii_case(&car.model))
+        });
+        if !target.eq_ignore_ascii_case(&car.original) {
+            changes.push(AppliedChange {
+                kind: crate::vehicle_sound::AUDIO_CHANGE.into(),
+                from: car.model.clone(),
+                to: target,
+            });
+        }
+        before.push(SoundAssignment {
+            mod_id: car.mod_id.clone(),
+            part_index: car.part_index,
+            model: car.model.clone(),
+            sound: (!car.sound.eq_ignore_ascii_case(&car.original)).then(|| car.sound.clone()),
+        });
+        count += 1;
+    }
+    if changed.is_empty() {
+        return Err(InstallError::Nothing);
+    }
+    // The packs to rebuild.
+    let mut packs: BTreeSet<String> = BTreeSet::new();
+    for (id, idx) in changed.keys() {
+        if let Some(p) = load_parts(db, id)?.into_iter().find(|p| p.index == *idx)
+            && let Some(pack) = p.pack
+        {
+            packs.insert(pack);
+        }
+    }
+    let work = work_root.join(uuid::Uuid::new_v4().to_string());
+    fs::create_dir_all(&work)?;
+    let mut ops = Vec::new();
+    for pack in &packs {
+        let mut stmt = db.conn.prepare(
+            "SELECT p.mod_id, p.part_index, m.name, m.store_dir FROM installed_part p JOIN installed_mod m ON m.id = p.mod_id
+             WHERE p.pack = ?1 ORDER BY m.installed_at, p.mod_id, p.part_index",
+        )?;
+        let members: Vec<PackMember> = stmt
+            .query_map(params![pack], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut cars = Vec::new();
+        for (id, idx, name, store) in members {
+            let tree = ModTree::from_dir(&id, &name, Path::new(&store))?;
+            let part = load_parts(db, &id)?
+                .into_iter()
+                .find(|p| p.index as i64 == idx)
+                .ok_or_else(|| InstallError::Corrupt(format!("{id}#{idx}")))?;
+            let changes = changed
+                .get(&(id.clone(), part.index))
+                .cloned()
+                .unwrap_or(part.changes.clone());
+            cars.push(load_car(&tree, &part.detail, &changes)?);
+        }
+        let dir = work.join(format!("{FOLDER_PREFIX}{pack}"));
+        fs::create_dir_all(&dir)?;
+        let mut f = fs::File::create(dir.join("dlc.rpf"))?;
+        vehicle_pack::build_pack(pack, &cars.iter().collect::<Vec<_>>())?.write(&mut f)?;
+        drop(f);
+        ops.push(Op::Put {
+            rel: format!("{}/dlc.rpf", pack_folder(pack)),
+            source: dir.join("dlc.rpf"),
+            expected_replace: true,
+        });
+    }
+    Ok(PreparedSounds {
+        plan: Plan {
+            kind: "car-sounds".into(),
+            label: format!("{count} car sounds"),
+            ops,
+            data_folders: Vec::new(),
+        },
+        cars: count,
+        packs: packs.into_iter().collect(),
+        updates: changed
+            .into_iter()
+            .map(|((id, idx), c)| (id, idx, c))
+            .collect(),
+        before,
+        work,
+    })
+}
+
+/// Writes a prepared sound change and records how to undo it.
+pub fn commit_set_sounds(
+    db: &Db,
+    journal: &Journal<'_>,
+    game_root: &Path,
+    p: PreparedSounds,
+) -> Result<String, InstallError> {
+    commit_set_sounds_with(db, |plan| journal.apply(game_root, plan), p, true)
+}
+
+/// [`commit_set_sounds`] with the journal call supplied (fault-injection
+/// tests); `record` keeps the batch for undo (an undo itself is not kept).
+pub fn commit_set_sounds_with(
+    db: &Db,
+    apply: impl FnOnce(&Plan) -> Result<String, JournalError>,
+    p: PreparedSounds,
+    record: bool,
+) -> Result<String, InstallError> {
+    let result = apply(&p.plan);
+    let _ = fs::remove_dir_all(&p.work);
+    let tx = result?;
+    let bad = |e: serde_json::Error| InstallError::Corrupt(e.to_string());
+    for (id, idx, changes) in &p.updates {
+        db.conn.execute(
+            "UPDATE installed_part SET renames_json = ?1 WHERE mod_id = ?2 AND part_index = ?3",
+            params![
+                serde_json::to_string(changes).map_err(bad)?,
+                id,
+                *idx as i64
+            ],
+        )?;
+    }
+    if record {
+        db.conn.execute(
+            "INSERT INTO sound_batch (tx_id, at, before_json) VALUES (?1, ?2, ?3)",
+            params![
+                tx,
+                now_unix(),
+                serde_json::to_string(&p.before).map_err(bad)?
+            ],
+        )?;
+    }
+    Ok(tx)
+}
+
+/// The last sound batch that can be undone: (transaction, when, cars).
+pub fn last_sound_batch(db: &Db) -> Result<Option<(String, i64, usize)>, InstallError> {
+    let row: Option<(String, i64, String)> = db
+        .conn
+        .query_row(
+            "SELECT tx_id, at, before_json FROM sound_batch ORDER BY at DESC, rowid DESC LIMIT 1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .ok();
+    Ok(row.map(|(tx, at, json)| {
+        let n = serde_json::from_str::<Vec<SoundAssignment>>(&json).map_or(0, |v| v.len());
+        (tx, at, n)
+    }))
+}
+
+/// Plans undoing sound batch `tx`: every car of it gets its sound from
+/// before back (one transaction). Cars removed since are skipped.
+pub fn prepare_undo_sounds(
+    db: &Db,
+    work_root: &Path,
+    tx: &str,
+) -> Result<PreparedSounds, InstallError> {
+    let json: String = db
+        .conn
+        .query_row(
+            "SELECT before_json FROM sound_batch WHERE tx_id = ?1",
+            params![tx],
+            |r| r.get(0),
+        )
+        .map_err(|_| InstallError::NotInstalled(tx.into()))?;
+    let before: Vec<SoundAssignment> =
+        serde_json::from_str(&json).map_err(|e| InstallError::Corrupt(e.to_string()))?;
+    let cars = car_sounds(db)?;
+    let list: Vec<SoundAssignment> = before
+        .into_iter()
+        .filter(|b| {
+            cars.iter().any(|c| {
+                c.mod_id == b.mod_id
+                    && c.part_index == b.part_index
+                    && c.model.eq_ignore_ascii_case(&b.model)
+            })
+        })
+        .collect();
+    prepare_set_sounds(db, work_root, &list)
+}
+
+/// Forgets sound batch `tx` (nothing of it is left to undo).
+pub fn forget_sound_batch(db: &Db, tx: &str) -> Result<(), InstallError> {
+    db.conn
+        .execute("DELETE FROM sound_batch WHERE tx_id = ?1", params![tx])?;
+    Ok(())
+}
+
+/// Writes a prepared undo and forgets batch `tx`.
+pub fn commit_undo_sounds(
+    db: &Db,
+    journal: &Journal<'_>,
+    game_root: &Path,
+    tx: &str,
+    p: PreparedSounds,
+) -> Result<String, InstallError> {
+    let out = commit_set_sounds_with(db, |plan| journal.apply(game_root, plan), p, false)?;
+    db.conn
+        .execute("DELETE FROM sound_batch WHERE tx_id = ?1", params![tx])?;
+    Ok(out)
 }

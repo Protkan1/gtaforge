@@ -160,6 +160,13 @@ const MIGRATIONS: &[&str] = &[
         priority     INTEGER NOT NULL,
         PRIMARY KEY (mod_id, part_index)
     );",
+    // v12 (M6, A115): car sound changes, one row per applied batch: what
+    // each car's sound was before, so the batch can be undone in one step.
+    "CREATE TABLE sound_batch (
+        tx_id       TEXT PRIMARY KEY,
+        at          INTEGER NOT NULL,
+        before_json TEXT NOT NULL
+    );",
 ];
 
 pub const SCHEMA_VERSION: i64 = MIGRATIONS.len() as i64;

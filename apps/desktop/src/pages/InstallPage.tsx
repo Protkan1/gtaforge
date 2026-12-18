@@ -189,15 +189,24 @@ function SummaryBar({
       ).length,
     0,
   );
+  // A115: add-on sound packs, map-shaped in the backend count too.
+  const sounds = picked.reduce(
+    (n, m) =>
+      n +
+      m.analysis.claims.filter(
+        (c) => c.kind === "soundAddon" && c.blocker === null && c.question === null,
+      ).length,
+    0,
+  );
   // A114: saved Menyoo outfits are a placement part in the backend count,
   // not a map (owner, Lara).
   const outfitClaims = picked.flatMap((m) =>
     m.analysis.claims.filter((c) => outfitCount(c) > 0 && c.blocker === null && !isOff(c)),
   );
   const outfits = outfitClaims.reduce((n, c) => n + outfitCount(c), 0);
-  const maps = mapsAll - peds - weapons - outfitClaims.length;
+  const maps = mapsAll - peds - weapons - sounds - outfitClaims.length;
   const others =
-    outfits + scripts + maps + peds + pedsPending + weapons + replaces + presets + oivs;
+    outfits + scripts + maps + peds + pedsPending + weapons + sounds + replaces + presets + oivs;
   const files = report.mapped;
   return (
     <div
@@ -213,6 +222,7 @@ function SummaryBar({
             peds + pedsPending > 0 ? t("summary.peds", { count: peds + pedsPending }) : null,
             pedsPending > 0 ? t("summary.choiceNeeded") : null,
             weapons > 0 ? t("summary.weapons", { count: weapons }) : null,
+            sounds > 0 ? t("summary.sounds", { count: sounds }) : null,
             outfits > 0 ? t("summary.outfits", { count: outfits }) : null,
             replaces > 0 ? t("summary.replaces", { count: replaces }) : null,
             presets > 0 ? t("summary.presets", { count: presets }) : null,
@@ -386,6 +396,7 @@ function InstalledCards({
       (c.detail.type === "map" || c.detail.type === "placement") &&
       c.kind !== "pedAddon" &&
       c.kind !== "weaponAddon" &&
+      c.kind !== "soundAddon" &&
       outfitCount(c) === 0,
   );
   const outfits = shown.reduce(
@@ -397,6 +408,7 @@ function InstalledCards({
     0,
   );
   const weaponParts = countParts((c) => c.kind === "weaponAddon");
+  const soundParts = countParts((c) => c.kind === "soundAddon");
   const pedParts = countParts((c) => c.kind === "pedAddon" && !isOff(c));
   const replaceParts = countParts((c) => c.detail.type === "replace");
   const oivParts = countParts((c) => c.detail.type === "oiv");
@@ -410,6 +422,7 @@ function InstalledCards({
     mapParts > 0 ? t("install.doneMaps", { count: mapParts }) : null,
     pedParts > 0 ? t("install.donePeds", { count: pedParts }) : null,
     weaponParts > 0 ? t("install.doneWeapons", { count: weaponParts }) : null,
+    soundParts > 0 ? t("install.doneSounds", { count: soundParts }) : null,
     outfits > 0 ? t("install.doneOutfits", { count: outfits }) : null,
     replaceParts > 0 ? t("install.doneReplaces", { count: replaceParts }) : null,
     presets > 0 ? t("install.donePresets", { count: presets }) : null,
@@ -424,6 +437,7 @@ function InstalledCards({
     mapParts > 0 ? t("install.doneShort.maps", { count: mapParts }) : null,
     pedParts > 0 ? t("install.doneShort.peds", { count: pedParts }) : null,
     weaponParts > 0 ? t("install.doneShort.weapons", { count: weaponParts }) : null,
+    soundParts > 0 ? t("install.doneShort.sounds", { count: soundParts }) : null,
     outfits > 0 ? t("install.doneShort.outfits", { count: outfits }) : null,
     replaceParts > 0 ? t("install.doneShort.replaces", { count: replaceParts }) : null,
     presets > 0 ? t("install.doneShort.presets", { count: presets }) : null,

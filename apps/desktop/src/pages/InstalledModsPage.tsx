@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { EmptyGarage } from "@/components/EmptyGarage";
 import { type ModKind, ModThumb } from "@/components/ModThumb";
+import { CarSounds } from "@/components/CarSounds";
 import { PageHeader } from "@/components/PageHeader";
 import { RemovalOverlay } from "@/components/RemovalOverlay";
 import { Renamed } from "@/components/Renamed";
@@ -869,6 +870,7 @@ export function InstalledModsPage() {
         </p>
       )}
       {list.data?.length === 0 && <EmptyGarage />}
+      {all.length > 0 && <CarSounds busy={busy} onMessage={setMessage} />}
       {all.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="garage-toolbar">
           <label className="relative min-w-56 flex-1">

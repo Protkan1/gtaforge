@@ -49,6 +49,9 @@ const api = vi.hoisted(() => ({
   modsOivAddon: vi.fn(),
   modsOivFileGroups: vi.fn(),
   modsOivFiles: vi.fn(),
+  soundsList: vi.fn(),
+  soundsSet: vi.fn(),
+  soundsUndo: vi.fn(),
   modsSetImage: vi.fn(),
   modsAnswer: vi.fn(),
   modsChooseConflict: vi.fn(),
@@ -196,6 +199,7 @@ beforeEach(() => {
   api.modsPrecheck.mockImplementation((paths: string[]) => Promise.resolve(smallCheck(paths)));
   api.modsPending.mockResolvedValue([]);
   api.modsReplaced.mockResolvedValue([]);
+  api.soundsList.mockResolvedValue({ cars: [], sounds: [], lastBatch: null });
   api.modsDiscard.mockResolvedValue(null);
   api.limitsSetting.mockResolvedValue({ managed: true, installed: null });
   api.systemInfo.mockResolvedValue({
@@ -3782,6 +3786,80 @@ describe("installed screen", () => {
     const empty = await screen.findByTestId("empty-garage");
     expect(empty).toHaveTextContent("Henüz mod yok");
     expect(within(empty).getByRole("link", { name: "Kurulum'a git" })).toHaveAttribute("href", "/");
+  });
+
+  describe("car sounds in the Garage (A115)", () => {
+    const car = (model: string, sound: string, changeable = true) => ({
+      modId: `id-${model}`,
+      modName: `Mod ${model}`,
+      partIndex: 0,
+      model,
+      sound,
+      original: "ADDER",
+      changeable,
+      soundMissing: false,
+    });
+    const view = (lastBatch: [string, number] | null = null) => ({
+      cars: [car("cara", "ADDER"), car("carb", "aq68lam52v10"), car("carc", "ADDER", false)],
+      sounds: [{ name: "aq68lam52v10", modId: "v10", modName: "Lamborghini V10" }],
+      lastBatch,
+    });
+
+    it("puts a sound on every ticked car in one step", async () => {
+      api.modsInstalled.mockResolvedValue(mods);
+      api.soundsList.mockResolvedValue(view());
+      api.soundsSet.mockResolvedValue("tx1");
+      renderAt("/installed");
+      const box = await screen.findByTestId("car-sounds");
+      expect(within(box).getByText(/Araç sesleri \(3 araç\)/)).toBeInTheDocument();
+      // Each car shows the sound it uses now.
+      const rows = within(box).getAllByTestId("car-sound");
+      expect(rows[0]).toHaveTextContent("ADDER (kendi sesi)");
+      expect(rows[1]).toHaveTextContent("aq68lam52v10 (orijinali: ADDER)");
+      expect(within(box).getByText(/sesi değiştirilemez/)).toBeInTheDocument();
+      fireEvent.click(within(box).getByTestId("sounds-all"));
+      fireEvent.change(within(box).getByTestId("sound-select"), {
+        target: { value: "aq68lam52v10" },
+      });
+      fireEvent.click(within(box).getByRole("button", { name: "Seçilen 2 araca uygula" }));
+      await waitFor(() => {
+        expect(api.soundsSet).toHaveBeenCalledWith([
+          { modId: "id-cara", partIndex: 0, model: "cara", sound: "aq68lam52v10" },
+          { modId: "id-carb", partIndex: 0, model: "carb", sound: "aq68lam52v10" },
+        ]);
+      });
+      expect(await screen.findByText("aq68lam52v10 sesi 2 araca takıldı.")).toBeInTheDocument();
+    });
+
+    it("puts one car's own sound back and undoes the last change", async () => {
+      api.modsInstalled.mockResolvedValue(mods);
+      api.soundsList.mockResolvedValue(view(["tx9", 2]));
+      api.soundsSet.mockResolvedValue("tx2");
+      api.soundsUndo.mockResolvedValue(null);
+      renderAt("/installed");
+      const box = await screen.findByTestId("car-sounds");
+      const back = within(box).getAllByTestId("sound-back");
+      expect(back).toHaveLength(1);
+      fireEvent.click(back[0] as HTMLElement);
+      await waitFor(() => {
+        expect(api.soundsSet).toHaveBeenCalledWith([
+          { modId: "id-carb", partIndex: 0, model: "carb", sound: null },
+        ]);
+      });
+      fireEvent.click(
+        within(box).getByRole("button", { name: /Son ses değişikliğini geri al \(2 araç\)/ }),
+      );
+      await waitFor(() => {
+        expect(api.soundsUndo).toHaveBeenCalledWith("tx9");
+      });
+    });
+
+    it("is hidden without add-on cars", async () => {
+      api.modsInstalled.mockResolvedValue(mods);
+      renderAt("/installed");
+      await screen.findByTestId("garage-toolbar");
+      expect(screen.queryByTestId("car-sounds")).not.toBeInTheDocument();
+    });
   });
 });
 

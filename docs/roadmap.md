@@ -25,7 +25,7 @@ installed without a manual mapping (A30).
 | Handling-only mods (`handling.meta` edits) | ⏳ | M5 | a lone `handling.meta` for game cars → LML data replace |
 | Vehicle megapacks (many add-ons in one archive) | ✅ | M2 | one claim per car, variant questions |
 | Emergency lighting (ELS) cars | ⏳ | M6.5 | car + `.xml` VCF for ELS; needs the ELS plugin (dependency) |
-| Vehicle sounds (engine sound add-on packs, `.awc`/`.rel`) | ⏳ | M6 | audio dlc pack → own LML pack; `audioNameHash` link checked |
+| Vehicle sounds (engine sound add-on packs, `.awc`/`.rel`) | ✅ (game test pending, A115) | M6 | audio-only dlc pack (or the `.oiv` holding it) → own LML pack; sound name read and checked (A115); Garage → Car sounds sets `audioNameHash` in GTAForge's merged packs, one transaction, undo in one step |
 | Vehicle sound replace | ⏳ | M5 | game audio file names → LML `FileReplacement` |
 
 ## Paint Jobs

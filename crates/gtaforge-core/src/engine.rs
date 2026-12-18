@@ -88,6 +88,8 @@ pub enum PartKind {
     PedAddon,
     /// Add-on weapon pack (M6): installed unchanged, own LML pack.
     WeaponAddon,
+    /// Add-on sound pack (A115): installed unchanged, own LML pack.
+    SoundAddon,
     /// Menyoo placement file (`menyooStuff/Spooner/`, A38).
     MenyooPlacement,
     /// Map Editor map (`scripts/AutoloadMaps/`, A38).

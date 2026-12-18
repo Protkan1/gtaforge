@@ -9,6 +9,7 @@ pub mod ped;
 pub mod replace;
 pub mod reshade_preset;
 pub mod script;
+pub mod sound;
 pub mod vehicle;
 pub mod weapon;
 
@@ -47,6 +48,7 @@ pub fn with_answers(answers: &std::collections::BTreeMap<String, String>) -> Vec
             choices: variants.clone(),
         }),
         Box::new(weapon::WeaponHandler),
+        Box::new(sound::SoundHandler),
         Box::new(reshade_preset::ReShadeHandler),
         Box::new(oiv::OivHandler { choices: variants }),
     ]

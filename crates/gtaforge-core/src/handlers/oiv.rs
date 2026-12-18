@@ -586,7 +586,7 @@ fn claim(tree: &ModTree, dir: &str, pkg: oiv::Package) -> Claim {
                 .to_ascii_lowercase()
                 .starts_with(&format!("{}/", dir.to_ascii_lowercase()))
     };
-    let ignored = tree
+    let mut ignored: Vec<crate::engine::Ignored> = tree
         .files
         .iter()
         .filter(|f| inside(&f.rel) && files.binary_search(&f.rel).is_err())
@@ -664,6 +664,22 @@ fn claim(tree: &ModTree, dir: &str, pkg: oiv::Package) -> Claim {
     }
     if pkg.settings_fields.is_some() {
         infos.push(Note::new("oiv_changes_game_settings", &[]));
+    }
+    // A115: sound packs in the package (engine sounds); the mod's other
+    // copies of their files (FiveM resource, documentation) stay out.
+    let sounds: Vec<String> = pkg
+        .packs
+        .iter()
+        .filter_map(|p| crate::handlers::map::sound_facts_at(&tree.path(&p.source)))
+        .flat_map(|d| d.sounds)
+        .collect();
+    if !sounds.is_empty() {
+        infos.push(Note::new("sound_name", &[&sounds.join(", ")]));
+        for i in crate::handlers::sound::copies(tree, &sounds, "") {
+            if !ignored.iter().any(|x| x.rel == i.rel) {
+                ignored.push(i);
+            }
+        }
     }
     // ReShade looks: the mod's notes may say Home, GTAForge's menu key is End
     // (M5c, Home opens the Rockstar menu).

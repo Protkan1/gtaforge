@@ -116,6 +116,10 @@ pub struct MapDetail {
     /// default.
     #[serde(default)]
     pub ped_parts: Vec<PedPart>,
+    /// A ready add-on sound pack (A115): the sound names a car's
+    /// `audioNameHash` can use.
+    #[serde(default)]
+    pub sounds: Vec<String>,
 }
 
 /// One set of alternative component files of a streamed ped (A114).
@@ -1356,4 +1360,112 @@ fn short_list<'a>(names: impl Iterator<Item = &'a str>) -> String {
         s.push_str(&format!(" (+{})", all.len() - 5));
     }
     s
+}
+
+/// A ready add-on sound pack (A115): an OPEN `dlc.rpf` whose `content.xml`
+/// lists only `AUDIO_…` data files, one of them `AUDIO_GAMEDATA`. Its sounds
+/// are the names a car's `audioNameHash` can use.
+pub fn sound_facts(tree: &ModTree, f: &ModFile) -> Option<MapDetail> {
+    if !is_pack_file(f) {
+        return None;
+    }
+    let mut d = sound_facts_at(&tree.path(&f.rel))?;
+    d.rel = f.rel.clone();
+    Some(d)
+}
+
+/// [`sound_facts`] of a pack file on disk (an OIV package's pack).
+pub fn sound_facts_at(path: &std::path::Path) -> Option<MapDetail> {
+    let file = std::fs::File::open(path).ok()?;
+    let mut a = Archive::open(file).ok()?;
+    let content = parse_in(&mut a, "content.xml")?;
+    let mut d = MapDetail {
+        archives: 1,
+        ..MapDetail::default()
+    };
+    if let Some(setup) = parse_in(&mut a, "setup2.xml") {
+        d.dlc_name = setup.text_at("nameHash").map(|s| s.trim().to_string());
+        d.device = setup
+            .text_at("deviceName")
+            .map(|s| s.trim().to_ascii_lowercase());
+    }
+    let mut game_data = Vec::new();
+    let mut any = false;
+    for item in content
+        .child("dataFiles")
+        .map(|df| df.children_named("Item").collect::<Vec<_>>())
+        .unwrap_or_default()
+    {
+        let (Some(name), Some(kind)) = (item.text_at("filename"), item.text_at("fileType")) else {
+            continue;
+        };
+        let kind = kind.trim();
+        if !kind.to_ascii_uppercase().starts_with("AUDIO_") {
+            return None;
+        }
+        any = true;
+        if kind.eq_ignore_ascii_case("AUDIO_GAMEDATA") {
+            game_data.push(
+                slash(name.split_once(":/").map_or(name, |(_, p)| p))
+                    .trim()
+                    .replace("%PLATFORM%", "x64"),
+            );
+        }
+    }
+    if !any || game_data.is_empty() {
+        return None;
+    }
+    d.sounds = sound_names(&mut a, &game_data, d.dlc_name.as_deref());
+    Some(d)
+}
+
+/// The sound names of a pack: the pack's `nameHash` and the stem of each
+/// `<stem>_game.dat` file, kept only when its joaat hash is in that game
+/// data file's bytes (A115: the name is not guessed from file names alone).
+fn sound_names<R: Read + Seek>(
+    a: &mut Archive<R>,
+    game_data: &[String],
+    dlc_name: Option<&str>,
+) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for path in game_data {
+        let (dir, base) = path.rsplit_once('/').unwrap_or(("", path.as_str()));
+        let Some(dir_id) = (if dir.is_empty() {
+            Some(a.root())
+        } else {
+            a.find(dir)
+        }) else {
+            continue;
+        };
+        let prefix = base.to_ascii_lowercase();
+        let rel = a.children(dir_id).into_iter().find(|&id| {
+            a.entry(id).is_some_and(|e| {
+                let n = e.name.to_ascii_lowercase();
+                !e.kind.is_dir()
+                    && n.starts_with(&prefix)
+                    && n.ends_with(".rel")
+                    && e.kind.size() <= MAX_META
+            })
+        });
+        let Some(bytes) = rel.and_then(|id| a.read(id).ok()) else {
+            continue;
+        };
+        let stem = base
+            .strip_suffix("_game.dat")
+            .or_else(|| base.strip_suffix("_GAME.DAT"))
+            .map(str::to_string);
+        for cand in [stem, dlc_name.map(str::to_string)].into_iter().flatten() {
+            let cand = cand.trim().to_string();
+            if !crate::vehicle_sound::valid_sound_name(&cand)
+                || out.iter().any(|o| o.eq_ignore_ascii_case(&cand))
+            {
+                continue;
+            }
+            let h = crate::presentation::joaat(&cand.to_ascii_lowercase()).to_le_bytes();
+            if bytes.windows(4).any(|w| w == h) {
+                out.push(cand);
+            }
+        }
+    }
+    out
 }

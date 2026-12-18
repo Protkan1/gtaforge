@@ -108,7 +108,9 @@
       "weapons_one": "{{count}} weapon",
       "weapons_other": "{{count}} weapon",
       "outfits_one": "Menyoo outfits ({{count}})",
-      "outfits_other": "Menyoo outfits ({{count}})"
+      "outfits_other": "Menyoo outfits ({{count}})",
+      "sounds_one": "{{count}} sound",
+      "sounds_other": "{{count}} sounds"
     },
     "testHintPresets": "Open the ReShade menu in game with End.",
     "doneReplaces_one": "{{count}} replacement installed",
@@ -139,7 +141,9 @@
     "installPeds_other": "Install {{count}} characters",
     "choiceFirst": "Choose first",
     "doneOutfits_one": "Menyoo outfits installed ({{count}})",
-    "doneOutfits_other": "Menyoo outfits installed ({{count}})"
+    "doneOutfits_other": "Menyoo outfits installed ({{count}})",
+    "doneSounds_one": "{{count}} sound installed",
+    "doneSounds_other": "{{count}} sounds installed"
   },
   "installed": {
     "title": "Garage",
@@ -655,7 +659,8 @@
       "reshade_binary": "{{a0}} is not installed: GTAForge does not install ReShade; use its official setup",
       "oiv_file_unused": "A file of the OIV package that is not installed",
       "oiv_optional_file": "File of an optional add-on package (not installed for now)",
-      "oiv_uninstall_file": "File of the author’s uninstall package (not used; Geri Al is enough)"
+      "oiv_uninstall_file": "File of the author’s uninstall package (not used; Geri Al is enough)",
+      "sound_copy_unused": "Another copy of the same sound (FiveM or documentation); not used in story mode"
     },
     "unclaimed": "{{count}} unrecognised files will not be installed:",
     "nothingRecognised": "Nothing installable was recognised in this mod.",
@@ -749,7 +754,8 @@
       "menyoo_outfits": "{{a0}} Menyoo outfits (menyooStuff/Outfit, load them in Menyoo)",
       "ped_files_found": "Model files (.yft, .ydd, .ytd, .ymt) found for {{a0}}",
       "ped_readme_settings": "Character settings read from the ReadMe",
-      "weapon_pack_found": "Add-on weapon pack (dlc.rpf, weapons.meta): {{a0}}"
+      "weapon_pack_found": "Add-on weapon pack (dlc.rpf, weapons.meta): {{a0}}",
+      "sound_pack_found": "Add-on sound pack (dlc.rpf, .awc + .rel): {{a0}}"
     },
     "warning": {
       "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
@@ -784,7 +790,8 @@
       "weapon_names_missing": "{{a0}}: no weapon name (CWeaponInfo) could be read",
       "package_known_issue": "Known problem, this package installs switched off (switch it on in the Garage): {{a0}}",
       "ped_streamed_untested": "{{a0}}: the entry for a female character with clothes in separate parts is not tested in the game yet (A114). Spawn it, walk, change clothes; if anything is wrong, remove it in the Garage.",
-      "ped_known_issue": "Known problem, not installed by default: {{a0}}"
+      "ped_known_issue": "Known problem, not installed by default: {{a0}}",
+      "sound_names_missing": "{{a0}}: sound name could not be read; the pack installs but its sound is not offered for cars"
     },
     "blocker": {
       "pack_encrypted": "Pack is encrypted and cannot be installed: {{a0}}",
@@ -867,7 +874,8 @@
       "weapon_spawn_name": "The pack is installed as shipped in its own LML folder. Spawn name: {{a0}}",
       "ped_alt_off": "An alternative texture is there ({{a0}}); pick it with the tick box",
       "ped_alt_on": "The alternative texture is installed: {{a0}}",
-      "optional_dismemberment": "Optional: this script uses the Dismemberment mod (jedijosh920 & CamxxCore, gta5-mods), when installed, to hide body parts."
+      "optional_dismemberment": "Optional: this script uses the Dismemberment mod (jedijosh920 & CamxxCore, gta5-mods), when installed, to hide body parts.",
+      "sound_name": "The sound pack is installed in its own LML folder. Sound name: {{a0}}. Put it on cars in Garage → Car sounds."
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -904,7 +912,8 @@
       "oivPackage": "OIV package",
       "pedAddon": "Add-on ped",
       "weaponAddon": "Add-on weapon",
-      "menyooOutfit": "Menyoo outfits"
+      "menyooOutfit": "Menyoo outfits",
+      "soundAddon": "Add-on sound"
     },
     "runtime": {
       "scriptHookV": "Runs on Script Hook V; goes into the game folder.",
@@ -1056,7 +1065,9 @@
     "weapons_other": "{{count}} weapon",
     "choiceNeeded": "choice needed",
     "outfits_one": "Menyoo outfits ({{count}})",
-    "outfits_other": "Menyoo outfits ({{count}})"
+    "outfits_other": "Menyoo outfits ({{count}})",
+    "sounds_one": "{{count}} sound",
+    "sounds_other": "{{count}} sounds"
   },
   "shutter": {
     "starting": "Starting the install…",
@@ -1267,5 +1278,29 @@
     "gameconfig_for_vehicle_mods": "A gameconfig for vehicle mods.",
     "older_game_version_compatibility_patch": "Compatibility patch for older game versions.",
     "lspdfr_compatibility_patch": "Compatibility patch for LSPDFR; not needed without LSPDFR."
+  },
+  "sounds": {
+    "title_one": "Car sounds ({{count}} car)",
+    "title_other": "Car sounds ({{count}} cars)",
+    "hint": "Pick a sound, tick cars and apply. Only GTAForge's own car packs change; the mods' own files stay as they are. All of it is one step and can be undone in one click.",
+    "none": "No sound mod installed. Install an engine sound mod first.",
+    "pick": "Sound:",
+    "pickNone": "Pick a sound…",
+    "apply_one": "Apply to {{count}} ticked car",
+    "apply_other": "Apply to {{count}} ticked cars",
+    "undo_one": "Undo the last sound change ({{count}} car)",
+    "undo_other": "Undo the last sound change ({{count}} cars)",
+    "working": "Rewriting car packs…",
+    "all": "Select all",
+    "current": "Sound:",
+    "own": "its own",
+    "originalWas": "original: {{sound}}",
+    "back": "Back to its own sound",
+    "missing": "This sound's mod is no longer installed; the car may have no engine sound. Put its own sound back.",
+    "fixed": "Installed as shipped in its own folder; its sound cannot be changed.",
+    "appliedMsg_one": "{{sound}} put on {{count}} car.",
+    "appliedMsg_other": "{{sound}} put on {{count}} cars.",
+    "backMsg": "{{name}} has its own sound back.",
+    "undoneMsg": "The last sound change was undone."
   }
 }

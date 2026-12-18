@@ -47,3 +47,4 @@ Each must be settled (V / D / X) or its limit explained to the user.
 | 19 | Streamed add-on peds (male and female entries) not verified in the game. | A111, A114 | open |
 | 20 | NIBSHDotNet: builds supported, relation to the managed SHVDN. | A112 | open |
 | 21 | Co-op (RAGECOOP-V): model-hash sync, 3889 support, installer behaviour. Only if co-op ships in the first release. | A86–A88 | open |
+| 22 | Add-on engine sounds: the RB26 sound name is checked by hash only (the `.rel` format is not documented to us); "put this sound on that car" not yet confirmed in the game. | A115 | open |

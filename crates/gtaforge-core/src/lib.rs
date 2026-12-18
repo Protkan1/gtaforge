@@ -54,6 +54,7 @@ pub mod tool_family;
 pub mod vanilla;
 pub mod vehicle_pack;
 pub mod vehicle_rename;
+pub mod vehicle_sound;
 pub mod xmldom;
 
 pub use gtaforge_rpf as rpf;

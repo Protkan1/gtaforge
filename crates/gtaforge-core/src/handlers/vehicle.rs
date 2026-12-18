@@ -201,6 +201,7 @@ impl Handler for VehicleHandler {
                 if crate::handlers::map::is_map_pack(tree, f)
                     || crate::handlers::map::is_unreadable_pack(f)
                     || crate::handlers::weapon::is_weapon_pack(tree, f)
+                    || crate::handlers::sound::is_sound_pack(tree, f)
                 {
                     map_dirs.push(f.dir().to_string());
                     continue;

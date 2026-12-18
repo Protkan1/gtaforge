@@ -108,7 +108,9 @@
       "weapons_one": "{{count}} silah",
       "weapons_other": "{{count}} silah",
       "outfits_one": "Menyoo kıyafetleri ({{count}})",
-      "outfits_other": "Menyoo kıyafetleri ({{count}})"
+      "outfits_other": "Menyoo kıyafetleri ({{count}})",
+      "sounds_one": "{{count}} ses",
+      "sounds_other": "{{count}} ses"
     },
     "testHintPresets": "ReShade menüsünü oyunda End ile aç.",
     "doneReplaces_one": "{{count}} değiştirme kuruldu",
@@ -139,7 +141,9 @@
     "installPeds_other": "{{count}} karakteri kur",
     "choiceFirst": "Önce seçim yap",
     "doneOutfits_one": "Menyoo kıyafetleri kuruldu ({{count}})",
-    "doneOutfits_other": "Menyoo kıyafetleri kuruldu ({{count}})"
+    "doneOutfits_other": "Menyoo kıyafetleri kuruldu ({{count}})",
+    "doneSounds_one": "{{count}} ses kuruldu",
+    "doneSounds_other": "{{count}} ses kuruldu"
   },
   "installed": {
     "title": "Garaj",
@@ -655,7 +659,8 @@
       "reshade_binary": "{{a0}} kurulmaz: ReShade'i GTAForge kurmaz, resmi kurulumla kur",
       "oiv_file_unused": "OIV paketinin kurulmayan dosyası",
       "oiv_optional_file": "İsteğe bağlı eklenti paketinin dosyası (şimdilik kurulmaz)",
-      "oiv_uninstall_file": "Modun kendi kaldırma paketinin dosyası (kullanılmaz; Geri Al yeterli)"
+      "oiv_uninstall_file": "Modun kendi kaldırma paketinin dosyası (kullanılmaz; Geri Al yeterli)",
+      "sound_copy_unused": "Aynı sesin başka bir kopyası (FiveM veya belge); hikâye modunda kullanılmaz"
     },
     "unclaimed": "Tanınmayan {{count}} dosya kurulmayacak:",
     "nothingRecognised": "Bu modda kurulabilecek bir şey tanınmadı.",
@@ -749,7 +754,8 @@
       "menyoo_outfits": "{{a0}} Menyoo kıyafeti (menyooStuff/Outfit, Menyoo'dan yüklenir)",
       "ped_files_found": "{{a0}} için model dosyaları (.yft, .ydd, .ytd, .ymt) bulundu",
       "ped_readme_settings": "Karakter ayarları ReadMe'den okundu",
-      "weapon_pack_found": "Add-on silah paketi (dlc.rpf, weapons.meta): {{a0}}"
+      "weapon_pack_found": "Add-on silah paketi (dlc.rpf, weapons.meta): {{a0}}",
+      "sound_pack_found": "Add-on ses paketi (dlc.rpf, .awc + .rel): {{a0}}"
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -784,7 +790,8 @@
       "weapon_names_missing": "{{a0}}: silah adı (CWeaponInfo) okunamadı",
       "package_known_issue": "Bilinen sorun, bu paket kapalı kuruluyor (Garaj'dan açılabilir): {{a0}}",
       "ped_streamed_untested": "{{a0}}: parçalı kadın karakter girişi oyunda henüz denenmedi (A114). Çağırıp yürüt, kıyafet değiştir; sorun olursa Garaj'dan kaldır.",
-      "ped_known_issue": "Bilinen sorun, varsayılan olarak kurulmuyor: {{a0}}"
+      "ped_known_issue": "Bilinen sorun, varsayılan olarak kurulmuyor: {{a0}}",
+      "sound_names_missing": "{{a0}}: ses adı okunamadı; paket kurulur ama araca takılacak ses listede görünmez"
     },
     "blocker": {
       "pack_encrypted": "Paket şifreli, kurulamaz: {{a0}}",
@@ -867,7 +874,8 @@
       "weapon_spawn_name": "Paket olduğu gibi kendi LML klasörüne kurulur. Spawn adı: {{a0}}",
       "ped_alt_off": "Alternatif doku var ({{a0}}); kutucukla seçilebilir",
       "ped_alt_on": "Alternatif doku kurulacak: {{a0}}",
-      "optional_dismemberment": "İsteğe bağlı: bu script, Dismemberment modu (jedijosh920 & CamxxCore, gta5-mods) kuruluysa vücut parçası gizleme için onu kullanır."
+      "optional_dismemberment": "İsteğe bağlı: bu script, Dismemberment modu (jedijosh920 & CamxxCore, gta5-mods) kuruluysa vücut parçası gizleme için onu kullanır.",
+      "sound_name": "Ses paketi kendi LML klasörüne kurulur. Ses adı: {{a0}}. Garaj → Araç sesleri'nden araçlara takılabilir."
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -904,7 +912,8 @@
       "oivPackage": "OIV paketi",
       "pedAddon": "Add-on ped",
       "weaponAddon": "Add-on silah",
-      "menyooOutfit": "Menyoo kıyafetleri"
+      "menyooOutfit": "Menyoo kıyafetleri",
+      "soundAddon": "Add-on ses"
     },
     "runtime": {
       "scriptHookV": "Script Hook V ile çalışır; oyun klasörüne kurulur.",
@@ -1056,7 +1065,9 @@
     "weapons_other": "{{count}} silah",
     "choiceNeeded": "seçim gerekiyor",
     "outfits_one": "Menyoo kıyafetleri ({{count}})",
-    "outfits_other": "Menyoo kıyafetleri ({{count}})"
+    "outfits_other": "Menyoo kıyafetleri ({{count}})",
+    "sounds_one": "{{count}} ses",
+    "sounds_other": "{{count}} ses"
   },
   "shutter": {
     "starting": "Kurulum başlıyor…",
@@ -1267,5 +1278,29 @@
     "gameconfig_for_vehicle_mods": "Araç modları için gameconfig.",
     "older_game_version_compatibility_patch": "Eski oyun sürümleri için uyumluluk yaması.",
     "lspdfr_compatibility_patch": "LSPDFR ile uyumluluk yaması; LSPDFR kullanmıyorsan gerekmez."
+  },
+  "sounds": {
+    "title_one": "Araç sesleri ({{count}} araç)",
+    "title_other": "Araç sesleri ({{count}} araç)",
+    "hint": "Bir ses seç, araçları işaretle ve uygula. Değişiklik yalnızca GTAForge'un kendi araç paketlerinde yapılır; modların kendi dosyaları değişmez. Hepsi tek işlemle yazılır ve tek tıkla geri alınabilir.",
+    "none": "Kurulu ses modu yok. Önce bir motor sesi modu kur.",
+    "pick": "Ses:",
+    "pickNone": "Ses seç…",
+    "apply_one": "Seçilen {{count}} araca uygula",
+    "apply_other": "Seçilen {{count}} araca uygula",
+    "undo_one": "Son ses değişikliğini geri al ({{count}} araç)",
+    "undo_other": "Son ses değişikliğini geri al ({{count}} araç)",
+    "working": "Araç paketleri yeniden yazılıyor…",
+    "all": "Tümünü seç",
+    "current": "Ses:",
+    "own": "kendi sesi",
+    "originalWas": "orijinali: {{sound}}",
+    "back": "Orijinal sese döndür",
+    "missing": "Bu sesin modu artık kurulu değil; araç sessiz kalabilir. Orijinal sese döndür.",
+    "fixed": "Kendi klasöründe olduğu gibi kurulu; sesi değiştirilemez.",
+    "appliedMsg_one": "{{sound}} sesi {{count}} araca takıldı.",
+    "appliedMsg_other": "{{sound}} sesi {{count}} araca takıldı.",
+    "backMsg": "{{name}} kendi sesine döndü.",
+    "undoneMsg": "Son ses değişikliği geri alındı."
   }
 }

@@ -4059,3 +4059,78 @@ pub async fn mods_export_report(
     })
     .await
 }
+
+/// The sound screen (A115): installed add-on cars with their sounds, the
+/// sounds installed mods bring, and the last batch that can be undone.
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CarSoundsView {
+    pub cars: Vec<mod_install::CarSound>,
+    pub sounds: Vec<mod_install::InstalledSound>,
+    /// Transaction of the last sound batch and how many cars it changed.
+    pub last_batch: Option<(String, usize)>,
+}
+
+#[tauri::command]
+pub async fn sounds_list(app: AppHandle) -> CmdResult<CarSoundsView> {
+    blocking(app, move |_, state| {
+        let db = lock(&state.db);
+        Ok(CarSoundsView {
+            cars: mod_install::car_sounds(&db)?,
+            sounds: mod_install::installed_sounds(&db)?,
+            last_batch: mod_install::last_sound_batch(&db)?.map(|(tx, _, n)| (tx, n)),
+        })
+    })
+    .await
+}
+
+/// Sets the sounds of several cars as one journal transaction (A115);
+/// `sound` `None` puts a car's own sound back. Returns the transaction.
+#[tauri::command]
+pub async fn sounds_set(
+    app: AppHandle,
+    list: Vec<mod_install::SoundAssignment>,
+) -> CmdResult<String> {
+    blocking(app, move |_, state| {
+        ensure_game_closed()?;
+        let game = current_game(state)?;
+        let db = lock(&state.db);
+        let backups = crate::commands::backups(&db, state);
+        let work = state.paths.build_dir().join("car-sounds");
+        let p = mod_install::prepare_set_sounds(&db, &work, &list)?;
+        let (cars, packs) = (p.cars, p.packs.len());
+        let journal = Journal::new(&db, backups);
+        let tx = mod_install::commit_set_sounds(&db, &journal, &game.root, p)?;
+        let _ = std::fs::remove_dir_all(&work);
+        tracing::info!(%tx, cars, packs, "car sounds set");
+        Ok(tx)
+    })
+    .await
+}
+
+/// Undoes sound batch `tx` in one step (one new transaction).
+#[tauri::command]
+pub async fn sounds_undo(app: AppHandle, tx: String) -> CmdResult<()> {
+    blocking(app, move |_, state| {
+        ensure_game_closed()?;
+        let game = current_game(state)?;
+        let db = lock(&state.db);
+        let backups = crate::commands::backups(&db, state);
+        let work = state.paths.build_dir().join("car-sounds");
+        match mod_install::prepare_undo_sounds(&db, &work, &tx) {
+            Ok(p) => {
+                let journal = Journal::new(&db, backups);
+                let done = mod_install::commit_undo_sounds(&db, &journal, &game.root, &tx, p)?;
+                let _ = std::fs::remove_dir_all(&work);
+                tracing::info!(%tx, %done, "car sounds undone");
+            }
+            // The cars already have those sounds (or are gone): nothing to do.
+            Err(mod_install::InstallError::Nothing) => {
+                mod_install::forget_sound_batch(&db, &tx)?;
+            }
+            Err(e) => return Err(e.into()),
+        }
+        Ok(())
+    })
+    .await
+}

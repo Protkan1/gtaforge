@@ -188,6 +188,20 @@ which gives that part the top priority and rewrites `mods.xml` through the
 journal. Removing a mod
 prunes its entries; the next one in the order is used again.
 
+## Sound handler (`handlers/sound.rs`, M6, A115)
+
+A ready `dlc.rpf` whose `content.xml` lists only `AUDIO_…` data files (one
+of them `AUDIO_GAMEDATA`) is an add-on sound pack (`soundAddon`). It is
+installed unchanged in its own LML folder, like a weapon pack; the vehicle
+handler leaves it. Its sound names come from `sound_facts` in `map.rs`:
+the pack's `nameHash` and the stem of each `<stem>_game.dat`, each kept
+only when its joaat hash is in the bytes of that game data file. A sound
+pack inside an `.oiv` package stays the OIV handler's; it reports the
+same names (`sound_name`). The mod's other copies of the sound files
+(FiveM resource, documentation) are ignored with `sound_copy_unused`.
+Installed parts record each sound as a `sound` change; cars get theirs
+as an `audio` change (`crate::vehicle_sound`, `mod_install::car_sounds`).
+
 ## Adding a handler (M3+)
 
 1. Implement `Handler` (`id`, `detect`); return claims only for files you

@@ -246,6 +246,7 @@ export interface Claim {
     | "mapAddon"
     | "pedAddon"
     | "weaponAddon"
+    | "soundAddon"
     | "menyooPlacement"
     | "mapEditorPlacement"
     | "replace"
@@ -824,6 +825,9 @@ export const api = {
   modsInstall: (exclude: string[] = [], reinstall: string[] = []) =>
     call<ModsInstallOutcome>("mods_install", { exclude, reinstall }),
   modsInstalled: () => call<InstalledMod[]>("mods_installed"),
+  soundsList: () => call<CarSoundsView>("sounds_list"),
+  soundsSet: (list: SoundAssignment[]) => call<string>("sounds_set", { list }),
+  soundsUndo: (tx: string) => call<null>("sounds_undo", { tx }),
   diskUsageCached: () => call<DiskUsage | null>("disk_usage_cached"),
   diskUsageScan: () => call<DiskUsage>("disk_usage_scan"),
   modsUninstall: (id: string) => call<string>("mods_uninstall", { id }),
@@ -899,6 +903,43 @@ export const api = {
       : Promise.resolve(() => undefined),
 };
 
+/** An installed add-on car and its engine sound (A115). */
+export interface CarSound {
+  modId: string;
+  modName: string;
+  partIndex: number;
+  model: string;
+  /** The sound the car uses now (`audioNameHash`). */
+  sound: string;
+  /** The car's own sound, as its mod ships it. */
+  original: string;
+  /** In one of GTAForge's merged packs: its sound can be changed. */
+  changeable: boolean;
+  /** Its sound comes from a sound mod that is no longer installed. */
+  soundMissing: boolean;
+}
+
+export interface InstalledSound {
+  name: string;
+  modId: string;
+  modName: string;
+}
+
+export interface CarSoundsView {
+  cars: CarSound[];
+  sounds: InstalledSound[];
+  /** Transaction of the last sound change and how many cars it changed. */
+  lastBatch: [string, number] | null;
+}
+
+/** One car's new sound; `null` puts its own sound back. */
+export interface SoundAssignment {
+  modId: string;
+  partIndex: number;
+  model: string;
+  sound: string | null;
+}
+
 export const QK = {
   limitsSetting: ["limits-setting"] as const,
   systemInfo: ["systemInfo"] as const,
@@ -912,6 +953,7 @@ export const QK = {
   replaced: ["installed", "replaced"] as const,
   /** Under `installed`: an OIV mod's file groups (M4.5b). */
   fileGroups: (id: string) => ["installed", "file-groups", id] as const,
+  sounds: ["installed", "sounds"] as const,
   backups: ["backups"] as const,
   store: ["store"] as const,
   diskUsage: ["disk-usage"] as const,
