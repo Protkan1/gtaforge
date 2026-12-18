@@ -2399,7 +2399,7 @@ with its LML entries off, the report warns, the Garage shows "Prop'lar"
 with the problem on its own line and can switch it on. Why they crash is
 not researched for now. Status D for the handling; the cause stays O.
 
-## A114 — streamed female add-on ped entry (Lara Style II) · O (2026-12-18)
+## A114 — streamed female add-on ped entry (Lara Style II) · O, deferred (2026-12-18)
 
 Test mod: Lara Style II v2.0a (alex189): `LaraX.yft`, `LaraX.ymt`, folder
 `LaraX/` with 129 component files; ReadMe: AddonPeds, "Ped Type: Female",
@@ -2452,3 +2452,11 @@ GTAForge's archive writer at all, and five Spider-Man packs built by it
 work. So on this evidence the writer is not a shared cause; the cause
 here stays O. Next owner test: the mod installed its own way (AddonPeds,
 as its ReadMe says) outside GTAForge.
+
+A114 deferred (owner, 2026-12-18): the AddonPeds comparison test is not
+done for now. Known-issues entry (`outfit: true`, sha256 of `LaraX.ymt`):
+Lara starts unticked with the warning "Oyun hikâye modu yüklenirken
+çöküyor, sebebi araştırılıyor"; the user may tick it again. Next step:
+try a second streamed add-on ped mod. If it crashes too, the cause is in
+GTAForge's streamed ped pack; if it works, the cause is in Lara. Listed in
+`docs/release-blockers.md`.

@@ -502,6 +502,13 @@ fn an_outfit_entry_finds_only_that_outfit() {
             .iter()
             .any(|i| i.size == Some(933_267))
     );
+    // A114 deferred: Lara Style II crashes the game on load; keyed by its
+    // own `LaraX.ymt`, so it starts unticked with a warning.
+    assert!(
+        compat::outfit_known_issues()
+            .iter()
+            .any(|i| i.size == Some(2_344) && i.name.contains("LaraX.ymt"))
+    );
 }
 
 /// A streamed female ped like Lara Style II (A114): `<model>.yft`,
@@ -613,6 +620,12 @@ fn a_streamed_ped_installs_with_its_folder_and_chosen_extras() {
     assert_eq!(c.title, "LaraX");
     assert!(c.blocker.is_none() && c.question.is_none(), "{c:?}");
     assert!(c.warnings.iter().any(|n| n.code == "ped_streamed_untested"));
+    // A known-issue outfit entry keyed by `<model>.ymt` (A114) can match.
+    assert!(
+        c.files.iter().any(|f| f.ends_with("LaraX.ymt")),
+        "{:?}",
+        c.files
+    );
     let PartDetail::Map(d) = &c.detail else {
         panic!("map detail")
     };

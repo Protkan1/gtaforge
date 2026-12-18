@@ -1,0 +1,49 @@
+# Release blockers (Yayın öncesi kapatılacaklar)
+
+Permanent list (owner, 2026-12-18). Before the **first public release**
+every item here is either **fixed**, or its **exact cause is found and
+explained plainly to the user** (in the app, known-issues entry or docs).
+"Not known" is not an acceptable end state for a release.
+
+Add new items as they come up; do not delete a closed item, mark it
+closed with the date and how.
+
+Status: **open** / **closed (date, how)**.
+
+## Crashes and broken mods
+
+| # | Item | Ref | Status | What closes it |
+|---|---|---|---|---|
+| 1 | Lara Style II (streamed female add-on ped) crashes the game while story mode loads (ERR_GEN_ZLIB_2). Pack files are the mod's own, byte for byte; cause unknown: the mod on 3889, or GTAForge's streamed ped pack. Today: known issue, starts unticked with a warning. | A114, A111 | open (deferred) | Install a second streamed add-on ped mod. Crash → fix GTAForge's streamed pack; works → Lara's cause stated to the user. |
+| 2 | Superman V2 props crash 3889 while story mode loads (ERR_GEN_ZLIB_2). Today: the props package installs switched off. Why they crash is not researched. | A113 | open | Cause found (e.g. the props differ from 3889's own) and explained, or fixed. |
+| 3 | Improved Spider-Man: the two Unmasked outfits hang the game (their model adds parts that the shipped yft / ymt do not list; likely, not proven). Today: per-outfit known issue, unticked. | A110 | open | Cause proven and explained in the warning, or a safe fix (owner's yes). |
+| 4 | Superman V2 (`Superman V2.ndll`) may crash at random after 10–15 minutes of play. Assumed to be the mod / NIBSHDotNet, not shown. | A112, M6 | open | Cause shown or the warning states plainly what is known. |
+| 5 | Liberty City V Remix does not work on 3889 (scripts built for 3095). Today: warning. | M4.5b | open | Warning text checked as the final explanation, or a working version. |
+
+## User interface
+
+| # | Item | Ref | Status | What closes it |
+|---|---|---|---|---|
+| 6 | Roadmap page turns vertical in a narrow window; it must stay horizontal. | M6 | open (after M6 closes) | Fixed and checked at small window widths. |
+
+## Open assumptions (status O in `docs/assumptions.md`)
+
+Each must be settled (V / D / X) or its limit explained to the user.
+
+| # | Item | Ref | Status |
+|---|---|---|---|
+| 7 | Sources derived from CodeWalker: owner to confirm clean-room use is acceptable. | A20 | open |
+| 8 | OpenIV terms not read yet. | `docs/licenses.md` | open |
+| 9 | How map mods are recognised (heuristic for loose map replacements). | A37 | open |
+| 10 | OIV packages: only a subset of `assembly.xml` is read. | A39 | open |
+| 11 | Map collision and `_manifest.ymf` (Interlagos without collision). | A40 | open |
+| 12 | Sound archives through LML do not work yet (sound replacements not installed). | A66 | open |
+| 13 | LML entry-level data changes: type names for `handling.meta` / `weapons.meta` unknown. | A67 | open |
+| 14 | ReShade 6.8.0 `dxgi.dll` not loaded on 3889 (GTAForge uses ReShade as ASI). | A71 | open |
+| 15 | Redux v1.21 data files assumed to match 3889 (game test passed; files not compared). | A103 | open |
+| 16 | Ped replace by game model name not tested in the game. | A107 | open |
+| 17 | `.ycd` animation files outside a car folder are not installed. | A108 | open |
+| 18 | Add-on ped model used as a replace: not built. | A109 | open |
+| 19 | Streamed add-on peds (male and female entries) not verified in the game. | A111, A114 | open |
+| 20 | NIBSHDotNet: builds supported, relation to the managed SHVDN. | A112 | open |
+| 21 | Co-op (RAGECOOP-V): model-hash sync, 3889 support, installer behaviour. Only if co-op ships in the first release. | A86–A88 | open |

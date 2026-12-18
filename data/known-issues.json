@@ -254,6 +254,19 @@
       "verdict": "warn",
       "issue": "Çalışıyor, ama uzun oyunda rastgele çökebilir (modun kendisinden)",
       "source": "Owner game test M6, Legacy 3889, 2026-12-18 (props off: flight, HUD and powers work; after 10-15 minutes the game closes without a message, in the air or fighting; old mod on NIBSHDotNet, not GTAForge)"
+    },
+    {
+      "sha256": "d0a01be06c350f89a9abce752e59911ba6c842359aefb5c90fdc10974f58c725",
+      "size": 2344,
+      "name": "Lara Style II v2.0a (alex189), streamed female add-on ped, LaraX.ymt",
+      "outfit": true,
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "issue": "Oyun hikâye modu yüklenirken çöküyor (ERR_GEN_ZLIB_2); sebebi araştırılıyor (mod 3889 ile uyumsuz olabilir ya da parçalı karakter paketi)",
+      "source": "Owner game test M6, Legacy 3889, 2026-12-18 (A114: installed without alternative parts, crash on Entering Story Mode before spawning; pack files byte for byte the mod's own; cause not known, deferred)"
     }
   ]
 }
