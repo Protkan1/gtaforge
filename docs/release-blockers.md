@@ -20,6 +20,12 @@ Status: **open** / **closed (date, how)**.
 | 4 | Superman V2 (`Superman V2.ndll`) may crash at random after 10–15 minutes of play. Assumed to be the mod / NIBSHDotNet, not shown. | A112, M6 | open | Cause shown or the warning states plainly what is known. |
 | 5 | Liberty City V Remix does not work on 3889 (scripts built for 3095). Today: warning. | M4.5b | open | Warning text checked as the final explanation, or a working version. |
 
+## Mod types not supported yet
+
+| # | Item | Ref | Status | What closes it |
+|---|---|---|---|---|
+| 24 | Veri dosyası düzenleyen .oiv'ler henüz kurulmuyor; örnek bulununca yapılacak. `.oiv` packages with `<xml>` / `<text>` steps that edit a game data file (other than `dlclist.xml`, skipped, A39, and `gameconfig.xml`, skipped, A32) are refused with a plain sentence (`oiv_data_edit`). Neither Redux v1.21 nor Improved Seminole 2.2 has such a step (2026-12-18). | A39, M6 | open | A real archive with such steps arrives; the edits are applied to the game's current copy and installed as an LML replace (journal, undo), or the limit is explained to the user. |
+
 ## User interface
 
 | # | Item | Ref | Status | What closes it |

@@ -287,6 +287,7 @@ impl Handler for OivHandler {
 
     fn detect(&self, tree: &ModTree) -> Vec<Claim> {
         let mut mains: Vec<oiv::Package> = Vec::new();
+        let mut refused: Vec<Claim> = Vec::new();
         for dir in tree.oiv_dirs() {
             if oiv::role(&dir) != Role::Main || taken_elsewhere(tree, &dir) {
                 continue;
@@ -299,6 +300,21 @@ impl Handler for OivHandler {
             let Some(pkg) = oiv::read_with(tree, &dir, movies) else {
                 continue;
             };
+            if pkg.for_enhanced {
+                // GTAForge installs for Legacy only.
+                let mut c = claim(tree, &dir, pkg);
+                c.blocker = Some(Note::new("oiv_for_enhanced", &[]));
+                refused.push(c);
+                continue;
+            }
+            if let Some(edits) = data_edits(&pkg) {
+                // The package edits the inside of a game data file: not
+                // done yet (release blockers); say so plainly, install nothing.
+                let mut c = claim(tree, &dir, pkg);
+                c.blocker = Some(Note::new("oiv_data_edit", &[&edits]));
+                refused.push(c);
+                continue;
+            }
             if pkg.is_empty() || !pkg.blocking().is_empty() {
                 continue;
             }
@@ -434,6 +450,7 @@ impl Handler for OivHandler {
             }
             out.push(c);
         }
+        out.append(&mut refused);
         // The files of the optional add-ons and of the author's
         // uninstallers belong to the mod, not to "unrecognised" (T1); so do
         // loose files in the mod's add-on folders (`EXTRAS/…`, M4.5b).
@@ -560,6 +577,20 @@ pub fn annotate(game_root: &std::path::Path, batch: &mut [crate::mod_install::Ba
             }
         }
     }
+}
+
+/// The game data files a package edits inside (`<xml>` / `<text>` steps
+/// other than `dlclist.xml`), or `None` when it edits none.
+pub(crate) fn data_edits(pkg: &oiv::Package) -> Option<String> {
+    let mut files: Vec<&str> = pkg
+        .skipped
+        .iter()
+        .filter(|s| s.code == "oiv_skip_xml" || s.code == "oiv_skip_text")
+        .map(|s| s.what.rsplit('/').next().unwrap_or(&s.what))
+        .collect();
+    files.sort_unstable();
+    files.dedup();
+    (!files.is_empty()).then(|| files.join(", "))
 }
 
 fn claim(tree: &ModTree, dir: &str, pkg: oiv::Package) -> Claim {
@@ -768,6 +799,69 @@ mod tests {
   <add source="mod\go.bat">Start Fake.bat</add>
   <delete>d3d11.dll</delete>
 </content></package>"#;
+
+    #[test]
+    fn a_package_that_edits_a_data_file_is_refused_plainly() {
+        const EDIT: &str = r#"<package version="2.2" target="Five"><metadata><name>Edit</name></metadata><content>
+  <add source="x/dlc.rpf">update/x64/dlcpacks/x/dlc.rpf</add>
+  <archive path="update\update.rpf" createIfNotExist="True" type="RPF7">
+    <xml path="common/data/levels/gta5/vehicles.meta">
+      <replace xpath="/CVehicleModelInfo__InitDataList/InitDatas/Item[modelName='seminole']/audioNameHash">
+        <audioNameHash>adder</audioNameHash>
+      </replace>
+    </xml>
+    <text path="common/data/handling.meta"><insert where="Before" line="</HandlingData>">x</insert></text>
+  </archive>
+</content></package>"#;
+        let (_t, tree) = tree(&[
+            ("E.oiv/assembly.xml", EDIT),
+            ("E.oiv/content/x/dlc.rpf", "p"),
+        ]);
+        let claims = OivHandler::default().detect(&tree);
+        assert_eq!(claims.len(), 1);
+        assert_eq!(
+            claims[0].blocker,
+            Some(Note::new(
+                "oiv_data_edit",
+                &["handling.meta, vehicles.meta"]
+            ))
+        );
+    }
+
+    #[test]
+    fn a_new_pack_with_only_a_dlclist_entry_installs() {
+        // The shape of "Improved Seminole" 2.2 (owner archive, 2026-12-18).
+        const SEMI: &str = r#"<package version="2.2" target="Five"><metadata><name>Semi</name></metadata><content>
+  <add source="sp_semi/dlc.rpf">update/x64/dlcpacks/sp_semi/dlc.rpf</add>
+  <archive path="update\update.rpf" createIfNotExist="True" type="RPF7">
+    <xml path="common/data/dlclist.xml">
+      <add xpath="/SMandatoryPacksData/Paths" append="Last"><item>dlcpacks:/sp_semi/</item></add>
+    </xml>
+  </archive>
+</content></package>"#;
+        let enhanced = SEMI.replace(
+            "<metadata>",
+            "<gameversion>enhanced</gameversion><metadata>",
+        );
+        let (_t, tree) = tree(&[
+            ("Legacy/S.oiv/assembly.xml", SEMI),
+            ("Legacy/S.oiv/content/sp_semi/dlc.rpf", "p"),
+            ("Enhanced/S.oiv/assembly.xml", &enhanced),
+            ("Enhanced/S.oiv/content/sp_semi/dlc.rpf", "q"),
+        ]);
+        let claims = OivHandler::default().detect(&tree);
+        assert_eq!(claims.len(), 2);
+        let legacy = claims
+            .iter()
+            .find(|c| c.files[0].starts_with("Legacy/"))
+            .expect("legacy");
+        assert_eq!(legacy.blocker, None);
+        let enh = claims
+            .iter()
+            .find(|c| c.files[0].starts_with("Enhanced/"))
+            .expect("enhanced");
+        assert_eq!(enh.blocker, Some(Note::new("oiv_for_enhanced", &[])));
+    }
 
     #[test]
     fn a_main_package_is_one_part_and_add_ons_wait() {
@@ -1087,7 +1181,7 @@ mod tests {
     }
 
     #[test]
-    fn a_package_with_xml_edits_is_not_taken() {
+    fn a_gameconfig_edit_is_left_out_and_the_rest_installs() {
         let asm = r#"<package><content>
   <archive path="update\update.rpf" type="RPF7">
     <add source="mod\a.xml">\common\data\a.xml</add>
@@ -1098,7 +1192,14 @@ mod tests {
             ("Edit.oiv/assembly.xml", asm),
             ("Edit.oiv/content/mod/a.xml", "a"),
         ]);
-        assert!(OivHandler::default().detect(&tree).is_empty());
-        assert!(OivHandler::default().notes(&tree).is_empty());
+        let claims = OivHandler::default().detect(&tree);
+        assert_eq!(claims.len(), 1);
+        assert_eq!(claims[0].blocker, None);
+        assert!(
+            claims[0]
+                .warnings
+                .iter()
+                .any(|n| n.code == "oiv_skip_gameconfig")
+        );
     }
 }

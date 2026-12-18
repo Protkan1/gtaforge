@@ -670,7 +670,7 @@ fn map_editor_claim(tree: &ModTree, f: &ModFile) -> Option<Claim> {
 fn left_to_oiv(tree: &ModTree, dir: &str, c: &Claim) -> bool {
     c.blocker
         .as_ref()
-        .is_some_and(|b| b.code == "oiv_other_steps")
+        .is_some_and(|b| b.code == "oiv_other_steps" || b.code == "oiv_data_edit")
         && (crate::oiv::role(dir) != crate::oiv::Role::Main || crate::oiv::installable(tree, dir))
 }
 
@@ -828,7 +828,12 @@ fn oiv_claims(tree: &ModTree) -> Vec<(String, Claim)> {
         files.push(rel.clone());
         files.sort();
         files.dedup();
-        let blocker = if !other.is_empty() {
+        let edits = crate::oiv::read(tree, &dir)
+            .as_ref()
+            .and_then(crate::handlers::oiv::data_edits);
+        let blocker = if let Some(edits) = edits {
+            Some(Note::new("oiv_data_edit", &[&edits]))
+        } else if !other.is_empty() {
             Some(Note::new("oiv_other_steps", &[&other.join(", ")]))
         } else if !missing.is_empty() {
             Some(Note::new(

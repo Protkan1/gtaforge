@@ -101,6 +101,11 @@ pub struct Package {
     pub dir: String,
     /// `<metadata><name>`, else the folder name.
     pub title: String,
+    /// `<package><gameversion>enhanced</gameversion>` (OIV 2.2): the
+    /// package is for GTA V Enhanced, not Legacy ("Improved Seminole"
+    /// ships one of each, 2026-12-18).
+    #[serde(default)]
+    pub for_enhanced: bool,
     pub packs: Vec<NewPack>,
     /// Packs the package enables in `dlclist.xml` (A81: registered, never
     /// written).
@@ -571,9 +576,13 @@ pub fn read_with(tree: &ModTree, dir: &str, install_movies: bool) -> Option<Pack
                 .unwrap_or(last)
                 .to_string()
         });
+    let for_enhanced = doc
+        .text_at("gameversion")
+        .is_some_and(|v| v.trim().eq_ignore_ascii_case("enhanced"));
     let mut pkg = Package {
         dir: dir.to_string(),
         title,
+        for_enhanced,
         ..Package::default()
     };
     let mut adds = Vec::new();
@@ -720,6 +729,18 @@ fn walk(
                     chain: chain.to_vec(),
                     dest: slash(c.text.trim()),
                 });
+            }
+            "text" | "xml"
+                if slash(c.attr("path").unwrap_or_default())
+                    .to_ascii_lowercase()
+                    .ends_with("gameconfig.xml") =>
+            {
+                // GTAForge manages the gameconfig itself (A32): the step is
+                // left out, the rest of the package installs.
+                pkg.skipped.push(skip(
+                    "oiv_skip_gameconfig",
+                    &slash(c.attr("path").unwrap_or_default()),
+                ));
             }
             "text" => {
                 let path = slash(c.attr("path").unwrap_or_default());
@@ -1276,7 +1297,7 @@ mod tests {
             codes,
             [
                 ("oiv_skip_audio", "x64/audio/sfx/WEAPONS_PLAYER.rpf/a.awc"),
-                ("oiv_skip_xml", "common/data/gameconfig.xml"),
+                ("oiv_skip_gameconfig", "common/data/gameconfig.xml"),
             ]
         );
     }
