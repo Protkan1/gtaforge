@@ -68,7 +68,7 @@ installed without a manual mapping (A30).
 
 | Type | (a) | (b) | (c) |
 |---|---|---|---|
-| Add-on ped (`peds.meta`, `.ydd`/`.ytd`/`.yft`) | ⏳ | M6 | ped metas in a dlc pack or loose → own LML pack |
+| Add-on ped (`peds.meta`, `.ydd`/`.ytd`/`.yft`) | ✅ | M6 | loose models → own LML ped pack (A105 female, A106 male); streamed peds (`<model>/` component folder, A114, female entry awaiting game test) with alternative parts and Menyoo outfits |
 | Ped replace (game ped name, e.g. `player_zero`) | ✅ | M5a | game ped file names → LML `FileReplacement` |
 | Clothes for freemode / story characters (add-on clothing packs) | ⏳ | M6 | `.ymt` + component files in a dlc pack → own LML pack |
 | Clothes replace (texture / model) | ⏳ | M5 | game component names → LML `FileReplacement` |

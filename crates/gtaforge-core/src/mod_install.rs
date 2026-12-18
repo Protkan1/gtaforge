@@ -831,7 +831,12 @@ pub fn prepare_install_with(
                 continue;
             }
             if let PartDetail::Placement(pd) = &claim.detail {
-                if claim.blocker.is_some() || claim.question.is_some() || claim.score < CONFIDENT {
+                let (skip, _) = changes_for(&key, resolutions);
+                if skip
+                    || claim.blocker.is_some()
+                    || claim.question.is_some()
+                    || claim.score < CONFIDENT
+                {
                     skipped.push(format!("{}: {}", m.analysis.mod_name, claim.title));
                     continue;
                 }
@@ -844,13 +849,21 @@ pub fn prepare_install_with(
                     "menyooPlacement"
                 };
                 let mut part = PartRow::new(i, &claim.title, kind);
-                let source =
-                    settings_source(db, &work, m.tree.path(&pd.rel), &pd.target, &mut restored)?;
-                ops.push(Op::Put {
-                    rel: pd.target.clone(),
-                    source,
-                    expected_replace: false,
-                });
+                // Menyoo outfits (A114): several files in one part.
+                let files = std::iter::once((pd.rel.clone(), pd.target.clone()))
+                    .chain(pd.more.iter().map(|f| (f.rel.clone(), f.target.clone())));
+                for (rel, target) in files {
+                    let source =
+                        settings_source(db, &work, m.tree.path(&rel), &target, &mut restored)?;
+                    ops.push(Op::Put {
+                        rel: target.clone(),
+                        source,
+                        expected_replace: false,
+                    });
+                    if target != pd.target {
+                        part.files.push(target);
+                    }
+                }
                 if !editor
                     && !data_folders
                         .iter()
@@ -862,6 +875,8 @@ pub fn prepare_install_with(
                 part.folder = Some(
                     if editor {
                         crate::handlers::map::AUTOLOAD_DIR
+                    } else if pd.tool == "menyooOutfit" {
+                        crate::handlers::ped::MENYOO_OUTFIT_DIR
                     } else {
                         crate::handlers::map::SPOONER_DIR
                     }

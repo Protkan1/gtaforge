@@ -1602,6 +1602,11 @@ pub(crate) fn answer(
                             || (["on", "off"].contains(&value.as_str())
                                 && d.ped_alt.is_some()
                                 && key == variant(format!("{}{m}", ped::ALT_PREFIX)))
+                            // A114: a set of alternative component files.
+                            || (["on", "off"].contains(&value.as_str())
+                                && d.ped_parts.iter().any(|p| {
+                                    key == variant(format!("{}{m}:{}", ped::PART_PREFIX, p.key))
+                                }))
                     }) || (gender && key == variant(ped::GENDER_KEY.to_string()))
                 }
                 _ => false,
@@ -3266,6 +3271,78 @@ mod tests {
         // A store move is refused while the report is open.
         let busy = crate::commands::plan_backup_move(&state, Which::Store, &t.path().join("E"));
         assert_eq!(busy.err().as_ref().map(|e| e.code()), Some("E_STORE_BUSY"));
+    }
+
+    /// A114: a streamed ped's alternative part is a valid answer and is
+    /// installed; an unknown part is refused.
+    #[test]
+    fn streamed_ped_parts_are_answered_and_installed() {
+        use super::answer;
+        use gtaforge_core::game::{GameEdition, GameInstall};
+        let t = tempfile::tempdir().expect("tmp");
+        let game_root = t.path().join("game");
+        std::fs::create_dir_all(game_root.join("lml")).expect("game");
+        std::fs::write(game_root.join("GTA5.exe"), b"MZ").expect("exe");
+        let rsc = |ver: u32, body: &[u8]| {
+            let mut v = b"RSC7".to_vec();
+            v.extend_from_slice(&ver.to_le_bytes());
+            v.extend_from_slice(&[0; 8]);
+            let mut e = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::fast());
+            std::io::Write::write_all(&mut e, body).expect("deflate");
+            v.extend(e.finish().expect("deflate"));
+            v
+        };
+        let root = t.path().join("drop").join("Lara");
+        let put = |rel: &str, data: Vec<u8>| {
+            let p = root.join(rel);
+            std::fs::create_dir_all(p.parent().expect("parent")).expect("dir");
+            std::fs::write(p, data).expect("w");
+        };
+        put("Ped/LaraX.yft", rsc(162, b"yft"));
+        put("Ped/LaraX.ymt", rsc(2, b"ymt"));
+        put("Ped/LaraX/berd_001_u.ydd", rsc(165, b"own"));
+        put(
+            "Extras/Alternative Sunglasses/berd_001_u.ydd",
+            rsc(165, b"alt"),
+        );
+        put(
+            "ReadMe.txt",
+            b"Ped Type: Female\nIs Streamed: True\n".to_vec(),
+        );
+        let game = GameInstall {
+            root: game_root.clone(),
+            edition: GameEdition::Legacy,
+            sources: Vec::new(),
+            exe_version: None,
+            build: Some(3889),
+        };
+        let state = AppState::for_test(&t.path().join("app"), Some(game));
+        let r = analyze_paths(
+            &state,
+            vec![root.to_string_lossy().into_owned()],
+            &[],
+            &|_| {},
+        )
+        .expect("analysis");
+        let id = r.mods[0].analysis.mod_id.clone();
+        answer(
+            &state,
+            id.clone(),
+            "variant:ped-part:larax:extras_alternative_sunglasses".into(),
+            "on".into(),
+        )
+        .expect("part");
+        assert!(
+            answer(
+                &state,
+                id.clone(),
+                "variant:ped-part:larax:nothing".into(),
+                "on".into()
+            )
+            .is_err()
+        );
+        install_batch(&state, &[], &|_| {}).expect("install");
+        assert!(game_root.join("lml/gtaforge_gfped_larax/dlc.rpf").is_file());
     }
 
     /// copy; enabling puts it back; a reset removes disabled mods too.

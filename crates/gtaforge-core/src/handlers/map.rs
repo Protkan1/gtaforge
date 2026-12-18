@@ -107,6 +107,32 @@ pub struct MapDetail {
     /// Man's "Closed Eyes"): offered as a tick box, `ped-alt:<model>`.
     #[serde(default)]
     pub ped_alt: Option<String>,
+    /// A streamed ped (A111, A114): its component files sit in a folder
+    /// named like the model inside the ped archive; `IsStreamedGfx` true.
+    #[serde(default)]
+    pub ped_streamed: bool,
+    /// Alternative component files of a streamed ped (Lara's "Extras"),
+    /// each a tick box `ped-part:<model>:<key>`; the mod's own files are the
+    /// default.
+    #[serde(default)]
+    pub ped_parts: Vec<PedPart>,
+}
+
+/// One set of alternative component files of a streamed ped (A114).
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PedPart {
+    /// Answer key part: `ped-part:<model>:<key>`.
+    pub key: String,
+    /// The folder's name, plain ("Denim Jacket").
+    pub label: String,
+    /// Texture-only alternative (only `.ytd` files).
+    pub texture: bool,
+    /// Installed instead of the mod's own files.
+    pub on: bool,
+    /// Keys of the other sets that replace one of the same files: only one
+    /// of them can be on.
+    pub excludes: Vec<String>,
 }
 
 /// One file of a pack GTAForge builds (A39).
@@ -129,9 +155,20 @@ pub struct PlacementDetail {
     pub target: String,
     /// `<Placement>` / `<MapObject>` entries in it.
     pub placements: u32,
-    /// `menyoo` (default) or `mapEditor`.
+    /// `menyoo` (default), `mapEditor` or `menyooOutfit` (A114).
     #[serde(default)]
     pub tool: String,
+    /// Further files of the same part (Menyoo outfits, A114).
+    #[serde(default)]
+    pub more: Vec<PlacementFile>,
+}
+
+/// One more file of a placement part.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlacementFile {
+    pub rel: String,
+    pub target: String,
 }
 
 /// Where Map Editor loads maps from on start: `MapEditor.dll` itself names
@@ -525,7 +562,7 @@ pub fn build_loose_pack(
         )?;
         b.add_file(
             crate::handlers::ped::META_PATH,
-            crate::handlers::ped::peds_meta(&d.peds, d.ped_male).into_bytes(),
+            crate::handlers::ped::peds_meta(&d.peds, d.ped_male, d.ped_streamed).into_bytes(),
         )?;
     }
     b.add_file("setup2.xml", loose_setup2_xml(&name).into_bytes())?;
@@ -583,6 +620,7 @@ fn placement_claim(tree: &ModTree, f: &ModFile) -> Claim {
             target,
             placements,
             tool: "menyoo".into(),
+            more: Vec::new(),
         })),
     }
 }
@@ -615,6 +653,7 @@ fn map_editor_claim(tree: &ModTree, f: &ModFile) -> Option<Claim> {
             target: format!("{AUTOLOAD_DIR}/{}", f.name()),
             placements,
             tool: "mapEditor".into(),
+            more: Vec::new(),
         })),
     })
 }
@@ -955,10 +994,17 @@ pub fn verify_built_pack(
         if !["ybn", "ydr", "ydd", "yft", "ytd", "ymap", "ytyp"].contains(&ext_of(&p).as_str()) {
             continue;
         }
-        let Some((arc, _)) = p.rsplit_once('/') else {
+        // The nearest archive on the way: a streamed ped's component files
+        // sit in a folder inside the ped archive (A114).
+        let parts: Vec<&str> = p.split('/').collect();
+        let Some(i) = parts[..parts.len() - 1]
+            .iter()
+            .rposition(|s| s.ends_with(".rpf"))
+        else {
             return Err(format!("not in an archive: {}", e.path));
         };
-        if !arc.ends_with(".rpf") || !rpfs.contains(arc) {
+        let arc = parts[..=i].join("/");
+        if !rpfs.contains(&arc) {
             return Err(format!(
                 "not in an archive content.xml registers (RPF_FILE / PEDSTREAM_FILE): {}",
                 e.path

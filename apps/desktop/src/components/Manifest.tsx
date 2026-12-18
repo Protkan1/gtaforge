@@ -13,6 +13,8 @@ import {
   isOff,
   oivMoviesKey,
   pedAltKey,
+  pedPartKey,
+  type PedPart,
   pedGenderKey,
   pedKey,
   pedOffKey,
@@ -90,6 +92,19 @@ export type MapFn = (rel: string, target: string) => void;
 
 const MAP_TARGETS = ["skip", "root", "scripts"] as const;
 
+/** Unrecognised files by folder, folders sorted. */
+function groupByFolder(rels: string[]): [string, string[]][] {
+  const by = new Map<string, string[]>();
+  for (const rel of rels) {
+    const i = rel.lastIndexOf("/");
+    const folder = i < 0 ? "" : rel.slice(0, i);
+    const list = by.get(folder);
+    if (list) list.push(rel);
+    else by.set(folder, [rel]);
+  }
+  return [...by.entries()].sort(([a], [b]) => a.localeCompare(b));
+}
+
 /** Unrecognised files: never installed unless the user maps them here. */
 function MappingDialog({
   mod,
@@ -114,23 +129,36 @@ function MappingDialog({
       <p className="text-sm text-muted-foreground">{t("mapping.intro")}</p>
       <p className="mt-2 text-sm text-warning">{t("mapping.codeWarning")}</p>
       <ul className="mt-4 max-h-[50vh] space-y-2 overflow-auto" data-testid="mapping-list">
-        {mod.analysis.unclaimed.map((rel) => {
-          const current = mod.mapped[rel] ?? "skip";
+        {groupByFolder(mod.analysis.unclaimed).map(([folder, rels]) => {
+          // One choice per folder (owner, Lara: 178 files, one list each
+          // was unusable); a folder whose files differ shows no value.
+          const targets = new Set(rels.map((rel) => mod.mapped[rel] ?? "skip"));
+          const current = targets.size === 1 ? [...targets][0] : "";
+          const label = folder === "" ? t("mapping.topFolder") : folder;
           return (
             <li
-              key={rel}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-card px-3 py-2"
+              key={folder}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 rounded-md bg-card px-3 py-2"
+              data-testid="mapping-group"
             >
-              <span className="min-w-0 font-mono text-xs break-all">{rel}</span>
+              <div className="min-w-0">
+                <span className="block font-mono text-xs font-medium break-all">
+                  {label} ({t("mapping.files", { count: rels.length })})
+                </span>
+                <span className="block text-xs break-all text-muted-foreground">
+                  {rels.map((rel) => rel.slice(folder === "" ? 0 : folder.length + 1)).join(", ")}
+                </span>
+              </div>
               <select
-                aria-label={t("mapping.targetFor", { file: rel })}
-                className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+                aria-label={t("mapping.targetFor", { file: label })}
+                className="h-8 w-40 rounded-md border border-input bg-background px-2 text-sm"
                 value={current}
                 disabled={busy}
                 onChange={(e) => {
-                  onMap(rel, e.target.value);
+                  for (const rel of rels) onMap(rel, e.target.value);
                 }}
               >
+                {current === "" && <option value="">{t("mapping.mixed")}</option>}
                 {MAP_TARGETS.map((target) => (
                   <option key={target} value={target}>
                     {t(`mapping.target.${target}`)}
@@ -774,6 +802,11 @@ function PedTicks({
   busy: boolean;
 }) {
   const { t } = useTranslation();
+  // A114: the mod's folder name, in plain words where known.
+  const partName = (p: PedPart) => {
+    const name = t(`report.pedPartNames.${p.label}`, { defaultValue: p.label });
+    return p.texture ? t("report.pedPartTexture", { name }) : name;
+  };
   const note = useNote();
   const peds = claims.filter((c) => c.kind === "pedAddon");
   if (peds.length === 0) return null;
@@ -784,6 +817,7 @@ function PedTicks({
         const label = c.detail.type === "map" ? (c.detail.pedLabel ?? null) : null;
         const picture = pictures?.[c.title];
         const alt = c.detail.type === "map" ? (c.detail.pedAlt ?? null) : null;
+        const parts = c.detail.type === "map" ? (c.detail.pedParts ?? []) : [];
         const altOn = c.infos.some((n) => n.code === "ped_alt_on");
         // Female / male chosen by the user (not the ReadMe): changeable here.
         const male = c.detail.type === "map" ? c.detail.pedMale : undefined;
@@ -844,6 +878,32 @@ function PedTicks({
                   {note("warning", n)}
                 </p>
               ))}
+            {parts.length > 0 && on && (
+              <div className="ml-9 px-2 pb-1" data-testid="ped-parts">
+                <p className="text-xs font-medium">{t("report.pedParts")}</p>
+                {parts.map((p) => (
+                  <label
+                    key={p.key}
+                    className="flex items-center gap-2 text-xs text-muted-foreground"
+                    data-testid="ped-part"
+                  >
+                    <input
+                      type="checkbox"
+                      className="size-3.5 accent-primary"
+                      checked={p.on}
+                      disabled={busy || !onAnswer}
+                      onChange={(e) => {
+                        // Sets that replace the same files: only one on.
+                        if (e.target.checked)
+                          for (const x of p.excludes) onAnswer?.(pedPartKey(c.title, x), "off");
+                        onAnswer?.(pedPartKey(c.title, p.key), e.target.checked ? "on" : "off");
+                      }}
+                    />
+                    {partName(p)}
+                  </label>
+                ))}
+              </div>
+            )}
             {alt && on && (
               <label
                 className="ml-9 flex items-center gap-2 px-2 pb-1 text-xs text-muted-foreground"

@@ -503,3 +503,194 @@ fn an_outfit_entry_finds_only_that_outfit() {
             .any(|i| i.size == Some(933_267))
     );
 }
+
+/// A streamed female ped like Lara Style II (A114): `<model>.yft`,
+/// `<model>.ymt` and a folder of component files; extras that replace
+/// component files; Menyoo saved outfits.
+fn streamed_mod(e: &Env) {
+    let base = "Ped Mod/Lara (Add-On Ped)";
+    for (f, v) in [("LaraX.yft", 162), ("LaraX.ymt", 2)] {
+        put(&e.downloads, &format!("{base}/{f}"), &rsc(v, f.as_bytes()));
+    }
+    for f in [
+        "head_000_r.ydd",
+        "head_diff_000_a_whi.ytd",
+        "accs_001_u.ydd",
+        "accs_002_u.ydd",
+        "accs_diff_002_a_uni.ytd",
+        "berd_001_u.ydd",
+        "uppr_diff_000_d_whi.ytd",
+        "uppr_diff_000_e_whi.ytd",
+    ] {
+        put(
+            &e.downloads,
+            &format!("{base}/LaraX/{f}"),
+            &rsc(165, f.as_bytes()),
+        );
+    }
+    let extra = |dir: &str, f: &str| {
+        put(
+            &e.downloads,
+            &format!("Ped Mod/Extras/{dir}/{f}"),
+            &rsc(165, format!("{dir} {f}").as_bytes()),
+        );
+    };
+    extra("Alternative Denim Jacket", "accs_002_u.ydd");
+    extra("Alternative Denim Jacket", "accs_diff_002_a_uni.ytd");
+    extra("Weapon Holster", "accs_001_u.ydd");
+    extra("Weapon Holster", "accs_002_u.ydd");
+    extra("Alternative Sunglasses", "berd_001_u.ydd");
+    extra(
+        "Texture Alternative/Off Shoulder Top/Part 01",
+        "uppr_diff_000_d_whi.ytd",
+    );
+    extra(
+        "Texture Alternative/Off Shoulder Top/Part 02",
+        "uppr_diff_000_e_whi.ytd",
+    );
+    put(
+        &e.downloads,
+        "Ped Mod/Extras/Outfits Preset (Menyoo PC)/Lara - Yoga.xml",
+        b"<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n<OutfitPedData>\n</OutfitPedData>\n",
+    );
+    put(
+        &e.downloads,
+        "Ped Mod/01-Readme.txt",
+        b"Model Name: LaraX\nPed Type: Female\nIs Streamed: True\n",
+    );
+}
+
+fn analyse_with(e: &Env, choices: &[(&str, &str)]) -> BatchMod {
+    let imp = import(
+        &e.downloads.join("Ped Mod"),
+        &e.store,
+        IntakeLimits::default(),
+    )
+    .expect("import");
+    let tree = ModTree::from_import(&imp).expect("tree");
+    let p = PedHandler {
+        choices: choices
+            .iter()
+            .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+            .collect(),
+    };
+    let r = ReplaceHandler::default();
+    let analysis = engine::analyze(&[&p as &dyn Handler, &r], &tree);
+    BatchMod {
+        tree,
+        analysis,
+        mapped: Default::default(),
+    }
+}
+
+#[test]
+fn a_streamed_ped_installs_with_its_folder_and_chosen_extras() {
+    let e = env();
+    streamed_mod(&e);
+    let m = analyse_with(
+        &e,
+        &[
+            ("ped-part:larax:extras_alternative_denim_jacket", "on"),
+            // Shares accs_002 with the jacket: the jacket (first) wins.
+            ("ped-part:larax:extras_weapon_holster", "on"),
+            (
+                "ped-part:larax:extras_texture_alternative_off_shoulder_top",
+                "on",
+            ),
+        ],
+    );
+    assert!(
+        m.analysis.unclaimed.is_empty(),
+        "{:?}",
+        m.analysis.unclaimed
+    );
+    let c = m
+        .analysis
+        .claims
+        .iter()
+        .find(|c| c.kind == PartKind::PedAddon)
+        .expect("ped");
+    assert_eq!(c.title, "LaraX");
+    assert!(c.blocker.is_none() && c.question.is_none(), "{c:?}");
+    assert!(c.warnings.iter().any(|n| n.code == "ped_streamed_untested"));
+    let PartDetail::Map(d) = &c.detail else {
+        panic!("map detail")
+    };
+    assert!(d.ped_streamed && !d.ped_male);
+    let parts: Vec<(&str, &str, bool, bool)> = d
+        .ped_parts
+        .iter()
+        .map(|p| (p.key.as_str(), p.label.as_str(), p.texture, p.on))
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            (
+                "extras_alternative_denim_jacket",
+                "Denim Jacket",
+                false,
+                true
+            ),
+            ("extras_alternative_sunglasses", "Sunglasses", false, false),
+            (
+                "extras_texture_alternative_off_shoulder_top",
+                "Off Shoulder Top",
+                true,
+                true
+            ),
+            ("extras_weapon_holster", "Weapon Holster", false, false),
+        ]
+    );
+    assert_eq!(d.ped_parts[0].excludes, ["extras_weapon_holster"]);
+    let outfits = m
+        .analysis
+        .claims
+        .iter()
+        .find(|c| c.kind == PartKind::MenyooPlacement)
+        .expect("outfits");
+    assert!(outfits.blocker.is_none());
+
+    let journal = Journal::new(&e.db, &e.backups);
+    let before = walk(&e.game);
+    let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &[m], &[], 10).expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    let f = std::fs::File::open(e.game.join("lml/gtaforge_gfped_larax/dlc.rpf")).expect("pack");
+    let mut a = gtaforge_core::rpf::Archive::open(f).expect("open");
+    let mut files = std::collections::BTreeMap::new();
+    gtaforge_core::vehicle_pack::read_tree(&mut a, "", &mut files).expect("tree");
+    let inner = "x64/models/cdimages/gfped_larax.rpf";
+    let body = |k: &str| files.get(&format!("{inner}/{k}")).cloned().expect(k);
+    assert_eq!(body("LaraX.ymt"), rsc(2, b"LaraX.ymt"));
+    assert_eq!(body("LaraX/head_000_r.ydd"), rsc(165, b"head_000_r.ydd"));
+    assert_eq!(
+        body("LaraX/accs_002_u.ydd"),
+        rsc(165, b"Alternative Denim Jacket accs_002_u.ydd")
+    );
+    assert_eq!(body("LaraX/accs_001_u.ydd"), rsc(165, b"accs_001_u.ydd"));
+    // Part 01 and Part 02 together.
+    assert_eq!(
+        body("LaraX/uppr_diff_000_d_whi.ytd"),
+        rsc(
+            165,
+            b"Texture Alternative/Off Shoulder Top/Part 01 uppr_diff_000_d_whi.ytd"
+        )
+    );
+    assert_eq!(
+        body("LaraX/uppr_diff_000_e_whi.ytd"),
+        rsc(
+            165,
+            b"Texture Alternative/Off Shoulder Top/Part 02 uppr_diff_000_e_whi.ytd"
+        )
+    );
+    let meta = String::from_utf8(files["common/data/peds.meta"].clone()).expect("utf8");
+    assert!(meta.contains("<Name>LaraX</Name>"));
+    assert!(meta.contains("<IsStreamedGfx value=\"true\" />"));
+    assert!(meta.contains("<Pedtype>CIVFEMALE</Pedtype>"));
+    assert!(e.game.join("menyooStuff/Outfit/Lara - Yoga.xml").is_file());
+
+    for m in mod_install::installed(&e.db).expect("list") {
+        let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &m.id).expect("plan");
+        mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    }
+    assert_eq!(walk(&e.game), before, "game folder as before");
+}

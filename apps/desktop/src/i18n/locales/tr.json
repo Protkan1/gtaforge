@@ -741,6 +741,8 @@
       "replace_minimap": "Harita ve mini harita dokuları ({{a0}} dosya), adıyla değiştirilir",
       "reshade_techniques": "ReShade preset'i: {{a0}} efekt",
       "oiv_package_plan": "{{a0}} yeni DLC paketi, {{a1}} dosya değişimi ({{a2}} tanesi oyun yoluyla), {{a3}} oyun klasörü dosyası",
+      "ped_streamed_found": "{{a0}}: parçalı karakter, {{a1}} parça dosyası bulundu",
+      "menyoo_outfits": "{{a0}} Menyoo kıyafeti (menyooStuff/Outfit, Menyoo'dan yüklenir)",
       "ped_files_found": "{{a0}} için model dosyaları (.yft, .ydd, .ytd, .ymt) bulundu",
       "ped_readme_settings": "Karakter ayarları ReadMe'den okundu",
       "weapon_pack_found": "Add-on silah paketi (dlc.rpf, weapons.meta): {{a0}}"
@@ -777,6 +779,7 @@
       "oiv_movie_installed": "Açılış videosu senin seçiminle kuruluyor: {{a0}}. Bink 2 biçiminde değil; oyun logodan önce donarsa Ayarlar → Geri Al ile geri dön.",
       "weapon_names_missing": "{{a0}}: silah adı (CWeaponInfo) okunamadı",
       "package_known_issue": "Bilinen sorun, bu paket kapalı kuruluyor (Garaj'dan açılabilir): {{a0}}",
+      "ped_streamed_untested": "{{a0}}: parçalı kadın karakter girişi oyunda henüz denenmedi (A114). Çağırıp yürüt, kıyafet değiştir; sorun olursa Garaj'dan kaldır.",
       "ped_known_issue": "Bilinen sorun, varsayılan olarak kurulmuyor: {{a0}}"
     },
     "blocker": {
@@ -963,6 +966,17 @@
     "detailsWarnings_other": "{{count}} uyarı",
     "pedSpawn": "Spawn adı: {{name}}",
     "weaponSpawn": "Spawn adı:",
+    "pedParts": "Alternatif parçalar",
+    "pedPartTexture": "{{name}} (doku)",
+    "pedPartNames": {
+      "Denim Jacket": "Kot ceket",
+      "Sunglasses": "Güneş gözlüğü",
+      "Weapon Holster": "Silah kılıfı",
+      "Legging": "Tayt",
+      "Long Skirt": "Uzun etek",
+      "Off Shoulder Top": "Omzu açık bluz",
+      "Tube Top": "Straplez üst"
+    },
     "pedAlt": "Alternatif doku: {{name}}",
     "pedGenderAsk": "Bu karakter erkek mi, kadın mı?",
     "pedGender": {
@@ -1009,6 +1023,7 @@
     "bytesNested": "{{name}}: içindeki arşivler açılıyor · {{done}} yazıldı"
   },
   "summary": {
+    "nothing": "kurulabilecek bir şey yok",
     "cars_one": "{{count}} araç",
     "cars_other": "{{count}} araç",
     "conflicts_one": "{{count}} çakışma",
@@ -1042,9 +1057,13 @@
     "writing": "Adım 2/2 · Oyun klasörüne yazılıyor {{done}}/{{total}}"
   },
   "mapping": {
+    "topFolder": "Ana klasör",
+    "files_one": "{{count}} dosya",
+    "files_other": "{{count}} dosya",
+    "mixed": "Karışık",
     "open": "Elle eşle…",
     "title": "{{name}}: tanınmayan dosyalar",
-    "intro": "GTAForge bu dosyaların ne olduğunu tanıyamadı. Hiçbiri sen seçmeden kurulmaz. Her dosya için nereye gideceğini seç; seçimin bu mod için hatırlanır.",
+    "intro": "GTAForge bu dosyaların ne olduğunu tanıyamadı. Hiçbiri sen seçmeden kurulmaz. Her klasör için dosyaların nereye gideceğini seç; seçimin bu mod için hatırlanır.",
     "codeWarning": ".asi ve .dll dosyaları oyun açılınca çalıştırılır. Sadece güvendiğin kaynaktan gelen dosyaları kur.",
     "targetFor": "{{file}} nereye kurulsun",
     "target": {

@@ -199,7 +199,7 @@ function SummaryBar({
       <p className="text-sm">
         <span className="font-medium">
           {[
-            cars > 0 || others === 0 ? t("summary.cars", { count: cars }) : null,
+            cars > 0 ? t("summary.cars", { count: cars }) : null,
             scripts > 0 ? t("summary.scripts", { count: scripts }) : null,
             maps > 0 ? t("summary.maps", { count: maps }) : null,
             peds + pedsPending > 0 ? t("summary.peds", { count: peds + pedsPending }) : null,
@@ -208,6 +208,8 @@ function SummaryBar({
             replaces > 0 ? t("summary.replaces", { count: replaces }) : null,
             presets > 0 ? t("summary.presets", { count: presets }) : null,
             oivs > 0 ? t("summary.oiv", { count: oivs }) : null,
+            // Nothing installable: say so, not "0 cars" (owner, Lara).
+            cars + others + files === 0 ? t("summary.nothing") : null,
           ]
             .filter((p): p is string => p !== null)
             .join(" · ")}

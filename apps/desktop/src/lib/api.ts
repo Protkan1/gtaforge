@@ -312,6 +312,10 @@ export interface Claim {
         pedAlt?: string | null;
         /** The outfit is installed as male (A106). */
         pedMale?: boolean;
+        /** Streamed ped (A114): component files in the model's folder. */
+        pedStreamed?: boolean;
+        /** Alternative component files of a streamed ped (A114). */
+        pedParts?: PedPart[];
         /** Add-on weapon pack (M6): spawn names (`WEAPON_…`). */
         weapons?: string[];
       }
@@ -387,6 +391,18 @@ export const pedOffKey = (model: string) => `variant:ped-off:${model.toLowerCase
 export const pedGenderKey = "variant:ped-gender";
 /** Answer key of one outfit's own female / male choice (an exception). */
 export const pedKey = (model: string) => `variant:ped:${model.toLowerCase()}`;
+/** A set of alternative component files of a streamed ped (A114). */
+export interface PedPart {
+  key: string;
+  /** The mod's folder name ("Denim Jacket"). */
+  label: string;
+  texture: boolean;
+  on: boolean;
+  excludes: string[];
+}
+
+export const pedPartKey = (model: string, key: string) =>
+  `variant:ped-part:${model.toLowerCase()}:${key}`;
 export const pedAltKey = (model: string) => `variant:ped-alt:${model.toLowerCase()}`;
 
 /** A part the user switched off in the report (core `PART_OFF`). */

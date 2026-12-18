@@ -2398,3 +2398,33 @@ not compatible with 3889 and install switched off. Known-issues entry with
 with its LML entries off, the report warns, the Garage shows "Prop'lar"
 with the problem on its own line and can switch it on. Why they crash is
 not researched for now. Status D for the handling; the cause stays O.
+
+## A114 — streamed female add-on ped entry (Lara Style II) · O (2026-12-18)
+
+Test mod: Lara Style II v2.0a (alex189): `LaraX.yft`, `LaraX.ymt`, folder
+`LaraX/` with 129 component files; ReadMe: AddonPeds, "Ped Type: Female",
+"Is Streamed: True", spawn name `LaraX`; files go into the ped archive
+(`peds.rpf`) with the folder beside the two files.
+
+What GTAForge does (owner approved 2026-12-18):
+- Detects `<model>.yft` + `<model>.ymt` + `<model>/` (`.ydd` / `.ytd`)
+  without a `<model>.ydd` as a streamed ped; "Ped Type: Female" on its own
+  ReadMe line counts as the gender.
+- Builds the usual ped pack (A105) with the folder inside the
+  `PEDSTREAM_FILE` archive (`…/gfped_larax.rpf/LaraX/…`) and the female
+  entry (A105) with `IsStreamedGfx` `true`, nothing else changed. A111
+  showed this one-value difference for males in the ReNNie template; for
+  females it is **assumed** (no streamed female template): hence O, and a
+  report warning until the owner's game test.
+- Extras: a folder outside the ped's own folder whose `.ydd` / `.ytd`
+  files all carry names of the ped's component files is one tick box
+  ("Alternative parts"), off by default; `Part 01` / `Part 02` folders are
+  one set (later wins). Sets that share a file exclude each other (Denim
+  Jacket and Weapon Holster share `accs_002_u.ydd`).
+- Menyoo saved outfits (`<OutfitPedData>` files) are one part for
+  `menyooStuff/Outfit/`, ticked by default.
+
+Owner game test (one): install Lara, spawn `LaraX` in Menyoo, walk, change
+a few clothes / hair in Menyoo's ped component menu. Works → A114 V;
+invisible, T-pose or crash → the streamed female entry needs more than the
+one value.

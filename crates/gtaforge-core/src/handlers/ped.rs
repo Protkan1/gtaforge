@@ -38,6 +38,11 @@ pub const OFF_PREFIX: &str = "ped-off:";
 /// Answer key prefix (under `variant:`): `ped-alt:<model>` → `on` installs
 /// the model's alternative texture instead of its own.
 pub const ALT_PREFIX: &str = "ped-alt:";
+/// Answer key prefix (under `variant:`): `ped-part:<model>:<key>` → `on`
+/// installs that set of alternative component files (A114).
+pub const PART_PREFIX: &str = "ped-part:";
+/// Folder of Menyoo's saved outfits (Lara's presets, A114).
+pub const MENYOO_OUTFIT_DIR: &str = "menyooStuff/Outfit";
 /// Answer key (under `variant:`): `ped-gender` → `female` / `male` for
 /// every outfit of the mod; an outfit's own `ped:<model>` answer wins.
 pub const GENDER_KEY: &str = "ped-gender";
@@ -155,6 +160,18 @@ pub fn readme_facts(text: &str) -> ReadmeFacts {
     let mut out = ReadmeFacts::default();
     for line in text.lines() {
         let l = line.to_ascii_lowercase();
+        // "Ped Type: Female" on its own line (Lara Style II's ReadMe).
+        if l.contains("ped type") && !l.contains("streamed") {
+            if out.female.is_none() {
+                let words: Vec<&str> = l.split(|c: char| !c.is_ascii_alphanumeric()).collect();
+                if words.contains(&"female") {
+                    out.female = Some(true);
+                } else if words.contains(&"male") {
+                    out.female = Some(false);
+                }
+            }
+            continue;
+        }
         if !l.contains("streamed") {
             continue;
         }
@@ -203,6 +220,167 @@ fn mod_readme(tree: &ModTree) -> ReadmeFacts {
     out
 }
 
+/// A streamed add-on ped (A111, A114): `<model>.yft` and `<model>.ymt`
+/// with a folder `<model>/` beside them holding the component files.
+#[derive(Debug)]
+pub struct StreamedPed<'a> {
+    pub dir: String,
+    pub model: String,
+    /// The `.yft` and the `.ymt`.
+    pub main: Vec<&'a ModFile>,
+    /// The component files (`.ydd` / `.ytd`) of `<model>/`.
+    pub components: Vec<&'a ModFile>,
+}
+
+fn is_component(f: &ModFile) -> bool {
+    matches!(f.ext().as_str(), "ydd" | "ytd") && matches!(f.kind, FileKind::Resource { .. })
+}
+
+/// The streamed add-on peds of `tree`, sorted.
+pub fn streamed_peds(tree: &ModTree) -> Vec<StreamedPed<'_>> {
+    let mut out = Vec::new();
+    for yft in tree.files.iter().filter(|f| {
+        f.ext() == "yft"
+            && matches!(f.kind, FileKind::Resource { .. })
+            && crate::handlers::replace::match_name(f.name()).is_none()
+    }) {
+        let name = yft.name();
+        let model = name.rsplit_once('.').map_or(name, |(s, _)| s);
+        let dir = yft.dir();
+        let same = |f: &ModFile, ext: &str| {
+            f.dir() == dir && f.name().eq_ignore_ascii_case(&format!("{model}.{ext}"))
+        };
+        let Some(ymt) = tree.files.iter().find(|f| same(f, "ymt")) else {
+            continue;
+        };
+        // A model with its own `.ydd` is a not-streamed ped.
+        if tree.files.iter().any(|f| same(f, "ydd")) {
+            continue;
+        }
+        let folder = if dir.is_empty() {
+            model.to_ascii_lowercase()
+        } else {
+            format!("{dir}/{model}").to_ascii_lowercase()
+        };
+        let mut components: Vec<&ModFile> = tree
+            .files
+            .iter()
+            .filter(|f| f.dir().to_ascii_lowercase() == folder && is_component(f))
+            .collect();
+        if components.is_empty() {
+            continue;
+        }
+        components.sort_by(|a, b| a.rel.cmp(&b.rel));
+        out.push(StreamedPed {
+            dir: dir.to_string(),
+            model: model.to_string(),
+            main: vec![yft, ymt],
+            components,
+        });
+    }
+    out.sort_by(|a, b| (&a.dir, &a.model).cmp(&(&b.dir, &b.model)));
+    out
+}
+
+/// One set of alternative component files: its key, label, whether it only
+/// has textures, and its files (later ones win: "Part 02" after "Part 01").
+struct PartSet<'a> {
+    key: String,
+    label: String,
+    texture: bool,
+    files: Vec<&'a ModFile>,
+}
+
+/// Sets of alternative component files of a streamed ped (A114): a folder
+/// outside the ped's own folder whose `.ydd` / `.ytd` files all carry the
+/// name of one of the ped's component files. `Part 01`, `Part 02` folders
+/// are one set under their parent's name.
+fn part_sets<'a>(tree: &'a ModTree, ped: &StreamedPed<'_>) -> Vec<PartSet<'a>> {
+    let own: BTreeSet<String> = ped
+        .components
+        .iter()
+        .map(|f| f.name().to_ascii_lowercase())
+        .collect();
+    let own_dir = ped.components[0].dir().to_ascii_lowercase();
+    let mut by_dir: BTreeMap<String, Vec<&ModFile>> = BTreeMap::new();
+    for f in tree.files.iter().filter(|f| is_component(f)) {
+        if f.dir().to_ascii_lowercase() != own_dir {
+            by_dir.entry(f.dir().to_string()).or_default().push(f);
+        }
+    }
+    let is_part = |d: &str| {
+        let last = d
+            .rsplit('/')
+            .next()
+            .unwrap_or(d)
+            .trim()
+            .to_ascii_lowercase();
+        last.strip_prefix("part")
+            .is_some_and(|n| !n.trim().is_empty() && n.trim().chars().all(|c| c.is_ascii_digit()))
+    };
+    let mut sets: BTreeMap<String, Vec<&ModFile>> = BTreeMap::new();
+    for (dir, files) in by_dir {
+        if !files
+            .iter()
+            .all(|f| own.contains(&f.name().to_ascii_lowercase()))
+        {
+            continue;
+        }
+        let set = if is_part(&dir) {
+            dir.rsplit_once('/')
+                .map_or(String::new(), |(p, _)| p.to_string())
+        } else {
+            dir
+        };
+        if set.is_empty() {
+            continue;
+        }
+        sets.entry(set).or_default().extend(files);
+    }
+    sets.into_iter()
+        .map(|(dir, mut files)| {
+            files.sort_by(|a, b| a.rel.cmp(&b.rel));
+            let last = dir.rsplit('/').next().unwrap_or(&dir).trim();
+            let label = last
+                .strip_prefix("Alternative ")
+                .or_else(|| last.strip_prefix("alternative "))
+                .unwrap_or(last)
+                .to_string();
+            PartSet {
+                key: slug(&dir),
+                label,
+                texture: files.iter().all(|f| f.ext() == "ytd"),
+                files,
+            }
+        })
+        .collect()
+}
+
+fn slug(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.ends_with('_') && !out.is_empty() {
+            out.push('_');
+        }
+    }
+    out.trim_end_matches('_').to_string()
+}
+
+/// Menyoo saved outfits of the mod (`<OutfitPedData>` files), for
+/// `menyooStuff/Outfit/` (A114).
+pub fn menyoo_outfits(tree: &ModTree) -> Vec<&ModFile> {
+    tree.files
+        .iter()
+        .filter(|f| f.ext() == "xml" && f.size <= 1 << 20)
+        .filter(|f| {
+            tree.read_text(&f.rel, 1 << 20)
+                .is_ok_and(|t| t.contains("<OutfitPedData>"))
+        })
+        .collect()
+}
+
 /// Pack name of a ped: `gfped_<model>` (lower case, `_` for other
 /// characters).
 pub fn pack_name(model: &str) -> String {
@@ -227,12 +405,19 @@ impl Handler for PedHandler {
 
     fn detect(&self, tree: &ModTree) -> Vec<Claim> {
         let peds = addon_peds(tree);
-        if peds.is_empty() {
+        let streamed = streamed_peds(tree);
+        if peds.is_empty() && streamed.is_empty() {
             return Vec::new();
         }
         let readme = mod_readme(tree);
+        let mut claims = self.streamed_claims(tree, &streamed, readme);
+        if !streamed.is_empty() {
+            claims.extend(outfits_claim(tree));
+        }
+        if peds.is_empty() {
+            return claims;
+        }
         let mut seen: BTreeMap<String, String> = BTreeMap::new();
-        let mut claims = Vec::new();
         for (dir, model, files) in &peds {
             let name = pack_name(model);
             let alt = alt_texture(tree, dir, model);
@@ -339,6 +524,203 @@ impl Handler for PedHandler {
     }
 }
 
+impl PedHandler {
+    fn gender(&self, model: &str, readme: ReadmeFacts) -> (Option<bool>, Option<Question>) {
+        let key = format!("{ANSWER_PREFIX}{}", model.to_ascii_lowercase());
+        let answer = |k: &str| match self.choices.get(k) {
+            Some(v) if v == "female" => Some(true),
+            Some(v) if v == "male" => Some(false),
+            _ => None,
+        };
+        let female = readme
+            .female
+            .or_else(|| answer(&key))
+            .or_else(|| answer(GENDER_KEY));
+        let question = female.is_none().then(|| Question {
+            key: format!("{}{key}", crate::answers::VARIANT),
+            code: "ped_gender".into(),
+            options: ["female", "male"]
+                .iter()
+                .map(|o| Choice {
+                    id: (*o).to_string(),
+                    label: Note::new(&format!("ped_gender_{o}"), &[model]),
+                })
+                .collect(),
+            suggested: None,
+        });
+        (female, question)
+    }
+
+    /// Claims of streamed peds (A111, A114): the pack holds `<model>.yft`,
+    /// `<model>.ymt` and the folder `<model>/` in the ped archive; the
+    /// ticked alternative files take the place of the mod's own.
+    fn streamed_claims(
+        &self,
+        tree: &ModTree,
+        streamed: &[StreamedPed<'_>],
+        readme: ReadmeFacts,
+    ) -> Vec<Claim> {
+        let mut out = Vec::new();
+        for ped in streamed {
+            let model = &ped.model;
+            let name = pack_name(model);
+            let inner = format!("x64/models/cdimages/{name}.rpf");
+            let m = model.to_ascii_lowercase();
+            let sets = part_sets(tree, ped);
+            let asked = |k: &str| {
+                self.choices
+                    .get(&format!("{PART_PREFIX}{m}:{k}"))
+                    .is_some_and(|v| v == "on")
+            };
+            // Sets that share a file exclude each other; of two ticked, the
+            // first (by name) wins.
+            let names = |s: &PartSet<'_>| -> BTreeSet<String> {
+                s.files
+                    .iter()
+                    .map(|f| f.name().to_ascii_lowercase())
+                    .collect()
+            };
+            let mut taken: BTreeSet<String> = BTreeSet::new();
+            let mut parts = Vec::new();
+            let mut swap: BTreeMap<String, &ModFile> = BTreeMap::new();
+            for s in &sets {
+                let mine = names(s);
+                let excludes: Vec<String> = sets
+                    .iter()
+                    .filter(|o| o.key != s.key && !names(o).is_disjoint(&mine))
+                    .map(|o| o.key.clone())
+                    .collect();
+                let on = asked(&s.key) && taken.is_disjoint(&mine);
+                if on {
+                    taken.extend(mine);
+                    for f in &s.files {
+                        swap.insert(f.name().to_ascii_lowercase(), f);
+                    }
+                }
+                parts.push(crate::handlers::map::PedPart {
+                    key: s.key.clone(),
+                    label: s.label.clone(),
+                    texture: s.texture,
+                    on,
+                    excludes,
+                });
+            }
+            let mut build: Vec<BuildEntry> = ped
+                .main
+                .iter()
+                .map(|f| BuildEntry {
+                    path: format!("{inner}/{}", f.name()),
+                    source: f.rel.clone(),
+                })
+                .collect();
+            build.extend(ped.components.iter().map(|f| {
+                BuildEntry {
+                    path: format!("{inner}/{model}/{}", f.name()),
+                    source: swap
+                        .get(&f.name().to_ascii_lowercase())
+                        .map_or_else(|| f.rel.clone(), |a| a.rel.clone()),
+                }
+            }));
+            let (female, question) = self.gender(model, readme);
+            let all: Vec<&ModFile> = ped
+                .main
+                .iter()
+                .chain(&ped.components)
+                .copied()
+                .chain(sets.iter().flat_map(|s| s.files.iter().copied()))
+                .collect();
+            let blocker = all
+                .iter()
+                .find(|f| !crate::handlers::map::can_store(tree, f))
+                .map(|f| Note::new("oiv_large_resource", &[f.name()]));
+            let mut infos = vec![Note::new("ped_spawn_name", &[model])];
+            let off_key = format!("{OFF_PREFIX}{m}");
+            if self.choices.get(&off_key).is_some_and(|v| v == "skip") {
+                infos.push(Note::new(crate::engine::PART_OFF, &[model]));
+            }
+            let mut evidence = vec![Note::new(
+                "ped_streamed_found",
+                &[model, &ped.components.len().to_string()],
+            )];
+            if readme.female.is_some() {
+                evidence.push(Note::new("ped_readme_settings", &[]));
+            }
+            let d = MapDetail {
+                rel: ped.main[0].rel.clone(),
+                dlc_name: Some(name.clone()),
+                device: Some(format!("dlc_{name}")),
+                archives: 2,
+                models: u32::try_from(ped.components.len() + 1).unwrap_or(u32::MAX),
+                textures: 1,
+                generated: true,
+                build,
+                peds: vec![model.clone()],
+                ped_male: female == Some(false),
+                ped_streamed: true,
+                ped_parts: parts,
+                ..MapDetail::default()
+            };
+            out.push(Claim {
+                handler: "ped".into(),
+                kind: PartKind::PedAddon,
+                title: model.clone(),
+                files: all.iter().map(|f| f.rel.clone()).collect(),
+                ignored: Vec::new(),
+                score: SCORE,
+                evidence,
+                // A114: the streamed female entry is not confirmed in the
+                // game yet (one owner test).
+                warnings: if female == Some(false) {
+                    Vec::new()
+                } else {
+                    vec![Note::new("ped_streamed_untested", &[model])]
+                },
+                infos,
+                needs: vec!["lml".into()],
+                question,
+                blocker,
+                detail: PartDetail::Map(Box::new(d)),
+            });
+        }
+        out
+    }
+}
+
+/// The mod's Menyoo saved outfits as one part for `menyooStuff/Outfit/`
+/// (A114), ticked by default.
+fn outfits_claim(tree: &ModTree) -> Option<Claim> {
+    let files = menyoo_outfits(tree);
+    let first = files.first()?;
+    let more = files[1..]
+        .iter()
+        .map(|f| crate::handlers::map::PlacementFile {
+            rel: f.rel.clone(),
+            target: format!("{MENYOO_OUTFIT_DIR}/{}", f.name()),
+        })
+        .collect();
+    Some(Claim {
+        handler: "ped".into(),
+        kind: PartKind::MenyooPlacement,
+        title: "Menyoo outfits".into(),
+        files: files.iter().map(|f| f.rel.clone()).collect(),
+        ignored: Vec::new(),
+        score: SCORE,
+        evidence: vec![Note::new("menyoo_outfits", &[&files.len().to_string()])],
+        warnings: Vec::new(),
+        infos: Vec::new(),
+        needs: vec!["menyoo".into()],
+        question: None,
+        blocker: None,
+        detail: PartDetail::Placement(Box::new(crate::handlers::map::PlacementDetail {
+            rel: first.rel.clone(),
+            target: format!("{MENYOO_OUTFIT_DIR}/{}", first.name()),
+            placements: u32::try_from(files.len()).unwrap_or(u32::MAX),
+            tool: "menyooOutfit".into(),
+            more,
+        })),
+    })
+}
+
 /// `content.xml` of an add-on ped pack: its `peds.meta` and its model
 /// archive, enabled at startup (layout of the template pack, A105).
 pub fn content_xml(name: &str) -> String {
@@ -351,8 +733,17 @@ pub fn content_xml(name: &str) -> String {
 
 /// `peds.meta` with one not-streamed entry per model, female (A105) or
 /// male (A106). The values are the template's entry, only `Name` changes.
-pub fn peds_meta(models: &[String], male: bool) -> String {
+pub fn peds_meta(models: &[String], male: bool, streamed: bool) -> String {
     let item = if male { MALE_ITEM } else { FEMALE_ITEM };
+    // A111 / A114: a streamed ped differs in this one value.
+    let item = if streamed {
+        item.replace(
+            "<IsStreamedGfx value=\"false\" />",
+            "<IsStreamedGfx value=\"true\" />",
+        )
+    } else {
+        item.to_string()
+    };
     let mut items = String::new();
     for m in models {
         items.push_str(&item.replace("{NAME}", &xml_escape(m)));
@@ -520,7 +911,7 @@ mod tests {
 
     #[test]
     fn peds_meta_names_each_model_and_parses() {
-        let m = peds_meta(&["Mai".into(), "MaiS".into()], false);
+        let m = peds_meta(&["Mai".into(), "MaiS".into()], false, false);
         let doc = crate::xmldom::parse(&m).expect("xml");
         let items: Vec<_> = doc
             .child("InitDatas")

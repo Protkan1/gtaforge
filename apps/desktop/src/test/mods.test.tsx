@@ -1440,12 +1440,18 @@ describe("install screen", () => {
     renderAt("/");
     fireEvent.click(await screen.findByRole("button", { name: /Klasör seç/ }));
     expect(await screen.findByRole("button", { name: "Kurulacak bir şey yok" })).toBeDisabled();
+    // Nothing recognised: no "0 araç" (owner, Lara).
+    expect(screen.getByTestId("summary-bar")).toHaveTextContent("kurulabilecek bir şey yok");
+    expect(screen.getByTestId("summary-bar")).not.toHaveTextContent("0 araç");
     const row = screen.getByTestId("mod-report");
     fireEvent.click(within(row).getByRole("button", { expanded: false, name: /My Tool/ }));
     fireEvent.click(within(row).getByRole("button", { name: "Elle eşle…" }));
     const dialog = await screen.findByRole("dialog", { name: /tanınmayan dosyalar/ });
     expect(dialog).toHaveTextContent("oyun açılınca çalıştırılır");
-    fireEvent.change(within(dialog).getByRole("combobox", { name: /Tool\/MyTool.asi/ }), {
+    // One choice per folder.
+    expect(within(dialog).getAllByTestId("mapping-group")).toHaveLength(1);
+    expect(within(dialog).getByTestId("mapping-group")).toHaveTextContent("Tool (1 dosya)");
+    fireEvent.change(within(dialog).getByRole("combobox", { name: /Tool nereye/ }), {
       target: { value: "root" },
     });
     await waitFor(() => {
@@ -1789,6 +1795,69 @@ describe("add-on peds (A105)", () => {
     await waitFor(() => {
       expect(api.modsAnswer).toHaveBeenCalledWith("mai", "variant:ped-alt:mai", "on");
     });
+  });
+
+  it("offers a streamed ped's alternative parts by plain name, one of a clash (A114)", async () => {
+    const lara = ped("LaraX", false);
+    const part = (
+      key: string,
+      label: string,
+      on: boolean,
+      excludes: string[],
+      texture = false,
+    ) => ({
+      key,
+      label,
+      texture,
+      on,
+      excludes,
+    });
+    const mod = {
+      ...first,
+      cleanName: "Lara",
+      installable: 0,
+      installableScripts: 0,
+      installableMaps: 1,
+      analysis: {
+        ...first.analysis,
+        modId: "lara",
+        modName: "Lara.zip",
+        claims: [
+          {
+            ...lara,
+            detail: {
+              ...lara.detail,
+              pedAlt: null,
+              pedStreamed: true,
+              pedParts: [
+                part("jacket", "Denim Jacket", true, ["holster"]),
+                part("legging", "Legging", false, [], true),
+                part("holster", "Weapon Holster", false, ["jacket"]),
+              ],
+            },
+          },
+        ],
+      },
+    };
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      installable: 0,
+      installableMaps: 1,
+      mods: [mod],
+    });
+    api.modsAnswer.mockImplementation(() => new Promise(() => undefined));
+    renderAt("/");
+    const box = await screen.findByTestId("ped-parts");
+    expect(box).toHaveTextContent("Alternatif parçalar");
+    const rows = within(box).getAllByTestId("ped-part");
+    expect(rows.map((r) => r.textContent)).toEqual(["Kot ceket", "Tayt (doku)", "Silah kılıfı"]);
+    expect(box).not.toHaveTextContent(".ydd");
+    fireEvent.click(within(rows[2] as HTMLElement).getByRole("checkbox"));
+    await waitFor(() => {
+      expect(api.modsAnswer).toHaveBeenCalledWith("lara", "variant:ped-part:larax:jacket", "off");
+    });
+    expect(api.modsAnswer).toHaveBeenCalledWith("lara", "variant:ped-part:larax:holster", "on");
   });
 
   it("an unticked outfit is a choice: not listed as an error when done (M6)", async () => {

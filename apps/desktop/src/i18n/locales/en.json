@@ -741,6 +741,8 @@
       "replace_minimap": "Pause map and minimap textures ({{a0}} files), replaced by name",
       "reshade_techniques": "ReShade preset: {{a0}} effects",
       "oiv_package_plan": "{{a0}} new DLC packs, {{a1}} file replacements ({{a2}} by game path), {{a3}} game-folder files",
+      "ped_streamed_found": "{{a0}}: character with clothes in separate parts, {{a1}} part files found",
+      "menyoo_outfits": "{{a0}} Menyoo outfits (menyooStuff/Outfit, load them in Menyoo)",
       "ped_files_found": "Model files (.yft, .ydd, .ytd, .ymt) found for {{a0}}",
       "ped_readme_settings": "Character settings read from the ReadMe",
       "weapon_pack_found": "Add-on weapon pack (dlc.rpf, weapons.meta): {{a0}}"
@@ -777,6 +779,7 @@
       "oiv_movie_installed": "Start-up movie installed by your choice: {{a0}}. It is not Bink 2; if the game freezes before the logo, use Settings → Geri Al.",
       "weapon_names_missing": "{{a0}}: no weapon name (CWeaponInfo) could be read",
       "package_known_issue": "Known problem, this package installs switched off (switch it on in the Garage): {{a0}}",
+      "ped_streamed_untested": "{{a0}}: the entry for a female character with clothes in separate parts is not tested in the game yet (A114). Spawn it, walk, change clothes; if anything is wrong, remove it in the Garage.",
       "ped_known_issue": "Known problem, not installed by default: {{a0}}"
     },
     "blocker": {
@@ -963,6 +966,17 @@
     "detailsWarnings_other": "{{count}} warnings",
     "pedSpawn": "Spawn name: {{name}}",
     "weaponSpawn": "Spawn name:",
+    "pedParts": "Alternative parts",
+    "pedPartTexture": "{{name}} (texture)",
+    "pedPartNames": {
+      "Denim Jacket": "Denim Jacket",
+      "Sunglasses": "Sunglasses",
+      "Weapon Holster": "Weapon Holster",
+      "Legging": "Legging",
+      "Long Skirt": "Long Skirt",
+      "Off Shoulder Top": "Off Shoulder Top",
+      "Tube Top": "Tube Top"
+    },
     "pedAlt": "Alternative texture: {{name}}",
     "pedGenderAsk": "Is this character male or female?",
     "pedGender": {
@@ -1009,6 +1023,7 @@
     "bytesNested": "{{name}}: unpacking the archives inside · {{done}} written"
   },
   "summary": {
+    "nothing": "nothing to install",
     "cars_one": "{{count}} car",
     "cars_other": "{{count}} cars",
     "conflicts_one": "{{count}} conflict",
@@ -1042,6 +1057,10 @@
     "writing": "Step 2/2 · Writing to the game folder {{done}}/{{total}}"
   },
   "mapping": {
+    "topFolder": "Top folder",
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
+    "mixed": "Mixed",
     "open": "Map by hand…",
     "title": "{{name}}: unrecognised files",
     "intro": "GTAForge could not tell what these files are. None of them is installed unless you choose. Pick where each file goes; your choice is remembered for this mod.",
