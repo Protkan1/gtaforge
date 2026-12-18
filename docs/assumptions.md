@@ -2655,3 +2655,14 @@ owner's 22) are not changed: that would mean rewriting the mod's pack
 - The picker shows "Eklenti sesler" first, then "Oyunun kendi sesleri —
   <class>". Cars that cannot get an add-on sound (A116) still get the
   game's own sounds.
+
+A116 note (owner, 2026-12-18, after M6): with the V10 sound pack removed
+in the Garage, the game still failed to start at random (one silent close
+after story mode loaded, one ERR_GEN_ZLIB_2, then a normal start). So the
+`FLAG_SPAWN_ON_TRAILER` result and the "xk cars" result above are **not
+verified and doubtful**: they may be chance results of a random start
+problem (release blocker 1). The block on add-on sounds for such cars
+stays for now; it is reviewed once release blocker 1 is understood.
+Windows' crash records show the silent closes (13:18, 13:20 during the S1
+tests, and 16:04) as one fault: a .NET stack overflow (`clr.dll`,
+0xc00000fd, same offset), not the game's streaming code.

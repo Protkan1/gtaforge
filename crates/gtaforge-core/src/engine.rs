@@ -26,7 +26,7 @@ pub const PART_OFF: &str = "part_off";
 
 /// A message code with arguments, translated by the UI
 /// (`report.<kind>.<code>`).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Note {
     pub code: String,
@@ -205,6 +205,94 @@ impl Analysis {
     }
 }
 
+/// The mod's "manual installation" copy of a pack an OIV package brings (Improved Seminole: `Manual Installation/sp_seminole/
+/// dlc.rpf` next to the package's own copy): not a part of its own, a plain
+/// line under the package (owner, 2026-12-18).
+fn manual_copies_to_package(claims: &mut Vec<Claim>) {
+    // (package folder, pack name) of every installable OIV package.
+    let packs: Vec<(String, String)> = claims
+        .iter()
+        .filter_map(|c| match &c.detail {
+            PartDetail::Oiv(p) => Some(
+                p.packs
+                    .iter()
+                    .map(|k| (p.dir.clone(), k.name.to_ascii_lowercase()))
+                    .collect::<Vec<_>>(),
+            ),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    if packs.is_empty() {
+        return;
+    }
+    // The pack folder of a `…/<pack>/dlc.rpf` file.
+    let folder_of = |f: &str| {
+        let mut parts = f.rsplit('/');
+        let name = parts.next().unwrap_or_default();
+        name.eq_ignore_ascii_case("dlc.rpf")
+            .then(|| parts.next().unwrap_or_default().to_ascii_lowercase())
+    };
+    let mut moved: Vec<(String, Vec<String>, Vec<Ignored>)> = Vec::new();
+    claims.retain(|c| {
+        if c.kind == PartKind::OivPackage || c.files.is_empty() {
+            return true;
+        }
+        let dirs: Vec<Option<&String>> = c
+            .files
+            .iter()
+            .map(|f| {
+                let n = folder_of(f)?;
+                packs.iter().find(|(_, p)| *p == n).map(|(d, _)| d)
+            })
+            .collect();
+        match dirs.first() {
+            Some(Some(d)) if dirs.iter().all(|x| *x == Some(*d)) => {
+                moved.push(((*d).clone(), c.files.clone(), c.ignored.clone()));
+                false
+            }
+            _ => true,
+        }
+    });
+    // Files a remaining part owns or already sets aside.
+    let mut taken: std::collections::BTreeSet<String> = claims
+        .iter()
+        .flat_map(|c| c.files.iter().chain(c.ignored.iter().map(|i| &i.rel)))
+        .cloned()
+        .collect();
+    for (dir, files, ignored) in moved {
+        let files: Vec<String> = files
+            .into_iter()
+            .filter(|f| taken.insert(f.clone()))
+            .collect();
+        let ignored: Vec<Ignored> = ignored
+            .into_iter()
+            .filter(|i| taken.insert(i.rel.clone()))
+            .collect();
+        if let Some(pkg) = claims
+            .iter_mut()
+            .find(|c| matches!(&c.detail, PartDetail::Oiv(p) if p.dir == dir))
+        {
+            pkg.ignored.extend(files.into_iter().map(|rel| Ignored {
+                rel,
+                reason: Note::new("oiv_manual_copy", &[]),
+            }));
+            // What the copy's own reading set aside (the other edition's
+            // copy) stays set aside, as the same mod's manual copy.
+            pkg.ignored.extend(ignored.into_iter().map(|i| {
+                if folder_of(&i.rel).is_some_and(|n| packs.iter().any(|(_, p)| *p == n)) {
+                    Ignored {
+                        rel: i.rel,
+                        reason: Note::new("oiv_manual_copy", &[]),
+                    }
+                } else {
+                    i
+                }
+            }));
+        }
+    }
+}
+
 /// Runs every handler on `tree` and resolves the claims.
 pub fn analyze(handlers: &[&dyn Handler], tree: &ModTree) -> Analysis {
     let mut claims: Vec<Claim> = handlers.iter().flat_map(|h| h.detect(tree)).collect();
@@ -221,6 +309,7 @@ pub fn analyze(handlers: &[&dyn Handler], tree: &ModTree) -> Analysis {
             }
         }
     } else if claims.iter().any(|c| c.kind == PartKind::OivPackage) {
+        manual_copies_to_package(&mut claims);
         // Files that come next to an installed OIV package are not
         // installed on their own in M6a, except its ReShade preset with its
         // shaders (A91). Its own ReShade build stays out when it is one

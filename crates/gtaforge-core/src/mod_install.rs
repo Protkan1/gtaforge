@@ -1627,7 +1627,8 @@ fn package_of_part(tree: &ModTree, p: &PartRow) -> Option<crate::oiv::Package> {
     tree.oiv_dirs()
         .iter()
         .filter_map(|d| crate::oiv::read(tree, d))
-        .find(|pkg| pkg.title == p.title)
+        // "(Legacy)" is added when the mod also has an Enhanced package.
+        .find(|pkg| pkg.title == p.title || format!("{} (Legacy)", pkg.title) == p.title)
 }
 
 /// The switched-off entries of each LML folder of a part.
@@ -2935,7 +2936,23 @@ pub struct InstalledMod {
     /// showed, for the Garage's details (owner, M6).
     #[serde(default)]
     pub peds_left_out: Vec<String>,
+    /// Parts the install left out on purpose, with the reason the report
+    /// gave: shown in the Garage's details only (owner, 2026-12-18).
+    #[serde(default)]
+    pub parts_left_out: Vec<PartLeftOut>,
 }
+
+/// One part left out at install ([`PART_LEFT_PREFIX`]).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PartLeftOut {
+    pub title: String,
+    pub reason: crate::engine::Note,
+}
+
+/// Stored per mod at install: a part left out on purpose
+/// (`part-left:<title>` → JSON [`PartLeftOut`]).
+pub const PART_LEFT_PREFIX: &str = "part-left:";
 
 /// Stored per mod at install: an add-on ped outfit left unticked, with the
 /// name the report showed (`ped-left:<model>` → label; not a handler
@@ -3529,6 +3546,11 @@ pub fn installed(db: &Db) -> Result<Vec<InstalledMod>, InstallError> {
                 .into_iter()
                 .filter(|(k, _)| k.starts_with(PED_LEFT_PREFIX))
                 .map(|(_, label)| label)
+                .collect(),
+            parts_left_out: crate::answers::load(db, &id_for_libs)?
+                .into_iter()
+                .filter(|(k, _)| k.starts_with(PART_LEFT_PREFIX))
+                .filter_map(|(_, v)| serde_json::from_str(&v).ok())
                 .collect(),
         });
     }

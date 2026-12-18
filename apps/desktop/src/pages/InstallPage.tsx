@@ -492,18 +492,16 @@ function InstalledCards({
           {t("install.doneAddonList", { names: addons.join(", ") })}
         </p>
       )}
-      {skipped.map((s) => {
-        const why = leftOutWhy(s);
-        return why === null ? (
+      {/* Parts left out on purpose (with a reason) are in the Garage's
+          details only (owner, 2026-12-18); a part skipped without one is
+          still named here. */}
+      {skipped
+        .filter((s) => leftOutWhy(s) === null)
+        .map((s) => (
           <p key={s} className="text-sm text-warning">
             {t("install.skippedPart", { part: s })}
           </p>
-        ) : (
-          <p key={s} className="text-sm text-muted-foreground" data-testid="left-out">
-            {t("install.leftOutPart", { part: s, why })}
-          </p>
-        );
-      })}
+        ))}
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3">
         {shown.map((m, i) => {
           const models = vehicleModels(m, conflicts);

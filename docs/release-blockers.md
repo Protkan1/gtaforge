@@ -10,27 +10,33 @@ closed with the date and how.
 
 Status: **open** / **closed (date, how)**.
 
+## Stability (top priority, before M6.5)
+
+| # | Item | Ref | Status | What closes it |
+|---|---|---|---|---|
+| 1 | **The game does not start every time with the owner's full mod set** (owner, 2026-12-18): with the same mods, one start closed silently after story mode loaded, the next gave ERR_GEN_ZLIB_2, the third worked. Likely related: the ZLIB_2 of items 2–4 (Lara, Superman props, Spider-Man Unmasked) and the black-screen hangs of A116 (S1). Local findings so far: the silent closes (3 today) are a .NET stack overflow inside the game process (Windows: `clr.dll`, 0xc00000fd, same offset each time), i.e. a script host, not the game's streaming; archive count (about 225) is far below the packfile limit (7344); heap 750 MB. Cause not found yet. | `docs/milestones/M6.md` (Stability), A116 | open | Cause found and fixed, or a safe rule plus a plain explanation to the user. **Must be solved before the first public release.** |
+
 ## Crashes and broken mods
 
 | # | Item | Ref | Status | What closes it |
 |---|---|---|---|---|
-| 1 | Lara Style II works (A114 closed), but **occasionally ERR_GEN_ZLIB_2 on the first start**; the second start loaded fine. Today: installed ticked, note in the report. | A114 | open | Find why the first start sometimes fails (Lara only, or any big ped pack / any mod set), or state it plainly to the user. |
-| 2 | Superman V2 props crash 3889 while story mode loads (ERR_GEN_ZLIB_2). Today: the props package installs switched off. Why they crash is not researched. **Re-test: starting the game once more may change the result** (Lara's ZLIB_2 was gone on the second start). | A113 | open | Cause found (e.g. the props differ from 3889's own) and explained, or fixed. |
-| 3 | Improved Spider-Man: the two Unmasked outfits hang the game (their model adds parts that the shipped yft / ymt do not list; likely, not proven). Today: per-outfit known issue, unticked. **Re-test: starting the game once more may change the result** (as with Lara). | A110 | open | Cause proven and explained in the warning, or a safe fix (owner's yes). |
-| 4 | Superman V2 (`Superman V2.ndll`) may crash at random after 10–15 minutes of play. Assumed to be the mod / NIBSHDotNet, not shown. | A112, M6 | open | Cause shown or the warning states plainly what is known. |
-| 5 | Liberty City V Remix does not work on 3889 (scripts built for 3095). Today: warning. | M4.5b | open | Warning text checked as the final explanation, or a working version. |
+| 2 | Lara Style II works (A114 closed), but **occasionally ERR_GEN_ZLIB_2 on the first start**; the second start loaded fine. Today: installed ticked, note in the report. | A114 | open | Find why the first start sometimes fails (Lara only, or any big ped pack / any mod set), or state it plainly to the user. |
+| 3 | Superman V2 props crash 3889 while story mode loads (ERR_GEN_ZLIB_2). Today: the props package installs switched off. Why they crash is not researched. **Re-test: starting the game once more may change the result** (Lara's ZLIB_2 was gone on the second start). | A113 | open | Cause found (e.g. the props differ from 3889's own) and explained, or fixed. |
+| 4 | Improved Spider-Man: the two Unmasked outfits hang the game (their model adds parts that the shipped yft / ymt do not list; likely, not proven). Today: per-outfit known issue, unticked. **Re-test: starting the game once more may change the result** (as with Lara). | A110 | open | Cause proven and explained in the warning, or a safe fix (owner's yes). |
+| 5 | Superman V2 (`Superman V2.ndll`) may crash at random after 10–15 minutes of play. Assumed to be the mod / NIBSHDotNet, not shown. | A112, M6 | open | Cause shown or the warning states plainly what is known. |
+| 6 | Liberty City V Remix does not work on 3889 (scripts built for 3095). Today: warning. | M4.5b | open | Warning text checked as the final explanation, or a working version. |
 
 ## Mod types not supported yet
 
 | # | Item | Ref | Status | What closes it |
 |---|---|---|---|---|
-| 24 | Veri dosyası düzenleyen .oiv'ler henüz kurulmuyor; örnek bulununca yapılacak. `.oiv` packages with `<xml>` / `<text>` steps that edit a game data file (other than `dlclist.xml`, skipped, A39, and `gameconfig.xml`, skipped, A32) are refused with a plain sentence (`oiv_data_edit`). Neither Redux v1.21 nor Improved Seminole 2.2 has such a step (2026-12-18). | A39, M6 | open | A real archive with such steps arrives; the edits are applied to the game's current copy and installed as an LML replace (journal, undo), or the limit is explained to the user. |
+| 25 | Veri dosyası düzenleyen .oiv'ler henüz kurulmuyor; örnek bulununca yapılacak. `.oiv` packages with `<xml>` / `<text>` steps that edit a game data file (other than `dlclist.xml`, skipped, A39, and `gameconfig.xml`, skipped, A32) are refused with a plain sentence (`oiv_data_edit`). Neither Redux v1.21 nor Improved Seminole 2.2 has such a step (2026-12-18). | A39, M6 | open | A real archive with such steps arrives; the edits are applied to the game's current copy and installed as an LML replace (journal, undo), or the limit is explained to the user. |
 
 ## User interface
 
 | # | Item | Ref | Status | What closes it |
 |---|---|---|---|---|
-| 6 | Roadmap page turns vertical in a narrow window; it must stay horizontal. | M6 | closed (2026-12-18: the road is always drawn horizontally; a narrow window scrolls it sideways, opened at the current stop; checked in the narrow artifact pane) | Fixed and checked at small window widths. |
+| 7 | Roadmap page turns vertical in a narrow window; it must stay horizontal. | M6 | closed (2026-12-18: the road is always drawn horizontally; a narrow window scrolls it sideways, opened at the current stop; checked in the narrow artifact pane) | Fixed and checked at small window widths. |
 
 ## Open assumptions (status O in `docs/assumptions.md`)
 
@@ -38,20 +44,20 @@ Each must be settled (V / D / X) or its limit explained to the user.
 
 | # | Item | Ref | Status |
 |---|---|---|---|
-| 7 | Sources derived from CodeWalker: owner to confirm clean-room use is acceptable. | A20 | open |
-| 8 | OpenIV terms not read yet. | `docs/licenses.md` | open |
-| 9 | How map mods are recognised (heuristic for loose map replacements). | A37 | open |
-| 10 | OIV packages: only a subset of `assembly.xml` is read. | A39 | open |
-| 11 | Map collision and `_manifest.ymf` (Interlagos without collision). | A40 | open |
-| 12 | Sound archives through LML do not work yet (sound replacements not installed). | A66 | open |
-| 13 | LML entry-level data changes: type names for `handling.meta` / `weapons.meta` unknown. | A67 | open |
-| 14 | ReShade 6.8.0 `dxgi.dll` not loaded on 3889 (GTAForge uses ReShade as ASI). | A71 | open |
-| 15 | Redux v1.21 data files assumed to match 3889 (game test passed; files not compared). | A103 | open |
-| 16 | Ped replace by game model name not tested in the game. | A107 | open |
-| 17 | `.ycd` animation files outside a car folder are not installed. Backlog: when a mod needs it (owner, 2026-12-18). | A108 | open |
-| 18 | Add-on ped model used as a replace: not built. | A109 | open |
-| 19 | Streamed add-on peds: female verified (Lara, A114); male not yet tested in the game (same method, very likely works). Backlog: when a mod needs it (owner, 2026-12-18). | A111 | open |
-| 20 | NIBSHDotNet: builds supported, relation to the managed SHVDN. | A112 | open |
-| 21 | Co-op (RAGECOOP-V): model-hash sync, 3889 support, installer behaviour. Only if co-op ships in the first release. | A86–A88 | open |
-| 22 | Add-on engine sounds: the RB26 sound name is checked by hash only (the `.rel` format is not documented to us); "put this sound on that car" not yet confirmed in the game. | A115 | open |
-| 23 | Engine sound on a car closed the game while loading (S1); the sound pack now loads first (`order` 8, car packs unchanged). Cars with `FLAG_SPAWN_ON_TRAILER` still hang story mode with an add-on sound (S1c–S1e; cause not proven, strong sign). Today: those cars cannot get an add-on sound (greyed, explained). Possible fix (not tried, owner's yes first): drop the flag in GTAForge's copy when an add-on sound is put on the car, or find the real cause. Cars installed with their mod's own pack cannot get another sound yet. | A115, A116 | open |
+| 8 | Sources derived from CodeWalker: owner to confirm clean-room use is acceptable. | A20 | open |
+| 9 | OpenIV terms not read yet. | `docs/licenses.md` | open |
+| 10 | How map mods are recognised (heuristic for loose map replacements). | A37 | open |
+| 11 | OIV packages: only a subset of `assembly.xml` is read. | A39 | open |
+| 12 | Map collision and `_manifest.ymf` (Interlagos without collision). | A40 | open |
+| 13 | Sound archives through LML do not work yet (sound replacements not installed). | A66 | open |
+| 14 | LML entry-level data changes: type names for `handling.meta` / `weapons.meta` unknown. | A67 | open |
+| 15 | ReShade 6.8.0 `dxgi.dll` not loaded on 3889 (GTAForge uses ReShade as ASI). | A71 | open |
+| 16 | Redux v1.21 data files assumed to match 3889 (game test passed; files not compared). | A103 | open |
+| 17 | Ped replace by game model name not tested in the game. | A107 | open |
+| 18 | `.ycd` animation files outside a car folder are not installed. Backlog: when a mod needs it (owner, 2026-12-18). | A108 | open |
+| 19 | Add-on ped model used as a replace: not built. | A109 | open |
+| 20 | Streamed add-on peds: female verified (Lara, A114); male not yet tested in the game (same method, very likely works). Backlog: when a mod needs it (owner, 2026-12-18). | A111 | open |
+| 21 | NIBSHDotNet: builds supported, relation to the managed SHVDN. | A112 | open |
+| 22 | Co-op (RAGECOOP-V): model-hash sync, 3889 support, installer behaviour. Only if co-op ships in the first release. | A86–A88 | open |
+| 23 | Add-on engine sounds: the RB26 sound name is checked by hash only (the `.rel` format is not documented to us); "put this sound on that car" not yet confirmed in the game. | A115 | open |
+| 24 | Engine sound on a car closed the game while loading (S1); the sound pack now loads first (`order` 8, car packs unchanged). Cars with `FLAG_SPAWN_ON_TRAILER` still hang story mode with an add-on sound (S1c–S1e; cause not proven, strong sign). Today: those cars cannot get an add-on sound (greyed, explained). Possible fix (not tried, owner's yes first): drop the flag in GTAForge's copy when an add-on sound is put on the car, or find the real cause. Cars installed with their mod's own pack cannot get another sound yet. **Doubt (owner, 2026-12-18):** the game also fails to start at random without any add-on sound (item 1), so the trailer-flag and "xk cars" results may be chance; the block stays until item 1 is understood. | A115, A116 | open |

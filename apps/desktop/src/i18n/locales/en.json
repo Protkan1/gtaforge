@@ -658,6 +658,7 @@
       "developer_package": "developer package",
       "variant_other_copy": "another copy ({{a0}})",
       "reshade_binary": "{{a0}} is not installed: GTAForge does not install ReShade; use its official setup",
+      "oiv_manual_copy": "The same mod's manual-install copy, not needed",
       "oiv_file_unused": "A file of the OIV package that is not installed",
       "oiv_optional_file": "File of an optional add-on package (not installed for now)",
       "oiv_uninstall_file": "File of the author’s uninstall package (not used; Geri Al is enough)",

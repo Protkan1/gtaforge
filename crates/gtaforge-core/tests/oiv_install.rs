@@ -2018,3 +2018,104 @@ fn compat_sha(m: &BatchMod, name: &str) -> String {
         .rel;
     gtaforge_core::hash::sha256_file(&m.tree.path(rel)).expect("sha")
 }
+
+/// Improved Seminole's layout (owner archive, 2026-12-18): a Legacy and an
+/// Enhanced `.oiv`, and the same pack as a manual-install copy. One part
+/// installs ("(Legacy)"), the Enhanced one is shown as such, the manual
+/// copy is a plain line under the package, not a part with a warning.
+#[test]
+fn legacy_and_enhanced_packages_and_a_manual_copy() {
+    let e = env();
+    let semi = |edition: &str| {
+        format!(
+            r#"<package version="2.2" target="Five"><gameversion>{edition}</gameversion><metadata><name>Semi</name></metadata><content>
+  <add source="sp_semi/dlc.rpf">update/x64/dlcpacks/sp_semi/dlc.rpf</add>
+  <archive path="update\update.rpf" createIfNotExist="True" type="RPF7">
+    <xml path="common/data/dlclist.xml">
+      <add xpath="/SMandatoryPacksData/Paths" append="Last"><item>dlcpacks:/sp_semi/</item></add>
+    </xml>
+  </archive>
+</content></package>"#
+        )
+    };
+    let pack = rpf(&[("content.xml", b"<CDataFileMgr__ContentsOfDataFileXml/>")]);
+    for (dir, ed) in [("Legacy", "legacy"), ("Enhanced", "enhanced")] {
+        put(
+            &e.downloads,
+            &format!("Semi/{dir}/OIV Installer/semi - {ed}.oiv/assembly.xml"),
+            semi(ed).as_bytes(),
+        );
+        put(
+            &e.downloads,
+            &format!("Semi/{dir}/OIV Installer/semi - {ed}.oiv/content/sp_semi/dlc.rpf"),
+            &pack,
+        );
+        put(
+            &e.downloads,
+            &format!("Semi/{dir}/Manual Installation/sp_semi/dlc.rpf"),
+            &pack,
+        );
+    }
+    let m = analyse(&e, "Semi");
+    let titles: Vec<(&str, bool)> = m
+        .analysis
+        .claims
+        .iter()
+        .map(|c| (c.title.as_str(), c.blocker.is_none()))
+        .collect();
+    assert!(titles.contains(&("Semi (Legacy)", true)), "{titles:?}");
+    assert!(titles.contains(&("Semi (Enhanced)", false)), "{titles:?}");
+    assert!(
+        !m.analysis
+            .claims
+            .iter()
+            .any(|c| c.kind != PartKind::OivPackage),
+        "manual copies are no parts: {titles:?}"
+    );
+    let legacy = m
+        .analysis
+        .claims
+        .iter()
+        .find(|c| c.title == "Semi (Legacy)")
+        .expect("legacy");
+    assert!(
+        legacy
+            .ignored
+            .iter()
+            .any(|i| i.reason.code == "oiv_manual_copy"
+                && i.rel == "Legacy/Manual Installation/sp_semi/dlc.rpf"),
+        "{:?}",
+        legacy.ignored
+    );
+    assert!(
+        m.analysis.unclaimed.is_empty(),
+        "{:?}",
+        m.analysis.unclaimed
+    );
+}
+
+/// A part left out on purpose is listed in the Garage's details with the
+/// reason the report gave (stored per mod at install by the app).
+#[test]
+fn parts_left_out_are_listed_for_the_garage() {
+    let e = env();
+    fake_package(&e);
+    let id = install_plain(&e);
+    let left = mod_install::PartLeftOut {
+        title: "Semi (Enhanced)".into(),
+        reason: gtaforge_core::engine::Note::new("oiv_for_enhanced", &[]),
+    };
+    gtaforge_core::answers::save(
+        &e.db,
+        &id,
+        &format!("{}Semi (Enhanced)", mod_install::PART_LEFT_PREFIX),
+        Some(&serde_json::to_string(&left).expect("json")),
+    )
+    .expect("save");
+    let m = mod_install::installed(&e.db)
+        .expect("list")
+        .into_iter()
+        .find(|m| m.id == id)
+        .expect("mod");
+    assert_eq!(m.parts_left_out, [left]);
+}

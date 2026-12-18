@@ -3491,6 +3491,7 @@ describe("installed screen", () => {
         ],
         pedPictures: { MaiS: "data:image/jpeg;base64,AAAA" },
         pedsLeftOut: ["Unmasked / Civil War"],
+        partsLeftOut: [{ title: "Mai (Enhanced)", reason: { code: "oiv_for_enhanced", args: [] } }],
       },
     ]);
     const writeText = vi.fn(() => Promise.resolve());
@@ -3505,6 +3506,9 @@ describe("installed screen", () => {
     const peds = within(panel).getByTestId("ped-spawn-names");
     expect(within(panel).getByTestId("peds-left-out")).toHaveTextContent(
       "Kurulmayan kostümler: Unmasked / Civil War",
+    );
+    expect(within(panel).getByTestId("part-left-out")).toHaveTextContent(
+      "Bilerek kurulmadı: Mai (Enhanced) — Bu paket GTA V Enhanced için",
     );
     expect(peds).toHaveTextContent("Ped spawn adları");
     expect(peds).toHaveTextContent("SNK Shiranui Mai");

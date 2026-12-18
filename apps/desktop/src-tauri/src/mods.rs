@@ -2066,6 +2066,27 @@ pub(crate) fn install_batch_again(
                 let id = &m.analysis.mod_id;
                 let _ =
                     gtaforge_core::answers::forget_prefix(&db, id, mod_install::PED_LEFT_PREFIX);
+                let _ =
+                    gtaforge_core::answers::forget_prefix(&db, id, mod_install::PART_LEFT_PREFIX);
+                // Parts left out on purpose, with the report's reason: the
+                // Garage's details show them, the done screen does not.
+                for c in m.analysis.claims.iter().filter(|c| {
+                    c.blocker
+                        .as_ref()
+                        .is_some_and(|b| b.code != "oiv_reshade_build")
+                }) {
+                    let Some(reason) = c.blocker.clone() else {
+                        continue;
+                    };
+                    let left = mod_install::PartLeftOut {
+                        title: c.title.clone(),
+                        reason,
+                    };
+                    if let Ok(v) = serde_json::to_string(&left) {
+                        let key = format!("{}{}", mod_install::PART_LEFT_PREFIX, c.title);
+                        let _ = gtaforge_core::answers::save(&db, id, &key, Some(&v));
+                    }
+                }
                 for c in m.analysis.claims.iter().filter(|c| c.is_off()) {
                     if let PartDetail::Map(d) = &c.detail
                         && let Some(model) = d.peds.first()

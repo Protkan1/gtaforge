@@ -658,6 +658,7 @@
       "developer_package": "geliştirici paketi",
       "variant_other_copy": "başka bir kopya ({{a0}})",
       "reshade_binary": "{{a0}} kurulmaz: ReShade'i GTAForge kurmaz, resmi kurulumla kur",
+      "oiv_manual_copy": "Aynı modun elle kurulum kopyası, gerek yok",
       "oiv_file_unused": "OIV paketinin kurulmayan dosyası",
       "oiv_optional_file": "İsteğe bağlı eklenti paketinin dosyası (şimdilik kurulmaz)",
       "oiv_uninstall_file": "Modun kendi kaldırma paketinin dosyası (kullanılmaz; Geri Al yeterli)",

@@ -694,6 +694,8 @@ export interface InstalledMod {
   pedPictures?: Record<string, string>;
   /** Add-on ped outfits the user left unticked, as the report named them. */
   pedsLeftOut?: string[];
+  /** Parts left out on purpose at install, with the report's reason. */
+  partsLeftOut?: { title: string; reason: Note }[];
   sizeBytes: number;
   installedAt: number;
   parts: {

@@ -464,6 +464,21 @@ impl Handler for OivHandler {
             out.push(c);
         }
         out.append(&mut refused);
+        // One mod with a package for each game edition (Improved Seminole):
+        // the same title twice reads "(Legacy)" / "(Enhanced)".
+        let enhanced = |c: &Claim| matches!(&c.detail, PartDetail::Oiv(p) if p.for_enhanced);
+        let twins: Vec<String> = out
+            .iter()
+            .filter(|c| enhanced(c))
+            .map(|c| c.title.clone())
+            .filter(|t| out.iter().any(|o| !enhanced(o) && o.title == *t))
+            .collect();
+        for c in &mut out {
+            if twins.contains(&c.title) {
+                let tag = if enhanced(c) { "Enhanced" } else { "Legacy" };
+                c.title = format!("{} ({tag})", c.title);
+            }
+        }
         // The files of the optional add-ons and of the author's
         // uninstallers belong to the mod, not to "unrecognised" (T1); so do
         // loose files in the mod's add-on folders (`EXTRAS/…`, M4.5b).

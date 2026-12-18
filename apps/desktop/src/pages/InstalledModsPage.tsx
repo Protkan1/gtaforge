@@ -102,6 +102,7 @@ function DetailsPanel({
   names: (ids: string[]) => string;
 }) {
   const { t } = useTranslation();
+  const note = useNote();
   const date = useDate();
   const models = mod.parts.flatMap((p) => p.models);
   const weapons = mod.parts.flatMap((p) => p.weapons ?? []);
@@ -161,6 +162,11 @@ function DetailsPanel({
           </p>
         </div>
       )}
+      {(mod.partsLeftOut ?? []).map((p) => (
+        <p key={p.title} className="text-sm text-muted-foreground" data-testid="part-left-out">
+          {t("install.leftOutPart", { part: p.title, why: note("blocker", p.reason) })}
+        </p>
+      ))}
       {(mod.pedsLeftOut ?? []).length > 0 && (
         <p className="text-sm text-muted-foreground" data-testid="peds-left-out">
           {t("installed.pedsLeftOut", { names: (mod.pedsLeftOut ?? []).join(", ") })}
