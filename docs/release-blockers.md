@@ -30,7 +30,7 @@ Status: **open** / **closed (date, how)**.
 
 | # | Item | Ref | Status | What closes it |
 |---|---|---|---|---|
-| 6 | Roadmap page turns vertical in a narrow window; it must stay horizontal. | M6 | open (after M6 closes) | Fixed and checked at small window widths. |
+| 6 | Roadmap page turns vertical in a narrow window; it must stay horizontal. | M6 | closed (2026-12-18: the road is always drawn horizontally; a narrow window scrolls it sideways, opened at the current stop; checked in the narrow artifact pane) | Fixed and checked at small window widths. |
 
 ## Open assumptions (status O in `docs/assumptions.md`)
 
@@ -48,9 +48,9 @@ Each must be settled (V / D / X) or its limit explained to the user.
 | 14 | ReShade 6.8.0 `dxgi.dll` not loaded on 3889 (GTAForge uses ReShade as ASI). | A71 | open |
 | 15 | Redux v1.21 data files assumed to match 3889 (game test passed; files not compared). | A103 | open |
 | 16 | Ped replace by game model name not tested in the game. | A107 | open |
-| 17 | `.ycd` animation files outside a car folder are not installed. | A108 | open |
+| 17 | `.ycd` animation files outside a car folder are not installed. Backlog: when a mod needs it (owner, 2026-12-18). | A108 | open |
 | 18 | Add-on ped model used as a replace: not built. | A109 | open |
-| 19 | Streamed add-on peds: female verified (Lara, A114); male not yet tested in the game (same method, very likely works). | A111 | open |
+| 19 | Streamed add-on peds: female verified (Lara, A114); male not yet tested in the game (same method, very likely works). Backlog: when a mod needs it (owner, 2026-12-18). | A111 | open |
 | 20 | NIBSHDotNet: builds supported, relation to the managed SHVDN. | A112 | open |
 | 21 | Co-op (RAGECOOP-V): model-hash sync, 3889 support, installer behaviour. Only if co-op ships in the first release. | A86–A88 | open |
 | 22 | Add-on engine sounds: the RB26 sound name is checked by hash only (the `.rel` format is not documented to us); "put this sound on that car" not yet confirmed in the game. | A115 | open |
