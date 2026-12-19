@@ -267,6 +267,20 @@
       "issue": "Oyunda test edildi: LaraX çağrılıyor, yürüyor; Menyoo kıyafetleri ve parçalar doğru",
       "note": "Bilgin olsun: ilk açılışta bir kez yükleme hatası (ERR_GEN_ZLIB_2) görüldü; o sırada Superman V2 de kuruluydu, muhtemelen ondan",
       "source": "Owner game test M6, Legacy 3889, 2026-12-18 (A114 closed: spawn, walk, no T-pose, Menyoo outfits load; one ERR_GEN_ZLIB_2 on the first start, the second start loaded fine)"
+    },
+    {
+      "sha256": "e64df679cde90bf9e96423514a70c35b5b42d99177b7482517293f570be2b005",
+      "size": 1938944,
+      "name": "Thor by JulioNIB (Free Version), Thor by JulioNIB.ndll",
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "verdict": "works",
+      "issue": "Oyunda test edildi: Thor çalışıyor (3 açılışta 30 dakika oynandı)",
+      "note": "Çalışıyor; ara sıra ilk açılışta kapanabilir, tekrar açınca düzelir",
+      "source": "Owner game test Stability, Legacy 3889, 2026-12-19 (Thor alone, Superman V2 off: start 1 closed silently on the black screen after story mode loaded, Windows log shows the same .NET stack overflow as Superman V2; starts 2 and 3 fine, 15 minutes each)"
     }
   ]
 }

@@ -2070,12 +2070,19 @@ pub(crate) fn install_batch_again(
                     gtaforge_core::answers::forget_prefix(&db, id, mod_install::PART_LEFT_PREFIX);
                 // Parts left out on purpose, with the report's reason: the
                 // Garage's details show them, the done screen does not.
+                // A part whose question was not answered (Thor's two prop
+                // versions) is left out too and says so (owner, 2026-12-19).
                 for c in m.analysis.claims.iter().filter(|c| {
                     c.blocker
                         .as_ref()
                         .is_some_and(|b| b.code != "oiv_reshade_build")
+                        || (c.blocker.is_none() && c.question.is_some())
                 }) {
-                    let Some(reason) = c.blocker.clone() else {
+                    let Some(reason) = c.blocker.clone().or_else(|| {
+                        c.question
+                            .as_ref()
+                            .map(|_| gtaforge_core::engine::Note::new("part_unanswered", &[]))
+                    }) else {
                         continue;
                     };
                     let left = mod_install::PartLeftOut {
@@ -4143,10 +4150,9 @@ pub struct SoundUndo {
 #[tauri::command]
 pub async fn sounds_list(app: AppHandle) -> CmdResult<CarSoundsView> {
     blocking(app, move |_, state| {
-        let game_root = lock(&state.game).as_ref().map(|g| g.root.clone());
         let db = lock(&state.db);
         Ok(CarSoundsView {
-            cars: mod_install::car_sounds_at(&db, game_root.as_deref())?,
+            cars: mod_install::car_sounds(&db)?,
             sounds: mod_install::installed_sounds(&db)?,
             base_sounds: gtaforge_core::vanilla::base_sounds(),
             last_batch: mod_install::last_sound_batch(&db)?
@@ -4169,7 +4175,7 @@ pub async fn sounds_set(
         let db = lock(&state.db);
         let backups = crate::commands::backups(&db, state);
         let work = state.paths.build_dir().join("car-sounds");
-        let p = mod_install::prepare_set_sounds(&db, &game.root, &work, &list)?;
+        let p = mod_install::prepare_set_sounds(&db, &work, &list)?;
         let (cars, packs) = (p.cars, p.packs.len());
         let journal = Journal::new(&db, backups);
         let tx = mod_install::commit_set_sounds(&db, &journal, &game.root, p)?;
@@ -4189,7 +4195,7 @@ pub async fn sounds_undo(app: AppHandle, tx: String) -> CmdResult<()> {
         let db = lock(&state.db);
         let backups = crate::commands::backups(&db, state);
         let work = state.paths.build_dir().join("car-sounds");
-        match mod_install::prepare_undo_sounds(&db, &game.root, &work, &tx) {
+        match mod_install::prepare_undo_sounds(&db, &work, &tx) {
             Ok(p) => {
                 let journal = Journal::new(&db, backups);
                 let done = mod_install::commit_undo_sounds(&db, &journal, &game.root, &tx, p)?;

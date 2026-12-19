@@ -806,6 +806,7 @@
       "placement_exists": "{{a0}} zaten var ve GTAForge kurmadı; üzerine yazılmaz",
       "oiv_other_steps": "Bu paket GTAForge'un henüz yapamadığı adımlar içeriyor ({{a0}}); paket kurulmadı.",
       "oiv_data_edit": "Bu paket oyunun bir veri dosyasının içini düzenlemek istiyor ({{a0}}); GTAForge bunu henüz yapamıyor, paket kurulmadı.",
+      "part_unanswered": "Raporda bu parça için bir seçim yapılmadı (ör. iki sürümden hangisi), bu yüzden kurulmadı. Modu yeniden kurarken seçebilirsin.",
       "oiv_for_enhanced": "Bu paket GTA V Enhanced için; GTAForge yalnızca Legacy sürümüne kurar, bu paket kurulmadı.",
       "oiv_source_missing": "OIV paketinde dosyalar eksik: {{a0}}",
       "oiv_large_resource": "16 MiB üstü dosya pakete yazılamıyor ({{a0}}): başlığı geri okunduğunda aynı çıkmaz",
@@ -1020,7 +1021,7 @@
       "title": "Kostümler ve istedikleri karakter modeli",
       "player": "mevcut oyuncu, model gerekmez",
       "installed": "kurulu",
-      "missing": "kurulu değil"
+      "missing": "kurulu değil — bu kostüm için ayrı bir karakter modu gerekiyor"
     },
     "engineSound": "Add-on motor sesi · Ses adı: {{names}}"
   },
@@ -1313,7 +1314,6 @@
     "undoOne": "Önceki değişikliği geri al: {{model}} → {{sound}}",
     "undoMany": "Önceki değişikliği geri al ({{count}} araç)",
     "undoCar": "{{model}} → {{sound}}",
-    "blocked": "Bu araca eklenti ses takmak şu an oyunun yüklenmesini takıyor; ileride düzeltilecek.",
     "line": "Ses: {{sound}}",
     "missingShort": "sesin modu kurulu değil",
     "detailsTitle": "Motor sesi",

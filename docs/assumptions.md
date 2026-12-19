@@ -2537,7 +2537,7 @@ encoding, CRLF line ends and indentation kept. The undo is a rebuild by
 the same code and loads, so the rebuild itself is not the cause. Next
 cause checked: A116.
 
-## A116 — an add-on sound pack loads before every car pack; xk hang open · O (2026-12-18, changed same day)
+## A116 — an add-on sound pack loads before every car pack; xk hang open · V (closed 2026-12-19)
 
 GTAForge's merged car packs have `setup2.xml` `<order value="9" />`; the
 V10 sound pack ships with `order` 52 (the RB26 343). No source we use
@@ -2627,6 +2627,14 @@ doubtful. The block is off for one owner re-test
 xkf40competizione and r820, start the game twice. Both load → the block
 and its code go, A116 closes (V). A hang → the constant goes back to
 `true`.
+
+A116 closed (owner game test, 2026-12-19, Superman V2 off): the V10 on
+xk599xx, xkf40competizione and r820, game started 2 times in 2, the V10
+sound clear on all three. One crash after 15 minutes of driving in the
+first session (not while spawning; no Windows record); the owner does not
+count it as GTAForge's. The trailer-flag block and its code are removed;
+the S1 hangs were Superman V2's. The sound pack's load order (`order` 8)
+stays. Status V.
 
 ## A117 — game shader files (`.fxc`) of a package · D (owner, 2026-12-18)
 

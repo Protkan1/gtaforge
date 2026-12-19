@@ -154,11 +154,6 @@ export function CarSoundPicker({
               <p className="text-xs text-muted-foreground">{t("sounds.none")}</p>
             ) : (
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                {c.addonBlocked && (
-                  <p className="w-full text-xs text-muted-foreground" data-testid="sound-blocked">
-                    {t("sounds.blocked")}
-                  </p>
-                )}
                 <select
                   className="w-full min-w-0 max-w-full truncate rounded border bg-background px-2 py-1 text-xs sm:w-auto sm:max-w-xs"
                   value={choice}
@@ -170,7 +165,7 @@ export function CarSoundPicker({
                   }}
                 >
                   <option value="">{t("sounds.pickNone")}</option>
-                  <SoundOptions addons={c.addonBlocked ? [] : sounds} base={base} skip={c.sound} />
+                  <SoundOptions addons={sounds} base={base} skip={c.sound} />
                 </select>
                 <Button
                   size="sm"
@@ -247,9 +242,8 @@ export function CarSoundsDialog({
   const sounds = view.data?.sounds ?? [];
   const base = view.data?.baseSounds ?? [];
   const last = view.data?.lastBatch ?? null;
-  const changeable = cars.filter((c) => c.changeable && !c.addonBlocked);
-  const blocked = cars.filter((c) => c.changeable && c.addonBlocked);
-  const fixed = cars.length - changeable.length - blocked.length;
+  const changeable = cars.filter((c) => c.changeable);
+  const fixed = cars.length - changeable.length;
   const all = changeable.length > 0 && changeable.every((c) => picked.has(carKey(c)));
   const working = busy || apply.isPending || undo.isPending;
   const chosen =
@@ -346,16 +340,6 @@ export function CarSoundsDialog({
                 <span className="font-mono text-xs">{c.model}</span>
                 <span className="ml-auto font-mono text-xs text-muted-foreground">{c.sound}</span>
               </label>
-            </li>
-          ))}
-          {blocked.map((c) => (
-            <li key={carKey(c)} data-testid="sound-car-blocked" className="opacity-60">
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={false} disabled />
-                <span className="font-mono text-xs">{c.model}</span>
-                <span className="ml-auto font-mono text-xs text-muted-foreground">{c.sound}</span>
-              </label>
-              <p className="pl-6 text-xs text-muted-foreground">{t("sounds.blocked")}</p>
             </li>
           ))}
         </ul>

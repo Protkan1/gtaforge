@@ -4493,10 +4493,6 @@ pub struct CarSound {
     /// The car uses a sound GTAForge put on it whose mod is no longer
     /// installed: the car may have no engine sound.
     pub sound_missing: bool,
-    /// No add-on sound may be put on this car (its `FLAG_SPAWN_ON_TRAILER`
-    /// hangs story mode with one, A116); its own sound and base-game
-    /// sounds are still allowed.
-    pub addon_blocked: bool,
 }
 
 /// A sound an installed mod brings (A115).
@@ -4538,12 +4534,6 @@ fn model_as_installed(p: &PartRow, model: &str) -> String {
 
 /// Every installed add-on car with its sound.
 pub fn car_sounds(db: &Db) -> Result<Vec<CarSound>, InstallError> {
-    car_sounds_at(db, None)
-}
-
-/// [`car_sounds`]; with the game folder, also which cars may not get an
-/// add-on sound (read from their installed packs, A116).
-pub fn car_sounds_at(db: &Db, game_root: Option<&Path>) -> Result<Vec<CarSound>, InstallError> {
     let known: Vec<String> = installed_sounds(db)?.into_iter().map(|s| s.name).collect();
     let mut out = Vec::new();
     for (id, name) in installed_mod_names(db)? {
@@ -4567,18 +4557,7 @@ pub fn car_sounds_at(db: &Db, game_root: Option<&Path>) -> Result<Vec<CarSound>,
                             && c.from.eq_ignore_ascii_case(&model)
                     })
                     .map_or_else(|| original.clone(), |c| c.to.clone());
-                let addon_blocked = match (game_root, &p.pack, &p.car_key) {
-                    _ if !crate::vehicle_sound::TRAILER_SOUND_BLOCK => false,
-                    (Some(root), Some(pack), Some(key)) => crate::vehicle_sound::pack_car_has_flag(
-                        &root.join(pack_folder(pack)).join("dlc.rpf"),
-                        key,
-                        &model,
-                        crate::vehicle_sound::TRAILER_FLAG,
-                    ),
-                    _ => false,
-                };
                 out.push(CarSound {
-                    addon_blocked,
                     mod_id: id.clone(),
                     mod_name: name.clone(),
                     part_index: p.index,
@@ -4648,12 +4627,11 @@ pub struct PreparedSounds {
 /// every merged pack holding one of them is rebuilt from the stored mods.
 pub fn prepare_set_sounds(
     db: &Db,
-    game_root: &Path,
     work_root: &Path,
     list: &[SoundAssignment],
 ) -> Result<PreparedSounds, InstallError> {
     let known: Vec<String> = installed_sounds(db)?.into_iter().map(|s| s.name).collect();
-    let cars = car_sounds_at(db, Some(game_root))?;
+    let cars = car_sounds(db)?;
     // (mod id, part index) -> changes after this batch.
     let mut changed: BTreeMap<(String, usize), Vec<AppliedChange>> = BTreeMap::new();
     let mut before = Vec::new();
@@ -4687,16 +4665,6 @@ pub fn prepare_set_sounds(
             && !crate::vanilla::is_vanilla_vehicle(&target)
         {
             return Err(InstallError::Corrupt(format!("unknown sound {target}")));
-        }
-        // A116: an add-on sound on such a car hangs story mode while it loads.
-        if car.addon_blocked
-            && !target.eq_ignore_ascii_case(&car.original)
-            && known.iter().any(|k| k.eq_ignore_ascii_case(&target))
-        {
-            return Err(InstallError::Corrupt(format!(
-                "{}: an add-on sound on this car hangs the game while it loads (A116)",
-                car.model
-            )));
         }
         let key = (a.mod_id.clone(), a.part_index);
         if !changed.contains_key(&key) {
@@ -4898,7 +4866,6 @@ pub fn last_sound_batch(db: &Db) -> Result<Option<(String, i64, Vec<SoundUndoCar
 /// before back (one transaction). Cars removed since are skipped.
 pub fn prepare_undo_sounds(
     db: &Db,
-    game_root: &Path,
     work_root: &Path,
     tx: &str,
 ) -> Result<PreparedSounds, InstallError> {
@@ -4923,7 +4890,7 @@ pub fn prepare_undo_sounds(
             })
         })
         .collect();
-    prepare_set_sounds(db, game_root, work_root, &list)
+    prepare_set_sounds(db, work_root, &list)
 }
 
 /// Forgets sound batch `tx` (nothing of it is left to undo).

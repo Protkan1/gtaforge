@@ -922,8 +922,6 @@ export interface CarSound {
   changeable: boolean;
   /** Its sound comes from a sound mod that is no longer installed. */
   soundMissing: boolean;
-  /** No add-on sound may go on this car (it hangs the game while loading, A116). */
-  addonBlocked: boolean;
 }
 
 export interface InstalledSound {

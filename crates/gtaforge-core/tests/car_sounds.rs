@@ -287,7 +287,6 @@ fn sounds_are_set_undone_and_put_back_car_by_car() {
     // Both cars at once: one transaction.
     let p = mod_install::prepare_set_sounds(
         &e.db,
-        &e.game,
         &e.work,
         &[
             set("cara", Some("v10test"), &cars),
@@ -350,7 +349,7 @@ fn sounds_are_set_undone_and_put_back_car_by_car() {
             back: "ADDER".into()
         }
     );
-    let p = mod_install::prepare_undo_sounds(&e.db, &e.game, &e.work, &last).expect("undo");
+    let p = mod_install::prepare_undo_sounds(&e.db, &e.work, &last).expect("undo");
     mod_install::commit_undo_sounds(&e.db, &journal, &e.game, &last, p).expect("undo");
     assert_eq!(
         installed_sound(&e.game, PACK, "cara").as_deref(),
@@ -369,16 +368,11 @@ fn sounds_are_set_undone_and_put_back_car_by_car() {
 
     // One car on its own, then back to its own sound.
     let cars = mod_install::car_sounds(&e.db).expect("cars");
-    let p = mod_install::prepare_set_sounds(
-        &e.db,
-        &e.game,
-        &e.work,
-        &[set("carb", Some("v10test"), &cars)],
-    )
-    .expect("prepare");
+    let p = mod_install::prepare_set_sounds(&e.db, &e.work, &[set("carb", Some("v10test"), &cars)])
+        .expect("prepare");
     mod_install::commit_set_sounds(&e.db, &journal, &e.game, p).expect("commit");
     let cars = mod_install::car_sounds(&e.db).expect("cars");
-    let p = mod_install::prepare_set_sounds(&e.db, &e.game, &e.work, &[set("carb", None, &cars)])
+    let p = mod_install::prepare_set_sounds(&e.db, &e.work, &[set("carb", None, &cars)])
         .expect("prepare");
     mod_install::commit_set_sounds(&e.db, &journal, &e.game, p).expect("commit");
     assert_eq!(
@@ -397,7 +391,7 @@ fn sounds_are_set_undone_and_put_back_car_by_car() {
     );
     // Nothing to change: refused, nothing written.
     assert!(matches!(
-        mod_install::prepare_set_sounds(&e.db, &e.game, &e.work, &[set("carb", None, &cars)]),
+        mod_install::prepare_set_sounds(&e.db, &e.work, &[set("carb", None, &cars)]),
         Err(mod_install::InstallError::Nothing)
     ));
 }
@@ -416,33 +410,19 @@ fn unknown_sounds_are_refused_and_a_removed_sound_is_flagged() {
     let cars = mod_install::car_sounds(&e.db).expect("cars");
     for bad in ["nosuchsound", "a b", ""] {
         assert!(
-            mod_install::prepare_set_sounds(
-                &e.db,
-                &e.game,
-                &e.work,
-                &[set("cara", Some(bad), &cars)]
-            )
-            .is_err(),
+            mod_install::prepare_set_sounds(&e.db, &e.work, &[set("cara", Some(bad), &cars)])
+                .is_err(),
             "{bad}"
         );
     }
     // A base-game car's sound is allowed.
-    let p = mod_install::prepare_set_sounds(
-        &e.db,
-        &e.game,
-        &e.work,
-        &[set("cara", Some("zentorno"), &cars)],
-    )
-    .expect("vanilla");
+    let p =
+        mod_install::prepare_set_sounds(&e.db, &e.work, &[set("cara", Some("zentorno"), &cars)])
+            .expect("vanilla");
     mod_install::commit_set_sounds(&e.db, &journal, &e.game, p).expect("commit");
     let cars = mod_install::car_sounds(&e.db).expect("cars");
-    let p = mod_install::prepare_set_sounds(
-        &e.db,
-        &e.game,
-        &e.work,
-        &[set("cara", Some("v10test"), &cars)],
-    )
-    .expect("prepare");
+    let p = mod_install::prepare_set_sounds(&e.db, &e.work, &[set("cara", Some("v10test"), &cars)])
+        .expect("prepare");
     mod_install::commit_set_sounds(&e.db, &journal, &e.game, p).expect("commit");
     // The sound mod goes: the car still names it, flagged.
     let v10 = mod_install::installed(&e.db)
@@ -471,13 +451,9 @@ fn a_failing_sound_write_changes_nothing() {
     let cars = mod_install::car_sounds(&e.db).expect("cars");
     let before = std::fs::read(e.game.join(PACK).join("dlc.rpf")).expect("pack");
     for stage in [Stage::AfterWriteTmp, Stage::AfterRename] {
-        let p = mod_install::prepare_set_sounds(
-            &e.db,
-            &e.game,
-            &e.work,
-            &[set("cara", Some("v10test"), &cars)],
-        )
-        .expect("prepare");
+        let p =
+            mod_install::prepare_set_sounds(&e.db, &e.work, &[set("cara", Some("v10test"), &cars)])
+                .expect("prepare");
         let fault = move |_: usize, s: Stage| {
             if s == stage {
                 Err(std::io::Error::other("injected"))
@@ -517,8 +493,9 @@ fn a_failing_sound_write_changes_nothing() {
 }
 
 #[test]
-fn no_add_on_sound_on_a_car_that_spawns_on_trailers() {
-    // A116: the add-on sound hangs story mode on such cars (owner S1b-S1e).
+fn an_add_on_sound_goes_on_a_car_that_spawns_on_trailers() {
+    // A116 closed (owner re-test without Superman V2, 2026-12-19): the V10
+    // on xk599xx, xkf40competizione and r820 loads twice in two.
     let e = env();
     put(
         &e.downloads,
@@ -530,58 +507,9 @@ fn no_add_on_sound_on_a_car_that_spawns_on_trailers() {
         "Car T/cart/dlc.rpf",
         &car_pack_flags("cart", "FLAG_SPORTS FLAG_SPAWN_ON_TRAILER FLAG_RICH_CAR"),
     );
-    put(&e.downloads, "Car A/cara/dlc.rpf", &car_pack("cara"));
-    install(&e, &["V10", "Car T", "Car A"]);
-    let journal = Journal::new(&e.db, &e.backups);
-    let cars = mod_install::car_sounds_at(&e.db, Some(&e.game)).expect("cars");
-    let t = cars.iter().find(|c| c.model == "cart").expect("t");
-    let a = cars.iter().find(|c| c.model == "cara").expect("a");
-    assert!(t.changeable);
-    assert!(!a.addon_blocked);
-    if !gtaforge_core::vehicle_sound::TRAILER_SOUND_BLOCK {
-        // A116 re-test (2026-12-19): the block is off, the sound is allowed.
-        assert!(!t.addon_blocked);
-        mod_install::prepare_set_sounds(
-            &e.db,
-            &e.game,
-            &e.work,
-            &[set("cart", Some("v10test"), &cars)],
-        )
-        .expect("allowed while A116 is re-tested");
-        return;
-    }
-    assert!(t.addon_blocked);
-    // Refused for the add-on sound, nothing written.
-    let before = std::fs::read(e.game.join(PACK).join("dlc.rpf")).ok();
-    assert!(
-        mod_install::prepare_set_sounds(
-            &e.db,
-            &e.game,
-            &e.work,
-            &[set("cart", Some("v10test"), &cars)]
-        )
-        .is_err()
-    );
-    assert_eq!(
-        std::fs::read(e.game.join(PACK).join("dlc.rpf")).ok(),
-        before
-    );
-    // A base-game sound is still allowed.
-    let p = mod_install::prepare_set_sounds(
-        &e.db,
-        &e.game,
-        &e.work,
-        &[set("cart", Some("turismo2"), &cars)],
-    )
-    .expect("base-game sound");
-    mod_install::commit_set_sounds(&e.db, &journal, &e.game, p).expect("commit");
-    // The other car can still get the add-on sound.
-    let cars = mod_install::car_sounds_at(&e.db, Some(&e.game)).expect("cars");
-    mod_install::prepare_set_sounds(
-        &e.db,
-        &e.game,
-        &e.work,
-        &[set("cara", Some("v10test"), &cars)],
-    )
-    .expect("allowed");
+    install(&e, &["V10", "Car T"]);
+    let cars = mod_install::car_sounds(&e.db).expect("cars");
+    assert!(cars.iter().any(|c| c.model == "cart" && c.changeable));
+    mod_install::prepare_set_sounds(&e.db, &e.work, &[set("cart", Some("v10test"), &cars)])
+        .expect("allowed");
 }

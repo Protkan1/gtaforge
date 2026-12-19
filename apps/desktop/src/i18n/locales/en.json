@@ -806,6 +806,7 @@
       "placement_exists": "{{a0}} already exists and GTAForge did not install it; it is not overwritten",
       "oiv_other_steps": "This package has steps GTAForge cannot do yet ({{a0}}); it was not installed.",
       "oiv_data_edit": "This package wants to edit the inside of a game data file ({{a0}}); GTAForge cannot do that yet, so the package was not installed.",
+      "part_unanswered": "No choice was made for this part in the report (e.g. which of two versions), so it was not installed. You can choose when you install the mod again.",
       "oiv_for_enhanced": "This package is for GTA V Enhanced; GTAForge installs for Legacy only, so it was not installed.",
       "oiv_source_missing": "Files missing in the OIV package: {{a0}}",
       "oiv_large_resource": "A file of 16 MiB or more cannot go into a pack ({{a0}}): its header would not read back the same",
@@ -1020,7 +1021,7 @@
       "title": "Suits and the character model each wants",
       "player": "the current player, no model needed",
       "installed": "installed",
-      "missing": "not installed"
+      "missing": "not installed — this suit needs a separate character mod"
     },
     "engineSound": "Add-on engine sound · Sound name: {{names}}"
   },
@@ -1313,7 +1314,6 @@
     "undoOne": "Undo the previous change: {{model}} → {{sound}}",
     "undoMany": "Undo the previous change ({{count}} cars)",
     "undoCar": "{{model}} → {{sound}}",
-    "blocked": "Putting an add-on sound on this car currently hangs the game while it loads; this will be fixed later.",
     "line": "Sound: {{sound}}",
     "missingShort": "its sound mod is not installed",
     "detailsTitle": "Engine sound",

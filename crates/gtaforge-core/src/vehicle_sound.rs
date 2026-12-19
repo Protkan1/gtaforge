@@ -102,58 +102,6 @@ pub fn audio_name_in(text: &str, model: &str) -> Option<String> {
     Some(body[a..b].trim().to_string())
 }
 
-/// Flag that, on a car, makes an add-on engine sound hang story mode while
-/// it loads (owner tests S1b–S1e; strong sign, not proven: A116).
-pub const TRAILER_FLAG: &str = "FLAG_SPAWN_ON_TRAILER";
-
-/// A116: whether add-on sounds are refused on cars with [`TRAILER_FLAG`].
-/// Off while the owner re-tests without Superman V2 (2026-12-19): the
-/// earlier hangs were seen with Superman V2 installed, which broke game
-/// starts on its own. Turned back on if the re-test hangs.
-pub const TRAILER_SOUND_BLOCK: bool = false;
-
-/// `model`'s `<flags>` in `vehicles.meta` text hold `flag` (whole word).
-pub fn has_flag_in(text: &str, model: &str, flag: &str) -> bool {
-    let Some((s, e)) = item_span(text, model) else {
-        return false;
-    };
-    let lower = text[s..e].to_ascii_lowercase();
-    let Some(a) = lower.find("<flags>").map(|a| a + "<flags>".len()) else {
-        return false;
-    };
-    let b = lower[a..].find("</flags>").map_or(lower.len(), |b| a + b);
-    lower[a..b]
-        .split_whitespace()
-        .any(|w| w.eq_ignore_ascii_case(flag))
-}
-
-/// `model` in the installed merged pack `pack` (car folder `key`) has
-/// `flag`. Reads only the `.meta` entries of that car; `false` when the
-/// pack cannot be read.
-pub fn pack_car_has_flag(pack: &std::path::Path, key: &str, model: &str, flag: &str) -> bool {
-    let Ok(f) = std::fs::File::open(pack) else {
-        return false;
-    };
-    let Ok(mut a) = crate::rpf::Archive::open(f) else {
-        return false;
-    };
-    let dir = format!("common/data/{}/", key.to_ascii_lowercase());
-    let metas: Vec<_> = a
-        .list()
-        .into_iter()
-        .filter(|(_, e)| {
-            let p = e.path.to_ascii_lowercase();
-            p.starts_with(&dir) && is_meta(&p) && e.kind.size() < 1 << 22
-        })
-        .map(|(id, _)| id)
-        .collect();
-    metas.into_iter().any(|id| {
-        a.read(id)
-            .ok()
-            .is_some_and(|d| has_flag_in(&String::from_utf8_lossy(&d), model, flag))
-    })
-}
-
 /// `text` with `model`'s `audioNameHash` set to `sound`; the old value.
 pub fn set_audio_name(
     text: &str,
@@ -303,14 +251,6 @@ mod tests {
     use super::*;
 
     const META: &str = "<?xml version=\"1.0\"?>\n<CVehicleModelInfo__InitDataList>\n  <InitDatas>\n    <Item>\n      <modelName>carA</modelName>\n      <audioNameHash>ADDER</audioNameHash>\n      <drivers><Item><driverName>S_M_Y_Cop_01</driverName></Item></drivers>\n    </Item>\n    <!-- <Item><modelName>carB</modelName> -->\n    <Item>\n      <audioNameHash>  turismor </audioNameHash>\n      <flags>FLAG_A</flags>\n      <modelName>CarB</modelName>\n      <rewards />\n    </Item>\n  </InitDatas>\n</CVehicleModelInfo__InitDataList>\n";
-
-    #[test]
-    fn finds_a_flag_of_one_car_only() {
-        let x = "<InitDatas><Item><modelName>a</modelName><flags>FLAG_SPORTS FLAG_SPAWN_ON_TRAILER</flags></Item><Item><modelName>b</modelName><flags>FLAG_SPAWN_ON_TRAILERX</flags></Item></InitDatas>";
-        assert!(has_flag_in(x, "A", TRAILER_FLAG));
-        assert!(!has_flag_in(x, "b", TRAILER_FLAG));
-        assert!(!has_flag_in(x, "c", TRAILER_FLAG));
-    }
 
     #[test]
     fn sets_only_the_order_number() {

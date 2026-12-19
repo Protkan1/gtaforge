@@ -327,14 +327,20 @@ function InstalledCards({
   const leftOutClaim = (s: string) => {
     for (const m of mods) {
       for (const c of m.analysis.claims) {
-        if (`${m.analysis.modName}: ${c.title}` === s && c.blocker !== null) return c;
+        if (
+          `${m.analysis.modName}: ${c.title}` === s &&
+          (c.blocker !== null || c.question !== null)
+        )
+          return c;
       }
     }
     return null;
   };
   const leftOutWhy = (s: string) => {
     const c = leftOutClaim(s);
-    return c?.blocker ? note("blocker", c.blocker) : null;
+    if (c?.blocker) return note("blocker", c.blocker);
+    // An unanswered question: listed in the Garage's details (owner, 2026-12-19).
+    return c?.question ? note("blocker", { code: "part_unanswered", args: [] }) : null;
   };
   // A package's own ReShade build is the package's choice box, not a part
   // left out: it is never listed here (owner, T3+T4).
