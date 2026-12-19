@@ -201,7 +201,7 @@ function DetailsPanel({
         {parts.map((p) => (
           <div key={`${p.title}-${p.folder}`} className="space-y-0.5">
             <dt className="text-muted-foreground">
-              {p.kind.startsWith("script")
+              {p.kind.startsWith("script") || p.kind === "ragePlugin"
                 ? t(`installed.scriptKind.${p.kind}`, { title: p.title })
                 : p.kind === "oivPackage"
                   ? t("installed.oivPackage", { title: p.title })
@@ -211,7 +211,7 @@ function DetailsPanel({
                       ? t("installed.inPack", { pack: p.pack })
                       : t("installed.separate")}
             </dt>
-            {p.kind.startsWith("script") ? (
+            {p.kind.startsWith("script") || p.kind === "ragePlugin" ? (
               <dd>
                 <ul className="space-y-0.5" data-testid="part-files">
                   {p.files.map((f) => (

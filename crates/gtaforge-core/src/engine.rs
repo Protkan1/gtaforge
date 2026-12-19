@@ -101,6 +101,9 @@ pub enum PartKind {
     /// An OIV install package installed as a whole (M6a): new packs via LML
     /// `<DlcRpf>`, replacements, game-root files, files set aside.
     OivPackage,
+    /// RAGE Plugin Hook, LSPDFR, or one of their plugins / callout packs
+    /// (M6.5, A120): game-folder files installed byte for byte.
+    RagePlugin,
 }
 
 /// One handler's claim on part of a mod.

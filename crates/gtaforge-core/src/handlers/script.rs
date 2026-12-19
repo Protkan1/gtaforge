@@ -41,6 +41,8 @@ pub enum ScriptRuntime {
     Shvdn2,
     /// SHVDN source script: the API version is not known before it runs.
     ShvdnSource,
+    /// RAGE Plugin Hook, LSPDFR and their plugins (M6.5, A120).
+    RagePluginHook,
 }
 
 /// One file of a script part and where it goes (game-relative).
@@ -464,6 +466,25 @@ impl Handler for ScriptHandler {
                         });
                     }
                     data_folders.push(name);
+                }
+                // A native DLL the `.asi` imports, next to it in the archive
+                // (ELS.asi → AdvancedHookV.dll, A123), goes with it.
+                let imports = x
+                    .facts
+                    .as_ref()
+                    .map(|f| f.imports.clone())
+                    .unwrap_or_default();
+                for f in tree.files.iter().filter(|f| dir_of(&f.rel) == dir) {
+                    if ext_of(&f.rel) == "dll"
+                        && !mains.contains(f.rel.as_str())
+                        && imports.iter().any(|i| i.eq_ignore_ascii_case(f.name()))
+                        && !files.iter().any(|g| g.rel == f.rel)
+                    {
+                        files.push(ScriptFile {
+                            rel: f.rel.clone(),
+                            target: target_of(&f.rel),
+                        });
+                    }
                 }
             }
             // Data folder next to an SHVDN script inside a `scripts` folder
@@ -937,6 +958,31 @@ mod tests {
 
     fn targets(c: &Claim) -> Vec<String> {
         detail(c).files.iter().map(|f| f.target.clone()).collect()
+    }
+
+    /// ELS 1.05's layout (A123): the DLL the `.asi` imports goes with it;
+    /// another DLL next to it does not.
+    #[test]
+    fn an_imported_dll_next_to_the_asi_goes_with_it() {
+        let (_t, t) = tree(&[
+            (
+                "GTA V/ELS.asi",
+                native(&["KERNEL32.dll", "ScriptHookV.dll", "AdvancedHookV.dll"]),
+            ),
+            ("GTA V/AdvancedHookV.dll", native(&["KERNEL32.dll"])),
+            ("GTA V/ELS.ini", b"[a]".to_vec()),
+            ("GTA V/ELS/pack_default/POLICE.xml", b"<a/>".to_vec()),
+            ("GTA V/Other.dll", native(&["KERNEL32.dll"])),
+        ]);
+        let a = run(&t, &[]);
+        let els = a.claims.iter().find(|c| c.title == "ELS.asi").expect("els");
+        let t = targets(els);
+        assert!(t.iter().any(|x| x == "AdvancedHookV.dll"), "{t:?}");
+        assert!(
+            t.iter().any(|x| x == "ELS/pack_default/POLICE.xml"),
+            "{t:?}"
+        );
+        assert!(!t.iter().any(|x| x == "Other.dll"), "{t:?}");
     }
 
     #[test]

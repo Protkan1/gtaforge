@@ -259,6 +259,33 @@ describe("LML (manual install only)", () => {
   });
 });
 
+describe("RAGE Plugin Hook, LSPDFR, ELS (A120, A124)", () => {
+  const page = (id: string, name: string): DepStatus => ({
+    ...base,
+    id,
+    name,
+    requirement: "optional",
+    state: "missing",
+    installKind: "pageOnly",
+  });
+
+  it("shows the BattlEye note on RPH and LSPDFR only, and never a download", async () => {
+    api.depsStatus.mockResolvedValue([
+      page("ragepluginhook", "RAGE Plugin Hook"),
+      page("lspdfr", "LSPD First Response (LSPDFR)"),
+      page("els", "Emergency Lighting System (ELS)"),
+    ]);
+    renderAt("/doctor?tab=deps");
+    expect(await screen.findByTestId("battleye-lspdfr")).toHaveTextContent(
+      "BattlEye açıkken çalışmaz",
+    );
+    expect(screen.getByTestId("battleye-ragepluginhook")).toBeInTheDocument();
+    expect(screen.queryByTestId("battleye-els")).toBeNull();
+    expect(screen.getByText(/Callout paketleri bunu ister/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "İndir" })).toBeNull();
+  });
+});
+
 describe("first run", () => {
   it("redirects to the dependencies tab when required ones are missing", async () => {
     api.firstRunCheck.mockResolvedValue({

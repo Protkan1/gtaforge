@@ -7,7 +7,7 @@ says for each type: (a) supported now?, (b) milestone, (c) how it is
 detected and where it goes (short). "LML" = an `lml/<name>/` folder with
 `install.xml`, through the journal. Nothing for GTA Online or FiveM servers.
 
-Status: ✅ done · ⏳ planned · ❓ needs an owner decision first. Today an
+Status: ✅ done · 🧪 built, owner game test pending · ⏳ planned · ❓ needs an owner decision first. Today an
 unknown type is shown as "Bilinmiyor" with its file tree and is never
 installed without a manual mapping (A30).
 
@@ -55,8 +55,8 @@ installed without a manual mapping (A30).
 | Script libraries (LemonUI, NativeUI, iFruitAddon…) | ✅ | M3 | shared, ref-counted |
 | Trainers (Menyoo, Simple Trainer, Enhanced Native Trainer) | ✅ | M3 | as `.asi` / SHVDN scripts + their folders |
 | Gameplay scripts (heists, farms, jobs, police, fire, ambulance, businesses, properties) | ✅ | M3 | as above; script + map mods: M4 type C |
-| RAGE Plugin Hook plugins (`Plugins/*.dll`) | ⏳ | M6.5 | references `RagePluginHook.SDK` → `Plugins/`; RPH is a dependency (user installs) |
-| LSPDFR and its plugins / callouts (`Plugins/LSPDFR/`) | ⏳ | M6.5 | references LSPDFR API → `Plugins/LSPDFR/`; LSPDFR detected, never bundled |
+| RAGE Plugin Hook plugins (`Plugins/*.dll`) | 🧪 | M6.5 | a `.dll` below `plugins/` → `plugins/` (journal, A120/A122); RPH recognised on Dependencies, never downloaded; the user's official archive installs unchanged. Game test pending |
+| LSPDFR and its plugins / callouts (`Plugins/LSPDFR/`) | 🧪 | M6.5 | `plugins/LSPD First Response.dll` + `lspdfr/`, callouts below `plugins/lspdfr/` (A120–A122); never downloaded or bundled; `XInput1_4.dll` only on the user's word. Game test pending |
 | LUA scripts (old LUA plugin) | ✅ explained | never (owner, 2026-12-01) | not installed; the report says "LUA desteklenmiyor" |
 | Script data (`.ini`, `.xml` config next to scripts) | ✅ | M3 | with the script |
 | Menyoo `.xml` placements | ✅ | M4 | `SpoonerPlacements` root → `menyooStuff/Spooner/` (A38); loaded once from Menyoo's menu |
@@ -128,7 +128,7 @@ installed without a manual mapping (A30).
 | M4.5b | ✅ Closed 2026-12-14: engine works; Liberty City V Remix does not work with 3889 (known issue, heads-up before install) (`docs/milestones/M4.5b.md`) |
 | M6 (rest) | ✅ **Closed 2026-12-18** (owner): add-on peds, weapons, engine sounds with "put this sound on that car" and the game's own sounds, Redux, `.oiv` Legacy/Enhanced, shaders (A117); `.oiv` data-file edits, streamed male peds, `.ycd` to the backlog |
 | Stability | **Closed 2026-12-19**: cause of the failed starts found (Superman V2; unticked with a plain warning); doubtful results re-checked (A116 closed, Lara note); release blocker 1 closed |
-| M6.5 | **Next (now)**: RAGE Plugin Hook plugins and LSPDFR (with their callouts); ELS cars (moved from M6, owner 2026-12-17) |
+| M6.5 | **Now**: RAGE Plugin Hook plugins and LSPDFR (with their callouts) and ELS itself built 2026-12-19, owner game test pending; ELS cars wait for a sample car (moved from M6, owner 2026-12-17) |
 | Gap round | **After M6.5, before M7** (owner, 2026-12-19): no common mod type left that GTAForge cannot install. Each closed with one game test once a sample mod comes: `.oiv` data-file edits, loose `default.fxc`, ped replace game test, streamed male add-on ped, `.ycd` animations outside a car folder |
 | M7 | **`.gfpack` + Co-op** (owner, 2026-12-13; plan only, `docs/milestones/M7.md`): install RAGECOOP-V with GTAForge (does it run on 3889? A87); co-op mod set as `.gfpack` with the same model names on both PCs; compare two players' mod lists and complete them in one click; sync research done (by model hash, both PCs need the same add-on, A86). Test with two PCs |
 | M8 | Polish and release |

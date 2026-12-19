@@ -32,6 +32,12 @@ Status: **open** / **closed (date, how)**.
 |---|---|---|---|---|
 | 25 | Veri dosyası düzenleyen .oiv'ler henüz kurulmuyor; örnek bulununca yapılacak. `.oiv` packages with `<xml>` / `<text>` steps that edit a game data file (other than `dlclist.xml`, skipped, A39, and `gameconfig.xml`, skipped, A32) are refused with a plain sentence (`oiv_data_edit`). Neither Redux v1.21 nor Improved Seminole 2.2 has such a step (2026-12-18). | A39, M6 | open | A real archive with such steps arrives; the edits are applied to the game's current copy and installed as an LML replace (journal, undo), or the limit is explained to the user. |
 
+## Licences
+
+| # | Item | Ref | Status | What closes it |
+|---|---|---|---|---|
+| 26 | **`.gfpack` and non-redistributable mods** (owner, 2026-12-19): a `.gfpack` must never contain LSPDFR, RAGE Plugin Hook or any other file whose licence forbids distribution; only name, version and official download link. Permanent rule for M7. Yayın öncesi yazarlara sorulabilir (G17, RPH authors) whether installing the user's own download is fine with them. | A121, M7 | open | M7 enforces the rule (with a test), and the authors are asked or the reading of A121 is stated plainly. |
+
 ## User interface
 
 | # | Item | Ref | Status | What closes it |

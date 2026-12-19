@@ -223,6 +223,57 @@ pub fn script_needs(
             },
         });
     }
+    // A122: plugins and callout packs need RAGE Plugin Hook / LSPDFR; a
+    // package of the batch that brings them satisfies that.
+    for (id, file) in [
+        ("ragepluginhook", "ragepluginhook.exe"),
+        ("lspdfr", "plugins/lspd first response.dll"),
+    ] {
+        let mut users: Vec<String> = Vec::new();
+        let mut in_batch = false;
+        for (name, a) in mods {
+            for c in a.claims.iter().filter(|c| c.blocker.is_none()) {
+                let PartDetail::Script(d) = &c.detail else {
+                    continue;
+                };
+                if d.files.iter().any(|f| f.target.eq_ignore_ascii_case(file)) {
+                    in_batch = true;
+                }
+                if c.needs.iter().any(|n| n == id) && !users.contains(&(*name).to_string()) {
+                    users.push((*name).to_string());
+                }
+            }
+        }
+        let Some(status) = deps.iter().find(|d| d.id == id) else {
+            continue;
+        };
+        if users.is_empty() {
+            continue;
+        }
+        let state = if in_batch {
+            NeedState::InBatch
+        } else {
+            match status.state {
+                DepState::Installed | DepState::Outdated => NeedState::Ok,
+                DepState::Missing => NeedState::Missing,
+                DepState::Incompatible => NeedState::Incompatible,
+                DepState::Unverified => NeedState::Unverified,
+            }
+        };
+        out.push(ScriptNeed {
+            id: id.into(),
+            name: status.name.clone(),
+            state,
+            needed: None,
+            present: status.installed_version.clone(),
+            mods: users,
+            action: if matches!(state, NeedState::Ok | NeedState::InBatch) {
+                NeedAction::None
+            } else {
+                NeedAction::AddArchive
+            },
+        });
+    }
     for (lib, (min, users)) in libs {
         let in_batch = batch_libs.get(&lib.to_ascii_lowercase()).copied();
         let in_game = assembly_version(game_root, &format!("scripts/{lib}.dll"));

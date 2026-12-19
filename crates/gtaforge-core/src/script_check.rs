@@ -15,6 +15,10 @@
 //!
 //! Earlier results are cleared first, so running it again is safe.
 
+/// RAGE Plugin Hook's XInput1_4.dll (A120) and its answer's key.
+const XINPUT: &str = "XInput1_4.dll";
+const XINPUT_KEY: &str = "rage_xinput";
+
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -35,6 +39,7 @@ const OURS: &[&str] = &[
     "taken_by_installed",
     "same_target",
     "foreign_kept",
+    "xinput_skipped",
     "foreign_replace",
     "foreign_files",
     "library_present",
@@ -62,7 +67,7 @@ fn clear(c: &mut Claim) {
     }
     if c.question
         .as_ref()
-        .is_some_and(|q| q.key.starts_with(FOREIGN))
+        .is_some_and(|q| q.key.starts_with(FOREIGN) || q.key == XINPUT_KEY)
     {
         c.question = None;
     }
@@ -195,6 +200,33 @@ pub fn annotate(db: &Db, game_root: &Path, batch: &mut [BatchMod]) -> Result<(),
                 seen.insert(t, mod_name.clone());
             }
             if foreign.is_empty() {
+                // A120: RAGE Plugin Hook's XInput1_4.dll goes in only on
+                // the user's word, even where the game folder has none.
+                if c.handler == "rage"
+                    && sd
+                        .files
+                        .iter()
+                        .any(|f| f.target.eq_ignore_ascii_case(XINPUT))
+                {
+                    match answers.get(XINPUT_KEY).map(String::as_str) {
+                        Some("install") => {}
+                        Some(_) => c.blocker = Some(Note::new("xinput_skipped", &[])),
+                        None => {
+                            c.question = Some(Question {
+                                key: XINPUT_KEY.into(),
+                                code: "xinput".into(),
+                                options: ["install", "skip"]
+                                    .iter()
+                                    .map(|o| Choice {
+                                        id: (*o).into(),
+                                        label: Note::new(&format!("xinput_{o}"), &[]),
+                                    })
+                                    .collect(),
+                                suggested: None,
+                            });
+                        }
+                    }
+                }
                 continue;
             }
             let list = foreign.join(", ");

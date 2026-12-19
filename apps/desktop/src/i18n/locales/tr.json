@@ -195,7 +195,8 @@
       "scriptAsi": "{{title}} · oyun klasörüne",
       "scriptDotNet": "{{title}} · scripts klasörüne",
       "scriptLibrary": "{{title}} · paylaşılan kütüphane (son kullanan mod kaldırılınca silinir)",
-      "reshadePreset": "{{title}} · oyun klasörüne (ReShade menüsünden seçilir)"
+      "reshadePreset": "{{title}} · oyun klasörüne (ReShade menüsünden seçilir)",
+      "ragePlugin": "{{title}} · oyun klasörüne (plugins/, lspdfr/ ve kök dosyaları)"
     },
     "confirmScript": "Modun dosyaları oyundan kaldırılır. İşlem journal ile yapılır ve geri alınabilir.",
     "confirmLibrary": "Kütüphane dosyası oyundan kaldırılır (onu kullanan başka mod yok).",
@@ -438,7 +439,10 @@
       "shvdn": ".NET ile yazılmış script modlarını çalıştırır.",
       "openiv": "OpenIV'nin mods klasörü yöntemi için OpenIV.asi'yi sağlar (ileride).",
       "menyoo": "Hikâye modunda araç spawn etmek için trainer (testlerde kullanılır; GTAForge için gerekmez).",
-      "gameconfig-lml": "LML üzerinden oyunun havuz sınırlarını büyütür; update.rpf'ye dokunmaz."
+      "gameconfig-lml": "LML üzerinden oyunun havuz sınırlarını büyütür; update.rpf'ye dokunmaz.",
+      "ragepluginhook": "LSPDFR ve RAGE Plugin Hook eklentileri için gerekir. LSPDFR indirmesinin içinde gelir; LSPDFR arşivini Kurulum ekranına bırakman yeterli.",
+      "lspdfr": "Hikâye modunda polislik modu. Callout paketleri bunu ister. Resmî sayfadan indirip arşivi Kurulum ekranına bırakırsan GTAForge kurar.",
+      "els": "Polis araçlarının siren ışıkları (ELS uyumlu araçlar için). Resmî sayfadan indirip arşivi Kurulum ekranına bırakırsan GTAForge kurar."
     },
     "actions": {
       "download": "İndir",
@@ -474,7 +478,8 @@
     },
     "privacy": {
       "lml": "LML, lisans doğrulaması için sistem verisi gönderebilir (LML lisansına göre)."
-    }
+    },
+    "battleyeNote": "Not: BattlEye açıkken çalışmaz; Rockstar Games Launcher'da kapatman gerekir."
   },
   "system": {
     "title": "RPF kütüphanesi ve oyun",
@@ -663,7 +668,8 @@
       "oiv_file_unused": "OIV paketinin kurulmayan dosyası",
       "oiv_optional_file": "İsteğe bağlı eklenti paketinin dosyası (şimdilik kurulmaz)",
       "oiv_uninstall_file": "Modun kendi kaldırma paketinin dosyası (kullanılmaz; Geri Al yeterli)",
-      "sound_copy_unused": "Aynı sesin başka bir kopyası (FiveM veya belge); hikâye modunda kullanılmaz"
+      "sound_copy_unused": "Aynı sesin başka bir kopyası (FiveM veya belge); hikâye modunda kullanılmaz",
+      "rage_file_unused": "Oyuna gerekmiyor (okuma dosyası, lisans, ekran görüntüsü ya da bağlantı)"
     },
     "unclaimed": "Tanınmayan {{count}} dosya kurulmayacak:",
     "nothingRecognised": "Bu modda kurulabilecek bir şey tanınmadı.",
@@ -727,7 +733,8 @@
       "afterAnalysis": "Seçim, analiz bitince yapılabilir.",
       "foreign_files": "Bu modun dosyaları oyunda zaten var ve onları GTAForge kurmadı (örneğin elle kurulmuş). Ne yapılsın?",
       "choose_replace_copy": "Bu modelin dosyaları birden fazla klasörde var. Hangisi kurulsun?",
-      "ped_gender": "ReadMe bu ped için ayar vermiyor. Ped türü nedir?"
+      "ped_gender": "ReadMe bu ped için ayar vermiyor. Ped türü nedir?",
+      "xinput": "RAGE Plugin Hook kendi XInput1_4.dll dosyasını getiriyor. Oyun klasörüne konsun mu?"
     },
     "evidence": {
       "dlc_rpf_found": "dlc.rpf bulundu: {{a0}}",
@@ -758,7 +765,9 @@
       "ped_files_found": "{{a0}} için model dosyaları (.yft, .ydd, .ytd, .ymt) bulundu",
       "ped_readme_settings": "Karakter ayarları ReadMe'den okundu",
       "weapon_pack_found": "Add-on silah paketi (dlc.rpf, weapons.meta): {{a0}}",
-      "sound_pack_found": "Add-on ses paketi (dlc.rpf, .awc + .rel): {{a0}}"
+      "sound_pack_found": "Add-on ses paketi (dlc.rpf, .awc + .rel): {{a0}}",
+      "rage_package": "RAGE Plugin Hook paketi (RAGEPluginHook.exe)",
+      "rage_plugin": "RAGE Plugin Hook / LSPDFR eklentisi (plugins klasöründe)"
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -819,7 +828,8 @@
       "oiv_reshade_build": "Bu, modun kendi ReShade derlemesi; ayrı bir parça olarak kurulmaz. Paket bölümündeki kutucuk işaretliyse senin ReShade’inin yerine geçer, değilse hiç kurulmaz.",
       "ped_duplicate": "{{a0}} adlı ped iki klasörde var ({{a1}}, {{a2}}); hangisinin kurulacağı belli değil",
       "ped_streamed_unsupported": "{{a0}}: kıyafeti ayrı parçalardan oluşan karakterler henüz desteklenmiyor, kurulmuyor",
-      "ped_male_unsupported": "{{a0}}: erkek ped'ler için henüz şablon yok, kurulmuyor"
+      "ped_male_unsupported": "{{a0}}: erkek ped'ler için henüz şablon yok, kurulmuyor",
+      "xinput_skipped": "Senin seçimin: XInput1_4.dll konmayacak."
     },
     "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)",
     "info": {
@@ -884,7 +894,10 @@
       "ped_alt_off": "Alternatif doku var ({{a0}}); kutucukla seçilebilir",
       "ped_alt_on": "Alternatif doku kurulacak: {{a0}}",
       "optional_dismemberment": "İsteğe bağlı: bu script, Dismemberment modu (jedijosh920 & CamxxCore, gta5-mods) kuruluysa vücut parçası gizleme için onu kullanır.",
-      "sound_name": "Ses paketi kendi LML klasörüne kurulur. Ses adı: {{a0}}. Garaj → Araç sesleri'nden araçlara takılabilir."
+      "sound_name": "Ses paketi kendi LML klasörüne kurulur. Ses adı: {{a0}}. Garaj → Araç sesleri'nden araçlara takılabilir.",
+      "rage_battleye": "LSPDFR ve RAGE Plugin Hook, BattlEye açıkken çalışmaz. Rockstar Games Launcher'da BattlEye'ı kapatman gerekir.",
+      "rage_start": "Bu eklentiler, oyunu oyun klasöründeki RAGEPluginHook.exe ile açınca yüklenir. GTAForge bu programı hiç çalıştırmaz.",
+      "rage_xinput": "Bu dosya RAGE Plugin Hook'la birlikte gelir (oyun kumandası desteği). Oyun klasöründe zaten bir XInput1_4.dll varsa önce yedeklenir, mod kaldırılınca eskisi geri konur."
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -923,21 +936,25 @@
       "weaponAddon": "Add-on silah",
       "menyooOutfit": "Menyoo kıyafetleri",
       "soundAddon": "Add-on ses",
-      "engineSound": "Add-on motor sesi"
+      "engineSound": "Add-on motor sesi",
+      "ragePlugin": "RAGE Plugin Hook / LSPDFR"
     },
     "runtime": {
       "scriptHookV": "Script Hook V ile çalışır; oyun klasörüne kurulur.",
       "asiLoader": "ASI yükleyiciyle çalışır; oyun klasörüne kurulur.",
       "shvdn3": "ScriptHookVDotNet ile çalışır; scripts klasörüne kurulur.",
       "shvdn2": "ScriptHookVDotNet (eski v2 arayüzü) ile çalışır; scripts klasörüne kurulur.",
-      "shvdnSource": "Kaynak koddan ScriptHookVDotNet derler; scripts klasörüne kurulur."
+      "shvdnSource": "Kaynak koddan ScriptHookVDotNet derler; scripts klasörüne kurulur.",
+      "ragePluginHook": "RAGE Plugin Hook"
     },
     "libraries": "Gereken kütüphaneler: {{names}}",
     "choice": {
       "foreign_keep": "Mevcut olanı koru, bunu kurma",
       "foreign_replace": "Üzerine yaz (eskisi yedeklenir, mod kaldırılınca geri gelir)",
       "ped_gender_female": "{{a0}}: kadın",
-      "ped_gender_male": "{{a0}}: erkek"
+      "ped_gender_male": "{{a0}}: erkek",
+      "xinput_install": "Evet, koy (varsa eskisi yedeklenir, kaldırınca geri gelir)",
+      "xinput_skip": "Hayır, koyma"
     },
     "readmes": "Yazarın notları ({{count}})",
     "select": "{{name}} kurulsun",
@@ -1179,7 +1196,8 @@
       "noKnownRelease": "{{name}}: {{mods}} daha yeni bir sürüm istiyor (en az {{needed}}); GTAForge’un bildiği bir sürüm yok.",
       "library_missing": "{{name}} {{needed}} gerekli ({{mods}}): kütüphanenin arşivini de bırak.",
       "library_tooOld": "{{name}} eski ({{present}}), en az {{needed}} gerekli: yeni sürümünün arşivini bırak.",
-      "nib_missing": "{{name}} kurulu değil ({{mods}} için gerekli). Yazarın Patreon yazısından (patreon.com/posts/22783974) resmi zip'i indir ve bu partiye bırak; GTAForge onu da kurar."
+      "nib_missing": "{{name}} kurulu değil ({{mods}} için gerekli). Yazarın Patreon yazısından (patreon.com/posts/22783974) resmi zip'i indir ve bu partiye bırak; GTAForge onu da kurar.",
+      "rage_missing": "{{name}} kurulu değil ({{mods}} için gerekli). Resmî sayfasından indir ve arşivi bu partiye bırak; GTAForge onu da kurar."
     }
   },
   "settingAbout": {

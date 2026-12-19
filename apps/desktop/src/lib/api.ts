@@ -251,7 +251,8 @@ export interface Claim {
     | "mapEditorPlacement"
     | "replace"
     | "reShadePreset"
-    | "oivPackage";
+    | "oivPackage"
+    | "ragePlugin";
   title: string;
   files: string[];
   ignored: { rel: string; reason: Note }[];
@@ -454,7 +455,8 @@ export interface OivAddon {
 /** Answer key of a file's compatibility patch choice. */
 export const compatPatchKey = (target: string) => `compat_patch:${target.toLowerCase()}`;
 
-export type ScriptRuntime = "scriptHookV" | "asiLoader" | "shvdn3" | "shvdn2" | "shvdnSource";
+export type ScriptRuntime =
+  "scriptHookV" | "asiLoader" | "shvdn3" | "shvdn2" | "shvdnSource" | "ragePluginHook";
 
 export interface Analysis {
   modId: string;

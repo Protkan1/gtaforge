@@ -2706,7 +2706,7 @@ tests, and 16:04) as one fault: a .NET stack overflow (`clr.dll`,
    rebuild. Other unreadable `.rpf` files are still copied byte for byte
    (A27).
 
-## A120 — LSPDFR manual-install archive: layout and new install targets · O (2026-12-19)
+## A120 — LSPDFR manual-install archive: layout and new install targets · D (owner, 2026-12-19)
 
 Sample: `lspdfr_049_9695_Manual_Install.zip` (LSPDFR 0.4.9 build 9695,
 RAGE Plugin Hook inside; listed read-only, nothing run). The archive root
@@ -2733,7 +2733,23 @@ Open for the owner (policy, CLAUDE.md "allowed targets"):
 4. Root `.png` / `.txt` files: proposal: `.png` next to the exe installed
    (RPH UI skin), readme and `licenses/` not installed.
 
-## A121 — RPH and LSPDFR licences and GTAForge's install · O (2026-12-19)
+**Decision (owner, 2026-12-19): yes.** Built in M6.5:
+- `policy.rs`: `plugins/` and `lspdfr/` may be written (journal only).
+  Below them an `.exe` only by its known name
+  (`lspdfr/LSPDFR Configurator.exe`); in the root only
+  `RAGEPluginHook.exe`, `cursor_32_2.png`, `DefaultSkin.png` by name
+  (`RAGE_ROOT_FILES`). Any other `.exe` stays refused. GTAForge runs none
+  of them.
+- `handlers/rage.rs` recognises the package by `RAGEPluginHook.exe` or a
+  `.dll` below `plugins/`; readme, `licenses/`, `.pdb`, screenshots and
+  links are left out.
+- `XInput1_4.dll` is its own part and goes in only on the user's word
+  (question `rage_xinput`, no default), also where the game folder has
+  none. An existing copy is asked about with the usual keep / replace
+  question; replaced, it is backed up and put back on uninstall
+  (`tests/rage_install.rs`). The report says so plainly.
+
+## A121 — RPH and LSPDFR licences and GTAForge's install · D (owner, 2026-12-19)
 
 - `lspdfr/lspdfr_license.txt` (G17 Media, all rights reserved): personal,
   noncommercial use; "may not copy, modify, rent, sell, distribute or
@@ -2751,7 +2767,14 @@ Open for the owner (policy, CLAUDE.md "allowed targets"):
   LSPDFR / RPH files. **Owner decides** whether this reading is enough or
   G17 / the RPH authors are asked first.
 
-## A122 — RPH / LSPDFR plugins and callout packs: layouts · O (2026-12-19)
+**Decision (owner, 2026-12-19): the reading is enough.** Installing the
+user's own downloaded official archive unchanged is allowed. Permanent
+rule for M7: a `.gfpack` never contains LSPDFR, RPH or any other file
+whose licence forbids distribution; only its name, version and official
+download link (`docs/milestones/M7.md`, `docs/release-blockers.md`
+item 26). Yayın öncesi yazarlara sorulabilir (G17, RPH authors).
+
+## A122 — RPH / LSPDFR plugins and callout packs: layouts · D (owner, 2026-12-19)
 
 Samples (listed read-only):
 - DefinitiveCallouts 1.1.1: `Grand Theft Auto V/` wrapper;
@@ -2771,7 +2794,15 @@ Samples (listed read-only):
   `LSPD First Response` → LSPDFR plugin; read with our PE/.NET reader
   (M3). Not verified on the files yet.
 
-## A123 — ELS 1.05 layout · O (2026-12-19)
+**Decision (owner, 2026-12-19): yes.** Built: detection by place, not by
+references (a `.dll` below `plugins/` → plugin; below `plugins/lspdfr/` →
+needs LSPDFR too). The package's folder is the anchor's parent, so both
+wrappers work. `RAGENativeUI.dll` is a shared library (newest assembly
+version, kept while a mod uses it). The report lists RPH / LSPDFR as
+needs ("in this batch" when the batch brings them). Checked on the four
+sample archives: nothing left unclaimed.
+
+## A123 — ELS 1.05 layout · D (owner, 2026-12-19)
 
 `INSTALLATION FILES/Grand Theft Auto V/`: `ELS.asi`, `AdvancedHookV.dll`,
 `ELS.ini`, `ELS/pack_default/POLICE.xml` (+ `@ INFO.txt`, `@ UNUSED/`).
@@ -2783,7 +2814,16 @@ placed (`ELS/pack_default/<model>.xml`) waits for the owner's sample car.
 Whether `ELS.ini` names the active pack in a way GTAForge may change is
 not decided (owner).
 
-## A124 — BattlEye warning for RPH / LSPDFR · O (2026-12-19)
+**Decision (owner, 2026-12-19):** ELS is recognised on the Dependencies
+screen (detect `ELS.asi`, official page, never downloaded) and the
+dropped archive installs through the journal like a script mod. Found
+while checking the archive: `ELS.asi` imports `AdvancedHookV.dll`, which
+was left out; now a native DLL that an `.asi` imports and that sits next
+to it goes with it (`handlers/script.rs`). **Open:** whether ELS 1.05's
+`AdvancedHookV.dll` works on 3889 is not known (the separate fix on the
+site is for 3258–3521); the game test will show it.
+
+## A124 — BattlEye warning for RPH / LSPDFR · D (owner, 2026-12-19)
 
 The LSPDFR page (owner) says the BattlEye launcher must be off. The
 archive texts do not mention BattlEye. How the game's BattlEye state can
@@ -2794,11 +2834,15 @@ batch or installed: "LSPDFR çalışması için BattlEye kapalı olmalı (LSPDFR
 sayfası)". A Doctor check only if the owner shows where the setting lives
 and one test confirms it.
 
+**Decision (owner, 2026-12-19): plain note only, no Doctor check.** In the
+report of every RPH / LSPDFR part and on the RPH and LSPDFR Dependencies
+cards.
+
 ## A125 — what GTAForge never does for M6.5 · D (owner, 2026-12-19)
 
 RPH and LSPDFR are never downloaded by GTAForge: detected, the user is
 sent to the official page. A dropped official archive may be installed
-through the journal (pending A121). GTAForge never starts
+through the journal (A121 decided). GTAForge never starts
 `RAGEPluginHook.exe` or `LSPDFR Configurator.exe`, never edits their
 files, never touches GTA Online.
 

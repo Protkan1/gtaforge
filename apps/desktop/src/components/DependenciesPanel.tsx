@@ -63,6 +63,11 @@ function DependencyRow({
         {dep.installedByGtaforge && <Badge variant="outline">{t("deps.byGtaforge")}</Badge>}
       </div>
       <p className="text-sm text-muted-foreground">{t(`deps.purpose.${dep.id}`)}</p>
+      {(dep.id === "ragepluginhook" || dep.id === "lspdfr") && (
+        <p className="text-xs text-muted-foreground" data-testid={`battleye-${dep.id}`}>
+          {t("deps.battleyeNote")}
+        </p>
+      )}
       {dep.privacyNote && (
         <p className="text-xs text-muted-foreground" data-testid={`privacy-${dep.id}`}>
           {t(`deps.privacy.${dep.id}`)}

@@ -310,6 +310,42 @@
           "sha256Source": "Owner's download of 'NIBmods Menu and Plugins - GTA 5 Legacy (Rel. 11).zip' from the author's Patreon on 2026-12-17 (no published checksum). NIBSHDotNet_loader.asi sha256 752353e3…, NIBSHDotNet.dll e62c080c…."
         }
       ]
+    },
+    {
+      "id": "ragepluginhook",
+      "name": "RAGE Plugin Hook",
+      "requirement": "optional",
+      "requirementNote": "Needed only by LSPDFR and RAGE Plugin Hook plugins (plugins/*.dll). Ships inside the LSPDFR download; use that copy (LSPDFR forum, 0.4.9). Start the game with RAGEPluginHook.exe to load plugins. BattlEye must be off (A124).",
+      "officialPage": "https://ragepluginhook.net/Downloads.aspx",
+      "install": "pageOnly",
+      "directDownload": false,
+      "directDownloadReason": "Owner decision 2026-12-19 (A120, A121): GTAForge never downloads it. It is recognised in the game folder and the user is sent to the official page; the user's own downloaded official archive, dropped into the Install screen, is installed unchanged through the journal like a mod.",
+      "detect": { "anyOf": ["RAGEPluginHook.exe"], "verified": true },
+      "releases": []
+    },
+    {
+      "id": "lspdfr",
+      "name": "LSPD First Response (LSPDFR)",
+      "requirement": "optional",
+      "requirementNote": "Needed only by LSPDFR callout packs (plugins/lspdfr/*.dll). Story mode police mod; runs on RAGE Plugin Hook. BattlEye must be off (A124).",
+      "officialPage": "https://www.lcpdfr.com/downloads/gta5mods/scripts/7792-lspd-first-response/",
+      "install": "pageOnly",
+      "directDownload": false,
+      "directDownloadReason": "Owner decision 2026-12-19 (A120, A121): GTAForge never downloads it. It is recognised in the game folder and the user is sent to the official page; the user's own downloaded official archive, dropped into the Install screen, is installed unchanged through the journal like a mod.",
+      "detect": { "anyOf": ["plugins/LSPD First Response.dll"], "verified": true },
+      "releases": []
+    },
+    {
+      "id": "els",
+      "name": "Emergency Lighting System (ELS)",
+      "requirement": "optional",
+      "requirementNote": "Needed only by ELS police cars (A123). ELS.asi, AdvancedHookV.dll, ELS.ini and the ELS folder in the game folder; needs Script Hook V. Whether ELS 1.05's AdvancedHookV.dll works on 3889 is not known yet (the separate fix on the site is for 3258-3521).",
+      "officialPage": "https://www.lcpdfr.com/downloads/gta5mods/scripts/13865-emergency-lighting-system/",
+      "install": "pageOnly",
+      "directDownload": false,
+      "directDownloadReason": "Owner decision 2026-12-19 (A120, A121): GTAForge never downloads it. It is recognised in the game folder and the user is sent to the official page; the user's own downloaded official archive, dropped into the Install screen, is installed unchanged through the journal like a mod.",
+      "detect": { "anyOf": ["ELS.asi"], "verified": true },
+      "releases": []
     }
   ]
 }

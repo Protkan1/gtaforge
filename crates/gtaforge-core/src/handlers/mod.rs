@@ -6,6 +6,7 @@
 pub mod map;
 pub mod oiv;
 pub mod ped;
+pub mod rage;
 pub mod replace;
 pub mod reshade_preset;
 pub mod script;
@@ -34,6 +35,7 @@ pub fn with_answers(answers: &std::collections::BTreeMap<String, String>) -> Vec
             choices: variants.clone(),
         }),
         Box::new(script::ScriptHandler { choices: scripts }),
+        Box::new(rage::RageHandler),
         Box::new(replace::ReplaceHandler {
             choices: variants
                 .iter()

@@ -2,7 +2,10 @@
 //!
 //! Spec §8: never touch original game files. Writes are allowed only:
 //! - under `mods/`, `lml/` or `scripts/`, or
-//! - as `.asi` / `.dll` / `.ini` files directly in the game root.
+//! - as `.asi` / `.dll` / `.ini` files directly in the game root, or
+//! - under `plugins/` and `lspdfr/` (RAGE Plugin Hook, LSPDFR: A120), where
+//!   an `.exe` is allowed only by its known name, as are RAGE Plugin
+//!   Hook's own root files ([`RAGE_ROOT_FILES`]). GTAForge never runs them.
 //!
 //! Replacing a root file that already exists is allowed only when the caller
 //! says it is expected (e.g. `dinput8.dll` for an ASI loader), and protected
@@ -15,7 +18,7 @@ pub enum PolicyError {
     #[error("invalid path {0:?}")]
     InvalidPath(String),
     #[error(
-        "{0:?} is outside the folders GTAForge may change (mods/, lml/, scripts/, root .asi/.dll/.ini)"
+        "{0:?} is outside the folders GTAForge may change (mods/, lml/, scripts/, plugins/, lspdfr/, root .asi/.dll/.ini)"
     )]
     OutsideAllowedArea(String),
     #[error("{0:?} is an original game file and is never modified")]
@@ -136,6 +139,14 @@ pub fn data_folder_ok(name: &str) -> bool {
 }
 /// Extensions GTAForge may place directly in the game root.
 const ALLOWED_ROOT_EXT: &[&str] = &["asi", "dll", "ini"];
+/// A120: RAGE Plugin Hook's own root files that are not `.asi/.dll/.ini`
+/// (its program and two UI images), allowed by name only.
+pub const RAGE_ROOT_FILES: &[&str] = &["ragepluginhook.exe", "cursor_32_2.png", "defaultskin.png"];
+/// A120: folders of RAGE Plugin Hook and LSPDFR.
+pub const RAGE_DIRS: &[&str] = &["plugins", "lspdfr"];
+/// A120: the only `.exe` files allowed below [`RAGE_DIRS`].
+const RAGE_DIR_EXES: &[&str] = &["lspdfr/lspdfr configurator.exe"];
+
 /// Original root files that are never written, even if a caller asks.
 const PROTECTED_ROOT: &[&str] = &[
     "gta5.exe",
@@ -164,7 +175,8 @@ pub fn check_write(rel: &RelPath, exists: bool, expected_replace: bool) -> Resul
             return Err(PolicyError::Protected(rel.to_string()));
         }
         let ext = lower.rsplit('.').next().unwrap_or_default();
-        if !lower.contains('.') || !ALLOWED_ROOT_EXT.contains(&ext) {
+        let rage = RAGE_ROOT_FILES.contains(&lower.as_str());
+        if !rage && (!lower.contains('.') || !ALLOWED_ROOT_EXT.contains(&ext)) {
             return Err(PolicyError::OutsideAllowedArea(rel.to_string()));
         }
         if exists && !expected_replace {
@@ -174,6 +186,12 @@ pub fn check_write(rel: &RelPath, exists: bool, expected_replace: bool) -> Resul
     }
     let first = rel.first_component().to_ascii_lowercase();
     if ALLOWED_DIRS.contains(&first.as_str()) {
+        return Ok(());
+    }
+    if RAGE_DIRS.contains(&first.as_str()) {
+        if lower.ends_with(".exe") && !RAGE_DIR_EXES.contains(&lower.as_str()) {
+            return Err(PolicyError::OutsideAllowedArea(rel.to_string()));
+        }
         return Ok(());
     }
     // A91: shader and texture files a ReShade preset brings, below
@@ -218,6 +236,24 @@ mod tests {
             "nve-shaders/a.fx",
         ] {
             assert!(check_write(&ok(p), false, false).is_err(), "{p}");
+        }
+    }
+
+    #[test]
+    fn rage_plugin_hook_and_lspdfr_places() {
+        for p in [
+            "plugins/LSPD First Response.dll",
+            "plugins/LSPDFR/CountyCalls.dll",
+            "lspdfr/audio/scanner/CC/FOUR.wav",
+            "lspdfr/LSPDFR Configurator.exe",
+            "RAGEPluginHook.exe",
+            "DefaultSkin.png",
+        ] {
+            assert!(check_write(&ok(p), false, false).is_ok(), "{p}");
+        }
+        assert!(check_write(&ok("RAGEPluginHook.exe"), true, false).is_err());
+        for p in ["plugins/evil.exe", "lspdfr/x.exe", "Other.exe", "other.png"] {
+            assert!(check_write(&ok(p), false, true).is_err(), "{p}");
         }
     }
 

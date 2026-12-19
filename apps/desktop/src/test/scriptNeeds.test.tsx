@@ -34,3 +34,27 @@ describe("ScriptNeeds: JulioNIB note (owner, 2026-12-19)", () => {
     expect(screen.queryByTestId("nib-note")).toBeNull();
   });
 });
+
+describe("ScriptNeeds: RAGE Plugin Hook / LSPDFR (A122)", () => {
+  it("tells to drop the official LSPDFR archive when it is missing", () => {
+    render(
+      <MemoryRouter>
+        <ScriptNeeds
+          needs={[{ ...need("lspdfr", "missing"), name: "LSPD First Response (LSPDFR)" }]}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("script-needs")).toHaveTextContent(
+      "LSPD First Response (LSPDFR) kurulu değil (Hammer için gerekli). Resmî sayfasından indir ve arşivi bu partiye bırak",
+    );
+  });
+
+  it("counts LSPDFR of the same batch as ready", () => {
+    render(
+      <MemoryRouter>
+        <ScriptNeeds needs={[need("lspdfr", "inBatch")]} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("script-needs")).toHaveTextContent("Hazır: lspdfr (bu partide).");
+  });
+});

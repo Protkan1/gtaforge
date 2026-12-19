@@ -58,6 +58,9 @@ ASI loader shipped with Script Hook V reports `1.0.0.1`, for example.
 | Packfile Limit Adjuster | yes | copyFiles | no (gta5-mods page) | VirusTotal link on the page (unverified) |
 | Script Hook V | optional | copyFiles | no | not known |
 | ScriptHookVDotNet | optional | copyFiles | **yes** (GitHub nightly.206) | GitHub digest |
+| RAGE Plugin Hook | optional | pageOnly (2026-12-19, A120) | no; ships inside the LSPDFR download | none; the dropped archive installs as a mod |
+| LSPDFR | optional | pageOnly (A120, A121) | no (lcpdfr.com page) | none; the dropped archive installs as a mod |
+| ELS | optional | pageOnly (A123) | no (lcpdfr.com page) | none; the dropped archive installs as a mod |
 | NativeUI | optional | copyFiles (`scripts/NativeUI.dll`) | **yes** (GitHub 1.9.1 `Release.zip`) | owner's download of the official asset (size matches the API; GitHub gives no digest), MIT |
 | OpenIV | optional | ownInstaller | no | not known (site unreachable when checked) |
 

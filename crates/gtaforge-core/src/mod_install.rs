@@ -3325,6 +3325,7 @@ fn plan_script_part(
         PartKind::Replace => "replace",
         PartKind::ReShadePreset => "reshadePreset",
         PartKind::OivPackage => "oivPackage",
+        PartKind::RagePlugin => "ragePlugin",
     };
     let library = claim.kind == PartKind::ScriptLibrary;
     let replace = claim.evidence.iter().any(|n| n.code == "foreign_replace");
@@ -3357,6 +3358,8 @@ fn plan_script_part(
             .to_string();
         if let Some((first, _)) = dest.split_once('/')
             && !first.eq_ignore_ascii_case("scripts")
+            && !(sd.runtime == crate::handlers::script::ScriptRuntime::RagePluginHook
+                && crate::policy::RAGE_DIRS.contains(&first.to_ascii_lowercase().as_str()))
             && !sd
                 .data_folders
                 .iter()
@@ -3765,8 +3768,11 @@ fn remove_empty_script_dirs(game_root: &Path, ops: &mut Vec<Op>) {
     let mut tops = BTreeSet::new();
     for r in &removed {
         let mut it = r.splitn(3, '/');
-        if let (Some("scripts"), Some(name), Some(_)) = (it.next(), it.next(), it.next()) {
-            tops.insert(format!("scripts/{name}"));
+        // Also RAGE Plugin Hook's and LSPDFR's folders (A120).
+        if let (Some(top @ ("scripts" | "plugins" | "lspdfr")), Some(name), Some(_)) =
+            (it.next(), it.next(), it.next())
+        {
+            tops.insert(format!("{top}/{name}"));
         }
     }
     for top in tops {
