@@ -429,6 +429,7 @@
       "managedByGtaforge": "GTAForge kendi gameconfig’ini kullanıyor ve yönetiyor (Ayarlar → Gelişmiş)."
     },
     "purpose": {
+      "nibshdotnet": "JulioNIB'in script modlarını (.ndll) çalıştırır; ScriptHookVDotNet'in yanında çalışır. JulioNIB modları ara sıra ilk açılışta oyunu kapatabilir; tekrar açınca düzelir.",
       "lml": "Modları RPF dosyalarını ve dlclist.xml'i düzenlemeden oyuna yükler.",
       "asi-loader": ".asi eklentilerinin (limit ayarlayıcılar, OpenIV.asi) yüklenmesini sağlar.",
       "heap-adjuster": "Oyunun bellek yığınını büyütür; çok sayıda add-on ile çökmeleri önler.",
@@ -1167,6 +1168,7 @@
   "needs": {
     "title": "Script’lerin ihtiyaçları (kurulumu engellemez, ama script’ler bunlar olmadan çalışmaz):",
     "toDependencies": "Bağımlılıklara git",
+    "nibNote": "JulioNIB modları ara sıra ilk açılışta oyunu kapatabilir; tekrar açınca düzelir.",
     "fine": "Hazır: {{names}}.",
     "inBatch": "{{name}} (bu partide)",
     "state": {

@@ -62,6 +62,11 @@ export function ScriptNeeds({ needs }: { needs: ScriptNeed[] }) {
           })}
         </NoteBox>
       )}
+      {needs.some((n) => n.id === "nibshdotnet") && (
+        <p className="text-xs text-muted-foreground" data-testid="nib-note">
+          {t("needs.nibNote")}
+        </p>
+      )}
     </div>
   );
 }

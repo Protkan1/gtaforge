@@ -429,6 +429,7 @@
       "managedByGtaforge": "GTAForge uses and manages its own gameconfig (Settings → Advanced)."
     },
     "purpose": {
+      "nibshdotnet": "Runs JulioNIB's script mods (.ndll); works next to ScriptHookVDotNet. JulioNIB's mods may now and then close the game on the first start; starting it again fixes it.",
       "lml": "Loads mods into the game without editing RPF files or dlclist.xml.",
       "asi-loader": "Loads .asi plugins (limit adjusters, OpenIV.asi).",
       "heap-adjuster": "Enlarges the game's memory heap to prevent crashes with many add-ons.",
@@ -1167,6 +1168,7 @@
   "needs": {
     "title": "What the scripts need (does not stop the install, but the scripts do not run without it):",
     "toDependencies": "Go to Dependencies",
+    "nibNote": "JulioNIB's mods may now and then close the game on the first start; starting it again fixes it.",
     "fine": "Ready: {{names}}.",
     "inBatch": "{{name}} (in this batch)",
     "state": {

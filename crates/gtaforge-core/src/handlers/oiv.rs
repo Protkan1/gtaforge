@@ -350,7 +350,8 @@ impl Handler for OivHandler {
             let chosen = self
                 .choices
                 .get(&key)
-                .and_then(|c| group.iter().copied().find(|&i| mains[i].dir == *c));
+                .and_then(|c| group.iter().copied().find(|&i| mains[i].dir == *c))
+                .or_else(|| addon_default(&mains, &group));
             let group_tags = variant_tags(&options);
             match chosen {
                 Some(keep) => {
@@ -622,6 +623,25 @@ fn known_to_work(tree: &ModTree) -> bool {
     );
     list.iter()
         .any(|i| mine.iter().any(|h| h.eq_ignore_ascii_case(&i.sha256)))
+}
+
+/// Owner rule (2026-12-19, Thor props): when exactly one version of a
+/// choice replaces no game file and every other one does, that version is
+/// chosen until the user picks another (the replace props crashed with
+/// Superman V2, A113). The choice stays visible and can be changed.
+fn addon_default(mains: &[oiv::Package], group: &[usize]) -> Option<usize> {
+    let clean: Vec<usize> = group
+        .iter()
+        .copied()
+        .filter(|&i| mains[i].replacements.is_empty() && !mains[i].packs.is_empty())
+        .collect();
+    let [one] = clean.as_slice() else {
+        return None;
+    };
+    group
+        .iter()
+        .all(|&i| i == *one || !mains[i].replacements.is_empty())
+        .then_some(*one)
 }
 
 /// The game data files a package edits inside (`<xml>` / `<text>` steps
@@ -1305,6 +1325,78 @@ mod tests {
                 .warnings
                 .iter()
                 .any(|n| n.code == "oiv_skip_gameconfig")
+        );
+    }
+}
+
+#[cfg(test)]
+mod addon_default_tests {
+    use super::*;
+
+    fn tree(files: &[(&str, &str)]) -> (tempfile::TempDir, ModTree) {
+        let t = tempfile::tempdir().expect("tmp");
+        for (rel, body) in files {
+            let p = t.path().join(rel);
+            std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+            std::fs::write(p, body).expect("write");
+        }
+        let tree = ModTree::from_dir("x", "x", t.path()).expect("tree");
+        (t, tree)
+    }
+
+    /// Owner rule (2026-12-19): Thor's two prop versions; the add-on one is
+    /// chosen until the user picks the replace one.
+    #[test]
+    fn the_add_on_version_of_two_props_is_chosen_by_default() {
+        const ADDON: &str = r#"<package version="2.1" target="Five"><metadata><name>Hammer props by JDoe</name></metadata><content>
+  <add source="models_replace.txt">Scripts\Hammer files\models_replace.txt</add>
+  <add source="dlc.rpf">update\x64\dlcpacks\jdoe_hammer\dlc.rpf</add>
+  <archive path="update\update.rpf" createIfNotExist="True" type="RPF7">
+    <xml path="common\data\dlclist.xml"><add xpath="/SMandatoryPacksData/Paths" append="Last"><Item>dlcpacks:\jdoe_hammer\</Item></add></xml>
+  </archive>
+</content></package>"#;
+        const REPLACE: &str = r#"<package version="2.1" target="Five"><metadata><name>Hammer props by JDoe (Replace)</name></metadata><content>
+  <add source="models_replace.txt">Scripts\Hammer files\models_replace.txt</add>
+  <archive path="x64g.rpf" createIfNotExist="True" type="RPF7">
+    <archive path="levels\gta5\generic\cutsobjects.rpf" createIfNotExist="True" type="RPF7">
+      <add source="p_a_s.ydr">p_a_s.ydr</add>
+    </archive>
+  </archive>
+</content></package>"#;
+        let (_t, tree) = tree(&[
+            ("Hammer props.oiv/assembly.xml", ADDON),
+            ("Hammer props.oiv/content/models_replace.txt", "m"),
+            ("Hammer props.oiv/content/dlc.rpf", "p"),
+            ("Hammer props (replace).oiv/assembly.xml", REPLACE),
+            ("Hammer props (replace).oiv/content/models_replace.txt", "m"),
+            ("Hammer props (replace).oiv/content/p_a_s.ydr", "y"),
+        ]);
+        let claims = OivHandler::default().detect(&tree);
+        let titles: Vec<(&str, bool)> = claims
+            .iter()
+            .map(|c| (c.title.as_str(), c.question.is_some()))
+            .collect();
+        assert!(
+            titles.contains(&("Hammer props by JDoe", false)),
+            "{titles:?}"
+        );
+        assert!(
+            !titles.iter().any(|(t, _)| t.ends_with("(Replace)")),
+            "{titles:?}"
+        );
+        // The user can still pick the replace version.
+        let pick = OivHandler {
+            choices: [(
+                oiv::variant_key("Hammer props (replace).oiv"),
+                "Hammer props (replace).oiv".to_string(),
+            )]
+            .into(),
+        };
+        let claims = pick.detect(&tree);
+        assert!(
+            claims
+                .iter()
+                .any(|c| c.title == "Hammer props by JDoe (Replace)" && c.question.is_none())
         );
     }
 }
