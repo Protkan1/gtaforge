@@ -550,7 +550,7 @@ describe("install screen", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Klasör seç/ }));
     const row = await screen.findByTestId("mod-report");
     expect(within(row).getByTestId("unsupported-kind")).toHaveTextContent(
-      "OIV kurulum paketi: GTAForge bunu henüz kuramıyor (M6a)",
+      "OIV kurulum paketi: GTAForge bunu henüz kuramıyor",
     );
     fireEvent.click(within(row).getByRole("button", { expanded: false, name: /NaturalVision/ }));
     expect(within(row).getByText(/53 paket\). GTAForge bunu bugün kuramıyor/)).toBeInTheDocument();

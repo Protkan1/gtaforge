@@ -39,6 +39,12 @@ const CARCOLS: &str = "<CVehicleModelInfoVarGlobal><Kits><Item><kitName>1254_car
 /// A ready add-on pack shaped like the real one: metas in `data/`,
 /// `%PLATFORM%/vehicles.rpf`, tuning `_mods.rpf`, a language pack.
 fn dlc_rpf(model: &str, hi: bool) -> Vec<u8> {
+    dlc_rpf_lang(model, hi, false)
+}
+
+/// With `opaque_lang` the language archive is bytes that do not open as
+/// RPF7 (seen in real car packs, gfveh002 / gfveh003).
+fn dlc_rpf_lang(model: &str, hi: bool, opaque_lang: bool) -> Vec<u8> {
     let content = format!(
         "<CDataFileMgr__ContentsOfDataFileXml><dataFiles>\
          <Item><filename>dlc_{model}:/data/vehicles.meta</filename><fileType>VEHICLE_METADATA_FILE</fileType></Item>\
@@ -82,8 +88,16 @@ fn dlc_rpf(model: &str, hi: bool) -> Vec<u8> {
     b.add_nested("x64/vehicles.rpf", veh).expect("nest");
     b.add_nested(&format!("x64/vehiclemods/{model}_mods.rpf"), mods)
         .expect("nest");
-    b.add_nested("x64/data/lang/americandlc.rpf", lang)
-        .expect("nest");
+    if opaque_lang {
+        b.add_file(
+            "x64/data/lang/americandlc.rpf",
+            vec![0x7d, 0x91, 0x51, 0x6b],
+        )
+        .expect("add");
+    } else {
+        b.add_nested("x64/data/lang/americandlc.rpf", lang)
+            .expect("nest");
+    }
     b.to_bytes().expect("build")
 }
 
@@ -315,6 +329,25 @@ fn loose_car_in_lml_layout_with_warnings() {
     assert!(w.contains(&"name_text_missing"), "{w:?}");
     assert!(!w.contains(&"audio_reused"), "audio name equals model name");
     assert!(a.unclaimed.is_empty(), "{:?}", a.unclaimed);
+}
+
+#[test]
+fn a_language_archive_that_does_not_open_is_reported() {
+    for (opaque, expected) in [(true, true), (false, false)] {
+        let t = tempfile::tempdir().expect("tmp");
+        let root = t.path().join("Car");
+        put(
+            &root,
+            "langcar/dlc.rpf",
+            &dlc_rpf_lang("langcar", true, opaque),
+        );
+        let a = analyze(&root, &VehicleHandler::default());
+        assert_eq!(
+            codes(&a.claims[0].infos).contains(&"lang_archive_left_out"),
+            expected,
+            "{opaque}"
+        );
+    }
 }
 
 #[test]

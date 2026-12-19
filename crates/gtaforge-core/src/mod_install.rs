@@ -19,7 +19,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
 
 use crate::conflicts::{self, ConflictKind, Resolution};
 use crate::db::{Db, DbError, now_unix};
@@ -3573,6 +3573,55 @@ pub fn set_presentation(
     Ok(())
 }
 
+/// Sets the name shown for an installed or disabled mod (a disabled mod
+/// keeps it in its snapshot). Used once to correct names given before the
+/// several-packages rule (A112).
+pub fn set_display_name(db: &Db, mod_id: &str, display_name: &str) -> Result<(), InstallError> {
+    db.conn.execute(
+        "UPDATE installed_mod SET display_name = ?2 WHERE id = ?1",
+        params![mod_id, display_name],
+    )?;
+    let snap: Option<String> = db
+        .conn
+        .query_row(
+            "SELECT snapshot_json FROM disabled_mod WHERE id = ?1",
+            params![mod_id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if let Some(snap) = snap {
+        let mut v: serde_json::Value =
+            serde_json::from_str(&snap).map_err(|e| InstallError::Corrupt(e.to_string()))?;
+        if let Some(o) = v.as_object_mut() {
+            o.insert("displayName".into(), display_name.into());
+        }
+        db.conn.execute(
+            "UPDATE disabled_mod SET snapshot_json = ?2 WHERE id = ?1",
+            params![mod_id, v.to_string()],
+        )?;
+    }
+    Ok(())
+}
+
+/// Every installed and disabled mod with its stored copy:
+/// `(id, name, store dir)`.
+pub fn stored_mods(db: &Db) -> Result<Vec<(String, String, PathBuf)>, InstallError> {
+    let mut stmt = db.conn.prepare(
+        "SELECT id, name, store_dir FROM installed_mod
+         UNION ALL SELECT id, name, store_dir FROM disabled_mod",
+    )?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                PathBuf::from(r.get::<_, String>(2)?),
+            ))
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(rows)
+}
+
 /// The stored copy of an installed mod: `(name, store dir)`.
 pub fn store_of(db: &Db, mod_id: &str) -> Result<Option<(String, PathBuf)>, InstallError> {
     Ok(db
@@ -3866,7 +3915,6 @@ pub fn batch_usage(batch: &[BatchMod]) -> crate::limits::Usage {
 /// The most recent install: its transaction, time and the ids of the mods
 /// it installed that are still installed.
 pub fn last_install(db: &Db) -> Result<Option<(String, i64, Vec<String>)>, InstallError> {
-    use rusqlite::OptionalExtension;
     let last: Option<(String, i64)> = db
         .conn
         .query_row(
@@ -4520,6 +4568,7 @@ pub fn car_sounds_at(db: &Db, game_root: Option<&Path>) -> Result<Vec<CarSound>,
                     })
                     .map_or_else(|| original.clone(), |c| c.to.clone());
                 let addon_blocked = match (game_root, &p.pack, &p.car_key) {
+                    _ if !crate::vehicle_sound::TRAILER_SOUND_BLOCK => false,
                     (Some(root), Some(pack), Some(key)) => crate::vehicle_sound::pack_car_has_flag(
                         &root.join(pack_folder(pack)).join("dlc.rpf"),
                         key,
@@ -4909,5 +4958,49 @@ fn early_sound_pack(source: &Path, work: &Path, name: &str) -> Result<PathBuf, I
         Ok(true) => Ok(out),
         Ok(false) => Ok(source.to_path_buf()),
         Err(e) => Err(InstallError::Corrupt(format!("{}: {e}", source.display()))),
+    }
+}
+
+#[cfg(test)]
+mod name_tests {
+    use super::*;
+
+    #[test]
+    fn a_shown_name_is_corrected_for_installed_and_disabled_mods() {
+        let db = Db::open_in_memory().expect("db");
+        db.conn
+            .execute_batch(
+                "INSERT INTO tx (id, kind, label, game_root, state, created_at)
+                 VALUES ('t', 'k', 'l', 'g', 'committed', 0);
+                 INSERT INTO installed_mod (id, name, store_dir, tx_id, installed_at, display_name)
+                 VALUES ('a', 'thor.zip', 's/a', 't', 0, 'Thor props by JulioNIB (Replace)');
+                 INSERT INTO disabled_mod (id, name, store_dir, snapshot_json, disabled_at)
+                 VALUES ('b', 'sup.zip', 's/b',
+                   '{\"id\":\"b\",\"displayName\":\"Superman v2 props by JulioNIB (Replace)\",\"x\":1}', 0);",
+            )
+            .expect("rows");
+        assert_eq!(stored_mods(&db).expect("list").len(), 2);
+        set_display_name(&db, "a", "Thor (JulioNIB)").expect("a");
+        set_display_name(&db, "b", "Superman V2 (JulioNIB)").expect("b");
+        let a: String = db
+            .conn
+            .query_row(
+                "SELECT display_name FROM installed_mod WHERE id = 'a'",
+                [],
+                |r| r.get(0),
+            )
+            .expect("a");
+        assert_eq!(a, "Thor (JulioNIB)");
+        let b: String = db
+            .conn
+            .query_row(
+                "SELECT snapshot_json FROM disabled_mod WHERE id = 'b'",
+                [],
+                |r| r.get(0),
+            )
+            .expect("b");
+        let v: serde_json::Value = serde_json::from_str(&b).expect("json");
+        assert_eq!(v["displayName"], "Superman V2 (JulioNIB)");
+        assert_eq!(v["x"], 1, "the rest of the snapshot is kept");
     }
 }

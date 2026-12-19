@@ -456,6 +456,17 @@ mod tests {
             .as_deref(),
             Some("Superman V2 (JulioNIB)")
         );
+        // Thor by JulioNIB (owner archive, 2026-12-19): four packages.
+        assert_eq!(
+            oiv_name(&a(&[
+                "Thor props by JulioNIB",
+                "Thor props by JulioNIB (Replace)",
+                "Thor script by JulioNIB - Script setup",
+                "Thor weapons by JulioNIB",
+            ]))
+            .as_deref(),
+            Some("Thor (JulioNIB)")
+        );
         assert_eq!(oiv_name(&a(&["Alpha pack", "Beta pack"])), None);
         assert_eq!(oiv_name(&a(&["One package by Someone"])), None);
     }

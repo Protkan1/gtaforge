@@ -536,8 +536,21 @@ fn no_add_on_sound_on_a_car_that_spawns_on_trailers() {
     let cars = mod_install::car_sounds_at(&e.db, Some(&e.game)).expect("cars");
     let t = cars.iter().find(|c| c.model == "cart").expect("t");
     let a = cars.iter().find(|c| c.model == "cara").expect("a");
-    assert!(t.addon_blocked && t.changeable);
+    assert!(t.changeable);
     assert!(!a.addon_blocked);
+    if !gtaforge_core::vehicle_sound::TRAILER_SOUND_BLOCK {
+        // A116 re-test (2026-12-19): the block is off, the sound is allowed.
+        assert!(!t.addon_blocked);
+        mod_install::prepare_set_sounds(
+            &e.db,
+            &e.game,
+            &e.work,
+            &[set("cart", Some("v10test"), &cars)],
+        )
+        .expect("allowed while A116 is re-tested");
+        return;
+    }
+    assert!(t.addon_blocked);
     // Refused for the add-on sound, nothing written.
     let before = std::fs::read(e.game.join(PACK).join("dlc.rpf")).ok();
     assert!(

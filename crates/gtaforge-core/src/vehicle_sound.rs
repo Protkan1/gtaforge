@@ -106,6 +106,12 @@ pub fn audio_name_in(text: &str, model: &str) -> Option<String> {
 /// it loads (owner tests S1b–S1e; strong sign, not proven: A116).
 pub const TRAILER_FLAG: &str = "FLAG_SPAWN_ON_TRAILER";
 
+/// A116: whether add-on sounds are refused on cars with [`TRAILER_FLAG`].
+/// Off while the owner re-tests without Superman V2 (2026-12-19): the
+/// earlier hangs were seen with Superman V2 installed, which broke game
+/// starts on its own. Turned back on if the re-test hangs.
+pub const TRAILER_SOUND_BLOCK: bool = false;
+
 /// `model`'s `<flags>` in `vehicles.meta` text hold `flag` (whole word).
 pub fn has_flag_in(text: &str, model: &str, flag: &str) -> bool {
     let Some((s, e)) = item_span(text, model) else {

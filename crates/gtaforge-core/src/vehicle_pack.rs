@@ -184,6 +184,17 @@ fn content_entries(files: &BTreeMap<String, Vec<u8>>) -> Vec<(String, String)> {
         .collect()
 }
 
+/// A language archive (`x64/data/lang/*.rpf`) that did not open as an
+/// OPEN RPF7 archive ([`read_tree`] keeps it as one file): encrypted or
+/// broken in the mod itself. LML skips it in the game; GTAForge leaves it
+/// out of its merged packs (owner, 2026-12-19; gfveh002 / gfveh003).
+pub fn is_opaque_language_archive(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    lower
+        .strip_prefix("x64/data/lang/")
+        .is_some_and(|n| !n.contains('/') && n.ends_with(".rpf"))
+}
+
 /// Loads a car from the flat file map of a ready pack (see [`read_tree`]).
 pub fn car_from_pack(key: &str, files: &BTreeMap<String, Vec<u8>>) -> CarFiles {
     let entries = content_entries(files);
@@ -208,7 +219,7 @@ pub fn car_from_pack(key: &str, files: &BTreeMap<String, Vec<u8>>) -> CarFiles {
     };
     for (path, data) in files {
         let lower = path.to_ascii_lowercase();
-        if lower == "content.xml" || lower == "setup2.xml" {
+        if lower == "content.xml" || lower == "setup2.xml" || is_opaque_language_archive(path) {
             continue;
         }
         if let Some(arc) = resource_archives
@@ -691,6 +702,8 @@ mod tests {
         let opaque: Vec<u8> = vec![0x7d, 0x91, 0x51, 0x6b, 0x6e, 0x6f, 0x74];
         b.add_file("x64/data/lang/americandlc.rpf", opaque.clone())
             .expect("add");
+        b.add_file("x64/data/other.rpf", opaque.clone())
+            .expect("add");
         let mut a = Archive::from_bytes(b.to_bytes().expect("build")).expect("open");
         let mut files = BTreeMap::new();
         read_tree(&mut a, "", &mut files).expect("tree");
@@ -703,7 +716,9 @@ mod tests {
         let mut a = Archive::from_bytes(out).expect("open");
         let mut back = BTreeMap::new();
         read_tree(&mut a, "", &mut back).expect("tree");
-        assert_eq!(back["x64/data/lang/americandlc.rpf"], opaque);
+        assert_eq!(back["x64/data/other.rpf"], opaque);
+        // A language archive that does not open is left out (gfveh002).
+        assert!(!back.contains_key("x64/data/lang/americandlc.rpf"));
     }
 
     #[test]

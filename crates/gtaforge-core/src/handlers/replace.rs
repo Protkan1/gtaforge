@@ -1401,7 +1401,7 @@ mod tests {
     fn an_oiv_install_package_is_explained_by_kind_of_step() {
         let one = br#"<package><content>
     <archive path="update\update.rpf" type="RPF7">
-      <text path="common\data\dlclist.xml"><insert where="Before" line="*x*">a</insert></text>
+      <text path="common\data\visualsettings.dat"><insert where="Before" line="*x*">a</insert></text>
       <add source="mod\a.rpf">x64\levels\gta5\_citye\a_metadata.rpf</add>
       <add source="mod\clouds.rpf">x64\levels\gta5\cloudhats\v_clouds.rpf</add>
       <add source="mod\timecycle.xml">common\data\timecycle\w_clear.xml</add>
@@ -1441,7 +1441,7 @@ mod tests {
                 ("oiv_kind_delete", "2"),
                 ("oiv_kind_launcher", "1"),
                 ("oiv_kind_new_pack", "2"),
-                ("oiv_kind_text_edit", "dlclist.xml"),
+                ("oiv_kind_text_edit", "visualsettings.dat"),
                 ("oiv_kind_whole_archive", "2"),
             ]
         );

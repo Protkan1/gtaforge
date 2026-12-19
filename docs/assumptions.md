@@ -2619,6 +2619,15 @@ owner's 22) are not changed: that would mean rewriting the mod's pack
 (GTAForge's installed copy, not the store). Possible later (only
 `vehicles.meta` inside it changes, the rest as shipped), after S1b.
 
+A116 update (2026-12-19): the stability test found Superman V2 as the
+cause of the random failed starts (release blocker 1); every S1 test of
+this item ran with Superman V2 installed, so the trailer-flag result is
+doubtful. The block is off for one owner re-test
+(`vehicle_sound::TRAILER_SOUND_BLOCK = false`): V10 on xk599xx,
+xkf40competizione and r820, start the game twice. Both load → the block
+and its code go, A116 closes (V). A hang → the constant goes back to
+`true`.
+
 ## A117 — game shader files (`.fxc`) of a package · D (owner, 2026-12-18)
 
 - A `.oiv` package that replaces the game's shader files (`default.fxc`
@@ -2666,3 +2675,20 @@ stays for now; it is reviewed once release blocker 1 is understood.
 Windows' crash records show the silent closes (13:18, 13:20 during the S1
 tests, and 16:04) as one fault: a .NET stack overflow (`clr.dll`,
 0xc00000fd, same offset), not the game's streaming code.
+
+## A119 — `.oiv` `dlclist.xml` steps of any form; unreadable language archives · D (owner, 2026-12-19)
+
+1. A `dlclist.xml` step (`<text>` or `<xml>`, any child, `/` or `\` in
+   `dlcpacks:`) is never done and never blocks the package (A39): the
+   packs it names are registered through LML. Thor by JulioNIB writes
+   `dlcpacks:\nibmods_nibthor\`; the reader knew only `/`, took the step
+   for a data-file edit and refused the whole mod (regression of
+   `6aa07c2`). Only steps that edit other data files block.
+2. A car pack's `x64/data/lang/*.rpf` that does not open as OPEN RPF7
+   (encrypted or broken in the mod; gfveh002 / gfveh003 on the test
+   machine) is left out of GTAForge's merged packs, and the report says
+   so (`lang_archive_left_out`). LML skipped it in the game anyway, so the
+   result in the game is the same; GTAForge no longer copies a file it
+   cannot read (rule 4). Packs already installed drop it at their next
+   rebuild. Other unreadable `.rpf` files are still copied byte for byte
+   (A27).

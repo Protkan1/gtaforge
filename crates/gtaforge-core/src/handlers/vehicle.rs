@@ -495,7 +495,22 @@ fn read_pack<R: Read + Seek>(a: &mut Archive<R>, rel: &str, c: &mut Candidate) {
     // Archive-wide facts: nested archives, resources, language packs.
     let mut yfts: BTreeSet<String> = BTreeSet::new();
     let mut audio = false;
-    scan_archive(a, "", &mut c.detail, &mut yfts, &mut audio, 0);
+    let mut opaque_lang = Vec::new();
+    scan_archive(
+        a,
+        "",
+        &mut c.detail,
+        &mut yfts,
+        &mut audio,
+        &mut opaque_lang,
+        0,
+    );
+    if !opaque_lang.is_empty() {
+        c.infos.push(Note::new(
+            "lang_archive_left_out",
+            &[&opaque_lang.join(", ")],
+        ));
+    }
 
     c.detail.keep_apart = keep_apart(a, &data_files);
     if !c.detail.keep_apart.is_empty() {
@@ -545,6 +560,7 @@ fn scan_archive<R: Read + Seek>(
     d: &mut VehicleDetail,
     yfts: &mut BTreeSet<String>,
     audio: &mut bool,
+    opaque_lang: &mut Vec<String>,
     nesting: u32,
 ) {
     let items: Vec<_> = a
@@ -577,8 +593,14 @@ fn scan_archive<R: Read + Seek>(
             }
             EntryKind::Binary { .. } if name.ends_with(".rpf") && nesting < 4 => {
                 d.archives += 1;
-                if let Ok(mut n) = a.open_nested(id) {
-                    scan_archive(&mut n, &full, d, yfts, audio, nesting + 1);
+                match a.open_nested(id) {
+                    Ok(mut n) => {
+                        scan_archive(&mut n, &full, d, yfts, audio, opaque_lang, nesting + 1);
+                    }
+                    Err(_) if crate::vehicle_pack::is_opaque_language_archive(&full) => {
+                        opaque_lang.push(name.clone());
+                    }
+                    Err(_) => {}
                 }
             }
             _ => {}

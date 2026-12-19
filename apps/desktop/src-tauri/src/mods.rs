@@ -2255,6 +2255,7 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
     blocking(app, move |_, state| {
         let thumbs = state.paths.thumbs();
         backfill(state, &thumbs);
+        refresh_package_names(state);
         let list = mod_install::installed(&lock(&state.db))?;
         let disabled = mod_install::disabled(&lock(&state.db))?;
         let risks = installed_risks(state);
@@ -2351,6 +2352,38 @@ fn stored_tree(id: &str, name: &str, store: &Path) -> std::io::Result<std::sync:
     let t = Arc::new(ModTree::from_dir(id, name, store)?);
     lock(cache).insert(key, Arc::clone(&t));
     Ok(t)
+}
+
+/// Once per database: mods with several OIV packages (JulioNIB's
+/// Superman V2, Thor) installed before the several-packages rule (A112)
+/// kept one package's name ("… props by JulioNIB (Replace)"); their
+/// shown name is worked out again from the stored copy.
+fn refresh_package_names(state: &AppState) {
+    const KEY: &str = "names_refreshed_v1";
+    if lock(&state.db).get_meta(KEY).ok().flatten().is_some() {
+        return;
+    }
+    let Ok(list) = mod_install::stored_mods(&lock(&state.db)) else {
+        return;
+    };
+    for (id, name, store) in list {
+        let Ok(tree) = ModTree::from_dir(&id, &name, &store) else {
+            continue;
+        };
+        let packages = tree
+            .files
+            .iter()
+            .filter(|f| f.name().eq_ignore_ascii_case("assembly.xml"))
+            .count();
+        if packages < 2 {
+            continue;
+        }
+        let analysis = analyse(state, &tree);
+        if let Some(display) = presentation::display_name(&tree, &analysis) {
+            let _ = mod_install::set_display_name(&lock(&state.db), &id, &display);
+        }
+    }
+    let _ = lock(&state.db).set_meta(KEY, "1");
 }
 
 fn backfill(state: &AppState, thumbs: &Path) {

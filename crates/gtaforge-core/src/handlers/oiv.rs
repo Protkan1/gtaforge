@@ -915,6 +915,59 @@ mod tests {
         assert_eq!(enh.blocker, Some(Note::new("oiv_for_enhanced", &[])));
     }
 
+    /// A39: a `dlclist.xml` step never blocks, whatever its form.
+    fn dlclist_package(step: &str) -> String {
+        format!(
+            r#"<package version="2.1" target="Five"><metadata><name>Hammer</name></metadata><content>
+  <add source="nibmods_x/dlc.rpf">update\x64\dlcpacks\nibmods_x\dlc.rpf</add>
+  <archive path="update\update.rpf" createIfNotExist="True" type="RPF7">{step}</archive>
+</content></package>"#
+        )
+    }
+
+    fn dlclist_blocker(step: &str) -> Option<Note> {
+        let a = dlclist_package(step);
+        let (_t, tree) = tree(&[
+            ("T.oiv/assembly.xml", &a),
+            ("T.oiv/content/nibmods_x/dlc.rpf", "p"),
+        ]);
+        let claims = OivHandler::default().detect(&tree);
+        assert_eq!(claims.len(), 1);
+        claims[0].blocker.clone()
+    }
+
+    #[test]
+    fn a_dlclist_xml_step_with_backslashes_installs() {
+        // The shape of "Thor props" by JulioNIB (owner archive, 2026-12-19).
+        assert_eq!(
+            dlclist_blocker(
+                r#"<xml path="common\data\dlclist.xml"><add xpath="/SMandatoryPacksData/Paths" append="Last"><Item>dlcpacks:\nibmods_x\</Item></add></xml>"#
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn a_dlclist_text_step_of_any_form_installs() {
+        for step in [
+            r#"<text path="common\data\dlclist.xml"><insert where="Before" line="</Paths>">&lt;Item&gt;dlcpacks:\nibmods_x\&lt;/Item&gt;</insert></text>"#,
+            r#"<text path="common\data\dlclist.xml"><replace line="x">y</replace></text>"#,
+            r#"<xml path="common/data/dlclist.xml"><remove xpath="/x"/></xml>"#,
+        ] {
+            assert_eq!(dlclist_blocker(step), None, "{step}");
+        }
+    }
+
+    #[test]
+    fn other_data_file_steps_still_block() {
+        assert_eq!(
+            dlclist_blocker(
+                r#"<xml path="common\data\handling.meta"><add xpath="/x"><Item>y</Item></add></xml>"#
+            ),
+            Some(Note::new("oiv_data_edit", &["handling.meta"]))
+        );
+    }
+
     #[test]
     fn a_main_package_is_one_part_and_add_ons_wait() {
         let (_t, tree) = tree(&[

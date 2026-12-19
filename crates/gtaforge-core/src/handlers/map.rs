@@ -714,7 +714,7 @@ fn only_dlclist(op: &xmldom::Element) -> bool {
     slash(op.attr("path").unwrap_or_default()).eq_ignore_ascii_case("update/update.rpf")
         && !op.children.is_empty()
         && op.children.iter().all(|c| {
-            c.name == "xml"
+            (c.name == "xml" || c.name == "text")
                 && c.attr("path")
                     .is_some_and(|p| slash(p).eq_ignore_ascii_case("common/data/dlclist.xml"))
         })

@@ -251,9 +251,8 @@
           3889
         ]
       },
-      "verdict": "warn",
-      "issue": "Çalışıyor, ama uzun oyunda rastgele çökebilir (modun kendisinden)",
-      "source": "Owner game test M6, Legacy 3889, 2026-12-18 (props off: flight, HUD and powers work; after 10-15 minutes the game closes without a message, in the air or fighting; old mod on NIBSHDotNet, not GTAForge)"
+      "issue": "Bu mod oyunun açılmasını rastgele bozuyor (sessiz kapanma, ERR_GEN_ZLIB_2, siyah ekran) ve oyun içinde rastgele çöküyor. 3889'da önerilmez. Varsayılan olarak işaretsiz gelir; istersen yine de kurabilirsin.",
+      "source": "Owner game tests M6 / Stability, Legacy 3889, 2026-12-18 and 2026-12-19 (props off: after 10-15 minutes the game closes without a message; with the mod on, 1 start in 3 reaches story mode (silent close, ERR_GEN_ZLIB_2, black loading screen), Windows log shows a stack overflow in the .NET layer; mod switched off in the Garage: 3 starts in 3, a little faster; NIBSHDotNet stays on without trouble)"
     },
     {
       "sha256": "7b6e87fc2b7934985cb8cb951eca6e48bac136db6b4e4bd2f844663bb90ef879",
@@ -266,7 +265,7 @@
       },
       "verdict": "works",
       "issue": "Oyunda test edildi: LaraX çağrılıyor, yürüyor; Menyoo kıyafetleri ve parçalar doğru",
-      "note": "Bilgin olsun: ilk açılışta bir kez yükleme hatası (ERR_GEN_ZLIB_2) görüldü, oyunu ikinci kez açınca düzeldi",
+      "note": "Bilgin olsun: ilk açılışta bir kez yükleme hatası (ERR_GEN_ZLIB_2) görüldü; o sırada Superman V2 de kuruluydu, muhtemelen ondan",
       "source": "Owner game test M6, Legacy 3889, 2026-12-18 (A114 closed: spawn, walk, no T-pose, Menyoo outfits load; one ERR_GEN_ZLIB_2 on the first start, the second start loaded fine)"
     }
   ]

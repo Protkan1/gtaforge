@@ -535,14 +535,15 @@ fn new_pack_name(dest: &str) -> Option<String> {
     (file == "dlc.rpf" && !name.is_empty()).then(|| dest[20..20 + name.len()].to_string())
 }
 
-/// `<Item>dlcpacks:/NVE/</Item>` → `NVE`.
+/// `<Item>dlcpacks:/NVE/</Item>` → `NVE`; `dlcpacks:\NVE\` too (Thor by
+/// JulioNIB writes backslashes).
 fn dlclist_pack(text: &str) -> Option<String> {
     let lower = text.to_ascii_lowercase();
-    let start = lower.find("dlcpacks:/")? + "dlcpacks:/".len();
-    let rest = &text[start..];
+    let start = lower.find("dlcpacks:")? + "dlcpacks:".len();
+    let rest = text[start..].trim_start_matches(['/', '\\']);
     let name: String = rest
         .chars()
-        .take_while(|c| *c != '/' && *c != '<' && !c.is_whitespace())
+        .take_while(|c| *c != '/' && *c != '\\' && *c != '<' && !c.is_whitespace())
         .collect();
     (!name.is_empty()).then_some(name)
 }
@@ -791,6 +792,9 @@ fn walk(
                 for ins in &c.children {
                     match dlclist_pack(&ins.text) {
                         Some(p) if is_dlclist && ins.name == "insert" => pkg.registered.push(p),
+                        // A39: a `dlclist.xml` step is never done, whatever
+                        // its form; it never blocks the package.
+                        _ if is_dlclist => pkg.skipped.push(skip("oiv_skip_dlclist", &path)),
                         _ => pkg.skipped.push(skip("oiv_skip_text", &path)),
                     }
                 }
@@ -818,6 +822,10 @@ fn walk(
                     && packs.iter().all(Option::is_some)
                 {
                     pkg.registered.extend(packs.into_iter().flatten());
+                } else if path.to_ascii_lowercase().ends_with("dlclist.xml") {
+                    // A39: never done, never blocks (any other form).
+                    pkg.registered.extend(packs.into_iter().flatten());
+                    pkg.skipped.push(skip("oiv_skip_dlclist", &path));
                 } else {
                     pkg.skipped.push(skip("oiv_skip_xml", &path));
                 }
