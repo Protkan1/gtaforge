@@ -3025,3 +3025,10 @@ Uninstall text: a mod with its own scripts and a library other mods use
 said "only the record is removed"; it now says its own files go and names
 the libraries that stay.
 
+## A134 — A folder a source script names goes whole · V (local check, 2026-12-20)
+
+Gap round sample WebWheelV 1.2 (`.cs` source script) builds its icon
+folder from parts: `Path.Combine(<game>, "scripts", "WebWheelVIcons")`. A
+folder next to a source script whose name is a whole string literal of
+its code now goes whole below `scripts/` (A132 needed the full path).
+

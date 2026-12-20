@@ -560,11 +560,21 @@ impl Handler for ScriptHandler {
                     }
                 }
                 let wanted = format!("{}/", script_dir.to_ascii_lowercase());
+                // A source script may build the path from parts
+                // (WebWheelV: `Path.Combine(dir, "scripts", "WebWheelVIcons")`):
+                // the folder's name as a whole string literal counts too.
+                let source = if x.runtime == ScriptRuntime::ShvdnSource {
+                    tree.read_text(&x.rel, 256 * 1024)
+                        .unwrap_or_default()
+                        .to_ascii_lowercase()
+                } else {
+                    String::new()
+                };
                 for folder in folders {
                     let named = code_paths.iter().any(|p| {
                         let p = p.to_ascii_lowercase().replace("//", "/");
                         p.starts_with(&format!("{wanted}{folder}/"))
-                    });
+                    }) || source.contains(&format!("\"{folder}\""));
                     if !named {
                         continue;
                     }
@@ -1244,6 +1254,30 @@ mod tests {
                 "scripts/Helper/AllVehicles.ini",
                 "scripts/Helper/font/36.png",
                 "scripts/Helper/textures/PCBHack/bg.png",
+            ]
+        );
+    }
+
+    /// Gap round sample WebWheelV 1.2: the code joins `"scripts"` and
+    /// `"WebWheelVIcons"`; the folder goes whole, sounds too.
+    #[test]
+    fn a_folder_a_source_script_names_goes_whole() {
+        let code = b"using GTA;\npublic class W : Script {\n  const string IconFolderName = \"WebWheelVIcons\";\n  string D = Path.Combine(Directory.GetCurrentDirectory(), \"scripts\", IconFolderName);\n}";
+        let (_t, t) = tree(&[
+            ("WebWheelV.cs", code.to_vec()),
+            ("WebWheelVIcons/alarm.png", b"\x89PNG\r\n".to_vec()),
+            ("WebWheelVIcons/tick.wav", b"RIFF".to_vec()),
+            ("Other/x.png", b"\x89PNG\r\n".to_vec()),
+        ]);
+        let a = run(&t, &[]);
+        let mut got = targets(&a.claims[0]);
+        got.sort();
+        assert_eq!(
+            got,
+            [
+                "scripts/WebWheelV.cs",
+                "scripts/WebWheelVIcons/alarm.png",
+                "scripts/WebWheelVIcons/tick.wav",
             ]
         );
     }
