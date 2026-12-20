@@ -143,7 +143,9 @@
     "doneOutfits_one": "Menyoo kıyafetleri kuruldu ({{count}})",
     "doneOutfits_other": "Menyoo kıyafetleri kuruldu ({{count}})",
     "doneSounds_one": "{{count}} ses kuruldu",
-    "doneSounds_other": "{{count}} ses kuruldu"
+    "doneSounds_other": "{{count}} ses kuruldu",
+    "doneEls_one": "{{count}} aracın ELS ayarları kuruldu",
+    "doneEls_other": "{{count}} aracın ELS ayarları kuruldu"
   },
   "installed": {
     "title": "Garaj",
@@ -266,7 +268,8 @@
     "openGameFolder": "Oyun klasörünü aç",
     "rageStart": "LSPDFR / RAGE Plugin Hook kurulu. Bu eklentiler için oyunu Steam'den değil, oyun klasöründeki RAGEPluginHook.exe ile aç (yukarıdaki \"Oyun klasörünü aç\"). LSPDFR'ın her açılışta kendiliğinden yüklenmesi için: RAGE Plugin Hook ayar penceresi › Plugins sekmesi › \"Load these plugins on startup\" › LSPD First Response'u işaretle › Save and launch. Olmazsa oyunda F4 ile konsolu aç ve LoadPlugin \"LSPD First Response.dll\" yaz.",
     "rageNibConflict": "LSPDFR ile JulioNIB modları (Thor, Superman vb.) birlikte çalışmıyor: göreve çıkarken oyun donuyor. LSPDFR oynayacaksan JulioNIB modlarını Garaj'dan geçici olarak kapat.",
-    "rageAltTab": "İpucu: Alt+Tab yapacaksan oyunu Pencereli Kenarlıksız modda çalıştır; tam ekranda RAGE Plugin Hook ile oyun yanıt vermez hale düşebiliyor."
+    "rageAltTab": "İpucu: Alt+Tab yapacaksan oyunu Pencereli Kenarlıksız modda çalıştır; tam ekranda RAGE Plugin Hook ile oyun yanıt vermez hale düşebiliyor.",
+    "rageTips": "RAGE Plugin Hook açıkken bilinen sorunlar (GTAForge'dan değil): Menyoo'da model adını yazı kutusuna yazmak oyunu donduruyor, aracı Menyoo favorilerinden çağır. LSPDFR'ın polis bilgisayarı (Q) oyunu dondurup çökertebiliyor."
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -483,7 +486,8 @@
     "privacy": {
       "lml": "LML, lisans doğrulaması için sistem verisi gönderebilir (LML lisansına göre)."
     },
-    "battleyeNote": "Not: BattlEye açıkken çalışmaz; Rockstar Games Launcher'da kapatman gerekir."
+    "battleyeNote": "Not: BattlEye açıkken çalışmaz; Rockstar Games Launcher'da kapatman gerekir.",
+    "elsNote": "ELS bu oyun sürümünde (3889) ışıkları yakamıyor: ayarlar okunuyor, tuşlar tıklıyor ama ışık yanmıyor. ELS'li araçlar yine kurulur ve ışıksız sürülebilir; ELS'li olmayan polis araçları oyunun kendi siren ve ışıklarıyla çalışır."
   },
   "system": {
     "title": "RPF kütüphanesi ve oyun",
@@ -904,7 +908,7 @@
       "rage_battleye": "LSPDFR ve RAGE Plugin Hook, BattlEye açıkken çalışmaz. Rockstar Games Launcher'da BattlEye'ı kapatman gerekir.",
       "rage_start": "Bu eklentiler, oyunu oyun klasöründeki RAGEPluginHook.exe ile açınca yüklenir. GTAForge bu programı hiç çalıştırmaz.",
       "rage_xinput": "Bu dosya RAGE Plugin Hook'la birlikte gelir (oyun kumandası desteği). Oyun klasöründe zaten bir XInput1_4.dll varsa önce yedeklenir, mod kaldırılınca eskisi geri konur.",
-      "els_vcf_place": "Bu dosyalar oyun klasöründeki ELS/pack_default klasörüne gider; mod kaldırılınca onlar da gider. Işıklar için ELS kurulu olmalı; araç modunun okuma dosyası başka bir araç isterse (ör. siren sınırı düzenleyici) onu ayrıca kurman gerekir."
+      "els_vcf_place": "Bu dosyalar oyun klasöründeki ELS/pack_default klasörüne gider; mod kaldırılınca onlar da gider. ELS bu oyun sürümünde (3889) ışıkları yakamıyor: ayarlar okunuyor, tuşlar tıklıyor ama ışık yanmıyor. ELS'li araçlar yine kurulur ve ışıksız sürülebilir; ELS'li olmayan polis araçları oyunun kendi siren ve ışıklarıyla çalışır."
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",

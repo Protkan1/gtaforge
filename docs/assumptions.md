@@ -2913,3 +2913,26 @@ guessed). The report says in general that a tool the car's readme asks
 for must be installed separately. Whether the lights work without it on
 3889 is for the owner's game test.
 
+**Owner game test (2026-12-20):** the SFPD car spawns with its model and
+livery; ELS loads all five VCFs ("ALL CLEAR") and the keys click, but no
+light comes on. AdvancedHookV 0.1 logs only "Service requested from ELS"
+(no further line). Likely AdvancedHookV not fitting 3889 (A123); SSLA
+missing (this note) may add to it; neither proven. Rule 10, no new test
+loop: closed with a safe rule. ELS stays installable and ELS cars install;
+a known-issues entry on `ELS.asi` (partial) and a warning on the ELS
+Dependencies card and in the VCF part's report say plainly that ELS does
+not light the lamps on 3889; police cars without ELS use the game's own
+sirens and lights. Release blocker 28.
+
+## A128 — RAGE Plugin Hook: game hangs with text boxes and LSPDFR's police computer · V (owner test, 2026-12-20)
+
+With RPH running, typing a model name into Menyoo's "Input Model" box hung
+the game (it worked without RPH), and LSPDFR's police computer (Q) hung
+and then closed it. Windows recorded only "stopped responding" hangs of
+GTA5.exe (no faulting module); RPH, ELS and SHV logs end with no error.
+Both open a text-input / overlay screen while RPH hooks the game's input;
+a shared cause in RPH's input handling is likely, not proven. Not from
+GTAForge (files byte for byte the official ones, nothing run). Safe rule:
+plain tips in the Garage's LSPDFR text (use Menyoo favourites; Q may
+freeze the game), with the earlier Alt+Tab tip. Release blocker 28.
+

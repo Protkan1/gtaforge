@@ -68,6 +68,11 @@ function DependencyRow({
           {t("deps.battleyeNote")}
         </p>
       )}
+      {dep.id === "els" && (
+        <p className="text-xs text-warning" data-testid="els-note">
+          {t("deps.elsNote")}
+        </p>
+      )}
       {dep.privacyNote && (
         <p className="text-xs text-muted-foreground" data-testid={`privacy-${dep.id}`}>
           {t(`deps.privacy.${dep.id}`)}

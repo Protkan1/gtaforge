@@ -143,7 +143,9 @@
     "doneOutfits_one": "Menyoo outfits installed ({{count}})",
     "doneOutfits_other": "Menyoo outfits installed ({{count}})",
     "doneSounds_one": "{{count}} sound installed",
-    "doneSounds_other": "{{count}} sounds installed"
+    "doneSounds_other": "{{count}} sounds installed",
+    "doneEls_one": "ELS settings of {{count}} car installed",
+    "doneEls_other": "ELS settings of {{count}} cars installed"
   },
   "installed": {
     "title": "Garage",
@@ -266,7 +268,8 @@
     "openGameFolder": "Open game folder",
     "rageStart": "LSPDFR / RAGE Plugin Hook is installed. For these plugins, start the game with RAGEPluginHook.exe in the game folder, not from Steam (\"Open game folder\" above). To load LSPDFR on every start: RAGE Plugin Hook settings window › Plugins tab › \"Load these plugins on startup\" › tick LSPD First Response › Save and launch. Otherwise press F4 in the game and type LoadPlugin \"LSPD First Response.dll\".",
     "rageNibConflict": "LSPDFR and JulioNIB's mods (Thor, Superman, …) do not work together: the game freezes when going on duty. To play LSPDFR, switch the JulioNIB mods off in the Garage for the time being.",
-    "rageAltTab": "Tip: if you Alt+Tab, run the game in Windowed Borderless mode; in full screen with RAGE Plugin Hook the game may stop responding."
+    "rageAltTab": "Tip: if you Alt+Tab, run the game in Windowed Borderless mode; in full screen with RAGE Plugin Hook the game may stop responding.",
+    "rageTips": "Known issues while RAGE Plugin Hook runs (not from GTAForge): typing a model name into Menyoo's text box freezes the game, spawn the car from Menyoo favourites instead. LSPDFR's police computer (Q) can freeze and crash the game."
   },
   "packs": {
     "title": "Mod Packs",
@@ -483,7 +486,8 @@
     "privacy": {
       "lml": "LML may send system data for license verification (per the LML license)."
     },
-    "battleyeNote": "Note: it does not run while BattlEye is on; turn it off in the Rockstar Games Launcher."
+    "battleyeNote": "Note: it does not run while BattlEye is on; turn it off in the Rockstar Games Launcher.",
+    "elsNote": "ELS cannot light the lamps on this game version (3889): settings load and the keys click, but no light comes on. ELS cars still install and can be driven without lights; police cars without ELS use the game's own sirens and lights."
   },
   "system": {
     "title": "RPF library and game",
@@ -904,7 +908,7 @@
       "rage_battleye": "LSPDFR and RAGE Plugin Hook do not run while BattlEye is on. Turn BattlEye off in the Rockstar Games Launcher.",
       "rage_start": "These plugins load when you start the game with RAGEPluginHook.exe in the game folder. GTAForge never runs it.",
       "rage_xinput": "This file comes with RAGE Plugin Hook (game controller support). If the game folder already has an XInput1_4.dll, it is backed up first and put back when the mod is removed.",
-      "els_vcf_place": "These files go to ELS/pack_default in the game folder and go with the mod. ELS must be installed for the lights; if the car's readme asks for another tool (e.g. a siren limit adjuster), install it too."
+      "els_vcf_place": "These files go to ELS/pack_default in the game folder and go with the mod. ELS cannot light the lamps on this game version (3889): settings load and the keys click, but no light comes on. ELS cars still install and can be driven without lights; police cars without ELS use the game's own sirens and lights."
     },
     "confidence": {
       "high": "Recognised as {{kind}}",

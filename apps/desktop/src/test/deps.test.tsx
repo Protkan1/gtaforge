@@ -281,6 +281,7 @@ describe("RAGE Plugin Hook, LSPDFR, ELS (A120, A124)", () => {
     );
     expect(screen.getByTestId("battleye-ragepluginhook")).toBeInTheDocument();
     expect(screen.queryByTestId("battleye-els")).toBeNull();
+    expect(screen.getByTestId("els-note")).toHaveTextContent("ışıkları yakamıyor");
     expect(screen.getByText(/Callout paketleri bunu ister/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "İndir" })).toBeNull();
   });

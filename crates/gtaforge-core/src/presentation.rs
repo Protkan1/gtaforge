@@ -274,8 +274,15 @@ pub fn pick_image(tree: &ModTree) -> Option<String> {
         {
             continue;
         }
-        let n = f.name().to_ascii_lowercase();
-        let rank = [
+        // Paint templates of a car are its unwrapped texture, not a
+        // picture of it (SFPD Pack, owner 2026-12-20).
+        if ["template", "livery", "_uv"]
+            .iter()
+            .any(|k| lower.contains(k))
+        {
+            continue;
+        }
+        const WORDS: [&str; 7] = [
             "preview",
             "screenshot",
             "screen",
@@ -283,10 +290,21 @@ pub fn pick_image(tree: &ModTree) -> Option<String> {
             "thumb",
             "main",
             "banner",
-        ]
-        .iter()
-        .position(|k| n.contains(k))
-        .map_or(0, |i| 100 - i as u32);
+        ];
+        let n = f.name().to_ascii_lowercase();
+        let folder = lower.rsplit_once('/').map_or("", |(d, _)| d);
+        // The name first; else a folder named so (`Screenshots/1.png`).
+        let rank = WORDS
+            .iter()
+            .position(|k| n.contains(k))
+            .map(|i| 100 - i as u32)
+            .or_else(|| {
+                WORDS
+                    .iter()
+                    .position(|k| folder.contains(k))
+                    .map(|i| 90 - i as u32)
+            })
+            .unwrap_or(0);
         if best.is_none_or(|(r, s, _)| (rank, f.size) > (r, s)) {
             best = Some((rank, f.size, f.rel.as_str()));
         }
@@ -665,5 +683,24 @@ mod library_version_tests {
             Some("1.9")
         );
         assert_eq!(library_version(&tree, "scripts/Other.dll", &none), None);
+    }
+
+    /// SFPD Pack: a paint template is never the cover; a picture in a
+    /// `Screenshots/` folder is; only templates leave no cover (silhouette).
+    #[test]
+    fn screenshots_folder_over_paint_templates() {
+        let t = tempfile::tempdir().expect("tmp");
+        let write = |rel: &str, len: usize| {
+            let p = t.path().join(rel);
+            std::fs::create_dir_all(p.parent().expect("parent")).expect("dir");
+            std::fs::write(p, vec![0u8; len]).expect("write");
+        };
+        write("Pack/Templates/18-23 Charger/CHARGER TEMPLATE.png", 900_000);
+        write("Pack/Templates/20-24 FPIU/livery_sign_1.png", 800_000);
+        let tree = ModTree::from_dir("id", "m", t.path()).expect("tree");
+        assert_eq!(pick_image(&tree), None);
+        write("Pack/Screenshots/1.png", 50_000);
+        let tree = ModTree::from_dir("id", "m", t.path()).expect("tree");
+        assert_eq!(pick_image(&tree).as_deref(), Some("Pack/Screenshots/1.png"));
     }
 }

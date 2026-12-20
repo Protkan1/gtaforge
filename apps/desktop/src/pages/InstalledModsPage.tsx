@@ -914,6 +914,7 @@ export function InstalledModsPage() {
         <div className="mb-3 space-y-1 text-sm text-muted-foreground" data-testid="rage-start">
           <p>{t("installed.rageStart")}</p>
           <p>{t("installed.rageAltTab")}</p>
+          <p data-testid="rage-tips">{t("installed.rageTips")}</p>
         </div>
       )}
       <CarSoundsDialog

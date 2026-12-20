@@ -281,6 +281,19 @@
       "issue": "Oyunda test edildi: Thor çalışıyor (3 açılışta 30 dakika oynandı)",
       "note": "Çalışıyor; ara sıra ilk açılışta kapanabilir, tekrar açınca düzelir. LSPDFR ile birlikte çalışmıyor: göreve çıkarken oyun donuyor; LSPDFR oynayacaksan bu modu Garaj'dan geçici olarak kapat.",
       "source": "Owner game test Stability, Legacy 3889, 2026-12-19 (Thor alone, Superman V2 off: start 1 closed silently on the black screen after story mode loaded, Windows log shows the same .NET stack overflow as Superman V2; starts 2 and 3 fine, 15 minutes each)"
+    },
+    {
+      "sha256": "4718bafcde669e5bc9c76743cd760ed71852aaf5d50ff1d13c2d2ec3e84317ee",
+      "size": 1224192,
+      "name": "Emergency Lighting System (ELS) 1.05, ELS.asi",
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "verdict": "partial",
+      "issue": "ELS bu oyun sürümünde ışıkları yakamıyor: araçların ayar dosyaları okunuyor, tuşlar tıklıyor ama ışık yanmıyor. ELS'li araçlar yine kurulur ve ışıksız sürülebilir. ELS'li olmayan polis araçları oyunun kendi siren ve ışıklarıyla çalışır.",
+      "source": "Owner game test M6.5, Legacy 3889, 2026-12-20 (SFPD Pack: ELS.log loads all 5 VCFs, ALL CLEAR; J only gives the ELS button click, no lights; AdvancedHookV 0.1 logs only 'Service requested from ELS'. Likely AdvancedHookV not fitting 3889 (the site's separate fix is for 3258-3521); the car's readme also asks for SSLA, not installed. Not proven, A123/A127)"
     }
   ]
 }

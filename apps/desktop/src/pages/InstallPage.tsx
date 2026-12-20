@@ -363,8 +363,11 @@ function InstalledCards({
         : [],
     ),
   );
+  // A127: an ELS car's light settings are not a script; the car counts.
+  const isEls = (c: ModReport["analysis"]["claims"][number]) =>
+    c.evidence.some((n) => n.code === "els_vcf");
   const isScript = (m: ModReport) =>
-    m.analysis.claims.some((c) => c.detail.type === "script" && c.blocker === null);
+    m.analysis.claims.some((c) => c.detail.type === "script" && c.blocker === null && !isEls(c));
   const isMap = (m: ModReport) =>
     m.analysis.claims.some(
       (c) => (c.detail.type === "map" || c.detail.type === "placement") && c.blocker === null,
@@ -418,6 +421,14 @@ function InstalledCards({
   const pedParts = countParts((c) => c.kind === "pedAddon" && !isOff(c));
   const replaceParts = countParts((c) => c.detail.type === "replace");
   const oivParts = countParts((c) => c.detail.type === "oiv");
+  const elsCars = shown.reduce(
+    (n, m) =>
+      n +
+      m.analysis.claims
+        .filter((c) => c.blocker === null && isEls(c))
+        .reduce((k, c) => k + c.files.length, 0),
+    0,
+  );
   const parts = [
     cars === 0
       ? null
@@ -434,6 +445,7 @@ function InstalledCards({
     presets > 0 ? t("install.donePresets", { count: presets }) : null,
     oivParts > 0 ? t("install.doneOiv", { count: oivParts }) : null,
     addons.length > 0 ? t("install.doneAddons", { count: addons.length }) : null,
+    elsCars > 0 ? t("install.doneEls", { count: elsCars }) : null,
   ].filter((p): p is string => p !== null);
   // Several kinds: the number of mods first (owner, M5d app test), then each
   // kind in short.

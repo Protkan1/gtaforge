@@ -2946,6 +2946,44 @@ describe("M3 fixes", () => {
     expect(within(row).getByTestId("readmes")).toHaveTextContent("Yazarın notları (15)");
   });
 
+  it("counts an ELS car as a car with its light settings (A127)", async () => {
+    const first = report.mods[0];
+    const car = first?.analysis.claims[0];
+    if (!first || !car) throw new Error("fixture");
+    const els = {
+      ...car,
+      kind: "ragePlugin" as const,
+      title: "ELS: sfpd23chgr, sfpd20fpiu",
+      files: ["ELS/sfpd23chgr.xml", "ELS/sfpd20fpiu.xml"],
+      evidence: [{ code: "els_vcf", args: ["sfpd23chgr, sfpd20fpiu"] }],
+      detail: {
+        type: "script" as const,
+        runtime: "ragePluginHook" as const,
+        shvdnVersion: null,
+        assembly: null,
+        libraries: [],
+        imports: [],
+        files: [],
+      },
+    };
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      mods: [{ ...first, analysis: { ...first.analysis, claims: [car, els] } }],
+    });
+    api.modsInstall.mockResolvedValue({
+      txId: "tx1",
+      packs: ["gtaforge_gfveh001"],
+      skipped: [],
+      kept: [],
+    });
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /kur$/ }));
+    const done = await screen.findByTestId("install-done");
+    expect(done).toHaveTextContent("2 aracın ELS ayarları kuruldu");
+    expect(done).not.toHaveTextContent("script kuruldu");
+  });
+
   it("says scripts were installed and which existing files were kept", async () => {
     const first = report.mods[0];
     if (!first) throw new Error("fixture");
@@ -3387,6 +3425,7 @@ describe("installed screen", () => {
       "Load these plugins on startup",
     );
     expect(screen.getByTestId("rage-start")).toHaveTextContent("Pencereli Kenarlıksız");
+    expect(screen.getByTestId("rage-tips")).toHaveTextContent("Menyoo favorilerinden");
     expect(screen.queryByTestId("rage-nib-conflict")).toBeNull();
     cleanup();
     const thor: InstalledMod = { ...car(301), id: "t1", name: "Thor.zip", cleanName: "Thor" };

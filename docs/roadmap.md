@@ -24,7 +24,7 @@ installed without a manual mapping (A30).
 | Wheels / rims packs | ⏳ | M5 | `vehshare` / wheel `.ytd`/`.ydr` replace → LML |
 | Handling-only mods (`handling.meta` edits) | ⏳ | M5 | a lone `handling.meta` for game cars → LML data replace |
 | Vehicle megapacks (many add-ons in one archive) | ✅ | M2 | one claim per car, variant questions |
-| Emergency lighting (ELS) cars | 🧪 | M6.5 | car into our pack as usual + `<vcfroot>` `.xml` VCFs → `ELS/pack_default/<model>.xml` (journal, A127); needs ELS. Game test pending |
+| Emergency lighting (ELS) cars | ✅ (lights: known issue) | M6.5 | car into our pack as usual + `<vcfroot>` `.xml` VCFs → `ELS/pack_default/<model>.xml` (journal, A127); needs ELS. Game test pending |
 | Vehicle sounds (engine sound add-on packs, `.awc`/`.rel`) | ✅ (game test pending, A115) | M6 | audio-only dlc pack (or the `.oiv` holding it) → own LML pack; sound name read and checked (A115); Garage → Car sounds sets `audioNameHash` in GTAForge's merged packs, one transaction, undo in one step |
 | Vehicle sound replace | ⏳ | M5 | game audio file names → LML `FileReplacement` |
 
@@ -55,8 +55,8 @@ installed without a manual mapping (A30).
 | Script libraries (LemonUI, NativeUI, iFruitAddon…) | ✅ | M3 | shared, ref-counted |
 | Trainers (Menyoo, Simple Trainer, Enhanced Native Trainer) | ✅ | M3 | as `.asi` / SHVDN scripts + their folders |
 | Gameplay scripts (heists, farms, jobs, police, fire, ambulance, businesses, properties) | ✅ | M3 | as above; script + map mods: M4 type C |
-| RAGE Plugin Hook plugins (`Plugins/*.dll`) | 🧪 | M6.5 | a `.dll` below `plugins/` → `plugins/` (journal, A120/A122); RPH recognised on Dependencies, never downloaded; the user's official archive installs unchanged. Game test pending |
-| LSPDFR and its plugins / callouts (`Plugins/LSPDFR/`) | 🧪 | M6.5 | `plugins/LSPD First Response.dll` + `lspdfr/`, callouts below `plugins/lspdfr/` (A120–A122); never downloaded or bundled; `XInput1_4.dll` only on the user's word. Game test pending |
+| RAGE Plugin Hook plugins (`Plugins/*.dll`) | ✅ | M6.5 | a `.dll` below `plugins/` → `plugins/` (journal, A120/A122); RPH recognised on Dependencies, never downloaded; the user's official archive installs unchanged. Game test passed (2026-12-20) |
+| LSPDFR and its plugins / callouts (`Plugins/LSPDFR/`) | ✅ | M6.5 | `plugins/LSPD First Response.dll` + `lspdfr/`, callouts below `plugins/lspdfr/` (A120–A122); never downloaded or bundled; `XInput1_4.dll` only on the user's word. Game test passed (2026-12-20): on duty, both callout packs loaded; not with JulioNIB mods (A126) |
 | LUA scripts (old LUA plugin) | ✅ explained | never (owner, 2026-12-01) | not installed; the report says "LUA desteklenmiyor" |
 | Script data (`.ini`, `.xml` config next to scripts) | ✅ | M3 | with the script |
 | Menyoo `.xml` placements | ✅ | M4 | `SpoonerPlacements` root → `menyooStuff/Spooner/` (A38); loaded once from Menyoo's menu |
