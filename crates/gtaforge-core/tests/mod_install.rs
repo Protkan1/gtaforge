@@ -402,6 +402,36 @@ fn manual_mappings_install_unrecognised_files_and_are_removed_with_the_mod() {
     assert!(e.game.join("dinput8.dll").is_file(), "not ours, untouched");
 }
 
+/// Owner test 2026-12-20: a mod dropped again while installed is no
+/// conflict with its own installed copy; another mod with the same car is.
+#[test]
+fn a_mod_installed_again_does_not_clash_with_itself() {
+    let e = env();
+    put(&e.downloads, "One/dup/dlc.rpf", &dlc_rpf("dupcar"));
+    let first = vec![analyse(&e, "One")];
+    let journal = Journal::new(&e.db, &e.backups);
+    let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &first, &[], 10).expect("prep");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+    let again = analyse(&e, "One");
+    let id = again.analysis.mod_id.clone();
+    let detail = match &again.analysis.claims[0].detail {
+        engine::PartDetail::Vehicle(v) => (**v).clone(),
+        _ => panic!("detail"),
+    };
+    let key = mod_install::part_key(&id, 0);
+    let refs = [gtaforge_core::conflicts::PartRef {
+        key: &key,
+        detail: &detail,
+    }];
+    let own = mod_install::installed_index_except(&e.db, std::slice::from_ref(&id)).expect("ix");
+    assert!(gtaforge_core::conflicts::find(&refs, &own).is_empty());
+    let all = mod_install::installed_index(&e.db).expect("ix");
+    assert!(
+        !gtaforge_core::conflicts::find(&refs, &all).is_empty(),
+        "another mod with that car still clashes"
+    );
+}
+
 #[test]
 fn renames_are_applied_and_survive_a_rebuild() {
     let e = env();

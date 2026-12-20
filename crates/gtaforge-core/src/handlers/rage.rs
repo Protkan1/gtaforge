@@ -97,7 +97,14 @@ fn claim(kind: PartKind, title: String, files: Vec<ScriptFile>, needs: Vec<Strin
         handler: "rage".into(),
         kind,
         title,
-        files: files.iter().map(|f| f.rel.clone()).collect(),
+        // One archive file may go to two places (an ELS car's VCF, A130);
+        // it is still one file of the mod.
+        files: files.iter().fold(Vec::new(), |mut v, f| {
+            if !v.contains(&f.rel) {
+                v.push(f.rel.clone());
+            }
+            v
+        }),
         ignored: Vec::new(),
         score: 95,
         evidence: Vec::new(),
@@ -433,6 +440,11 @@ mod tests {
         let claims = RageHandler.detect(&tree);
         assert_eq!(claims.len(), 1, "{claims:?}");
         assert_eq!(claims[0].needs, ["els"]);
+        assert_eq!(
+            claims[0].files.len(),
+            2,
+            "one file per car, two places each"
+        );
         let mut t = targets(&claims[0]);
         t.sort();
         assert_eq!(

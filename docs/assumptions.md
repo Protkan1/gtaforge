@@ -2985,3 +2985,18 @@ newer than 2023 and no word on 3889 was found. Closed by local check: the
 report says plainly that such mods need an old Lua loader and are not
 recommended on 3889; GTAForge does not install them.
 
+## A132 — A folder a script's code reads goes whole · V (owner test, 2026-12-20)
+
+GTAO Diamond Casino in SP 3.2 stopped the game: Script Hook V could not
+create a texture below `scripts/HKHModHelper/textures/`. Local check: the
+file was never installed. GTAForge took only files a script's code names
+(or a folder named like the script), so `HKHModHelper/` (read by
+`HKHModHelperNew.dll`) and most of `DiamondCasino/` (read by
+`GTAO_DiamondCasino.dll`) were left out: 404 of 414 files. Now a folder
+next to the script whose path below `scripts/` appears in the code goes
+whole, pictures included. Earlier suspect (iFruitAddon2 3.1.1 kept in
+place of the mod's 2.1.1) not seen: all 51 + 13 scripts of the mod started.
+Also: a mod dropped again while installed is no conflict with its own
+installed copy (no renames offered); an ELS car's file going to both ELS
+folders counts once on the done screen.
+

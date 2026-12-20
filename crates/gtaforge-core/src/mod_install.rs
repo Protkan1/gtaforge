@@ -3644,12 +3644,26 @@ pub fn store_of(db: &Db, mod_id: &str) -> Result<Option<(String, PathBuf)>, Inst
 
 /// Names and ids of everything installed, for conflict checks.
 pub fn installed_index(db: &Db) -> Result<crate::conflicts::InstalledIndex, InstallError> {
+    installed_index_except(db, &[])
+}
+
+/// [`installed_index`] without the mods in `skip`: a mod installed again
+/// replaces its own old copy (that copy leaves once the new one is in), so
+/// its own names are no conflict and no rename is offered (owner test
+/// 2026-12-20: SFPD Pack dropped again showed "10 conflicts" with itself).
+pub fn installed_index_except(
+    db: &Db,
+    skip: &[String],
+) -> Result<crate::conflicts::InstalledIndex, InstallError> {
     let mut ix = crate::conflicts::InstalledIndex::default();
     let mut stmt = db.conn.prepare("SELECT id, name FROM installed_mod")?;
     let mods: Vec<(String, String)> = stmt
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<Result<_, _>>()?;
     for (id, name) in mods {
+        if skip.contains(&id) {
+            continue;
+        }
         for p in load_parts(db, &id)? {
             // Renamed parts are indexed under their new names.
             let mut d = p.detail.clone();

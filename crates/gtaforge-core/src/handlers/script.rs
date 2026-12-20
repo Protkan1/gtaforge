@@ -534,6 +534,55 @@ impl Handler for ScriptHandler {
                     }
                 }
             }
+            // A folder next to the script that its code reads from under
+            // another name (GTAO Diamond Casino: `GTAO_DiamondCasino.dll`
+            // opens `scripts/DiamondCasino/Main.ini`; `HKHModHelperNew.dll`
+            // draws `scripts/HKHModHelper/textures/…`): the folder goes
+            // whole, pictures too, since the code reads from it (owner
+            // test 2026-12-20: a texture left out stopped the game).
+            if !native {
+                let script_dir = scripts_target(&x.rel)
+                    .rsplit_once('/')
+                    .map_or_else(|| "scripts".to_string(), |(d, _)| d.to_string());
+                let prefix = if dir.is_empty() {
+                    String::new()
+                } else {
+                    format!("{}/", dir.to_ascii_lowercase())
+                };
+                let mut folders: BTreeSet<String> = BTreeSet::new();
+                for f in &tree.files {
+                    let l = f.rel.to_ascii_lowercase();
+                    if let Some(rest) = l.strip_prefix(&prefix)
+                        && let Some((folder, _)) = rest.split_once('/')
+                        && !folder.eq_ignore_ascii_case(&stem)
+                    {
+                        folders.insert(folder.to_string());
+                    }
+                }
+                let wanted = format!("{}/", script_dir.to_ascii_lowercase());
+                for folder in folders {
+                    let named = code_paths.iter().any(|p| {
+                        let p = p.to_ascii_lowercase().replace("//", "/");
+                        p.starts_with(&format!("{wanted}{folder}/"))
+                    });
+                    if !named {
+                        continue;
+                    }
+                    let start = format!("{prefix}{folder}/");
+                    for f in tree.files.iter().filter(|f| {
+                        f.rel.to_ascii_lowercase().starts_with(&start)
+                            && !mains.contains(f.rel.as_str())
+                            && !taken.contains(&f.rel)
+                    }) {
+                        if !files.iter().any(|g| g.rel == f.rel) {
+                            files.push(ScriptFile {
+                                rel: f.rel.clone(),
+                                target: format!("{script_dir}/{}", &f.rel[prefix.len()..]),
+                            });
+                        }
+                    }
+                }
+            }
             // A file the code opens under `scripts/` that is elsewhere in the
             // archive (or loose at its root) goes where the code looks for
             // it, when exactly one file of the archive has that name.
@@ -1165,6 +1214,40 @@ mod tests {
         );
     }
 
+    /// Owner test 2026-12-20 (GTAO Diamond Casino): a folder the code
+    /// reads from under another name than the script's goes whole, its
+    /// pictures too; a folder the code never names stays out.
+    #[test]
+    fn a_folder_the_code_reads_goes_whole() {
+        let code = dotnet_with_literals(
+            ("CasinoNew", [1, 0, 0, 0]),
+            &[V3],
+            &["scripts/Helper/AllVehicles.ini"],
+        );
+        let (_t, t) = tree(&[
+            ("scripts/CasinoNew.dll", code),
+            ("scripts/Helper/AllVehicles.ini", b"[a]".to_vec()),
+            (
+                "scripts/Helper/textures/PCBHack/bg.png",
+                b"\x89PNG\r\n".to_vec(),
+            ),
+            ("scripts/Helper/font/36.png", b"\x89PNG\r\n".to_vec()),
+            ("scripts/Other/x.ini", b"[x]".to_vec()),
+        ]);
+        let a = run(&t, &[]);
+        let mut got = targets(&a.claims[0]);
+        got.sort();
+        assert_eq!(
+            got,
+            [
+                "scripts/CasinoNew.dll",
+                "scripts/Helper/AllVehicles.ini",
+                "scripts/Helper/font/36.png",
+                "scripts/Helper/textures/PCBHack/bg.png",
+            ]
+        );
+    }
+
     #[test]
     fn a_missing_library_is_named() {
         let (_t, t) = tree(&[("Menu.dll", dotnet(("Menu", [1, 0, 0, 0]), &[V3, LEMON]))]);
@@ -1304,8 +1387,8 @@ mod tests {
             targets(c)[..3],
             [
                 "scripts/Class1.cs",
-                "scripts/gojomusic/RR.wav",
-                "scripts/gojomusic/MU.wav"
+                "scripts/gojomusic/MU.wav",
+                "scripts/gojomusic/RR.wav"
             ]
         );
         // The rest of the folder goes with them (the readme copies it whole).

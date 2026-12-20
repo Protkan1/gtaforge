@@ -392,7 +392,8 @@ type ConflictParts = (
 );
 
 fn conflict_parts(state: &AppState, batch: &[BatchMod]) -> CmdResult<ConflictParts> {
-    let mut installed = mod_install::installed_index(&lock(&state.db))?;
+    let again: Vec<String> = batch.iter().map(|m| m.analysis.mod_id.clone()).collect();
+    let mut installed = mod_install::installed_index_except(&lock(&state.db), &again)?;
     // The game's own packs (M4): a map pack may not take one of their names.
     let game_root = lock(&state.game).as_ref().map(|g| g.root.clone());
     if let Some(root) = game_root {
