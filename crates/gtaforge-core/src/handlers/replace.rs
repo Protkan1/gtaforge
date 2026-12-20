@@ -1036,6 +1036,9 @@ impl Handler for ReplaceHandler {
 /// other replace files. The same names in more than one folder are
 /// alternatives: the user picks a folder. Folders named "backup" /
 /// "original" hold the game's own files and are left out.
+/// The game's web directory page (Eyefind), A142.
+const EYEFIND: &str = "www_eyefind_info";
+
 fn named_game_files(tree: &ModTree, choices: &BTreeMap<String, String>) -> Vec<Claim> {
     let docs: String = tree
         .files
@@ -1064,7 +1067,7 @@ fn named_game_files(tree: &ModTree, choices: &BTreeMap<String, String>) -> Vec<C
         .filter(|f| f.ext() == "gfx")
         .map(|f| stem(f.name()))
         .collect();
-    let named: Vec<&ModFile> = tree
+    let mut named: Vec<&ModFile> = tree
         .files
         .iter()
         .filter(|f| {
@@ -1073,7 +1076,7 @@ fn named_game_files(tree: &ModTree, choices: &BTreeMap<String, String>) -> Vec<C
                 && docs.contains(&stem(f.name()))
         })
         .collect();
-    let left_out: Vec<Ignored> = named
+    let mut left_out: Vec<Ignored> = named
         .iter()
         .filter(|f| backup(&f.rel))
         .map(|f| Ignored {
@@ -1081,6 +1084,28 @@ fn named_game_files(tree: &ModTree, choices: &BTreeMap<String, String>) -> Vec<C
             reason: Note::new("replace_backup_copy", &[]),
         })
         .collect();
+    // A142 (rule 10, owner test 2026-12-20): a mod that replaces the
+    // in-game web directory (`www_eyefind_info`) to link its own site
+    // brings that site as a page the game does not have. LML registers it
+    // but the game shows a blank page: a new name is never added. The
+    // site's files are left out and the report says the site won't open.
+    let mut new_pages: Vec<String> = Vec::new();
+    if gfx_stems.contains(EYEFIND) {
+        named.retain(|f| {
+            let s = stem(f.name());
+            let new = s.starts_with("www_") && s != EYEFIND && !backup(&f.rel);
+            if new {
+                left_out.push(Ignored {
+                    rel: f.rel.clone(),
+                    reason: Note::new("replace_new_web_page", &[]),
+                });
+                if !new_pages.contains(&s) {
+                    new_pages.push(s);
+                }
+            }
+            !new
+        });
+    }
     // Folder → its files; folders with the same set of names are
     // alternatives.
     let mut by_dir: BTreeMap<String, Vec<&ModFile>> = BTreeMap::new();
@@ -1180,7 +1205,17 @@ fn named_game_files(tree: &ModTree, choices: &BTreeMap<String, String>) -> Vec<C
         ignored,
         score: 80,
         evidence: vec![Note::new("replace_named_by_docs", &[&list.join(", ")])],
-        warnings: vec![Note::new("replace_game_file_untested", &[])],
+        warnings: {
+            let mut w = vec![Note::new("replace_game_file_untested", &[])];
+            if !new_pages.is_empty() {
+                let sites: Vec<String> = new_pages
+                    .iter()
+                    .map(|s| s.trim_start_matches("www_").replace('_', "."))
+                    .collect();
+                w.push(Note::new("replace_new_web_page", &[&sites.join(", ")]));
+            }
+            w
+        },
         infos: vec![],
         needs: vec!["lml".into()],
         question,
@@ -1739,5 +1774,32 @@ mod tests {
         assert!(c.question.is_none());
         assert_eq!(detail(c).files.len(), 2);
         assert_eq!(detail(c).category, ReplaceCategory::Game);
+
+        // A142: the directory page goes in; the mod's own new site does not.
+        let (_t3, surf) = disk_tree(&[
+            (
+                "INSTALL.txt",
+                b"Open update.rpf/x64/patch/data/cdimages/scaleform_web.rpf and replace www_eyefind_info.gfx, www_eyefind_info.ytd, import www_surf_com.gfx, www_surf_com.ytd",
+            ),
+            ("web/www_eyefind_info.gfx", b"CFX"),
+            ("web/www_eyefind_info.ytd", b"RSC7"),
+            ("web/www_surf_com.gfx", b"CFX"),
+            ("web/www_surf_com.ytd", b"RSC7"),
+        ]);
+        let c = &handler().detect(&surf)[0];
+        let targets: Vec<&str> = detail(c).files.iter().map(|f| f.target.as_str()).collect();
+        assert_eq!(targets, ["www_eyefind_info.gfx", "www_eyefind_info.ytd"]);
+        assert!(
+            c.warnings
+                .iter()
+                .any(|n| n.code == "replace_new_web_page" && n.args[0] == "surf.com")
+        );
+        assert_eq!(
+            c.ignored
+                .iter()
+                .filter(|i| i.reason.code == "replace_new_web_page")
+                .count(),
+            2
+        );
     }
 }

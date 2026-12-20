@@ -3161,7 +3161,7 @@ installed (came with …)", shown as information, not as an error. If only
 some are, the part is refused as before (the rest would need that mod's
 file).
 
-## A141 — A patch mount added to `extratitleupdatedata.meta` is left out, with the files only it loads · O (owner, 2026-12-20; game test open)
+## A141 — A patch mount added to `extratitleupdatedata.meta` is left out, with the files only it loads · V (owner test, 2026-12-20)
 
 Updated DLC Vehicle Spawn Colors 3.0 (`.oiv`) puts 35 `carvariations.meta`
 files (the colours DLC cars spawn with) into
@@ -3184,4 +3184,24 @@ Not proven: whether the game reads these 34 files through the existing
 patch mounts (colours of a DLC car vary after a few spawns). The owner's
 next game test checks it; mp2026_01 cars are expected to keep their old
 colours.
+
+## A142 — A new in-game web page cannot be added; the mod's own site is left out · D (owner, 2026-12-20; rule 10)
+
+Owner game test (MEZKUI Surf): the replaced `www_eyefind_info.gfx/.ytd`
+works (the Eyefind list shows the mod's site with its picture), but the
+mod's own page `www_mezkui_com.gfx/.ytd`, a name the game does not have,
+stays blank. LML's log treats both pages the same ("registered", "possible
+streaming replacement"), so the log cannot tell whether a new name is
+added; the blank page shows it is not. No proven way to add a new
+scaleform web page is known (a DLC pack route would be a guess, rule 5).
+
+Rule: when a mod's named game files include `www_eyefind_info.gfx`, its
+other `www_*` pages are new sites: left out, and the report says the site
+will not open and the mod works in part. The surf script itself
+(`MezkuiSurf.dll`) names the site only for buying boards and a beach GPS
+point; renting on foot, home storage and carrying boards on a car do not
+need it. Release blocker 31.
+
+Also from this test: Updated Spawn Colors works in the game (a DLC car
+spawned in five different colours), so A141's route is confirmed.
 

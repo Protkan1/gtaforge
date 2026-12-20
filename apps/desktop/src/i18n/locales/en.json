@@ -706,7 +706,8 @@
       "oiv_uninstall_file": "File of the author’s uninstall package (not used; Geri Al is enough)",
       "sound_copy_unused": "Another copy of the same sound (FiveM or documentation); not used in story mode",
       "rage_file_unused": "Not needed by the game (readme, licence, screenshot or link)",
-      "replace_backup_copy": "Backup copy (the game's own file); not installed"
+      "replace_backup_copy": "Backup copy (the game's own file); not installed",
+      "replace_new_web_page": "the site's file: a new web page cannot be added to the game"
     },
     "unclaimed": "{{count}} unrecognised files will not be installed:",
     "nothingRecognised": "Nothing installable was recognised in this mod.",
@@ -848,7 +849,8 @@
       "sound_names_missing": "{{a0}}: sound name could not be read; the pack installs but its sound is not offered for cars",
       "replace_game_file_untested": "Replacing these kinds of files (.ycd animations, .gfx web pages) through LML is not tested in the game yet. A name new to the game (e.g. a new web page) is not added; only an existing one is replaced.",
       "oiv_skip_mount": "The new patch mount added to the game's encrypted extratitleupdatedata.meta is not made (game files are not touched): {{a1}}",
-      "oiv_skip_needs_mount": "{{a0}} file(s) not installed: only that mount, which is not made, would load them (that DLC's cars keep their old colours): {{a1}}"
+      "oiv_skip_needs_mount": "{{a0}} file(s) not installed: only that mount, which is not made, would load them (that DLC's cars keep their old colours): {{a1}}",
+      "replace_new_web_page": "The mod's own web site ({{a0}}) does not open in the game: a new web page cannot be added, it stays blank. The mod works in part (what the site does, e.g. buying, is not available); the link in the Eyefind list shows."
     },
     "blocker": {
       "pack_encrypted": "Pack is encrypted and cannot be installed: {{a0}}",
