@@ -449,7 +449,8 @@
       "gameconfig-lml": "Raises the game's pool limits through LML without touching update.rpf.",
       "ragepluginhook": "Needed by LSPDFR and RAGE Plugin Hook plugins. It comes inside the LSPDFR download; drop the LSPDFR archive into the Install screen.",
       "lspdfr": "Story mode police mod. Callout packs need it. Download it from the official page and drop the archive into the Install screen; GTAForge installs it.",
-      "els": "Siren lights of police cars (for ELS cars). Download it from the official page and drop the archive into the Install screen; GTAForge installs it."
+      "els": "Siren lights of police cars (for ELS cars). Download it from the official page and drop the archive into the Install screen; GTAForge installs it.",
+      "elsv2": "ELS rewritten (Beta): also runs older ELS cars. Needs ScriptHookVDotNet 3. Cannot run with the old ELS; if you install ELS V2, turn the old ELS off in the Garage. Download it from the official page and drop the archive into the Install screen; GTAForge installs it."
     },
     "actions": {
       "download": "Download",
@@ -672,7 +673,7 @@
       "developer_package": "developer package",
       "variant_other_copy": "another copy ({{a0}})",
       "reshade_binary": "{{a0}} is not installed: GTAForge does not install ReShade; use its official setup",
-      "oiv_manual_copy": "The same mod's manual-install copy, not needed",
+      "oiv_manual_copy": "The same mod's manual-install or backup copy, not needed: the package's file is installed",
       "oiv_file_unused": "A file of the OIV package that is not installed",
       "oiv_optional_file": "File of an optional add-on package (not installed for now)",
       "oiv_uninstall_file": "File of the author’s uninstall package (not used; Geri Al is enough)",
@@ -848,7 +849,7 @@
       "library_needed": "{{a0}} {{a1}} is needed (not included in this mod)",
       "shvdn2_api": "{{a0}} uses ScriptHookVDotNet’s old v2 API; it runs but may show a warning in game",
       "source_api_unknown": "{{a0}} is source code; it is compiled when the game starts, compatibility is not known before",
-      "lua_unsupported": "LUA scripts are not supported: {{a0}}. You can still map them by hand.",
+      "lua_unsupported": "This is a Lua script mod ({{a0}}): it needs an old Lua loader (LUA Plugin for Script Hook V) and is not recommended on 3889. GTAForge does not install Lua mods.",
       "foreign_files": "Already in the game (not installed by GTAForge): {{a0}}",
       "library_present": "{{a0}} is already in the game (not installed by GTAForge); it is used as it is.",
       "compat_patch_advised": "{{a0}} is an old SHVDN script: without the compatibility patch the game will most likely not load it. Choose “Yes, apply the patch” below.",
@@ -1209,6 +1210,7 @@
       "library_tooOld": "{{name}} is old ({{present}}), at least {{needed}} is needed: drop its newer archive.",
       "nib_missing": "{{name}} is not installed (needed by {{mods}}). Download the official zip from the author's Patreon post (patreon.com/posts/22783974) and drop it into this batch; GTAForge installs it too.",
       "rage_missing": "{{name}} is not installed (needed by {{mods}}). Download it from its official page and drop the archive into this batch; GTAForge installs it too.",
+      "els_conflict": "The old ELS (ELS.asi) and ELS V2 cannot run together. After installing, turn the old ELS off in the Garage (nothing is deleted; you can turn it back on); ELS cars then run with ELS V2.",
       "conflict": "LSPDFR and JulioNIB's mods (Thor, Superman, …) do not work together: the game freezes when going on duty. To play LSPDFR, switch the JulioNIB mods off in the Garage for the time being."
     }
   },

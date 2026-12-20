@@ -2944,3 +2944,44 @@ AdvancedHookV it may light the lamps on 3889. Whether it runs older ELS
 cars' VCFs is the owner's reading, to be checked on its archive; one game
 test once the sample arrives.
 
+## A129 — File names like `AUX.png` are accepted · D (2026-12-20)
+
+ELS V2's archive has `ELSV2/controllers/Generic/{ON,OFF}/AUX.png`; the
+intake refused the whole archive as an unsafe name (Windows device name).
+On the test machine (Windows 11) such a file is created and read like any
+other. Rule now: a device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1-9`,
+`LPT1-9`) is accepted only as the last part of a path and only with an
+extension; the bare name, or one used as a folder, stays refused (also the
+zip crate's own check is overruled for exactly these). Where an older
+Windows still maps such a name to the device, the journal's sha256 check
+fails and the install is rolled back.
+
+## A130 — ELS V2 (Beta) next to ELS · D (owner, 2026-12-20)
+
+Sample (lcpdfr file 56001, 0.8.1 Hotfix) read locally: `ELSV2.asi` imports
+only Script Hook V (no AdvancedHookV); `scripts/ELSV2.dll` targets
+ScriptHookVDotNet 3 (guide: 3.6 or newer) with LemonUI; `ELSV2/` holds the
+ini, siren controller images and `vehicles/<model>.xml`. Its guide says
+legacy ELS VCFs are read unchanged from `ELSV2/vehicles` and that
+`ELS.asi` must not be present. GTAForge: the archive installs as a script
+mod with its data folder (A34); ELS cars' VCFs go to both
+`ELS/pack_default/` and `ELSV2/vehicles/` (each reads only its own
+folder); an ELS car's need for ELS is met by ELS V2; ELS V2 with the old
+ELS shows "turn the old ELS off in the Garage" (owner: never deleted).
+ELS cars installed before this get the second copy when their archive is
+installed again (the copies belong to the car, so they leave with it).
+Empty `ELSV2/vehicles` is removed on uninstall; an empty `ELSV2/` in the
+game root may stay (the journal never removes a root folder). One game
+test pending.
+
+## A131 — Lua script mods · D (owner, 2026-12-20)
+
+Sample `Agu_Parkour_MOD` (three `.lua` files, 2015, no readme); its page
+says "LUA Plugin required, save the files in the addins folder", tagged
+Gtalua. The `addins` folder and the script style (`init`/`tick`/`unload`,
+`get_key_pressed`) fit "LUA Plugin for Script Hook V" (10.1 still on
+gta5-mods) and its 2023 fork "Lua Plugin (Reloaded)" by JM36; no build
+newer than 2023 and no word on 3889 was found. Closed by local check: the
+report says plainly that such mods need an old Lua loader and are not
+recommended on 3889; GTAForge does not install them.
+

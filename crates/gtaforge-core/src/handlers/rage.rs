@@ -247,14 +247,14 @@ impl Handler for RageHandler {
 
 /// A127: ELS vehicle configuration files (VCF, root `<vcfroot>`) of an
 /// ELS police car, named after the car's model: one part to
-/// `ELS/pack_default/<model>.xml`, the pack ELS uses by default. Not for
-/// ELS itself (an archive with `ELS.asi` keeps its own layout).
+/// `ELS/pack_default/<model>.xml`, the pack ELS uses by default, and to
+/// `ELSV2/vehicles/<model>.xml`, where ELS V2 reads the same files (A130;
+/// each reads only its own folder, so the two copies never meet). Not for
+/// ELS or ELS V2 itself (their archives keep their own layout).
 fn els_vcfs(tree: &ModTree) -> Vec<Claim> {
-    if tree
-        .files
-        .iter()
-        .any(|f| f.name().eq_ignore_ascii_case("els.asi"))
-    {
+    if tree.files.iter().any(|f| {
+        f.name().eq_ignore_ascii_case("els.asi") || f.name().eq_ignore_ascii_case("elsv2.asi")
+    }) {
         return Vec::new();
     }
     let mut files: Vec<ScriptFile> = Vec::new();
@@ -278,12 +278,17 @@ fn els_vcfs(tree: &ModTree) -> Vec<Claim> {
             rel: f.rel.clone(),
             target,
         });
+        files.push(ScriptFile {
+            rel: f.rel.clone(),
+            target: format!("ELSV2/vehicles/{}", f.name()),
+        });
     }
     if files.is_empty() {
         return Vec::new();
     }
     let models: Vec<&str> = files
         .iter()
+        .filter(|f| f.target.starts_with("ELS/"))
         .map(|f| {
             let n = f.target.rsplit('/').next().unwrap_or(&f.target);
             n.get(..n.len() - 4).unwrap_or(n)
@@ -434,7 +439,9 @@ mod tests {
             t,
             [
                 "ELS/pack_default/sfpd20fpiu.xml",
-                "ELS/pack_default/sfpd23chgr.xml"
+                "ELS/pack_default/sfpd23chgr.xml",
+                "ELSV2/vehicles/sfpd20fpiu.xml",
+                "ELSV2/vehicles/sfpd23chgr.xml"
             ]
         );
     }
@@ -443,5 +450,11 @@ mod tests {
     fn other_mods_are_not_claimed() {
         let (_t, tree) = tree(&["ELS.asi", "ELS/pack_default/POLICE.xml", "scripts/a.dll"]);
         assert!(RageHandler.detect(&tree).is_empty());
+        let (_t2, v2) = self::tree(&[
+            "ELSV2.asi",
+            "ELSV2/vehicles/POLICE.xml",
+            "scripts/ELSV2.dll",
+        ]);
+        assert!(RageHandler.detect(&v2).is_empty());
     }
 }

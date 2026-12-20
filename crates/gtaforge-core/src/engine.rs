@@ -296,6 +296,102 @@ fn manual_copies_to_package(claims: &mut Vec<Claim>) {
     }
 }
 
+/// The mod's manual-install and backup copies of the loose files an OIV
+/// package installs or deliberately leaves out (LA Traffic: `Manual
+/// installation/GTAV_PoolFix.asi`, `update-update.rpf/popcycle.dat`,
+/// `Backup/…/gameconfig.xml` next to the package): a plain line under the
+/// package, not a part of their own nor "unrecognised" (owner,
+/// 2026-12-20). A claim moves only when every file of it has the name and
+/// size of a file the package brings.
+fn loose_copies_to_package(tree: &ModTree, claims: &mut Vec<Claim>) {
+    let name_of = |f: &str| {
+        f.rsplit('/')
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase()
+    };
+    let size_of = |f: &str| std::fs::metadata(tree.path(f)).map(|m| m.len()).ok();
+    // (package folder, file name, size of the package's copy).
+    let mut known: Vec<(String, String, Option<u64>)> = Vec::new();
+    // (package folder, file name) of files it leaves out (any size).
+    let mut left: Vec<(String, String)> = Vec::new();
+    for c in claims.iter() {
+        if let PartDetail::Oiv(p) = &c.detail {
+            for s in p
+                .root_files
+                .iter()
+                .map(|r| &r.source)
+                .chain(p.replacements.iter().map(|r| &r.source))
+            {
+                known.push((p.dir.clone(), name_of(s), size_of(s)));
+            }
+            left.extend(p.skipped.iter().map(|s| (p.dir.clone(), name_of(&s.what))));
+        }
+    }
+    if known.is_empty() && left.is_empty() {
+        return;
+    }
+    let dir_of = |f: &str| {
+        let n = name_of(f);
+        let s = size_of(f);
+        known
+            .iter()
+            .find(|(_, k, z)| *k == n && *z == s && s.is_some())
+            .map(|(d, _, _)| d.clone())
+    };
+    let mut moved: Vec<(String, Vec<String>)> = Vec::new();
+    claims.retain(|c| {
+        if c.kind == PartKind::OivPackage || c.files.is_empty() || c.blocker.is_some() {
+            return true;
+        }
+        let dirs: Vec<Option<String>> = c.files.iter().map(|f| dir_of(f)).collect();
+        match dirs.first() {
+            Some(Some(d)) if dirs.iter().all(|x| x.as_ref() == Some(d)) => {
+                moved.push((d.clone(), c.files.clone()));
+                false
+            }
+            _ => true,
+        }
+    });
+    let mut taken: std::collections::BTreeSet<String> = claims
+        .iter()
+        .flat_map(|c| c.files.iter().chain(c.ignored.iter().map(|i| &i.rel)))
+        .cloned()
+        .collect();
+    // Loose copies no claim took (the backup gameconfig, the manual
+    // `popcycle.dat`): by name, outside every package folder.
+    for f in &tree.files {
+        if taken.contains(&f.rel) || f.rel.to_ascii_lowercase().contains(".oiv/") {
+            continue;
+        }
+        let n = name_of(&f.rel);
+        let d = known
+            .iter()
+            .map(|(d, k, _)| (d, k))
+            .chain(left.iter().map(|(d, k)| (d, k)))
+            .find(|(_, k)| **k == n)
+            .map(|(d, _)| d.clone());
+        if let Some(d) = d {
+            moved.push((d, vec![f.rel.clone()]));
+        }
+    }
+    for (dir, files) in moved {
+        if let Some(pkg) = claims
+            .iter_mut()
+            .find(|c| matches!(&c.detail, PartDetail::Oiv(p) if p.dir == dir))
+        {
+            for rel in files {
+                if taken.insert(rel.clone()) {
+                    pkg.ignored.push(Ignored {
+                        rel,
+                        reason: Note::new("oiv_manual_copy", &[]),
+                    });
+                }
+            }
+        }
+    }
+}
+
 /// Runs every handler on `tree` and resolves the claims.
 pub fn analyze(handlers: &[&dyn Handler], tree: &ModTree) -> Analysis {
     let mut claims: Vec<Claim> = handlers.iter().flat_map(|h| h.detect(tree)).collect();
@@ -313,6 +409,7 @@ pub fn analyze(handlers: &[&dyn Handler], tree: &ModTree) -> Analysis {
         }
     } else if claims.iter().any(|c| c.kind == PartKind::OivPackage) {
         manual_copies_to_package(&mut claims);
+        loose_copies_to_package(tree, &mut claims);
         // Files that come next to an installed OIV package are not
         // installed on their own in M6a, except its ReShade preset with its
         // shaders (A91). Its own ReShade build stays out when it is one

@@ -900,8 +900,8 @@ fn unpack_zip<R: Read + Seek>(
             continue;
         }
         // Our own validation, on top of the zip crate's `enclosed_name`.
-        let (target, _) = target_for(dest, &raw)?;
-        if entry.enclosed_name().is_none() {
+        let (target, rel) = target_for(dest, &raw)?;
+        if entry.enclosed_name().is_none() && !crate::policy::device_named_file(&rel) {
             return Err(ArchiveError::UnsafeName(raw).into());
         }
         let declared = entry.size();

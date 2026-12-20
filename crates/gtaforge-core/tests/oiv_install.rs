@@ -2094,6 +2094,77 @@ fn legacy_and_enhanced_packages_and_a_manual_copy() {
     );
 }
 
+/// A traffic mod (LA Traffic, owner 2026-12-20): its package replaces
+/// `popcycle.dat` / `popgroups.ymt`, puts a `.asi` in the game folder and
+/// brings its own `gameconfig.xml`, which is left out. The mod's manual
+/// install and backup copies of those files are plain lines under the
+/// package, not parts or "unrecognised".
+#[test]
+fn a_traffic_mod_s_manual_and_backup_copies_stay_with_its_package() {
+    let e = env();
+    let asm = r#"<?xml version="1.0" encoding="UTF-8"?>
+<package version="2.0" id="{T}" target="Five">
+<metadata><name>Traffic</name><version><major>1</major><minor>0</minor></version>
+<author><displayName>JDoe</displayName></author><description>t</description></metadata>
+<content>
+<add source="a\Pool.asi">Pool.asi</add>
+<archive path="update\update.rpf" createIfNotExist="True" type="RPF7">
+<add source="b\gameconfig.xml">\common\data\gameconfig.xml</add>
+<add source="c\popcycle.dat">\common\data\levels\gta5\popcycle.dat</add>
+</archive>
+</content>
+</package>"#;
+    let p = "Traffic/Main files/Auto/traffic.oiv";
+    put(&e.downloads, &format!("{p}/assembly.xml"), asm.as_bytes());
+    put(&e.downloads, &format!("{p}/content/a/Pool.asi"), b"MZ pool");
+    put(
+        &e.downloads,
+        &format!("{p}/content/b/gameconfig.xml"),
+        b"<g/>",
+    );
+    put(&e.downloads, &format!("{p}/content/c/popcycle.dat"), b"pop");
+    put(
+        &e.downloads,
+        "Traffic/Main files/Manual/Pool.asi",
+        b"MZ pool",
+    );
+    put(
+        &e.downloads,
+        "Traffic/Main files/Manual/update-update.rpf/popcycle.dat",
+        b"pop",
+    );
+    put(&e.downloads, "Traffic/Backup/gameconfig.xml", b"<vanilla/>");
+    let m = analyse(&e, "Traffic");
+    let kinds: Vec<(&str, PartKind)> = m
+        .analysis
+        .claims
+        .iter()
+        .map(|c| (c.title.as_str(), c.kind))
+        .collect();
+    assert_eq!(kinds, [("Traffic", PartKind::OivPackage)]);
+    let pkg = &m.analysis.claims[0];
+    assert!(pkg.blocker.is_none());
+    assert!(pkg.warnings.iter().any(|n| n.code == "oiv_skip_gameconfig"));
+    for rel in [
+        "Main files/Manual/Pool.asi",
+        "Main files/Manual/update-update.rpf/popcycle.dat",
+        "Backup/gameconfig.xml",
+    ] {
+        assert!(
+            pkg.ignored
+                .iter()
+                .any(|i| i.rel == rel && i.reason.code == "oiv_manual_copy"),
+            "{rel}: {:?}",
+            pkg.ignored
+        );
+    }
+    assert!(
+        m.analysis.unclaimed.is_empty(),
+        "{:?}",
+        m.analysis.unclaimed
+    );
+}
+
 /// A part left out on purpose is listed in the Garage's details with the
 /// reason the report gave (stored per mod at install by the app).
 #[test]

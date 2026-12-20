@@ -966,7 +966,7 @@ describe("install screen", () => {
     expect(files).toHaveTextContent("Mod/scripts/Police.dll → scripts\\Police.dll");
     expect(files).toHaveTextContent("Gereken kütüphaneler: LemonUI.SHVDN3");
     expect(row).toHaveTextContent("LemonUI.SHVDN3 2.2.0.0 gerekiyor (bu modla gelmiyor)");
-    expect(row).toHaveTextContent("LUA script’leri desteklenmiyor: lua/fly.lua");
+    expect(row).toHaveTextContent("Lua script modu (lua/fly.lua)");
   });
 
   it("asks what to do with files the user installed by hand, and keeps them", async () => {

@@ -263,6 +263,11 @@ fn els_vcfs_install_and_go_with_the_mod() {
         std::fs::read(e.game.join("ELS/pack_default/sfpd23chgr.xml")).expect("vcf"),
         vcf
     );
+    // A130: the same file where ELS V2 reads it.
+    assert_eq!(
+        std::fs::read(e.game.join("ELSV2/vehicles/sfpd23chgr.xml")).expect("vcf v2"),
+        vcf
+    );
     let ids: Vec<String> = mod_install::installed(&e.db)
         .expect("list")
         .into_iter()
@@ -273,6 +278,11 @@ fn els_vcfs_install_and_go_with_the_mod() {
             .expect("plan");
     mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
     assert!(!e.game.join("ELS/pack_default/sfpd23chgr.xml").exists());
+    assert!(!e.game.join("ELSV2/vehicles/sfpd23chgr.xml").exists());
+    assert!(
+        !e.game.join("ELSV2/vehicles").exists(),
+        "no empty ELS V2 vehicles folder left"
+    );
     assert!(
         e.game.join("ELS/pack_default/POLICE.xml").is_file(),
         "ELS's own file stays"

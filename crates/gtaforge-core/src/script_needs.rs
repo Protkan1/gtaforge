@@ -227,6 +227,26 @@ pub fn script_needs(
             },
         });
     }
+    // A130: ELS V2 in the game or in the batch runs ELS cars too.
+    let batch_brings = |file: &str| {
+        mods.iter().any(|(_, a)| {
+            a.claims.iter().filter(|c| c.blocker.is_none()).any(|c| {
+                matches!(&c.detail, PartDetail::Script(d)
+                    if d.files.iter().any(|f| f.target.eq_ignore_ascii_case(file)))
+            })
+        })
+    };
+    let dep_on = |id: &str| {
+        deps.iter().any(|d| {
+            d.id == id
+                && matches!(
+                    d.state,
+                    DepState::Installed | DepState::Outdated | DepState::Unverified
+                )
+        })
+    };
+    let elsv2_in_batch = batch_brings("elsv2.asi");
+    let elsv2_here = elsv2_in_batch || dep_on("elsv2");
     // A122: plugins and callout packs need RAGE Plugin Hook / LSPDFR; a
     // package of the batch that brings them satisfies that.
     for (id, file) in [
@@ -253,6 +273,26 @@ pub fn script_needs(
             continue;
         };
         if users.is_empty() {
+            continue;
+        }
+        let els_by_v2 = id == "els"
+            && elsv2_here
+            && !in_batch
+            && !matches!(status.state, DepState::Installed | DepState::Outdated);
+        if els_by_v2 {
+            out.push(ScriptNeed {
+                id: id.into(),
+                name: "ELS V2 (Beta)".into(),
+                state: if elsv2_in_batch {
+                    NeedState::InBatch
+                } else {
+                    NeedState::Ok
+                },
+                needed: None,
+                present: None,
+                mods: users,
+                action: NeedAction::None,
+            });
             continue;
         }
         let state = if in_batch {
@@ -303,6 +343,20 @@ pub fn script_needs(
         out.push(ScriptNeed {
             id: "conflict:lspdfr-nib".into(),
             name: "LSPDFR".into(),
+            state: NeedState::Conflict,
+            needed: None,
+            present: None,
+            mods: Vec::new(),
+            action: NeedAction::None,
+        });
+    }
+    // A130: ELS and ELS V2 cannot run together; the old one is turned off
+    // in the Garage (not deleted). Said when the batch brings either.
+    let els_in_batch = batch_brings("els.asi");
+    if (elsv2_in_batch || els_in_batch) && elsv2_here && (els_in_batch || dep_on("els")) {
+        out.push(ScriptNeed {
+            id: "conflict:els-elsv2".into(),
+            name: "ELS V2 (Beta)".into(),
             state: NeedState::Conflict,
             needed: None,
             present: None,
@@ -533,5 +587,45 @@ mod tests {
             &["NIBSHDotNet_loader.asi"]
         ));
         assert!(!conflict(&[("LSPDFR", &lspdfr)], &[]));
+    }
+
+    /// A130: an ELS car is fine with ELS V2 in place of ELS; ELS V2
+    /// dropped next to the old ELS asks to turn the old one off.
+    #[test]
+    fn els_v2_runs_els_cars_and_meets_the_old_els() {
+        let car = tempfile::tempdir().expect("car");
+        put(
+            car.path(),
+            "ELS/sfpd.xml",
+            b"<?xml version=\"1.0\"?><vcfroot Description=\"x\"/>",
+        );
+        let tree = ModTree::from_dir("c", "SFPD", car.path()).expect("tree");
+        let rage = crate::handlers::rage::RageHandler;
+        let sfpd = analyze(&[&rage as &dyn Handler], &tree);
+        let game = tempfile::tempdir().expect("game");
+        let manifest = Manifest::embedded().expect("manifest");
+        let run = |mods: &[(&str, &Analysis)], files: &[&str]| {
+            script_needs(
+                mods,
+                &deps_for(game.path(), files),
+                &manifest,
+                Some(3889),
+                game.path(),
+            )
+        };
+        let n = run(&[("SFPD", &sfpd)], &["ELSV2.asi"]);
+        assert_eq!(need(&n, "els").state, NeedState::Ok);
+        assert_eq!(need(&n, "els").name, "ELS V2 (Beta)");
+        let n = run(&[("SFPD", &sfpd)], &[]);
+        assert_eq!(need(&n, "els").state, NeedState::Missing);
+
+        let (_v, elsv2) = analysis(&[("ELSV2.asi", native(&["ScriptHookV.dll"]))]);
+        let conflict = |n: &[ScriptNeed]| n.iter().any(|x| x.id == "conflict:els-elsv2");
+        assert!(conflict(&run(&[("ELS V2", &elsv2)], &["ELS.asi"])));
+        assert!(!conflict(&run(&[("ELS V2", &elsv2)], &[])));
+        assert!(!conflict(&run(
+            &[("SFPD", &sfpd)],
+            &["ELS.asi", "ELSV2.asi"]
+        )));
     }
 }

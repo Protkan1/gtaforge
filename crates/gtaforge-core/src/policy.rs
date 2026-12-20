@@ -78,7 +78,8 @@ pub fn rel_path(raw: &str) -> Result<RelPath, PolicyError> {
         return Err(bad());
     }
     let mut parts = Vec::new();
-    for part in s.split('/') {
+    let count = s.split('/').count();
+    for (i, part) in s.split('/').enumerate() {
         if part.is_empty() || part == "." || part == ".." {
             return Err(bad());
         }
@@ -96,12 +97,31 @@ pub fn rel_path(raw: &str) -> Result<RelPath, PolicyError> {
             .next()
             .unwrap_or_default()
             .to_ascii_lowercase();
-        if RESERVED.contains(&stem.as_str()) {
+        // A129: a file name like `AUX.png` (ELS V2's siren controller
+        // images) is an ordinary file on Windows 11; only the bare device
+        // name, or one used as a folder, stays refused. Where Windows still
+        // maps it to the device, the journal's sha256 check fails and the
+        // install is rolled back.
+        let file_with_extension = i + 1 == count && part.len() > stem.len() + 1;
+        if RESERVED.contains(&stem.as_str()) && !file_with_extension {
             return Err(bad());
         }
         parts.push(part);
     }
     Ok(RelPath(parts.join("/")))
+}
+
+/// True when a path [`rel_path`] accepted ends in a device-named file with
+/// an extension (`…/AUX.png`, A129). Archive readers that refuse such names
+/// themselves are overruled for these only.
+pub fn device_named_file(rel: &str) -> bool {
+    let name = rel.rsplit('/').next().unwrap_or(rel);
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    RESERVED.contains(&stem.as_str()) && name.len() > stem.len() + 1
 }
 
 /// Top-level folders GTAForge may write anything into.
@@ -143,8 +163,9 @@ const ALLOWED_ROOT_EXT: &[&str] = &["asi", "dll", "ini"];
 /// (its program and two UI images), allowed by name only.
 pub const RAGE_ROOT_FILES: &[&str] = &["ragepluginhook.exe", "cursor_32_2.png", "defaultskin.png"];
 /// A120: folders of RAGE Plugin Hook and LSPDFR.
-/// Also ELS's folder: vehicle light settings (VCF) of ELS cars (A127).
-pub const RAGE_DIRS: &[&str] = &["plugins", "lspdfr", "els"];
+/// Also ELS's folder: vehicle light settings (VCF) of ELS cars (A127),
+/// and ELS V2's, which reads the same files from `ELSV2/vehicles` (A130).
+pub const RAGE_DIRS: &[&str] = &["plugins", "lspdfr", "els", "elsv2"];
 /// A120: the only `.exe` files allowed below [`RAGE_DIRS`].
 const RAGE_DIR_EXES: &[&str] = &["lspdfr/lspdfr configurator.exe"];
 
@@ -216,6 +237,22 @@ mod tests {
         rel_path(p).expect(p)
     }
 
+    /// A129: a device name with an extension is a file name; the bare
+    /// name, or one used as a folder, is not.
+    #[test]
+    fn device_names_only_as_file_names_with_an_extension() {
+        for p in [
+            "ELSV2/controllers/Generic/OFF/AUX.png",
+            "scripts/con.ini",
+            "a/NUL.txt",
+        ] {
+            assert!(rel_path(p).is_ok(), "{p}");
+        }
+        for p in ["AUX", "scripts/nul", "aux/a.png", "con.d/a.png", "a/COM1."] {
+            assert!(rel_path(p).is_err(), "{p}");
+        }
+    }
+
     #[test]
     fn preset_shaders_may_go_below_reshade_shaders_only() {
         let ok_paths = [
@@ -280,7 +317,7 @@ mod tests {
             "mods/x.asi:stream",
             "a/b.",
             "a/b ",
-            "con.txt",
+            "con",
             "mods/NUL",
             "a\u{0}b",
             "a/b?",

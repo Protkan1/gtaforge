@@ -449,7 +449,8 @@
       "gameconfig-lml": "LML üzerinden oyunun havuz sınırlarını büyütür; update.rpf'ye dokunmaz.",
       "ragepluginhook": "LSPDFR ve RAGE Plugin Hook eklentileri için gerekir. LSPDFR indirmesinin içinde gelir; LSPDFR arşivini Kurulum ekranına bırakman yeterli.",
       "lspdfr": "Hikâye modunda polislik modu. Callout paketleri bunu ister. Resmî sayfadan indirip arşivi Kurulum ekranına bırakırsan GTAForge kurar.",
-      "els": "Polis araçlarının siren ışıkları (ELS uyumlu araçlar için). Resmî sayfadan indirip arşivi Kurulum ekranına bırakırsan GTAForge kurar."
+      "els": "Polis araçlarının siren ışıkları (ELS uyumlu araçlar için). Resmî sayfadan indirip arşivi Kurulum ekranına bırakırsan GTAForge kurar.",
+      "elsv2": "ELS'in yeniden yazılmış hâli (Beta): eski ELS'li araçları da çalıştırır. ScriptHookVDotNet 3 ister. Eski ELS ile birlikte çalışmaz; ELS V2'yi kurarsan eski ELS'i Garaj'dan devre dışı bırak. Resmî sayfadan indirip arşivi Kurulum ekranına bırakırsan GTAForge kurar."
     },
     "actions": {
       "download": "İndir",
@@ -672,7 +673,7 @@
       "developer_package": "geliştirici paketi",
       "variant_other_copy": "başka bir kopya ({{a0}})",
       "reshade_binary": "{{a0}} kurulmaz: ReShade'i GTAForge kurmaz, resmi kurulumla kur",
-      "oiv_manual_copy": "Aynı modun elle kurulum kopyası, gerek yok",
+      "oiv_manual_copy": "Aynı modun elle kurulum ya da yedek kopyası, gerek yok: paketteki dosya kuruluyor",
       "oiv_file_unused": "OIV paketinin kurulmayan dosyası",
       "oiv_optional_file": "İsteğe bağlı eklenti paketinin dosyası (şimdilik kurulmaz)",
       "oiv_uninstall_file": "Modun kendi kaldırma paketinin dosyası (kullanılmaz; Geri Al yeterli)",
@@ -848,7 +849,7 @@
       "library_needed": "{{a0}} {{a1}} gerekiyor (bu modla gelmiyor)",
       "shvdn2_api": "{{a0}} ScriptHookVDotNet’in eski v2 arayüzünü kullanıyor; çalışır ama oyun içinde uyarı gösterebilir",
       "source_api_unknown": "{{a0}} kaynak kod; oyun açılınca derlenir, uyumu önceden bilinemez",
-      "lua_unsupported": "LUA script’leri desteklenmiyor: {{a0}}. İstersen elle eşleyebilirsin.",
+      "lua_unsupported": "Bu bir Lua script modu ({{a0}}): eski bir Lua yükleyici (LUA Plugin for Script Hook V) gerektiriyor, 3889'da önerilmez. GTAForge Lua modlarını kurmuyor.",
       "foreign_files": "Oyunda zaten var (GTAForge kurmadı): {{a0}}",
       "library_present": "{{a0}} oyunda zaten var (GTAForge kurmadı); olduğu gibi kullanılacak.",
       "compat_patch_advised": "{{a0}} eski bir SHVDN script'i: uyumluluk yaması olmadan oyunda büyük ihtimalle yüklenmez. Aşağıdan “Evet, yamayı uygula”yı seç.",
@@ -1209,6 +1210,7 @@
       "library_tooOld": "{{name}} eski ({{present}}), en az {{needed}} gerekli: yeni sürümünün arşivini bırak.",
       "nib_missing": "{{name}} kurulu değil ({{mods}} için gerekli). Yazarın Patreon yazısından (patreon.com/posts/22783974) resmi zip'i indir ve bu partiye bırak; GTAForge onu da kurar.",
       "rage_missing": "{{name}} kurulu değil ({{mods}} için gerekli). Resmî sayfasından indir ve arşivi bu partiye bırak; GTAForge onu da kurar.",
+      "els_conflict": "Eski ELS (ELS.asi) ile ELS V2 birlikte çalışmıyor. Kurulumdan sonra Garaj'da eski ELS'i devre dışı bırak (silinmez, istersen geri açarsın); ELS'li araçlar ELS V2 ile çalışır.",
       "conflict": "LSPDFR ile JulioNIB modları (Thor, Superman vb.) birlikte çalışmıyor: göreve çıkarken oyun donuyor. LSPDFR oynayacaksan JulioNIB modlarını Garaj'dan geçici olarak kapat."
     }
   },

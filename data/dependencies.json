@@ -339,12 +339,24 @@
       "id": "els",
       "name": "Emergency Lighting System (ELS)",
       "requirement": "optional",
-      "requirementNote": "Needed only by ELS police cars (A123). ELS.asi, AdvancedHookV.dll, ELS.ini and the ELS folder in the game folder; needs Script Hook V. Whether ELS 1.05's AdvancedHookV.dll works on 3889 is not known yet (the separate fix on the site is for 3258-3521).",
+      "requirementNote": "Needed only by ELS police cars (A123). ELS.asi, AdvancedHookV.dll, ELS.ini and the ELS folder in the game folder; needs Script Hook V. ELS 1.05 lights no lamp on 3889 (A127); ELS V2 can take its place (A130).",
       "officialPage": "https://www.lcpdfr.com/downloads/gta5mods/scripts/13865-emergency-lighting-system/",
       "install": "pageOnly",
       "directDownload": false,
       "directDownloadReason": "Owner decision 2026-12-19 (A120, A121): GTAForge never downloads it. It is recognised in the game folder and the user is sent to the official page; the user's own downloaded official archive, dropped into the Install screen, is installed unchanged through the journal like a mod.",
       "detect": { "anyOf": ["ELS.asi"], "verified": true },
+      "releases": []
+    },
+    {
+      "id": "elsv2",
+      "name": "ELS V2 (Beta)",
+      "requirement": "optional",
+      "requirementNote": "Can run ELS police cars in place of ELS (A130): written from scratch, reads the cars' legacy ELS settings from ELSV2/vehicles, no AdvancedHookV. ELSV2.asi, scripts/ELSV2.dll with LemonUI, the ELSV2 folder; needs Script Hook V and ScriptHookVDotNet 3.6 or newer. Cannot run together with ELS.asi.",
+      "officialPage": "https://www.lcpdfr.com/downloads/gta5mods/scripts/56001-els-v2-beta/",
+      "install": "pageOnly",
+      "directDownload": false,
+      "directDownloadReason": "Same rule as ELS (A120, A121): GTAForge never downloads it. It is recognised in the game folder and the user is sent to the official page; the user's own downloaded archive, dropped into the Install screen, is installed unchanged through the journal like a mod.",
+      "detect": { "anyOf": ["ELSV2.asi"], "verified": true },
       "releases": []
     }
   ]

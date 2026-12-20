@@ -69,3 +69,16 @@ describe("ScriptNeeds: LSPDFR and JulioNIB (A126)", () => {
     expect(screen.getByTestId("script-needs")).toHaveTextContent("göreve çıkarken oyun donuyor");
   });
 });
+
+describe("ScriptNeeds: ELS and ELS V2 (A130)", () => {
+  it("says to turn the old ELS off in the Garage", () => {
+    render(
+      <MemoryRouter>
+        <ScriptNeeds needs={[need("conflict:els-elsv2", "conflict")]} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("script-needs")).toHaveTextContent(
+      "Garaj'da eski ELS'i devre dışı bırak",
+    );
+  });
+});

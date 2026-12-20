@@ -3797,6 +3797,32 @@ fn remove_empty_script_dirs(game_root: &Path, ops: &mut Vec<Op>) {
             }
         }
     }
+    // A130: `ELSV2/vehicles` (and `ELS/pack_default`) an ELS car made where
+    // neither ELS is installed: its folders go once nothing else is in
+    // them. The top folder itself stays (the journal never removes a folder
+    // in the game root); a folder that keeps a file of its own stays.
+    for top in ["ELS", "ELSV2"] {
+        let lower = format!("{}/", top.to_ascii_lowercase());
+        if !removed.iter().any(|r| r.starts_with(&lower)) {
+            continue;
+        }
+        let Ok((files, dirs)) = walk_folder(game_root, top) else {
+            continue;
+        };
+        if files
+            .iter()
+            .all(|(f, _)| removed.contains(&f.to_ascii_lowercase()))
+        {
+            for d in dirs {
+                if !ops
+                    .iter()
+                    .any(|o| matches!(o, Op::RemoveDir { rel } if rel.eq_ignore_ascii_case(&d)))
+                {
+                    ops.push(Op::RemoveDir { rel: d });
+                }
+            }
+        }
+    }
 }
 
 /// A journal plan that removes the given orphan folders (as found by
