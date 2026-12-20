@@ -231,6 +231,7 @@ pub fn script_needs(
     // package of the batch that brings them satisfies that.
     for (id, file) in [
         ("ragepluginhook", "ragepluginhook.exe"),
+        ("els", "els.asi"),
         ("lspdfr", "plugins/lspd first response.dll"),
     ] {
         let mut users: Vec<String> = Vec::new();

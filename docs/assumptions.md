@@ -2890,3 +2890,26 @@ startup", Save and launch); with RPH in full screen, Alt+Tab can make the
 game stop responding (Windowed Borderless avoids it). Both are in the
 Garage text. Release blocker 27.
 
+## A127 — ELS cars: VCF files to `ELS/pack_default/` · D (owner, 2026-12-20)
+
+Sample: SFPD Pack by Scorpionfam (lcpdfr, hybrid add-on; listed
+read-only). One `DLC/sfpd/dlc.rpf` (four cars) and four loose VCFs
+`ELS/<model>.xml` (root `<vcfroot>`, named after the models
+`sfpd20fpiu`, `sfpd23chgr`, `sfpd23chgr2`, `sfpd23chgrun`). The readme
+says: dlcpack as usual, VCFs into `ELS/pack_default`, and the 32 Siren
+Setting Limit Adjuster (SSLA) is needed or "some lights" do not work.
+
+Built (owner's decision): `ELS/` is a place GTAForge may write (journal
+only, `policy::RAGE_DIRS`, no `.exe`). Any `.xml` whose text has
+`<vcfroot` in an archive without `ELS.asi` is one part to
+`ELS/pack_default/<file name>`, needing ELS; removed with the mod, ELS's
+own files there untouched (`tests/rage_install.rs`). The car goes into
+our merged pack as always. Which pack ELS uses comes from `ELS.ini`;
+GTAForge assumes the default `pack_default` (the readme's place) and
+does not edit `ELS.ini`.
+
+**Open:** SSLA is not known to GTAForge (no Dependencies entry; not
+guessed). The report says in general that a tool the car's readme asks
+for must be installed separately. Whether the lights work without it on
+3889 is for the owner's game test.
+

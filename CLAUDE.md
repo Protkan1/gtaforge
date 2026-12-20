@@ -192,7 +192,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 |---|---|
 | `docs/architecture.md` | Module map, current state, history |
 | `docs/release-blockers.md` | Release blockers ("Yayın öncesi kapatılacaklar"): fixed or cause explained before the first public release; add new items here |
-| `docs/assumptions.md` | Every assumption and decision (A1–A126); status D/V/O/X |
+| `docs/assumptions.md` | Every assumption and decision (A1–A127); status D/V/O/X |
 | `docs/rpf-format.md` | Clean-room rules, disclosure, sources, RPF roadmap (a)/(b)/(c) |
 | `docs/rpf-options.md` | RPF-b research: LML can load dlcpacks and replace gameconfig without touching update.rpf; owner test plan T1–T8 |
 | `docs/dependencies.md` | Dependencies screen rules and states |

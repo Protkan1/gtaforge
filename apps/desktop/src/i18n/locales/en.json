@@ -772,7 +772,8 @@
       "weapon_pack_found": "Add-on weapon pack (dlc.rpf, weapons.meta): {{a0}}",
       "sound_pack_found": "Add-on sound pack (dlc.rpf, .awc + .rel): {{a0}}",
       "rage_package": "RAGE Plugin Hook package (RAGEPluginHook.exe)",
-      "rage_plugin": "RAGE Plugin Hook / LSPDFR plugin (in the plugins folder)"
+      "rage_plugin": "RAGE Plugin Hook / LSPDFR plugin (in the plugins folder)",
+      "els_vcf": "ELS light settings (VCF) for these cars: {{a0}}"
     },
     "warning": {
       "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
@@ -902,7 +903,8 @@
       "sound_name": "The sound pack is installed in its own LML folder. Sound name: {{a0}}. Put it on cars in Garage → Car sounds.",
       "rage_battleye": "LSPDFR and RAGE Plugin Hook do not run while BattlEye is on. Turn BattlEye off in the Rockstar Games Launcher.",
       "rage_start": "These plugins load when you start the game with RAGEPluginHook.exe in the game folder. GTAForge never runs it.",
-      "rage_xinput": "This file comes with RAGE Plugin Hook (game controller support). If the game folder already has an XInput1_4.dll, it is backed up first and put back when the mod is removed."
+      "rage_xinput": "This file comes with RAGE Plugin Hook (game controller support). If the game folder already has an XInput1_4.dll, it is backed up first and put back when the mod is removed.",
+      "els_vcf_place": "These files go to ELS/pack_default in the game folder and go with the mod. ELS must be installed for the lights; if the car's readme asks for another tool (e.g. a siren limit adjuster), install it too."
     },
     "confidence": {
       "high": "Recognised as {{kind}}",

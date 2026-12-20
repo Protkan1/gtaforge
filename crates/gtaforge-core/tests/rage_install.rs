@@ -242,3 +242,40 @@ fn a_failing_write_leaves_the_game_folder_unchanged() {
         assert!(mod_install::installed(&e.db).expect("list").is_empty());
     }
 }
+
+/// A127: an ELS car's VCFs go to `ELS/pack_default/` and go with the mod;
+/// ELS's own files there stay.
+#[test]
+fn els_vcfs_install_and_go_with_the_mod() {
+    let e = env();
+    put(&e.game, "ELS.asi", b"els");
+    put(&e.game, "ELS/pack_default/POLICE.xml", b"<vcfroot/>");
+    let vcf = b"<?xml version=\"1.0\"?>\n<vcfroot Description=\"x\"/>";
+    put(&e.downloads, "Car/ELS/sfpd23chgr.xml", vcf);
+    put(&e.downloads, "Car/Read Me.txt", b"hi");
+    let mut batch = vec![analyse(&e, "Car")];
+    script_check::annotate(&e.db, &e.game, &mut batch).expect("check");
+    let journal = Journal::new(&e.db, &e.backups);
+    let p =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, p).expect("install");
+    assert_eq!(
+        std::fs::read(e.game.join("ELS/pack_default/sfpd23chgr.xml")).expect("vcf"),
+        vcf
+    );
+    let ids: Vec<String> = mod_install::installed(&e.db)
+        .expect("list")
+        .into_iter()
+        .map(|m| m.id)
+        .collect();
+    let p =
+        mod_install::prepare_uninstall_many(&e.db, &e.game, &e.work, &e.backups, &ids, &|_, _| {})
+            .expect("plan");
+    mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    assert!(!e.game.join("ELS/pack_default/sfpd23chgr.xml").exists());
+    assert!(
+        e.game.join("ELS/pack_default/POLICE.xml").is_file(),
+        "ELS's own file stays"
+    );
+    assert!(e.game.join("ELS.asi").is_file());
+}

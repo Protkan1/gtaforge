@@ -240,8 +240,65 @@ impl Handler for RageHandler {
                 out.push(x);
             }
         }
+        out.extend(els_vcfs(tree));
         out
     }
+}
+
+/// A127: ELS vehicle configuration files (VCF, root `<vcfroot>`) of an
+/// ELS police car, named after the car's model: one part to
+/// `ELS/pack_default/<model>.xml`, the pack ELS uses by default. Not for
+/// ELS itself (an archive with `ELS.asi` keeps its own layout).
+fn els_vcfs(tree: &ModTree) -> Vec<Claim> {
+    if tree
+        .files
+        .iter()
+        .any(|f| f.name().eq_ignore_ascii_case("els.asi"))
+    {
+        return Vec::new();
+    }
+    let mut files: Vec<ScriptFile> = Vec::new();
+    for f in &tree.files {
+        if !f.rel.to_ascii_lowercase().ends_with(".xml") {
+            continue;
+        }
+        let Ok(text) = tree.read_text(&f.rel, 64 * 1024) else {
+            continue;
+        };
+        if !text.to_ascii_lowercase().contains("<vcfroot") {
+            continue;
+        }
+        let target = format!("ELS/pack_default/{}", f.name());
+        if crate::policy::rel_path(&target).is_err()
+            || files.iter().any(|g| g.target.eq_ignore_ascii_case(&target))
+        {
+            continue;
+        }
+        files.push(ScriptFile {
+            rel: f.rel.clone(),
+            target,
+        });
+    }
+    if files.is_empty() {
+        return Vec::new();
+    }
+    let models: Vec<&str> = files
+        .iter()
+        .map(|f| {
+            let n = f.target.rsplit('/').next().unwrap_or(&f.target);
+            n.get(..n.len() - 4).unwrap_or(n)
+        })
+        .collect();
+    let list = models.join(", ");
+    let mut c = claim(
+        PartKind::RagePlugin,
+        format!("ELS: {list}"),
+        files,
+        vec!["els".into()],
+    );
+    c.evidence.push(Note::new("els_vcf", &[&list]));
+    c.infos.push(Note::new("els_vcf_place", &[]));
+    vec![c]
 }
 
 #[cfg(test)]
@@ -347,6 +404,39 @@ mod tests {
             assert_eq!(claims[1].kind, PartKind::ScriptLibrary);
             assert_eq!(targets(&claims[1]), ["RAGENativeUI.dll"]);
         }
+    }
+
+    /// The SFPD Pack's layout (A127): loose VCFs next to the car's DLC.
+    #[test]
+    fn els_vcfs_of_a_car_go_to_the_default_pack() {
+        let t = tempfile::tempdir().expect("tmp");
+        let vcf = "<?xml version=\"1.0\"?>\n<!-- ELS VEHICLE CONFIGURATION FILE -->\n<vcfroot Description=\"x\"/>";
+        for (rel, data) in [
+            ("Pack/ELS/sfpd23chgr.xml", vcf),
+            ("Pack/ELS/sfpd20fpiu.xml", vcf),
+            (
+                "Pack/DLC/sfpd/content.xml",
+                "<CDataFileMgr__ContentsOfDataFileXml/>",
+            ),
+            ("Pack/Read Me.txt", "x"),
+        ] {
+            let p = t.path().join(rel);
+            std::fs::create_dir_all(p.parent().expect("p")).expect("mkdir");
+            std::fs::write(p, data).expect("w");
+        }
+        let tree = ModTree::from_dir("x", "x", t.path()).expect("tree");
+        let claims = RageHandler.detect(&tree);
+        assert_eq!(claims.len(), 1, "{claims:?}");
+        assert_eq!(claims[0].needs, ["els"]);
+        let mut t = targets(&claims[0]);
+        t.sort();
+        assert_eq!(
+            t,
+            [
+                "ELS/pack_default/sfpd20fpiu.xml",
+                "ELS/pack_default/sfpd23chgr.xml"
+            ]
+        );
     }
 
     #[test]

@@ -772,7 +772,8 @@
       "weapon_pack_found": "Add-on silah paketi (dlc.rpf, weapons.meta): {{a0}}",
       "sound_pack_found": "Add-on ses paketi (dlc.rpf, .awc + .rel): {{a0}}",
       "rage_package": "RAGE Plugin Hook paketi (RAGEPluginHook.exe)",
-      "rage_plugin": "RAGE Plugin Hook / LSPDFR eklentisi (plugins klasöründe)"
+      "rage_plugin": "RAGE Plugin Hook / LSPDFR eklentisi (plugins klasöründe)",
+      "els_vcf": "ELS ışık ayar dosyaları (VCF) şu araçlar için: {{a0}}"
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -902,7 +903,8 @@
       "sound_name": "Ses paketi kendi LML klasörüne kurulur. Ses adı: {{a0}}. Garaj → Araç sesleri'nden araçlara takılabilir.",
       "rage_battleye": "LSPDFR ve RAGE Plugin Hook, BattlEye açıkken çalışmaz. Rockstar Games Launcher'da BattlEye'ı kapatman gerekir.",
       "rage_start": "Bu eklentiler, oyunu oyun klasöründeki RAGEPluginHook.exe ile açınca yüklenir. GTAForge bu programı hiç çalıştırmaz.",
-      "rage_xinput": "Bu dosya RAGE Plugin Hook'la birlikte gelir (oyun kumandası desteği). Oyun klasöründe zaten bir XInput1_4.dll varsa önce yedeklenir, mod kaldırılınca eskisi geri konur."
+      "rage_xinput": "Bu dosya RAGE Plugin Hook'la birlikte gelir (oyun kumandası desteği). Oyun klasöründe zaten bir XInput1_4.dll varsa önce yedeklenir, mod kaldırılınca eskisi geri konur.",
+      "els_vcf_place": "Bu dosyalar oyun klasöründeki ELS/pack_default klasörüne gider; mod kaldırılınca onlar da gider. Işıklar için ELS kurulu olmalı; araç modunun okuma dosyası başka bir araç isterse (ör. siren sınırı düzenleyici) onu ayrıca kurman gerekir."
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",

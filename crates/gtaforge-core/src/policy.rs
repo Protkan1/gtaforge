@@ -143,7 +143,8 @@ const ALLOWED_ROOT_EXT: &[&str] = &["asi", "dll", "ini"];
 /// (its program and two UI images), allowed by name only.
 pub const RAGE_ROOT_FILES: &[&str] = &["ragepluginhook.exe", "cursor_32_2.png", "defaultskin.png"];
 /// A120: folders of RAGE Plugin Hook and LSPDFR.
-pub const RAGE_DIRS: &[&str] = &["plugins", "lspdfr"];
+/// Also ELS's folder: vehicle light settings (VCF) of ELS cars (A127).
+pub const RAGE_DIRS: &[&str] = &["plugins", "lspdfr", "els"];
 /// A120: the only `.exe` files allowed below [`RAGE_DIRS`].
 const RAGE_DIR_EXES: &[&str] = &["lspdfr/lspdfr configurator.exe"];
 
