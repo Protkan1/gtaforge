@@ -251,7 +251,7 @@
           3889
         ]
       },
-      "issue": "Bu mod oyunun açılmasını rastgele bozuyor (sessiz kapanma, ERR_GEN_ZLIB_2, siyah ekran) ve oyun içinde rastgele çöküyor. 3889'da önerilmez. Varsayılan olarak işaretsiz gelir; istersen yine de kurabilirsin.",
+      "issue": "Bu mod oyunun açılmasını rastgele bozuyor (sessiz kapanma, ERR_GEN_ZLIB_2, siyah ekran) ve oyun içinde rastgele çöküyor. 3889'da önerilmez. Varsayılan olarak işaretsiz gelir; istersen yine de kurabilirsin. LSPDFR ile birlikte çalışmıyor: göreve çıkarken oyun donuyor; LSPDFR oynayacaksan bu modu Garaj'dan geçici olarak kapat.",
       "source": "Owner game tests M6 / Stability, Legacy 3889, 2026-12-18 and 2026-12-19 (props off: after 10-15 minutes the game closes without a message; with the mod on, 1 start in 3 reaches story mode (silent close, ERR_GEN_ZLIB_2, black loading screen), Windows log shows a stack overflow in the .NET layer; mod switched off in the Garage: 3 starts in 3, a little faster; NIBSHDotNet stays on without trouble)"
     },
     {
@@ -279,7 +279,7 @@
       },
       "verdict": "works",
       "issue": "Oyunda test edildi: Thor çalışıyor (3 açılışta 30 dakika oynandı)",
-      "note": "Çalışıyor; ara sıra ilk açılışta kapanabilir, tekrar açınca düzelir",
+      "note": "Çalışıyor; ara sıra ilk açılışta kapanabilir, tekrar açınca düzelir. LSPDFR ile birlikte çalışmıyor: göreve çıkarken oyun donuyor; LSPDFR oynayacaksan bu modu Garaj'dan geçici olarak kapat.",
       "source": "Owner game test Stability, Legacy 3889, 2026-12-19 (Thor alone, Superman V2 off: start 1 closed silently on the black screen after story mode loaded, Windows log shows the same .NET stack overflow as Superman V2; starts 2 and 3 fine, 15 minutes each)"
     }
   ]

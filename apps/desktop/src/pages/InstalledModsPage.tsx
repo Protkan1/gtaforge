@@ -377,6 +377,17 @@ export function InstalledModsPage() {
   const hasRage = (list.data ?? []).some(
     (m) => !m.disabled && m.parts.some((p) => p.kind === "ragePlugin"),
   );
+  // A126: JulioNIB's mods (NIBSHDotNet) and LSPDFR freeze the game together.
+  const hasNib = (list.data ?? []).some(
+    (m) =>
+      !m.disabled &&
+      m.parts.some((p) =>
+        p.files.some((f) => {
+          const l = f.toLowerCase();
+          return l.endsWith(".ndll") || l.endsWith("nibshdotnet_loader.asi");
+        }),
+      ),
+  );
   const [confirm, setConfirm] = useState<InstalledMod | null>(null);
   const [picked, setPicked] = useState<InstalledMod | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -894,10 +905,16 @@ export function InstalledModsPage() {
           ))}
         </div>
       </PageHeader>
-      {hasRage && (
-        <p className="mb-3 text-sm text-muted-foreground" data-testid="rage-start">
-          {t("installed.rageStart")}
+      {hasRage && hasNib && (
+        <p role="alert" className="mb-3 text-sm text-warning" data-testid="rage-nib-conflict">
+          {t("installed.rageNibConflict")}
         </p>
+      )}
+      {hasRage && (
+        <div className="mb-3 space-y-1 text-sm text-muted-foreground" data-testid="rage-start">
+          <p>{t("installed.rageStart")}</p>
+          <p>{t("installed.rageAltTab")}</p>
+        </div>
       )}
       <CarSoundsDialog
         open={soundsOpen}

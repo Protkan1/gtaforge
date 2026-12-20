@@ -264,7 +264,9 @@
     "weaponHow": "Nasıl alınır — Menyoo: F8 → Weapon Options → Individual Weapons & Customisation → Favourites → Add New Weapon → spawn adını yaz (WEAPON_…) ve bir ad ver → listede seç → Equip Weapon. (Favourites ilk açılışta boş görünürse menüyü kapatıp yeniden aç.)",
     "pedsLeftOut": "Kurulmayan kostümler: {{names}}",
     "openGameFolder": "Oyun klasörünü aç",
-    "rageStart": "LSPDFR / RAGE Plugin Hook kurulu. Bu eklentiler için oyunu Steam'den değil, oyun klasöründeki RAGEPluginHook.exe ile aç (yukarıdaki \"Oyun klasörünü aç\"). LSPDFR kendiliğinden yüklenmezse oyunda F4 ile konsolu aç ve LoadPlugin \"LSPD First Response.dll\" yaz."
+    "rageStart": "LSPDFR / RAGE Plugin Hook kurulu. Bu eklentiler için oyunu Steam'den değil, oyun klasöründeki RAGEPluginHook.exe ile aç (yukarıdaki \"Oyun klasörünü aç\"). LSPDFR'ın her açılışta kendiliğinden yüklenmesi için: RAGE Plugin Hook ayar penceresi › Plugins sekmesi › \"Load these plugins on startup\" › LSPD First Response'u işaretle › Save and launch. Olmazsa oyunda F4 ile konsolu aç ve LoadPlugin \"LSPD First Response.dll\" yaz.",
+    "rageNibConflict": "LSPDFR ile JulioNIB modları (Thor, Superman vb.) birlikte çalışmıyor: göreve çıkarken oyun donuyor. LSPDFR oynayacaksan JulioNIB modlarını Garaj'dan geçici olarak kapat.",
+    "rageAltTab": "İpucu: Alt+Tab yapacaksan oyunu Pencereli Kenarlıksız modda çalıştır; tam ekranda RAGE Plugin Hook ile oyun yanıt vermez hale düşebiliyor."
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -1200,7 +1202,8 @@
       "library_missing": "{{name}} {{needed}} gerekli ({{mods}}): kütüphanenin arşivini de bırak.",
       "library_tooOld": "{{name}} eski ({{present}}), en az {{needed}} gerekli: yeni sürümünün arşivini bırak.",
       "nib_missing": "{{name}} kurulu değil ({{mods}} için gerekli). Yazarın Patreon yazısından (patreon.com/posts/22783974) resmi zip'i indir ve bu partiye bırak; GTAForge onu da kurar.",
-      "rage_missing": "{{name}} kurulu değil ({{mods}} için gerekli). Resmî sayfasından indir ve arşivi bu partiye bırak; GTAForge onu da kurar."
+      "rage_missing": "{{name}} kurulu değil ({{mods}} için gerekli). Resmî sayfasından indir ve arşivi bu partiye bırak; GTAForge onu da kurar.",
+      "conflict": "LSPDFR ile JulioNIB modları (Thor, Superman vb.) birlikte çalışmıyor: göreve çıkarken oyun donuyor. LSPDFR oynayacaksan JulioNIB modlarını Garaj'dan geçici olarak kapat."
     }
   },
   "settingAbout": {

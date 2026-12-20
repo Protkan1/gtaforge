@@ -2860,3 +2860,33 @@ through the journal (A121 decided). GTAForge never starts
 `RAGEPluginHook.exe` or `LSPDFR Configurator.exe`, never edits their
 files, never touches GTA Online.
 
+## A126 — LSPDFR and JulioNIB's mods do not work together · V (owner tests, 2026-12-20)
+
+Owner tests on Legacy 3889, RPH 1.131, LSPDFR 0.4.9695:
+
+| Test | Callout packs | Thor / NIBSHDotNet | Empty LSPDFR folders | Result |
+|---|---|---|---|---|
+| 1 | on | on | missing | froze on "Go On Duty" |
+| 2 | off | on | missing | froze |
+| 3 | off | off | made (LSPDFR reinstalled) | passed: character screen opened |
+| 4 | on | on | made | froze |
+
+So JulioNIB's mods (NIBSHDotNet) and LSPDFR on together freeze the game
+when going on duty; the callout packs and the folders are not the cause.
+Why (two .NET hosts in one game process) is not researched. Safe rule
+(rule 10, closed after the tests): a plain warning, nothing blocked:
+- the report says it when a batch brings LSPDFR while NIBSHDotNet is in
+  the game, or brings a JulioNIB mod while LSPDFR is in the game
+  (`script_needs`, state `conflict`);
+- the Garage says it while both are switched on;
+- the known-issues notes of Thor and Superman V2 say it.
+Text: "LSPDFR ile JulioNIB modları (Thor, Superman vb.) birlikte
+çalışmıyor: göreve çıkarken oyun donuyor. LSPDFR oynayacaksan JulioNIB
+modlarını Garaj'dan geçici olarak kapat."
+
+Also from the tests: RAGE Plugin Hook loads LSPDFR on every start once
+it is ticked in its settings window (Plugins tab, "Load these plugins on
+startup", Save and launch); with RPH in full screen, Alt+Tab can make the
+game stop responding (Windowed Borderless avoids it). Both are in the
+Garage text. Release blocker 27.
+

@@ -28,6 +28,9 @@ pub enum NeedState {
     Unverified,
     /// A script needs a newer SHVDN than any release GTAForge knows.
     NoKnownRelease,
+    /// Known not to work together with something else on (A126: LSPDFR
+    /// and the JulioNIB mods).
+    Conflict,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -196,6 +199,7 @@ pub fn script_needs(
             },
         });
     }
+    let nib_here = nib_in_batch || !nib_users.is_empty();
     if !nib_users.is_empty()
         && let Some(status) = deps.iter().find(|d| d.id == "nibshdotnet")
     {
@@ -272,6 +276,37 @@ pub fn script_needs(
             } else {
                 NeedAction::AddArchive
             },
+        });
+    }
+    // A126: LSPDFR and NIBSHDotNet (JulioNIB) on together freeze the game
+    // when going on duty. Said when the batch brings either of them.
+    let on = |id: &str| {
+        deps.iter().any(|d| {
+            d.id == id
+                && matches!(
+                    d.state,
+                    DepState::Installed | DepState::Outdated | DepState::Unverified
+                )
+        })
+    };
+    let lspdfr_in_batch = mods.iter().any(|(_, a)| {
+        a.claims.iter().filter(|c| c.blocker.is_none()).any(|c| {
+            matches!(&c.detail, PartDetail::Script(d)
+                if d.files.iter().any(|f| f.target.eq_ignore_ascii_case("plugins/lspd first response.dll")))
+        })
+    });
+    if (lspdfr_in_batch || nib_here)
+        && (lspdfr_in_batch || on("lspdfr"))
+        && (nib_here || on("nibshdotnet"))
+    {
+        out.push(ScriptNeed {
+            id: "conflict:lspdfr-nib".into(),
+            name: "LSPDFR".into(),
+            state: NeedState::Conflict,
+            needed: None,
+            present: None,
+            mods: Vec::new(),
+            action: NeedAction::None,
         });
     }
     for (lib, (min, users)) in libs {
@@ -467,5 +502,35 @@ mod tests {
             game.path(),
         );
         assert_eq!(need(&n, "shvdn").state, NeedState::NoKnownRelease);
+    }
+
+    /// A126: LSPDFR dropped while JulioNIB's NIBSHDotNet is in the game;
+    /// nothing without it.
+    #[test]
+    fn lspdfr_and_julionib_together_are_said() {
+        let t = tempfile::tempdir().expect("tmp");
+        put(t.path(), "RAGEPluginHook.exe", b"x");
+        put(t.path(), "plugins/LSPD First Response.dll", b"x");
+        let tree = ModTree::from_dir("l", "LSPDFR", t.path()).expect("tree");
+        let rage = crate::handlers::rage::RageHandler;
+        let lspdfr = analyze(&[&rage as &dyn Handler], &tree);
+        let game = tempfile::tempdir().expect("game");
+        let manifest = Manifest::embedded().expect("manifest");
+        let conflict = |mods: &[(&str, &Analysis)], files: &[&str]| {
+            script_needs(
+                mods,
+                &deps_for(game.path(), files),
+                &manifest,
+                Some(3889),
+                game.path(),
+            )
+            .iter()
+            .any(|n| n.state == NeedState::Conflict)
+        };
+        assert!(conflict(
+            &[("LSPDFR", &lspdfr)],
+            &["NIBSHDotNet_loader.asi"]
+        ));
+        assert!(!conflict(&[("LSPDFR", &lspdfr)], &[]));
     }
 }

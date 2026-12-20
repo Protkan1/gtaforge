@@ -58,3 +58,14 @@ describe("ScriptNeeds: RAGE Plugin Hook / LSPDFR (A122)", () => {
     expect(screen.getByTestId("script-needs")).toHaveTextContent("Hazır: lspdfr (bu partide).");
   });
 });
+
+describe("ScriptNeeds: LSPDFR and JulioNIB (A126)", () => {
+  it("warns that they freeze the game together", () => {
+    render(
+      <MemoryRouter>
+        <ScriptNeeds needs={[need("conflict:lspdfr-nib", "conflict")]} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("script-needs")).toHaveTextContent("göreve çıkarken oyun donuyor");
+  });
+});

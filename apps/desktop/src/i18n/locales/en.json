@@ -264,7 +264,9 @@
     "weaponHow": "How to get it — Menyoo: F8 → Weapon Options → Individual Weapons & Customisation → Favourites → Add New Weapon → type the spawn name (WEAPON_…) and a name → pick it in the list → Equip Weapon. (If Favourites is empty the first time, close and reopen it.)",
     "pedsLeftOut": "Outfits not installed: {{names}}",
     "openGameFolder": "Open game folder",
-    "rageStart": "LSPDFR / RAGE Plugin Hook is installed. For these plugins, start the game with RAGEPluginHook.exe in the game folder, not from Steam (\"Open game folder\" above). If LSPDFR does not load by itself, press F4 in the game and type LoadPlugin \"LSPD First Response.dll\"."
+    "rageStart": "LSPDFR / RAGE Plugin Hook is installed. For these plugins, start the game with RAGEPluginHook.exe in the game folder, not from Steam (\"Open game folder\" above). To load LSPDFR on every start: RAGE Plugin Hook settings window › Plugins tab › \"Load these plugins on startup\" › tick LSPD First Response › Save and launch. Otherwise press F4 in the game and type LoadPlugin \"LSPD First Response.dll\".",
+    "rageNibConflict": "LSPDFR and JulioNIB's mods (Thor, Superman, …) do not work together: the game freezes when going on duty. To play LSPDFR, switch the JulioNIB mods off in the Garage for the time being.",
+    "rageAltTab": "Tip: if you Alt+Tab, run the game in Windowed Borderless mode; in full screen with RAGE Plugin Hook the game may stop responding."
   },
   "packs": {
     "title": "Mod Packs",
@@ -1200,7 +1202,8 @@
       "library_missing": "{{name}} {{needed}} is needed ({{mods}}): drop the library’s archive too.",
       "library_tooOld": "{{name}} is old ({{present}}), at least {{needed}} is needed: drop its newer archive.",
       "nib_missing": "{{name}} is not installed (needed by {{mods}}). Download the official zip from the author's Patreon post (patreon.com/posts/22783974) and drop it into this batch; GTAForge installs it too.",
-      "rage_missing": "{{name}} is not installed (needed by {{mods}}). Download it from its official page and drop the archive into this batch; GTAForge installs it too."
+      "rage_missing": "{{name}} is not installed (needed by {{mods}}). Download it from its official page and drop the archive into this batch; GTAForge installs it too.",
+      "conflict": "LSPDFR and JulioNIB's mods (Thor, Superman, …) do not work together: the game freezes when going on duty. To play LSPDFR, switch the JulioNIB mods off in the Garage for the time being."
     }
   },
   "settingAbout": {

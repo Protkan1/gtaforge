@@ -632,7 +632,15 @@ export interface ScriptNeed {
   /** Dependency id or `library:<assembly>`. */
   id: string;
   name: string;
-  state: "ok" | "inBatch" | "missing" | "tooOld" | "incompatible" | "unverified" | "noKnownRelease";
+  state:
+    | "ok"
+    | "inBatch"
+    | "missing"
+    | "tooOld"
+    | "incompatible"
+    | "unverified"
+    | "noKnownRelease"
+    | "conflict";
   needed: string | null;
   present: string | null;
   mods: string[];

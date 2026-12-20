@@ -3384,7 +3384,21 @@ describe("installed screen", () => {
     api.modsInstalled.mockResolvedValue([lspdfr]);
     renderAt("/installed");
     expect(await screen.findByTestId("rage-start")).toHaveTextContent(
-      "oyun klasöründeki RAGEPluginHook.exe ile aç",
+      "Load these plugins on startup",
+    );
+    expect(screen.getByTestId("rage-start")).toHaveTextContent("Pencereli Kenarlıksız");
+    expect(screen.queryByTestId("rage-nib-conflict")).toBeNull();
+    cleanup();
+    const thor: InstalledMod = { ...car(301), id: "t1", name: "Thor.zip", cleanName: "Thor" };
+    thor.parts = lspdfr.parts.map((p) => ({
+      ...p,
+      kind: "oivPackage",
+      files: ["scripts/Thor by JulioNIB.ndll"],
+    }));
+    api.modsInstalled.mockResolvedValue([lspdfr, thor]);
+    renderAt("/installed");
+    expect(await screen.findByTestId("rage-nib-conflict")).toHaveTextContent(
+      "LSPDFR ile JulioNIB modları (Thor, Superman vb.) birlikte çalışmıyor",
     );
   });
 
