@@ -3100,3 +3100,11 @@ folder as `GTA Online Offline Assets`. When at least two files the code
 names by full path map one archive folder onto one folder below
 `scripts/`, the rest of that folder follows, keeping its layout.
 
+UI notes of the same round (owner, 2026-12-20): a key two mods share is
+its own warning box, not a script need, and is said in the report only
+when the batch brings one of the two mods (else the Garage). A picture in
+a folder named like "icon" is never a mod's cover (WebWheelV); with no
+other picture the card shows the silhouette. Ped details say the game
+cannot see money and properties while you play an add-on ped; switch
+with the character wheel and back.
+

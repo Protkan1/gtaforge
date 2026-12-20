@@ -288,7 +288,8 @@
       "oiv_skip_root_file": "on purpose: a document / licence file",
       "oiv_movie_left_out": "on purpose: start-up movie (can be ticked in the install report)",
       "other": "not supported"
-    }
+    },
+    "pedMoneyTip": "While you play this character the game cannot see your money or properties; to get back, switch to another character with the character wheel (Alt) and back."
   },
   "packs": {
     "title": "Mod Packs",
@@ -1240,7 +1241,8 @@
       "key_conflict": "ELS V2's menu and Map Editor open with the same key ({{present}}); both menus open at once. Change one key: for ELS V2 the \"Editor =\" line in ELSV2/ELSV2.ini in the game folder (e.g. F9), for Map Editor ActivationKey in scripts/MapEditor.xml.",
       "els_conflict": "The old ELS (ELS.asi) and ELS V2 cannot run together. After installing, turn the old ELS off in the Garage (nothing is deleted; you can turn it back on); ELS cars then run with ELS V2.",
       "conflict": "LSPDFR and JulioNIB's mods (Thor, Superman, …) do not work together: the game freezes when going on duty. To play LSPDFR, switch the JulioNIB mods off in the Garage for the time being."
-    }
+    },
+    "keyTitle": "Key clash"
   },
   "settingAbout": {
     "doorBlips": "marks the doors on the map",

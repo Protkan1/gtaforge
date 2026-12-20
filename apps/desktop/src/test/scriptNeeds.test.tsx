@@ -82,3 +82,17 @@ describe("ScriptNeeds: ELS and ELS V2 (A130)", () => {
     );
   });
 });
+
+describe("ScriptNeeds: a shared key has its own box (owner, 2026-12-20)", () => {
+  it("is not listed under the scripts' needs", () => {
+    const key = { ...need("conflict:key-elsv2-mapeditor", "conflict"), present: "F7" };
+    render(
+      <MemoryRouter>
+        <ScriptNeeds needs={[key]} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("key-conflicts")).toHaveTextContent("Tuş çakışması");
+    expect(screen.getByTestId("key-conflicts")).toHaveTextContent("F7");
+    expect(screen.queryByText("Script'lerin ihtiyaçları", { exact: false })).toBeNull();
+  });
+});

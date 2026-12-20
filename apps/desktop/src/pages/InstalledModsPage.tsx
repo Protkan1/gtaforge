@@ -206,6 +206,9 @@ function DetailsPanel({
           <p className="text-xs text-muted-foreground" data-testid="ped-how">
             {t("installed.pedHow")}
           </p>
+          <p className="text-xs text-muted-foreground" data-testid="ped-money-tip">
+            {t("installed.pedMoneyTip")}
+          </p>
         </div>
       )}
       <dl className="space-y-3 text-sm">

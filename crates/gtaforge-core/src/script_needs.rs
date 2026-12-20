@@ -376,9 +376,10 @@ pub fn script_needs(
     // A133: ELS V2's editor and Map Editor both open with F7 by default;
     // each reads its key from its own settings file (`ELSV2/ELSV2.ini`
     // `Editor =`, `scripts/MapEditor.xml` `<ActivationKey>`).
-    let mapeditor_here =
-        batch_brings("scripts/mapeditor.dll") || game_root.join("scripts/MapEditor.dll").is_file();
-    if elsv2_here && mapeditor_here {
+    // Said only when the batch brings one of the two (owner, 2026-12-20).
+    let mapeditor_in_batch = batch_brings("scripts/mapeditor.dll");
+    let mapeditor_here = mapeditor_in_batch || game_root.join("scripts/MapEditor.dll").is_file();
+    if (elsv2_in_batch || mapeditor_in_batch) && elsv2_here && mapeditor_here {
         let els_key = setting(game_root, "ELSV2/ELSV2.ini", |l| {
             let (k, v) = l.split_once('=')?;
             k.trim()
@@ -676,6 +677,8 @@ mod tests {
         std::fs::create_dir_all(game.path().join("scripts")).expect("dir");
         std::fs::write(game.path().join("scripts/MapEditor.dll"), b"MZ").expect("me");
         assert_eq!(key(&run(&[("ELS V2", &elsv2)], &[])).as_deref(), Some("F7"));
+        // Both in the game, neither in the batch: the Garage's business.
+        assert_eq!(key(&run(&[("SFPD", &sfpd)], &["ELSV2.asi"])), None);
         std::fs::create_dir_all(game.path().join("ELSV2")).expect("dir");
         std::fs::write(
             game.path().join("ELSV2/ELSV2.ini"),

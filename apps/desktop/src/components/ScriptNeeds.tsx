@@ -29,7 +29,9 @@ const prefix = (n: ScriptNeed) =>
 export function ScriptNeeds({ needs }: { needs: ScriptNeed[] }) {
   const { t } = useTranslation();
   if (needs.length === 0) return null;
-  const problems = needs.filter((n) => !FINE.includes(n.state));
+  // A key two mods share is no need: its own box (owner, 2026-12-20).
+  const keys = needs.filter((n) => n.id.startsWith("conflict:key-"));
+  const problems = needs.filter((n) => !FINE.includes(n.state) && !keys.includes(n));
   const fine = needs.filter((n) => FINE.includes(n.state));
   const toDeps = problems.some((n) => n.action === "dependencies");
   return (
@@ -58,6 +60,18 @@ export function ScriptNeeds({ needs }: { needs: ScriptNeed[] }) {
               </li>
             ))}
           </ul>
+        </NoteBox>
+      )}
+      {keys.length > 0 && (
+        <NoteBox level="warning">
+          <div data-testid="key-conflicts">
+            <p>{t("needs.keyTitle")}</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5">
+              {keys.map((n) => (
+                <li key={n.id}>{t("needs.state.key_conflict", { present: n.present ?? "" })}</li>
+              ))}
+            </ul>
+          </div>
         </NoteBox>
       )}
       {fine.length > 0 && (

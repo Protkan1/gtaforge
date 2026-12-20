@@ -3785,6 +3785,9 @@ describe("installed screen", () => {
     expect(within(panel).getByTestId("ped-how")).toHaveTextContent(
       "Menyoo: F8 → Player Options → Model Changer → Input Model",
     );
+    expect(within(panel).getByTestId("ped-money-tip")).toHaveTextContent(
+      "karakter çarkından (Alt)",
+    );
     fireEvent.click(within(peds).getByTestId("plate"));
     expect(writeText).toHaveBeenCalledWith("MaiS");
   });

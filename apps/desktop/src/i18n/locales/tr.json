@@ -288,7 +288,8 @@
       "oiv_skip_root_file": "bilerek: belge / lisans dosyası",
       "oiv_movie_left_out": "bilerek: açılış videosu (Kurulum raporunda seçilebilir)",
       "other": "desteklenmiyor"
-    }
+    },
+    "pedMoneyTip": "Bu karakterdeyken oyun parayı ve mülkleri göremez; geri dönmek için karakter çarkından (Alt) başka bir karaktere geçip dön."
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -1240,7 +1241,8 @@
       "key_conflict": "ELS V2'nin menüsü ve Map Editor aynı tuşla ({{present}}) açılıyor; iki menü üst üste açılır. Birinin tuşunu değiştir: ELS V2 için oyun klasöründeki ELSV2/ELSV2.ini dosyasında \"Editor =\" satırı (ör. F9), Map Editor için scripts/MapEditor.xml dosyasında ActivationKey.",
       "els_conflict": "Eski ELS (ELS.asi) ile ELS V2 birlikte çalışmıyor. Kurulumdan sonra Garaj'da eski ELS'i devre dışı bırak (silinmez, istersen geri açarsın); ELS'li araçlar ELS V2 ile çalışır.",
       "conflict": "LSPDFR ile JulioNIB modları (Thor, Superman vb.) birlikte çalışmıyor: göreve çıkarken oyun donuyor. LSPDFR oynayacaksan JulioNIB modlarını Garaj'dan geçici olarak kapat."
-    }
+    },
+    "keyTitle": "Tuş çakışması"
   },
   "settingAbout": {
     "doorBlips": "kapıları haritada işaretler",

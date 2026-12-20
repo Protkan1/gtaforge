@@ -274,6 +274,12 @@ pub fn pick_image(tree: &ModTree) -> Option<String> {
         {
             continue;
         }
+        // A script's icon folder (WebWheelV's `WebWheelVIcons/`, a white
+        // icon became the cover, owner 2026-12-20) is data, not a picture.
+        let dir_of = lower.rsplit_once('/').map_or("", |(d, _)| d);
+        if dir_of.split('/').any(|d| d.contains("icon")) {
+            continue;
+        }
         // Paint templates of a car are its unwrapped texture, not a
         // picture of it (SFPD Pack, owner 2026-12-20).
         if ["template", "livery", "_uv"]
@@ -569,6 +575,20 @@ mod tests {
             .save(&big)
             .expect("save");
         assert!(make_thumbnail(&big, &t.path().join("b.jpg")).is_err());
+    }
+
+    #[test]
+    fn icon_folders_are_never_the_cover() {
+        let t = tempfile::tempdir().expect("tmp");
+        let big = vec![0x89u8; 4096];
+        std::fs::create_dir_all(t.path().join("WebWheelVIcons")).expect("dir");
+        std::fs::write(t.path().join("WebWheelVIcons/blur.png"), &big).expect("w");
+        std::fs::write(t.path().join("WebWheelV.cs"), b"class A {}").expect("w");
+        let tree = ModTree::from_dir("w", "WebWheelV", t.path()).expect("tree");
+        assert_eq!(pick_image(&tree), None, "a silhouette instead");
+        std::fs::write(t.path().join("shot.png"), &big).expect("w");
+        let tree = ModTree::from_dir("w", "WebWheelV", t.path()).expect("tree");
+        assert_eq!(pick_image(&tree).as_deref(), Some("shot.png"));
     }
 
     #[test]
