@@ -2936,3 +2936,11 @@ GTAForge (files byte for byte the official ones, nothing run). Safe rule:
 plain tips in the Garage's LSPDFR text (use Menyoo favourites; Q may
 freeze the game), with the earlier Alt+Tab tip. Release blocker 28.
 
+**A123 / A127 follow-up (owner, 2026-12-20):** ELS V2 (Beta), lcpdfr file
+56001, goes into the Gap round. Its page (search result, not read in full)
+says it is written from scratch for Legacy and needs Script Hook V,
+ScriptHookVDotNet 3 and the old `ELS.asi` removed. If it does not use
+AdvancedHookV it may light the lamps on 3889. Whether it runs older ELS
+cars' VCFs is the owner's reading, to be checked on its archive; one game
+test once the sample arrives.
+
