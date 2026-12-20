@@ -294,6 +294,31 @@
       "verdict": "partial",
       "issue": "ELS bu oyun sürümünde ışıkları yakamıyor: araçların ayar dosyaları okunuyor, tuşlar tıklıyor ama ışık yanmıyor. ELS'li araçlar yine kurulur ve ışıksız sürülebilir. ELS'li olmayan polis araçları oyunun kendi siren ve ışıklarıyla çalışır.",
       "source": "Owner game test M6.5, Legacy 3889, 2026-12-20 (SFPD Pack: ELS.log loads all 5 VCFs, ALL CLEAR; J only gives the ELS button click, no lights; AdvancedHookV 0.1 logs only 'Service requested from ELS'. Likely AdvancedHookV not fitting 3889 (the site's separate fix is for 3258-3521); the car's readme also asks for SSLA, not installed. Not proven, A123/A127)"
+    },
+    {
+      "sha256": "16f829eb267a5f07553cde6b7a70d2eba3d3741d6922df4000b07fb37292e021",
+      "size": 998912,
+      "name": "GTAO Diamond Casino In SP 3.2, GTAO_DiamondCasino.dll",
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "issue": "Bu mod 3889'da oyunun açılışını kilitliyor: kara ekranda \"Entering Online\" yazısıyla takılı kalıyor. 3889'da önerilmez. Varsayılan olarak işaretsiz gelir; istersen yine de kurabilirsin.",
+      "source": "Owner game tests Gap round, Legacy 3889, 2026-12-20 (all 414 files installed: black 'Entering Online' screen for 15 minutes, the last log opens the multiplayer map archives; Casino alone switched off in the Garage, ELS V2 and SFPD on: the game loads; A133)"
+    },
+    {
+      "sha256": "29479aa266ac4f16142fe1830d2b7a7d6e664ee8ea5b1828885026001b306e9b",
+      "size": 39936,
+      "name": "ELS V2 (Beta) 0.8.1 Hotfix, ELSV2.asi",
+      "builds": {
+        "listed": [
+          3889
+        ]
+      },
+      "verdict": "partial",
+      "issue": "ELS V2 bu oyun sürümünde siren ve menüyle çalışıyor ama eski ELS araçlarının (ör. SFPD Pack) ışıklarını yakamıyor: ışıklar 3889'da çalışmıyor, siren çalışıyor.",
+      "source": "Owner game test Gap round, Legacy 3889, 2026-12-20 (SFPD sfpd23chgr: ELSV2.log loads 5/5 VCFs and follows stage 3 and the siren; G siren works; J changes the panel only, no lamp; F7 editor shows patterns 0. The SFPD VCFs mark extras 1-10 as not ELS-controlled and the readme asks for SSLA (not installed). Second ELS test without lights after ELS 1.05: closed by rule 10, A133)"
     }
   ]
 }

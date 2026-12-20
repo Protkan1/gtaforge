@@ -3000,3 +3000,28 @@ Also: a mod dropped again while installed is no conflict with its own
 installed copy (no renames offered); an ELS car's file going to both ELS
 folders counts once on the done screen.
 
+## A133 — Diamond Casino off by default; ELS V2 lights closed; key clash · V (owner tests, 2026-12-20)
+
+GTAO Diamond Casino in SP 3.2 with all 414 files (A132) hung the start on
+a black "Entering Online" screen; the last log line opened the
+multiplayer map archives. With only Casino off (ELS V2, SFPD on) the game
+loaded. Known issue (sha256 of `GTAO_DiamondCasino.dll`): "3889'da
+önerilmez", unticked by default. The mod also throws in its own podium
+menu (a null text), its bug.
+
+ELS V2 0.8.1 with SFPD Pack: all 5 VCFs load, the stages and the siren
+follow the keys, G works; J changes only the panel, no lamp; the editor
+shows patterns 0. The SFPD VCFs mark extras 1-10 as not ELS-controlled
+and their readme asks for SSLA (not installed). Second ELS test without
+lights (after ELS 1.05): closed by rule 10, known issue (partial) on
+`ELSV2.asi`, release blocker 28.
+
+ELS V2's editor (`ELSV2/ELSV2.ini` `Editor =`) and Map Editor
+(`scripts/MapEditor.xml` `<ActivationKey>`) both use F7. When both are in
+the game or the batch and the keys match, the report says so and names
+both settings (`conflict:key-elsv2-mapeditor`).
+
+Uninstall text: a mod with its own scripts and a library other mods use
+said "only the record is removed"; it now says its own files go and names
+the libraries that stay.
+

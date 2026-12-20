@@ -11,13 +11,15 @@ const FINE: ScriptNeed["state"][] = ["ok", "inBatch"];
 const prefix = (n: ScriptNeed) =>
   n.id === "conflict:els-elsv2"
     ? "els_"
-    : n.id.startsWith("library:")
-      ? "library_"
-      : n.id === "nibshdotnet" && n.state === "missing"
-        ? "nib_"
-        : (n.id === "ragepluginhook" || n.id === "lspdfr") && n.state === "missing"
-          ? "rage_"
-          : "";
+    : n.id === "conflict:key-elsv2-mapeditor"
+      ? "key_"
+      : n.id.startsWith("library:")
+        ? "library_"
+        : n.id === "nibshdotnet" && n.state === "missing"
+          ? "nib_"
+          : (n.id === "ragepluginhook" || n.id === "lspdfr") && n.state === "missing"
+            ? "rage_"
+            : "";
 
 /**
  * What the scripts of the batch need (M3 3.3): problems as warnings with

@@ -201,6 +201,7 @@
       "ragePlugin": "{{title}} · oyun klasörüne (plugins/, lspdfr/ ve kök dosyaları)"
     },
     "confirmScript": "Modun dosyaları oyundan kaldırılır. İşlem journal ile yapılır ve geri alınabilir.",
+    "confirmKeepsLibraries": "Modun kendi dosyaları oyundan kaldırılır. Başka modların da kullandığı kütüphaneler ({{names}}) onlar için oyunda kalır. İşlem journal ile yapılır ve geri alınabilir.",
     "confirmLibrary": "Kütüphane dosyası oyundan kaldırılır (onu kullanan başka mod yok).",
     "confirmLibraryUsed_one": "Bu kütüphaneyi kullanan {{count}} mod var; dosya onun için kalacak, sadece kayıt kaldırılır.",
     "confirmLibraryUsed_other": "Bu kütüphaneyi kullanan {{count}} mod var; dosya onlar için kalacak, sadece kayıt kaldırılır.",
@@ -1210,6 +1211,7 @@
       "library_tooOld": "{{name}} eski ({{present}}), en az {{needed}} gerekli: yeni sürümünün arşivini bırak.",
       "nib_missing": "{{name}} kurulu değil ({{mods}} için gerekli). Yazarın Patreon yazısından (patreon.com/posts/22783974) resmi zip'i indir ve bu partiye bırak; GTAForge onu da kurar.",
       "rage_missing": "{{name}} kurulu değil ({{mods}} için gerekli). Resmî sayfasından indir ve arşivi bu partiye bırak; GTAForge onu da kurar.",
+      "key_conflict": "ELS V2'nin menüsü ve Map Editor aynı tuşla ({{present}}) açılıyor; iki menü üst üste açılır. Birinin tuşunu değiştir: ELS V2 için oyun klasöründeki ELSV2/ELSV2.ini dosyasında \"Editor =\" satırı (ör. F9), Map Editor için scripts/MapEditor.xml dosyasında ActivationKey.",
       "els_conflict": "Eski ELS (ELS.asi) ile ELS V2 birlikte çalışmıyor. Kurulumdan sonra Garaj'da eski ELS'i devre dışı bırak (silinmez, istersen geri açarsın); ELS'li araçlar ELS V2 ile çalışır.",
       "conflict": "LSPDFR ile JulioNIB modları (Thor, Superman vb.) birlikte çalışmıyor: göreve çıkarken oyun donuyor. LSPDFR oynayacaksan JulioNIB modlarını Garaj'dan geçici olarak kapat."
     }

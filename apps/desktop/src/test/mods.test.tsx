@@ -3470,6 +3470,54 @@ describe("installed screen", () => {
     expect(screen.getAllByTestId("installed-mod")).toHaveLength(1);
   });
 
+  it("a mod with its own script keeps only the shared library on removal", async () => {
+    const casino: InstalledMod = {
+      ...car(302),
+      id: "casino",
+      name: "Casino.zip",
+      cleanName: "Casino",
+      parts: [
+        {
+          title: "Casino.dll",
+          models: [],
+          renamedFrom: [],
+          classes: [],
+          pack: null,
+          folder: "scripts",
+          kind: "scriptDotNet",
+          files: ["scripts/Casino.dll"],
+          sharedUsers: 0,
+        },
+        {
+          title: "Helper.dll",
+          models: [],
+          renamedFrom: [],
+          classes: [],
+          pack: null,
+          folder: "scripts",
+          kind: "scriptLibrary",
+          files: ["scripts/Helper.dll"],
+          sharedUsers: 0,
+        },
+      ],
+      libraries: [
+        { name: "LemonUI.SHVDN3", with: ["a", "b", "c"] },
+        { name: "Helper", with: [] },
+      ],
+    };
+    api.modsInstalled.mockResolvedValue([casino]);
+    renderAt("/installed");
+    const [card] = await screen.findAllByTestId("installed-mod");
+    if (!card) throw new Error("card");
+    fireEvent.click(within(card).getByRole("button", { name: /için işlemler/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Kaldır" }));
+    const dialog = await screen.findByRole("dialog", { name: /kaldırılsın/ });
+    expect(dialog).toHaveTextContent(
+      "Modun kendi dosyaları oyundan kaldırılır. Başka modların da kullandığı kütüphaneler (LemonUI.SHVDN3)",
+    );
+    expect(dialog).not.toHaveTextContent("sadece kayıt kaldırılır");
+  });
+
   it("a library says its file stays for other mods, a script shows its menu key", async () => {
     const lib: InstalledMod = {
       ...car(300),

@@ -557,6 +557,13 @@ export function InstalledModsPage() {
     const rs = replaces.get(m.id) ?? [];
     if (rs.length > 0 && m.parts.every((p) => p.kind === "replace"))
       return t("installed.confirmReplace", { models: rs.map((r) => r.part.model).join(", ") });
+    // A mod with its own scripts too (GTAO Diamond Casino) loses its own
+    // files; only the shared libraries other mods use stay (owner test).
+    const kept = (m.libraries ?? []).filter((l) => l.with.length > 0);
+    if (m.parts.some((p) => p.kind !== "scriptLibrary") && kept.length > 0)
+      return t("installed.confirmKeepsLibraries", {
+        names: kept.map((l) => l.name).join(", "),
+      });
     const lib = m.parts.find((p) => p.kind === "scriptLibrary");
     if (lib)
       return lib.sharedUsers > 0

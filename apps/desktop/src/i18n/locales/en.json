@@ -201,6 +201,7 @@
       "ragePlugin": "{{title}} · game folder (plugins/, lspdfr/ and root files)"
     },
     "confirmScript": "The mod’s files are removed from the game. Done through the journal, can be undone.",
+    "confirmKeepsLibraries": "The mod's own files are removed from the game. Libraries other mods use too ({{names}}) stay in the game for them. Done through the journal and can be undone.",
     "confirmLibrary": "The library file is removed from the game (no other mod uses it).",
     "confirmLibraryUsed_one": "{{count}} mod uses this library; the file stays for it, only the record is removed.",
     "confirmLibraryUsed_other": "{{count}} mods use this library; the file stays for them, only the record is removed.",
@@ -1210,6 +1211,7 @@
       "library_tooOld": "{{name}} is old ({{present}}), at least {{needed}} is needed: drop its newer archive.",
       "nib_missing": "{{name}} is not installed (needed by {{mods}}). Download the official zip from the author's Patreon post (patreon.com/posts/22783974) and drop it into this batch; GTAForge installs it too.",
       "rage_missing": "{{name}} is not installed (needed by {{mods}}). Download it from its official page and drop the archive into this batch; GTAForge installs it too.",
+      "key_conflict": "ELS V2's menu and Map Editor open with the same key ({{present}}); both menus open at once. Change one key: for ELS V2 the \"Editor =\" line in ELSV2/ELSV2.ini in the game folder (e.g. F9), for Map Editor ActivationKey in scripts/MapEditor.xml.",
       "els_conflict": "The old ELS (ELS.asi) and ELS V2 cannot run together. After installing, turn the old ELS off in the Garage (nothing is deleted; you can turn it back on); ELS cars then run with ELS V2.",
       "conflict": "LSPDFR and JulioNIB's mods (Thor, Superman, …) do not work together: the game freezes when going on duty. To play LSPDFR, switch the JulioNIB mods off in the Garage for the time being."
     }

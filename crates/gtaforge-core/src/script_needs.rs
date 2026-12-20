@@ -75,6 +75,15 @@ fn assembly_version(game_root: &Path, rel: &str) -> Option<[u16; 4]> {
 }
 
 /// The needs of `mods` (name, analysis) with the game's dependency states.
+/// The first value `pick` finds in a line of a game text file.
+fn setting(game_root: &Path, rel: &str, pick: impl Fn(&str) -> Option<String>) -> Option<String> {
+    let text = std::fs::read_to_string(game_root.join(rel)).ok()?;
+    text.lines()
+        .filter(|l| !l.trim_start().starts_with(';'))
+        .find_map(&pick)
+        .filter(|v| !v.is_empty())
+}
+
 pub fn script_needs(
     mods: &[(&str, &Analysis)],
     deps: &[DepStatus],
@@ -364,6 +373,36 @@ pub fn script_needs(
             action: NeedAction::None,
         });
     }
+    // A133: ELS V2's editor and Map Editor both open with F7 by default;
+    // each reads its key from its own settings file (`ELSV2/ELSV2.ini`
+    // `Editor =`, `scripts/MapEditor.xml` `<ActivationKey>`).
+    let mapeditor_here =
+        batch_brings("scripts/mapeditor.dll") || game_root.join("scripts/MapEditor.dll").is_file();
+    if elsv2_here && mapeditor_here {
+        let els_key = setting(game_root, "ELSV2/ELSV2.ini", |l| {
+            let (k, v) = l.split_once('=')?;
+            k.trim()
+                .eq_ignore_ascii_case("Editor")
+                .then(|| v.trim().to_string())
+        })
+        .unwrap_or_else(|| "F7".into());
+        let me_key = setting(game_root, "scripts/MapEditor.xml", |l| {
+            let rest = l.trim().strip_prefix("<ActivationKey>")?;
+            Some(rest.split('<').next()?.trim().to_string())
+        })
+        .unwrap_or_else(|| "F7".into());
+        if els_key.eq_ignore_ascii_case(&me_key) {
+            out.push(ScriptNeed {
+                id: "conflict:key-elsv2-mapeditor".into(),
+                name: "ELS V2 (Beta)".into(),
+                state: NeedState::Conflict,
+                needed: None,
+                present: Some(els_key),
+                mods: Vec::new(),
+                action: NeedAction::None,
+            });
+        }
+    }
     for (lib, (min, users)) in libs {
         let in_batch = batch_libs.get(&lib.to_ascii_lowercase()).copied();
         let in_game = assembly_version(game_root, &format!("scripts/{lib}.dll"));
@@ -627,5 +666,22 @@ mod tests {
             &[("SFPD", &sfpd)],
             &["ELS.asi", "ELSV2.asi"]
         )));
+
+        // A133: both open with F7 unless a settings file says otherwise.
+        let key = |n: &[ScriptNeed]| {
+            n.iter()
+                .find(|x| x.id == "conflict:key-elsv2-mapeditor")
+                .and_then(|x| x.present.clone())
+        };
+        std::fs::create_dir_all(game.path().join("scripts")).expect("dir");
+        std::fs::write(game.path().join("scripts/MapEditor.dll"), b"MZ").expect("me");
+        assert_eq!(key(&run(&[("ELS V2", &elsv2)], &[])).as_deref(), Some("F7"));
+        std::fs::create_dir_all(game.path().join("ELSV2")).expect("dir");
+        std::fs::write(
+            game.path().join("ELSV2/ELSV2.ini"),
+            "[Keys]\n; Editor = F7\nEditor = F9\n",
+        )
+        .expect("ini");
+        assert_eq!(key(&run(&[("ELS V2", &elsv2)], &[])), None);
     }
 }
