@@ -3052,3 +3052,26 @@ package that left steps out as "partly installed", grouped (sound, same
 name, other, on purpose), with the list in the details; it is read again
 from the stored copy.
 
+## A136 — Game files a mod's instructions name, replaced by name · O (owner, 2026-12-20; game test open)
+
+Gap round samples: Faster Player Movement (`move_p_m_zero.ycd`,
+`move_action@generic@core.ycd` into `x64c.rpf/anim/ingame/clip_move@.rpf`,
+three alternative sets and a `BACKUP` folder) and MEZKUI Surf (four
+`www_*.gfx` / `.ytd` into `update.rpf/.../scaleform_web.rpf`). Both
+readmes name the files and the archive.
+
+Rule: a loose `.ycd` or `.gfx` (and a `.ytd` with the stem of such a
+`.gfx`) whose name the mod's text files mention, in a mod whose text
+names an `.rpf`, is a name-only LML replacement (`replace` category
+`game`). Folders named like "backup" / "original" are the game's own
+files, left out. Several folders with the same names are alternative
+sets: the user picks one. `__MACOSX/` metadata is an extra, never
+installed.
+
+Not proven: LML's log on the test machine shows name replacements of
+`.ytd`, `.ydr`, `.yft`, `.ymt` only, never `.ycd` or `.gfx`. Whether
+LML replaces those, and whether a name new to the game (MEZKUI's own
+`www_mezkui_com` page) is added at all, is the game test; the report says
+so. Same-name files of different archives (Redux's 16) stay out: LML
+matches by name, so which one is meant cannot be told.
+

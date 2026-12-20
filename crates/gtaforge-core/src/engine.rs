@@ -480,7 +480,10 @@ pub fn analyze(handlers: &[&dyn Handler], tree: &ModTree) -> Analysis {
         if used(&f.rel) || readmes.contains(&f.rel) {
             continue;
         }
-        if f.kind == FileKind::Image || crate::modtree::is_document(f.name()) {
+        // macOS archive metadata (`__MACOSX/._name`, MEZKUI Surf): never
+        // part of a mod.
+        let mac = f.rel.to_ascii_lowercase().starts_with("__macosx/");
+        if mac || f.kind == FileKind::Image || crate::modtree::is_document(f.name()) {
             extras.push(f.rel.clone());
         } else {
             unclaimed.push(f.rel.clone());
@@ -672,11 +675,12 @@ mod tests {
             ("readme.txt", FileKind::Text),
             ("screenshot.jpg", FileKind::Image),
             ("weird.bin", FileKind::Other),
+            ("__MACOSX/car/._dlc.rpf", FileKind::Other),
         ]);
         let a = analyze(&[&Prefix("veh", "car/", 95)], &t);
         assert_eq!(a.claims.len(), 1);
         assert_eq!(a.readmes, ["readme.txt"]);
-        assert_eq!(a.extras, ["screenshot.jpg"]);
+        assert_eq!(a.extras, ["__MACOSX/car/._dlc.rpf", "screenshot.jpg"]);
         assert_eq!(a.unclaimed, ["weird.bin"]);
         assert!(!a.is_clear(), "an unclaimed file needs a decision");
     }

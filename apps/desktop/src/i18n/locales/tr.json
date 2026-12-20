@@ -699,7 +699,8 @@
       "oiv_optional_file": "İsteğe bağlı eklenti paketinin dosyası (şimdilik kurulmaz)",
       "oiv_uninstall_file": "Modun kendi kaldırma paketinin dosyası (kullanılmaz; Geri Al yeterli)",
       "sound_copy_unused": "Aynı sesin başka bir kopyası (FiveM veya belge); hikâye modunda kullanılmaz",
-      "rage_file_unused": "Oyuna gerekmiyor (okuma dosyası, lisans, ekran görüntüsü ya da bağlantı)"
+      "rage_file_unused": "Oyuna gerekmiyor (okuma dosyası, lisans, ekran görüntüsü ya da bağlantı)",
+      "replace_backup_copy": "Yedek kopya (oyunun kendi dosyası); kurulmaz"
     },
     "unclaimed": "Tanınmayan {{count}} dosya kurulmayacak:",
     "nothingRecognised": "Bu modda kurulabilecek bir şey tanınmadı.",
@@ -765,7 +766,8 @@
       "choose_replace_copy": "Bu modelin dosyaları birden fazla klasörde var. Hangisi kurulsun?",
       "ped_gender": "ReadMe bu ped için ayar vermiyor. Ped türü nedir?",
       "xinput": "RAGE Plugin Hook kendi XInput1_4.dll dosyasını getiriyor. Oyun klasörüne konsun mu?",
-      "xinput_exists": "XInput1_4.dll oyun klasöründe zaten var (GTAForge kurmadı). RAGE Plugin Hook'un kendi XInput1_4.dll'i konsun mu?"
+      "xinput_exists": "XInput1_4.dll oyun klasöründe zaten var (GTAForge kurmadı). RAGE Plugin Hook'un kendi XInput1_4.dll'i konsun mu?",
+      "replace_choose_set": "Bu mod aynı dosyaların birden çok setini getiriyor; hangisi kurulsun?"
     },
     "evidence": {
       "dlc_rpf_found": "dlc.rpf bulundu: {{a0}}",
@@ -799,7 +801,8 @@
       "sound_pack_found": "Add-on ses paketi (dlc.rpf, .awc + .rel): {{a0}}",
       "rage_package": "RAGE Plugin Hook paketi (RAGEPluginHook.exe)",
       "rage_plugin": "RAGE Plugin Hook / LSPDFR eklentisi (plugins klasöründe)",
-      "els_vcf": "ELS ışık ayar dosyaları (VCF) şu araçlar için: {{a0}}"
+      "els_vcf": "ELS ışık ayar dosyaları (VCF) şu araçlar için: {{a0}}",
+      "replace_named_by_docs": "Modun kendi talimatı bu oyun dosyalarını arşivleriyle birlikte adıyla anıyor: {{a0}}. Oyundaki aynı adlı dosyanın yerine geçer (LML)."
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -835,7 +838,8 @@
       "weapon_names_missing": "{{a0}}: silah adı (CWeaponInfo) okunamadı",
       "package_known_issue": "Bilinen sorun, bu paket kapalı kuruluyor (Garaj'dan açılabilir): {{a0}}",
       "ped_known_issue": "Bilinen sorun, varsayılan olarak kurulmuyor: {{a0}}",
-      "sound_names_missing": "{{a0}}: ses adı okunamadı; paket kurulur ama araca takılacak ses listede görünmez"
+      "sound_names_missing": "{{a0}}: ses adı okunamadı; paket kurulur ama araca takılacak ses listede görünmez",
+      "replace_game_file_untested": "Bu tür dosyaların (.ycd animasyon, .gfx web sayfası) LML ile değiştirilmesi henüz oyunda denenmedi. Oyunda yeni olan bir ad (ör. yeni bir web sayfası) eklenmez, yalnızca var olanın yerine geçer."
     },
     "blocker": {
       "pack_encrypted": "Paket şifreli, kurulamaz: {{a0}}",
@@ -1255,7 +1259,8 @@
       "data": "Veri dosyası",
       "oiv": "OIV paketi",
       "sound": "Ses",
-      "map": "Harita"
+      "map": "Harita",
+      "game": "oyun dosyası"
     },
     "winner": "Oyunda bu kullanılıyor",
     "makeWinner": "Oyunda bunu kullan",

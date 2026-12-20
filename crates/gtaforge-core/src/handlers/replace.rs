@@ -42,6 +42,9 @@ pub enum ReplaceCategory {
     Sound,
     /// A base map block's collision (`.ybn`), by name (M5d, A77/A79).
     Map,
+    /// Game files the mod's own instructions name with their archive
+    /// (`.ycd` clip dictionaries, `.gfx` web pages), by name (A136).
+    Game,
 }
 
 impl ReplaceCategory {
@@ -54,6 +57,7 @@ impl ReplaceCategory {
             Self::Oiv => "oiv",
             Self::Sound => "sound",
             Self::Map => "map",
+            Self::Game => "game",
         }
     }
 
@@ -66,6 +70,7 @@ impl ReplaceCategory {
             "oiv" => Some(Self::Oiv),
             "sound" => Some(Self::Sound),
             "map" => Some(Self::Map),
+            "game" => Some(Self::Game),
             _ => None,
         }
     }
@@ -955,6 +960,7 @@ impl Handler for ReplaceHandler {
                 })),
             });
         }
+        claims.extend(named_game_files(tree, &self.choices));
         claims
     }
 
@@ -1023,6 +1029,160 @@ impl Handler for ReplaceHandler {
 /// one line per kind of step they need, in plain words (owner, M5 close
 /// 2026-12-12: NVE has dozens of packages; one line per package did not
 /// say why). Empty when every package is installable.
+/// A136: loose game files the mod's own instructions name, with the game
+/// archive they go into (Faster Player Movement: "clip_move….rpf" and
+/// `move_p_m_zero.ycd`; MEZKUI Surf: "scaleform_web.rpf" and
+/// `www_mezkui_com.gfx` / `.ytd`). Each goes in by name (LML), like the
+/// other replace files. The same names in more than one folder are
+/// alternatives: the user picks a folder. Folders named "backup" /
+/// "original" hold the game's own files and are left out.
+fn named_game_files(tree: &ModTree, choices: &BTreeMap<String, String>) -> Vec<Claim> {
+    let docs: String = tree
+        .files
+        .iter()
+        .filter(|f| f.kind == FileKind::Text && !f.rel.to_ascii_lowercase().contains("__macosx"))
+        .filter_map(|f| tree.read_text(&f.rel, 256 * 1024).ok())
+        .collect::<Vec<_>>()
+        .join("\n")
+        .to_ascii_lowercase();
+    if !docs.contains(".rpf") {
+        return Vec::new();
+    }
+    let backup = |rel: &str| {
+        rel.to_ascii_lowercase()
+            .split('/')
+            .any(|d| d.contains("backup") || d == "original" || d == "originals" || d == "__macosx")
+    };
+    let stem = |n: &str| {
+        n.rsplit_once('.')
+            .map_or(n, |(s, _)| s)
+            .to_ascii_lowercase()
+    };
+    let gfx_stems: BTreeSet<String> = tree
+        .files
+        .iter()
+        .filter(|f| f.ext() == "gfx")
+        .map(|f| stem(f.name()))
+        .collect();
+    let named: Vec<&ModFile> = tree
+        .files
+        .iter()
+        .filter(|f| {
+            let ext = f.ext();
+            (ext == "ycd" || ext == "gfx" || (ext == "ytd" && gfx_stems.contains(&stem(f.name()))))
+                && docs.contains(&stem(f.name()))
+        })
+        .collect();
+    let left_out: Vec<Ignored> = named
+        .iter()
+        .filter(|f| backup(&f.rel))
+        .map(|f| Ignored {
+            rel: f.rel.clone(),
+            reason: Note::new("replace_backup_copy", &[]),
+        })
+        .collect();
+    // Folder → its files; folders with the same set of names are
+    // alternatives.
+    let mut by_dir: BTreeMap<String, Vec<&ModFile>> = BTreeMap::new();
+    for f in named.iter().filter(|f| !backup(&f.rel)) {
+        let dir = f.rel.rsplit_once('/').map_or("", |(d, _)| d).to_string();
+        by_dir.entry(dir).or_default().push(f);
+    }
+    if by_dir.is_empty() {
+        return Vec::new();
+    }
+    let names_of = |v: &Vec<&ModFile>| -> BTreeSet<String> {
+        v.iter().map(|f| f.name().to_ascii_lowercase()).collect()
+    };
+    let all_names: BTreeSet<String> = by_dir.values().flat_map(names_of).collect();
+    let overlap = by_dir.len() > 1
+        && by_dir
+            .values()
+            .map(names_of)
+            .map(|s| s.len())
+            .sum::<usize>()
+            > all_names.len();
+    let model = all_names.iter().next().map(|n| stem(n)).unwrap_or_default();
+    let key = format!("{ANSWER_PREFIX}game:{model}");
+    let (chosen, question) = if overlap {
+        match choices
+            .get(&key)
+            .filter(|v| by_dir.contains_key(v.as_str()))
+        {
+            Some(d) => (vec![d.clone()], None),
+            None => (
+                Vec::new(),
+                Some(Question {
+                    key: format!("{}{key}", crate::answers::VARIANT),
+                    code: "replace_choose_set".into(),
+                    options: by_dir
+                        .keys()
+                        .map(|d| Choice {
+                            id: d.clone(),
+                            label: Note::new("replace_set", &[d]),
+                        })
+                        .collect(),
+                    suggested: None,
+                }),
+            ),
+        }
+    } else {
+        (by_dir.keys().cloned().collect(), None)
+    };
+    let mut ignored = left_out;
+    for (d, fs) in &by_dir {
+        if overlap && !chosen.contains(d) && question.is_none() {
+            ignored.extend(fs.iter().map(|f| Ignored {
+                rel: f.rel.clone(),
+                reason: Note::new("variant_other_copy", &[]),
+            }));
+        }
+    }
+    let picked: Vec<&ModFile> = chosen
+        .iter()
+        .filter_map(|d| by_dir.get(d))
+        .flatten()
+        .copied()
+        .collect();
+    let files: Vec<ReplaceFile> = picked
+        .iter()
+        .map(|f| ReplaceFile {
+            rel: f.rel.clone(),
+            target: f.name().to_ascii_lowercase(),
+            game_path: None,
+            inner: None,
+        })
+        .collect();
+    let claimed: Vec<String> = if question.is_some() {
+        by_dir.values().flatten().map(|f| f.rel.clone()).collect()
+    } else {
+        picked.iter().map(|f| f.rel.clone()).collect()
+    };
+    let list: Vec<&str> = all_names.iter().map(String::as_str).collect();
+    vec![Claim {
+        handler: "replace".into(),
+        kind: PartKind::Replace,
+        title: list.join(", "),
+        files: claimed,
+        ignored,
+        score: 80,
+        evidence: vec![Note::new("replace_named_by_docs", &[&list.join(", ")])],
+        warnings: vec![Note::new("replace_game_file_untested", &[])],
+        infos: vec![],
+        needs: vec!["lml".into()],
+        question,
+        blocker: None,
+        detail: PartDetail::Replace(Box::new(ReplaceDetail {
+            category: ReplaceCategory::Game,
+            keep_installed: choices
+                .get(&winner_key(&model))
+                .is_some_and(|v| v == "keep"),
+            model,
+            files,
+        })),
+    }]
+}
+
 fn oiv_package_notes(tree: &ModTree) -> Vec<Note> {
     let mut out = Vec::new();
     {
@@ -1517,5 +1677,71 @@ mod tests {
             handler().notes(&tree),
             [Note::new("sound_encrypted", &["WEAPONS_PLAYER.rpf"])]
         );
+    }
+
+    /// A136: the owner's gap round samples (Faster Player Movement,
+    /// MEZKUI Surf): game files the readme names, a set to pick, backups
+    /// left out.
+    #[test]
+    fn game_files_the_readme_names_go_by_name() {
+        let (_t, t) = disk_tree(&[
+            (
+                "README.txt",
+                b"Go to mods\\x64c.rpf\\anim\\ingame\\clip_move_.rpf and replace move_p_m_zero.ycd and move_action@generic@core",
+            ),
+            ("FAST/move_p_m_zero.ycd", b"RSC7"),
+            ("FAST/move_action@generic@core.ycd", b"RSC7"),
+            ("VARIATION/RUN/move_p_m_zero.ycd", b"RSC7"),
+            ("VARIATION/RUN/move_action@generic@core.ycd", b"RSC7"),
+            ("BACKUP/move_p_m_zero.ycd", b"RSC7"),
+            ("other.ycd", b"RSC7"),
+        ]);
+        let c = &handler().detect(&t)[0];
+        let q = c.question.as_ref().expect("which set");
+        assert_eq!(q.key, "variant:replace:game:move_action@generic@core");
+        assert_eq!(q.options.len(), 2);
+        assert!(detail(c).files.is_empty());
+        assert!(
+            c.ignored
+                .iter()
+                .any(|i| i.rel == "BACKUP/move_p_m_zero.ycd")
+        );
+        let answered = ReplaceHandler {
+            choices: [(
+                "replace:game:move_action@generic@core".to_string(),
+                "VARIATION/RUN".to_string(),
+            )]
+            .into(),
+        };
+        let c = &answered.detect(&t)[0];
+        assert!(c.question.is_none());
+        let targets: Vec<&str> = detail(c).files.iter().map(|f| f.target.as_str()).collect();
+        assert_eq!(
+            targets,
+            ["move_action@generic@core.ycd", "move_p_m_zero.ycd"]
+        );
+        assert!(
+            detail(c)
+                .files
+                .iter()
+                .all(|f| f.rel.starts_with("VARIATION/RUN/"))
+        );
+        assert!(
+            !c.files.iter().any(|f| f == "other.ycd"),
+            "not named by the readme"
+        );
+
+        let (_t2, web) = disk_tree(&[
+            (
+                "INSTALL.txt",
+                b"Open update.rpf/x64/patch/data/cdimages/scaleform_web.rpf and import www_site_com.gfx, www_site_com.ytd",
+            ),
+            ("install/website/www_site_com.gfx", b"CFX"),
+            ("install/website/www_site_com.ytd", b"RSC7"),
+        ]);
+        let c = &handler().detect(&web)[0];
+        assert!(c.question.is_none());
+        assert_eq!(detail(c).files.len(), 2);
+        assert_eq!(detail(c).category, ReplaceCategory::Game);
     }
 }

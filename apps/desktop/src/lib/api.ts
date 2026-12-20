@@ -593,7 +593,8 @@ export interface DiskUsage {
   scannedAt: number;
 }
 
-export type ReplaceCategory = "vehicle" | "weapon" | "ped" | "data" | "oiv" | "sound" | "map";
+export type ReplaceCategory =
+  "vehicle" | "weapon" | "ped" | "data" | "oiv" | "sound" | "map" | "game";
 
 export interface ConflictPart {
   modId: string;
