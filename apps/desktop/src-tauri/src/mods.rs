@@ -2287,6 +2287,7 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
         let list = mod_install::installed(&lock(&state.db))?;
         let disabled = mod_install::disabled(&lock(&state.db))?;
         let risks = installed_risks(state);
+        let links = mod_install::update_links(&lock(&state.db)).unwrap_or_default();
         let root = lock(&state.game).as_ref().map(|g| g.root.clone());
         Ok(list
             .into_iter()
@@ -2320,6 +2321,14 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
                     mod_install::oiv_left_out(&lock(&state.db), &m.id).unwrap_or_default();
                 InstalledView {
                     left_out,
+                    update_of: links
+                        .iter()
+                        .find(|l| l.update == m.id)
+                        .map(|l| presentation::clean_name(&l.base_name)),
+                    updated_by: links
+                        .iter()
+                        .find(|l| l.base == m.id)
+                        .map(|l| presentation::clean_name(&l.update_name)),
                     reshade_presets,
                     version,
                     reshade_build,
@@ -2344,6 +2353,8 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
                 let (location, _) = installed_extras(state, &d.snapshot.id, None);
                 InstalledView {
                     left_out: Vec::new(),
+                    update_of: None,
+                    updated_by: None,
                     reshade_presets: None,
                     reshade_build: None,
                     msaa_off: None,
@@ -2485,6 +2496,10 @@ pub struct InstalledView {
     /// What the mod's package left out (owner, 2026-12-20): shown as
     /// "partly installed" with the reasons.
     pub left_out: Vec<gtaforge_core::oiv::Skipped>,
+    /// A137: the installed mod whose file this one updated.
+    pub update_of: Option<String>,
+    /// A137: the installed mod that updated this one's file; it goes first.
+    pub updated_by: Option<String>,
 }
 
 /// A135: an installed package's ReShade presets.

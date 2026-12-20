@@ -289,7 +289,9 @@
       "oiv_movie_left_out": "on purpose: start-up movie (can be ticked in the install report)",
       "other": "not supported"
     },
-    "pedMoneyTip": "While you play this character the game cannot see your money or properties; to get back, switch to another character with the character wheel (Alt) and back."
+    "pedMoneyTip": "While you play this character the game cannot see your money or properties; to get back, switch to another character with the character wheel (Alt) and back.",
+    "updateOf": "Update of {{name}}",
+    "confirmUpdatedBy": "{{name}} updated this mod's file. Remove {{name}} first (or both together); this mod cannot be removed alone."
   },
   "packs": {
     "title": "Mod Packs",
@@ -869,7 +871,8 @@
       "ped_streamed_unsupported": "{{a0}}: characters whose clothes come in separate parts are not supported yet, not installed",
       "ped_male_unsupported": "{{a0}}: no template for male peds yet, not installed",
       "xinput_skipped": "Your choice: XInput1_4.dll is left out.",
-      "replace_animation_refused": "This mod replaces the game's general movement animations; it stalled the game's streaming (far textures, the map, spawning and entering cars), so it is not installed."
+      "replace_animation_refused": "This mod replaces the game's general movement animations; it stalled the game's streaming (far textures, the map, spawning and entering cars), so it is not installed.",
+      "same_as_installed": "Already installed (it came with {{a0}}, the very same file); nothing to install."
     },
     "ignoredSummary": "{{count}} unused files (other variants)",
     "info": {
@@ -938,7 +941,8 @@
       "rage_battleye": "LSPDFR and RAGE Plugin Hook do not run while BattlEye is on. Turn BattlEye off in the Rockstar Games Launcher.",
       "rage_start": "These plugins load when you start the game with RAGEPluginHook.exe in the game folder. GTAForge never runs it.",
       "rage_xinput": "This file comes with RAGE Plugin Hook (game controller support). If the game folder already has an XInput1_4.dll, it is backed up first and put back when the mod is removed.",
-      "els_vcf_place": "These files go to ELS/pack_default in the game folder and go with the mod. ELS cannot light the lamps on this game version (3889): settings load and the keys click, but no light comes on. ELS cars still install and can be driven without lights; police cars without ELS use the game's own sirens and lights."
+      "els_vcf_place": "These files go to ELS/pack_default in the game folder and go with the mod. ELS cannot light the lamps on this game version (3889): settings load and the keys click, but no light comes on. ELS cars still install and can be driven without lights; police cars without ELS use the game's own sirens and lights.",
+      "update_of": "Updates a file of an installed mod ({{a0}}): {{a1}}. The old build is backed up and comes back when this mod goes."
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -958,7 +962,8 @@
       "conflicts_other": "{{count}} conflicts",
       "conflicts_zero": "No conflicts",
       "choose": "Choice needed",
-      "kept": "Existing files are kept"
+      "kept": "Existing files are kept",
+      "alreadyInstalled": "Already installed"
     },
     "renamed": "installed as {{to}} (was {{from}})",
     "kind": {

@@ -542,7 +542,7 @@ function ClaimChoices({
   titled: boolean;
 }) {
   const note = useNote();
-  const blocker = claim.blocker && claim.blocker.code !== "foreign_kept";
+  const blocker = claim.blocker && !CALM_BLOCKERS.includes(claim.blocker.code);
   if (!blocker && !hasChoice(claim)) return null;
   return (
     <div className="space-y-2" data-testid="claim-choices">
@@ -578,6 +578,10 @@ function ClaimChoices({
   );
 }
 
+/** Blockers that are no problem: the user's own file kept, a file another
+ * installed mod already brought (A140). Shown as information. */
+const CALM_BLOCKERS = ["foreign_kept", "same_as_installed"];
+
 /** Everything else about a part: notes, files left out, why it was
  * recognised. */
 function ClaimDetails({ claim }: { claim: Claim }) {
@@ -589,7 +593,7 @@ function ClaimDetails({ claim }: { claim: Claim }) {
         <span className="font-medium">{claim.title}</span>
         <ConfidenceLabel claims={[claim]} />
       </div>
-      {claim.blocker?.code === "foreign_kept" && (
+      {claim.blocker && CALM_BLOCKERS.includes(claim.blocker.code) && (
         <NoteBox level="info">{note("blocker", claim.blocker)}</NoteBox>
       )}
       {claim.detail.type === "script" && <ScriptFiles claim={claim} />}
@@ -1237,7 +1241,8 @@ export function ManifestRow({
   const warnings = modWarnings(mod, conflicts);
   const blocked = modBlocked(mod);
   // Every part stays out because the user keeps files already there.
-  const keptOnly = a.claims.length > 0 && a.claims.every((c) => c.blocker?.code === "foreign_kept");
+  const keptOnly =
+    a.claims.length > 0 && a.claims.every((c) => CALM_BLOCKERS.includes(c.blocker?.code ?? ""));
   const title = mod.displayName ?? mod.cleanName;
   const first = a.claims[0];
   // A known kind GTAForge cannot install yet (sound mods, A66): say so instead
@@ -1325,7 +1330,11 @@ export function ManifestRow({
           </div>
           <div className="shrink-0 text-right text-sm" data-testid="row-status">
             {blocked && keptOnly ? (
-              <span className="text-muted-foreground">{t("report.status.kept")}</span>
+              <span className="text-muted-foreground">
+                {a.claims.every((c) => c.blocker?.code === "same_as_installed")
+                  ? t("report.status.alreadyInstalled")
+                  : t("report.status.kept")}
+              </span>
             ) : blocked ? (
               <span className="text-destructive">{t("report.status.blocked")}</span>
             ) : asks ? (

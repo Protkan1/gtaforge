@@ -1044,6 +1044,77 @@ describe("install screen", () => {
     expect(screen.getByRole("button", { name: "Kurulacak bir şey yok" })).toBeDisabled();
   });
 
+  it("says calmly that a mod's file is already installed (A140)", async () => {
+    const first = report.mods[0];
+    if (!first) throw new Error("fixture");
+    const claim = (over: Partial<BatchReport["mods"][number]["analysis"]["claims"][number]>) => ({
+      handler: "script",
+      kind: "scriptAsi" as const,
+      title: "Menyoo.asi",
+      files: ["Menyoo.asi"],
+      ignored: [],
+      score: 95,
+      evidence: [],
+      warnings: [],
+      infos: [{ code: "foreign_files", args: ["Menyoo.asi"] }],
+      needs: ["scripthookv"],
+      question: null,
+      blocker: null,
+      detail: {
+        type: "script" as const,
+        runtime: "scriptHookV" as const,
+        shvdnVersion: null,
+        assembly: null,
+        libraries: [],
+        imports: ["scripthookv.dll"],
+        files: [{ rel: "Menyoo.asi", target: "Menyoo.asi" }],
+      },
+      ...over,
+    });
+    const withClaim = (c: ReturnType<typeof claim>): BatchReport => ({
+      ...report,
+      conflicts: [],
+      installable: 0,
+      installableScripts: c.question || c.blocker ? 0 : 1,
+      mods: [
+        {
+          ...first,
+          cleanName: "Menyoo",
+          analysis: { ...first.analysis, modId: "menyoo", claims: [c] },
+        },
+      ],
+    });
+    const asking = withClaim(
+      claim({
+        question: {
+          key: "foreign:menyoo.asi",
+          code: "foreign_files",
+          options: [
+            { id: "keep", label: { code: "foreign_keep", args: [] } },
+            { id: "replace", label: { code: "foreign_replace", args: [] } },
+          ],
+          suggested: "keep",
+        },
+      }),
+    );
+    api.modsPickFiles.mockResolvedValue(["menyoo.zip"]);
+    api.modsAnalyze.mockResolvedValue(asking);
+    api.modsAnswer.mockResolvedValue(
+      withClaim(claim({ blocker: { code: "foreign_kept", args: ["Menyoo.asi"] } })),
+    );
+    api.modsPickFiles.mockResolvedValue(["jailbreak.zip"]);
+    api.modsAnalyze.mockResolvedValue(
+      withClaim(
+        claim({ blocker: { code: "same_as_installed", args: ["GTA Online Offline Mod"] } }),
+      ),
+    );
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const row = await screen.findByTestId("mod-report");
+    expect(within(row).getByTestId("row-status")).toHaveTextContent("Zaten kurulu");
+    expect(row).not.toHaveClass("border-destructive");
+  });
+
   it("offers the compatibility patch with No as the default and sends Yes", async () => {
     const first = report.mods[0];
     if (!first) throw new Error("fixture");
@@ -3490,6 +3561,7 @@ describe("installed screen", () => {
           sharedUsers: 0,
         },
       ],
+      updateOf: "GTA 5 Redux",
       leftOut: [
         { code: "oiv_skip_audio", what: "a.awc" },
         { code: "oiv_skip_audio", what: "b.awc" },
@@ -3503,6 +3575,7 @@ describe("installed screen", () => {
     renderAt("/installed");
     const [card] = await screen.findAllByTestId("installed-mod");
     if (!card) throw new Error("card");
+    expect(within(card).getByTestId("update-of")).toHaveTextContent("GTA 5 Redux için güncelleme");
     expect(within(card).getByTestId("left-out")).toHaveTextContent(
       "Kısmen kuruldu: 4 dosya kurulamadı (2 ses dosyası (desteklenmiyor), 1 aynı adlı dosya, 1 bilerek atlandı)",
     );

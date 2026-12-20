@@ -289,7 +289,9 @@
       "oiv_movie_left_out": "bilerek: açılış videosu (Kurulum raporunda seçilebilir)",
       "other": "desteklenmiyor"
     },
-    "pedMoneyTip": "Bu karakterdeyken oyun parayı ve mülkleri göremez; geri dönmek için karakter çarkından (Alt) başka bir karaktere geçip dön."
+    "pedMoneyTip": "Bu karakterdeyken oyun parayı ve mülkleri göremez; geri dönmek için karakter çarkından (Alt) başka bir karaktere geçip dön.",
+    "updateOf": "{{name}} için güncelleme",
+    "confirmUpdatedBy": "Bu modun dosyasını {{name}} güncelledi. Önce {{name}} kaldırılmalı (ya da ikisi birlikte); bu mod tek başına kaldırılamaz."
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -869,7 +871,8 @@
       "ped_streamed_unsupported": "{{a0}}: kıyafeti ayrı parçalardan oluşan karakterler henüz desteklenmiyor, kurulmuyor",
       "ped_male_unsupported": "{{a0}}: erkek ped'ler için henüz şablon yok, kurulmuyor",
       "xinput_skipped": "Senin seçimin: XInput1_4.dll konmayacak.",
-      "replace_animation_refused": "Bu mod oyunun genel hareket animasyonlarını değiştiriyor; oyunun yükleme sistemini tıkadığı (uzak dokular, harita, araç çağırma, arabaya binme durdu) için kurulmadı."
+      "replace_animation_refused": "Bu mod oyunun genel hareket animasyonlarını değiştiriyor; oyunun yükleme sistemini tıkadığı (uzak dokular, harita, araç çağırma, arabaya binme durdu) için kurulmadı.",
+      "same_as_installed": "Zaten kurulu ({{a0}} ile geldi, dosya birebir aynı); yeniden kurulmasına gerek yok."
     },
     "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)",
     "info": {
@@ -938,7 +941,8 @@
       "rage_battleye": "LSPDFR ve RAGE Plugin Hook, BattlEye açıkken çalışmaz. Rockstar Games Launcher'da BattlEye'ı kapatman gerekir.",
       "rage_start": "Bu eklentiler, oyunu oyun klasöründeki RAGEPluginHook.exe ile açınca yüklenir. GTAForge bu programı hiç çalıştırmaz.",
       "rage_xinput": "Bu dosya RAGE Plugin Hook'la birlikte gelir (oyun kumandası desteği). Oyun klasöründe zaten bir XInput1_4.dll varsa önce yedeklenir, mod kaldırılınca eskisi geri konur.",
-      "els_vcf_place": "Bu dosyalar oyun klasöründeki ELS/pack_default klasörüne gider; mod kaldırılınca onlar da gider. ELS bu oyun sürümünde (3889) ışıkları yakamıyor: ayarlar okunuyor, tuşlar tıklıyor ama ışık yanmıyor. ELS'li araçlar yine kurulur ve ışıksız sürülebilir; ELS'li olmayan polis araçları oyunun kendi siren ve ışıklarıyla çalışır."
+      "els_vcf_place": "Bu dosyalar oyun klasöründeki ELS/pack_default klasörüne gider; mod kaldırılınca onlar da gider. ELS bu oyun sürümünde (3889) ışıkları yakamıyor: ayarlar okunuyor, tuşlar tıklıyor ama ışık yanmıyor. ELS'li araçlar yine kurulur ve ışıksız sürülebilir; ELS'li olmayan polis araçları oyunun kendi siren ve ışıklarıyla çalışır.",
+      "update_of": "Kurulu bir modun dosyasını güncelliyor ({{a0}}): {{a1}}. Eski sürüm yedeklenir; bu mod kaldırılınca geri gelir."
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -958,7 +962,8 @@
       "conflicts_other": "{{count}} çakışma",
       "conflicts_zero": "Çakışma yok",
       "choose": "Seçim gerekiyor",
-      "kept": "Mevcut dosyalar korunuyor"
+      "kept": "Mevcut dosyalar korunuyor",
+      "alreadyInstalled": "Zaten kurulu"
     },
     "renamed": "{{from}} → {{to}} olarak kuruldu",
     "kind": {

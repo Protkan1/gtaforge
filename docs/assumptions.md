@@ -3138,3 +3138,26 @@ at install (default: the one named "original", else the first), it can be
 changed in the Garage, and ReShade's earlier preset comes back when the
 mod goes.
 
+## A140 — Updates shown in the report and the Garage; the same file is "already installed" · D (owner test 2, 2026-12-20)
+
+Owner test 2 (GTA Online Offline Mod 1.0, then its 3.0 update, then iFruit
+Jailbreak). The journal shows the update worked as A137 says: 3.0's install
+backed up 1.0's DLL and put 3.0's in; disabling 3.0 put 1.0's back;
+disabling 1.0 then removed it. But the user saw none of it: the "updates an
+installed mod" note was only under "why", the Garage showed 3.0 as an
+unrelated mod, and the remove dialog of 1.0 did not say that 3.0 had to go
+first.
+
+Now: the note is also an information line of the report; the Garage card
+of an update says which mod it updates; the remove dialog of a mod another
+mod updated says to remove the update first (removing it alone stays
+refused, `E_MOD_UPDATED_BY`).
+
+iFruit Jailbreak's archive holds the very same `iFruitAddon2.dll` and
+`iFruit Jailbreak.dll` (same sha256) that GTA Online Offline Mod brought. A
+dropped file whose bytes equal the installed file another mod wrote is no
+clash: when all of a part's files are like that, the part is "already
+installed (came with …)", shown as information, not as an error. If only
+some are, the part is refused as before (the rest would need that mod's
+file).
+

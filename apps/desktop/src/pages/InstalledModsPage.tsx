@@ -594,6 +594,8 @@ export function InstalledModsPage() {
       .map((r) => r.part.model);
   };
   const confirmText = (m: InstalledMod) => {
+    // A137: the update goes first (removing this one alone is refused).
+    if (m.updatedBy) return t("installed.confirmUpdatedBy", { name: m.updatedBy });
     const rs = replaces.get(m.id) ?? [];
     if (rs.length > 0 && m.parts.every((p) => p.kind === "replace"))
       return t("installed.confirmReplace", { models: rs.map((r) => r.part.model).join(", ") });
@@ -740,6 +742,11 @@ export function InstalledModsPage() {
                 />
                 <span>{t("installed.reshadeBuild")}</span>
               </label>
+            )}
+            {m.updateOf && (
+              <p className="text-xs text-muted-foreground" data-testid="update-of">
+                {t("installed.updateOf", { name: m.updateOf })}
+              </p>
             )}
             {(m.leftOut ?? []).length > 0 && !m.disabled && (
               <p className="text-xs text-warning" data-testid="left-out">

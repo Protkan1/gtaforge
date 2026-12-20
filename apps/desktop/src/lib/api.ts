@@ -751,6 +751,10 @@ export interface InstalledMod {
   msaaOff?: boolean | null;
   /** What the mod's package left out (`oiv_skip_*` codes, what). */
   leftOut?: { code: string; what: string }[];
+  /** A137: the installed mod whose file this one updated. */
+  updateOf?: string | null;
+  /** A137: the installed mod that updated this one's file. */
+  updatedBy?: string | null;
   /** A135: the package's ReShade presets and the one in use ("" = none). */
   reshadePresets?: { options: string[]; current: string } | null;
   /** M6a: the mod's optional add-ons; `selected` = installed. */

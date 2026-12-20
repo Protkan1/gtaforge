@@ -37,6 +37,7 @@ const MAP_EDITOR: &str = "scripts/MapEditor.dll";
 pub const FOREIGN: &str = "foreign:";
 const OURS: &[&str] = &[
     "update_of",
+    "same_as_installed",
     "taken_by_installed",
     "same_target",
     "foreign_kept",
@@ -182,6 +183,7 @@ pub fn annotate(db: &Db, game_root: &Path, batch: &mut [BatchMod]) -> Result<(),
             let mut present = Vec::new();
             let mut mine = Vec::new();
             let mut updates: Vec<(String, String)> = Vec::new();
+            let mut identical: Vec<(String, String)> = Vec::new();
             for f in &sd.files {
                 let lower = f.target.to_ascii_lowercase();
                 let exists = game_root.join(&f.target).is_file();
@@ -192,6 +194,16 @@ pub fn annotate(db: &Db, game_root: &Path, batch: &mut [BatchMod]) -> Result<(),
                     continue;
                 }
                 if let Some((owner, _)) = written.get(&lower) {
+                    // A140: the very same file another mod brought (iFruit
+                    // Jailbreak inside GTA Online Offline Mod): nothing to do.
+                    let path = game_root.join(&f.target);
+                    if crate::hash::sha256_file(&path).ok()
+                        == crate::hash::sha256_file(&tree.path(&f.rel)).ok()
+                        && path.is_file()
+                    {
+                        identical.push((f.target.clone(), owner.clone()));
+                        continue;
+                    }
                     // A137: a newer build of the same .NET assembly is an
                     // update of that mod's file (backed up, put back when
                     // this mod goes).
@@ -215,14 +227,27 @@ pub fn annotate(db: &Db, game_root: &Path, batch: &mut [BatchMod]) -> Result<(),
             for t in &present {
                 c.infos.push(Note::new("library_present", &[t]));
             }
+            if blocked.is_none()
+                && let Some((target, owner)) = identical.first()
+            {
+                // Every file already in the game, same bytes: said calmly.
+                // Some of them only: the rest would clash with that mod.
+                blocked = Some(if mine.is_empty() {
+                    Note::new("same_as_installed", &[owner])
+                } else {
+                    Note::new("taken_by_installed", &[target, owner])
+                });
+            }
             if let Some(b) = blocked {
                 c.blocker = Some(b);
                 continue;
             }
             if let Some((_, owner)) = updates.first() {
                 let list: Vec<&str> = updates.iter().map(|(t, _)| t.as_str()).collect();
-                c.evidence
-                    .push(Note::new("update_of", &[owner, &list.join(", ")]));
+                let n = Note::new("update_of", &[owner, &list.join(", ")]);
+                // Shown in the report, not only under "why" (owner test 2).
+                c.infos.push(n.clone());
+                c.evidence.push(n);
             }
             for t in mine {
                 seen.insert(t, mod_name.clone());
@@ -636,8 +661,9 @@ mod tests {
             b[0].analysis.claims[0]
                 .blocker
                 .as_ref()
-                .map(|n| (n.code.as_str(), n.args[1].as_str())),
-            Some(("taken_by_installed", "a"))
+                .map(|n| (n.code.as_str(), n.args[0].as_str())),
+            Some(("same_as_installed", "a")),
+            "the same bytes: nothing to do (A140)"
         );
 
         // A LemonUI the user put there: used, never written or removed.
@@ -1049,6 +1075,27 @@ mod tests {
     /// update goes; the older mod cannot go first; an older build is no
     /// update.
     #[test]
+    fn the_same_file_another_mod_brought_is_said_calmly() {
+        let e = env();
+        let dll = dotnet(("Phone", [4, 0, 0, 0]), &[V3]);
+        install(
+            &e,
+            vec![batch_mod(&e, "big", &[("scripts/Phone.dll", dll.clone())])],
+        )
+        .expect("big");
+        let mut b = vec![batch_mod(&e, "small", &[("scripts/Phone.dll", dll)])];
+        annotate(&e.db, &e.game, &mut b).expect("check");
+        let n = b[0].analysis.claims[0]
+            .blocker
+            .as_ref()
+            .expect("nothing to do");
+        assert_eq!(
+            (n.code.as_str(), n.args[0].as_str()),
+            ("same_as_installed", "big")
+        );
+    }
+
+    #[test]
     fn a_newer_build_of_an_installed_file_is_an_update() {
         let e = env();
         let phone = |v: [u16; 4], extra: &[u8]| {
@@ -1092,10 +1139,22 @@ mod tests {
                 .iter()
                 .any(|n| n.code == "update_of" && n.args[0] == "old")
         );
+        assert!(
+            c.infos.iter().any(|n| n.code == "update_of"),
+            "shown in the report"
+        );
         install(&e, b).expect("update");
         assert_eq!(
             std::fs::read(e.game.join("scripts/Phone.dll")).expect("read"),
             new
+        );
+        let links = mod_install::update_links(&e.db).expect("links");
+        assert_eq!(
+            links
+                .iter()
+                .map(|l| (l.update.as_str(), l.base_name.as_str()))
+                .collect::<Vec<_>>(),
+            [("new", "old")]
         );
 
         let backups = e.t.path().join("backups");

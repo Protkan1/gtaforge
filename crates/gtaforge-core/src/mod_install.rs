@@ -4310,6 +4310,66 @@ type PackMember = (String, i64, String, String);
 /// (never once per removed car); separate folders are removed and
 /// `lml/mods.xml` is pruned once. `on_pack(done, total)` reports the
 /// rebuilds.
+/// A137: an installed mod (`update`) that replaced, with a backup, a file
+/// another installed mod (`base`) wrote.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UpdateLink {
+    pub update: String,
+    pub update_name: String,
+    pub base: String,
+    pub base_name: String,
+}
+
+/// id, name, files, replaced (target, sha256) of one installed part.
+type LinkRow = (String, String, Vec<String>, Vec<(String, String)>);
+
+/// Every update link between installed mods.
+pub fn update_links(db: &Db) -> Result<Vec<UpdateLink>, InstallError> {
+    let mut stmt = db.conn.prepare(
+        "SELECT m.id, m.name, p.files_json, p.replaced_json FROM installed_part p JOIN installed_mod m ON m.id = p.mod_id",
+    )?;
+    let list = |j: Option<String>| -> Vec<String> {
+        j.as_deref()
+            .and_then(|j| serde_json::from_str(j).ok())
+            .unwrap_or_default()
+    };
+    let rows: Vec<LinkRow> = stmt
+        .query_map([], |r| {
+            let replaced: Option<String> = r.get(3)?;
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                list(r.get(2)?),
+                replaced
+                    .as_deref()
+                    .and_then(|j| serde_json::from_str(j).ok())
+                    .unwrap_or_default(),
+            ))
+        })?
+        .collect::<Result<_, _>>()?;
+    let mut out = Vec::new();
+    for (id, name, _, replaced) in &rows {
+        for (rel, _) in replaced {
+            // The other mod that lists the replaced file as its own.
+            let base = rows
+                .iter()
+                .find(|(o, _, f, _)| o != id && f.iter().any(|x| x.eq_ignore_ascii_case(rel)));
+            if let Some((b, bn, _, _)) = base {
+                let l = UpdateLink {
+                    update: id.clone(),
+                    update_name: name.clone(),
+                    base: b.clone(),
+                    base_name: bn.clone(),
+                };
+                if !out.contains(&l) {
+                    out.push(l);
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
 pub fn prepare_uninstall_many(
     db: &Db,
     game_root: &Path,
@@ -4340,31 +4400,9 @@ pub fn prepare_uninstall_many(
     }
     // A137: a mod whose file another installed mod updated (and keeps a
     // backup of) stays until that update goes, or both go together.
-    {
-        let mine: BTreeSet<String> = parts
-            .iter()
-            .flat_map(|p| p.files.iter().map(|f| f.to_ascii_lowercase()))
-            .collect();
-        let mut stmt = db.conn.prepare(
-            "SELECT m.id, m.name, p.replaced_json FROM installed_part p JOIN installed_mod m ON m.id = p.mod_id",
-        )?;
-        let rows: Vec<(String, String, Option<String>)> = stmt
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-            .collect::<Result<_, _>>()?;
-        for (other, name, replaced) in rows {
-            if gone.contains(other.as_str()) {
-                continue;
-            }
-            let replaced: Vec<(String, String)> = replaced
-                .as_deref()
-                .and_then(|j| serde_json::from_str(j).ok())
-                .unwrap_or_default();
-            if replaced
-                .iter()
-                .any(|(rel, _)| mine.contains(&rel.to_ascii_lowercase()))
-            {
-                return Err(InstallError::UpdatedBy(name));
-            }
+    for l in update_links(db)? {
+        if gone.contains(l.base.as_str()) && !gone.contains(l.update.as_str()) {
+            return Err(InstallError::UpdatedBy(l.update_name));
         }
     }
     let work = work_root.join(uuid::Uuid::new_v4().to_string());
