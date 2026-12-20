@@ -262,7 +262,9 @@
     "pedHow": "Nasıl çağırılır — Menyoo: F8 → Player Options → Model Changer → Input Model → spawn adını yaz.",
     "weaponSpawnNames": "Silah spawn adları",
     "weaponHow": "Nasıl alınır — Menyoo: F8 → Weapon Options → Individual Weapons & Customisation → Favourites → Add New Weapon → spawn adını yaz (WEAPON_…) ve bir ad ver → listede seç → Equip Weapon. (Favourites ilk açılışta boş görünürse menüyü kapatıp yeniden aç.)",
-    "pedsLeftOut": "Kurulmayan kostümler: {{names}}"
+    "pedsLeftOut": "Kurulmayan kostümler: {{names}}",
+    "openGameFolder": "Oyun klasörünü aç",
+    "rageStart": "LSPDFR / RAGE Plugin Hook kurulu. Bu eklentiler için oyunu Steam'den değil, oyun klasöründeki RAGEPluginHook.exe ile aç (yukarıdaki \"Oyun klasörünü aç\"). LSPDFR kendiliğinden yüklenmezse oyunda F4 ile konsolu aç ve LoadPlugin \"LSPD First Response.dll\" yaz."
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -734,7 +736,8 @@
       "foreign_files": "Bu modun dosyaları oyunda zaten var ve onları GTAForge kurmadı (örneğin elle kurulmuş). Ne yapılsın?",
       "choose_replace_copy": "Bu modelin dosyaları birden fazla klasörde var. Hangisi kurulsun?",
       "ped_gender": "ReadMe bu ped için ayar vermiyor. Ped türü nedir?",
-      "xinput": "RAGE Plugin Hook kendi XInput1_4.dll dosyasını getiriyor. Oyun klasörüne konsun mu?"
+      "xinput": "RAGE Plugin Hook kendi XInput1_4.dll dosyasını getiriyor. Oyun klasörüne konsun mu?",
+      "xinput_exists": "XInput1_4.dll oyun klasöründe zaten var (GTAForge kurmadı). RAGE Plugin Hook'un kendi XInput1_4.dll'i konsun mu?"
     },
     "evidence": {
       "dlc_rpf_found": "dlc.rpf bulundu: {{a0}}",

@@ -2749,6 +2749,20 @@ Open for the owner (policy, CLAUDE.md "allowed targets"):
   question; replaced, it is backed up and put back on uninstall
   (`tests/rage_install.rs`). The report says so plainly.
 
+**Owner test 1 (2026-12-19):** RPH 1.131 started on 3889; LSPDFR loaded
+by hand (`LoadPlugin`, F4), the duty menu opened, then "Go On Duty"
+froze the game on the loading screen (killed after 5 minutes). Local
+findings: every one of the 1078 installed files equals the archive, but
+LSPDFR's two **empty** folders (`lspdfr/data/custom`, `routes`) were not
+made (empty folders were made only below `scripts/`; fixed: also below
+`plugins/` and `lspdfr/`). The RPH log stops when the duty menu closes,
+with no error; LSPDFR loads the callout plugins at that moment. No
+Windows hang record. Cause not proven; next test: callout packs switched
+off, LSPDFR reinstalled. Rule 10: if test 2 also fails, close with a safe
+rule and a release-blockers entry. GTAForge does not change RPH's
+"load at startup" setting (A125: never edits their files); the Garage
+tells how to load LSPDFR by hand.
+
 ## A121 — RPH and LSPDFR licences and GTAForge's install · D (owner, 2026-12-19)
 
 - `lspdfr/lspdfr_license.txt` (G17 Media, all rights reserved): personal,

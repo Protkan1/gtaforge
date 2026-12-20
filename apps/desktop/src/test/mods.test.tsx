@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import type {
   ReplaceCategory,
@@ -22,6 +22,7 @@ const api = vi.hoisted(() => ({
   modsPrecheck: vi.fn(),
   modsInstall: vi.fn(),
   modsInstalled: vi.fn(),
+  openGameFolder: vi.fn(),
   modsUninstall: vi.fn(),
   modsReplaced: vi.fn(),
   modsReplaceWinner: vi.fn(),
@@ -3353,6 +3354,38 @@ describe("installed screen", () => {
     expect(names()).toEqual(["TrainerV"]);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "yok böyle" } });
     expect(screen.getByText("Aramana uyan mod yok.")).toBeInTheDocument();
+  });
+
+  it("opens the game folder and says how to start LSPDFR (A120, A125)", async () => {
+    const lspdfr: InstalledMod = { ...car(300), id: "l1", name: "LSPDFR.zip", cleanName: "LSPDFR" };
+    lspdfr.parts = [
+      {
+        title: "LSPD First Response + RAGE Plugin Hook",
+        models: [],
+        renamedFrom: [],
+        classes: [],
+        pack: null,
+        folder: ".",
+        kind: "ragePlugin",
+        files: ["RAGEPluginHook.exe"],
+        sharedUsers: 0,
+      },
+    ];
+    api.openGameFolder.mockResolvedValue(null);
+    api.modsInstalled.mockResolvedValue([car(1)]);
+    renderAt("/installed");
+    await screen.findAllByTestId("installed-mod");
+    expect(screen.queryByTestId("rage-start")).toBeNull();
+    fireEvent.click(screen.getByTestId("open-game-folder"));
+    await waitFor(() => {
+      expect(api.openGameFolder).toHaveBeenCalled();
+    });
+    cleanup();
+    api.modsInstalled.mockResolvedValue([lspdfr]);
+    renderAt("/installed");
+    expect(await screen.findByTestId("rage-start")).toHaveTextContent(
+      "oyun klasöründeki RAGEPluginHook.exe ile aç",
+    );
   });
 
   it("renders only the visible rows of a big garage", async () => {

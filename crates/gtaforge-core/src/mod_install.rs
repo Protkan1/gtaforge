@@ -3723,8 +3723,15 @@ fn make_empty_dirs(
         else {
             continue;
         };
-        // Only inside a script's own folder, never `scripts/` itself.
-        if !dest.to_ascii_lowercase().starts_with("scripts/") || !seen.insert(dest.to_string()) {
+        // Only inside a script's own folder, never `scripts/` itself; also
+        // RAGE Plugin Hook's and LSPDFR's folders (LSPDFR ships empty
+        // `lspdfr/data/custom` and `routes`, owner test 2026-12-19).
+        let low = dest.to_ascii_lowercase();
+        if !["scripts/", "plugins", "lspdfr"]
+            .iter()
+            .any(|p| low.starts_with(p))
+            || !seen.insert(dest.to_string())
+        {
             continue;
         }
         let mut stack = vec![(tree.root.join(src), dest.to_string())];

@@ -237,9 +237,18 @@ pub fn annotate(db: &Db, game_root: &Path, batch: &mut [BatchMod]) -> Result<(),
                 _ => {
                     c.infos.push(Note::new("foreign_files", &[&list]));
                     if c.question.is_none() {
+                        // Name the file for RAGE Plugin Hook's XInput (owner, 2026-12-20).
+                        let xinput = c.handler == "rage"
+                            && foreign.len() == 1
+                            && foreign[0].eq_ignore_ascii_case(XINPUT);
                         c.question = Some(Question {
                             key,
-                            code: "foreign_files".into(),
+                            code: if xinput {
+                                "xinput_exists"
+                            } else {
+                                "foreign_files"
+                            }
+                            .into(),
                             options: ["keep", "replace"]
                                 .iter()
                                 .map(|o| Choice {

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   Check,
+  FolderOpen,
   ImagePlus,
   Info,
   LayoutGrid,
@@ -370,6 +371,12 @@ export function InstalledModsPage() {
   const off = useMotionOff();
   const qc = useQueryClient();
   const list = useQuery({ queryKey: QK.installed, queryFn: api.modsInstalled, retry: false });
+  const openFolder = useMutation({ mutationFn: () => api.openGameFolder() });
+  // A120, A125: GTAForge never starts RAGEPluginHook.exe; it opens the
+  // folder and says which file to start.
+  const hasRage = (list.data ?? []).some(
+    (m) => !m.disabled && m.parts.some((p) => p.kind === "ragePlugin"),
+  );
   const [confirm, setConfirm] = useState<InstalledMod | null>(null);
   const [picked, setPicked] = useState<InstalledMod | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -859,6 +866,17 @@ export function InstalledModsPage() {
   return (
     <>
       <PageHeader title={t("installed.title")} description={t("installed.description")}>
+        <Button
+          size="sm"
+          variant="secondary"
+          data-testid="open-game-folder"
+          onClick={() => {
+            openFolder.mutate();
+          }}
+        >
+          <FolderOpen aria-hidden />
+          {t("installed.openGameFolder")}
+        </Button>
         <div className="flex gap-1" role="group" aria-label={t("installed.view")}>
           {(["grid", "list"] as const).map((v) => (
             <Button
@@ -876,6 +894,11 @@ export function InstalledModsPage() {
           ))}
         </div>
       </PageHeader>
+      {hasRage && (
+        <p className="mb-3 text-sm text-muted-foreground" data-testid="rage-start">
+          {t("installed.rageStart")}
+        </p>
+      )}
       <CarSoundsDialog
         open={soundsOpen}
         busy={busy}

@@ -67,9 +67,12 @@ fn lspdfr(e: &Env) {
         ("lspdfr/lspdfr.ini", b"[a]"),
         ("lspdfr/LSPDFR Configurator.exe", b"cfg"),
         ("lspdfr/audio/scanner/A.wav", b"wav"),
+        ("lspdfr/data/agency.xml", b"<a/>"),
     ] {
         put(&e.downloads, &format!("LSPDFR/{rel}"), data);
     }
+    // LSPDFR ships empty folders it reads from.
+    std::fs::create_dir_all(e.downloads.join("LSPDFR/lspdfr/data/custom")).expect("mkdir");
 }
 
 fn callouts(e: &Env) {
@@ -102,6 +105,7 @@ fn lspdfr_and_a_callout_pack_install_and_the_users_xinput_comes_back() {
         .find(|c| c.title == "XInput1_4.dll")
         .expect("xinput part");
     let q = x.question.as_ref().expect("asked");
+    assert_eq!(q.code, "xinput_exists", "names the file");
     answers::save(&e.db, &batch[0].analysis.mod_id, &q.key, Some("replace")).expect("answer");
     script_check::annotate(&e.db, &e.game, &mut batch).expect("check");
     for m in &batch {
@@ -127,6 +131,10 @@ fn lspdfr_and_a_callout_pack_install_and_the_users_xinput_comes_back() {
     ] {
         assert!(e.game.join(rel).is_file(), "{rel}");
     }
+    assert!(
+        e.game.join("lspdfr/data/custom").is_dir(),
+        "empty folder of the archive made"
+    );
     assert!(!e.game.join("RPH_Readme.txt").exists());
     assert!(!e.game.join("README.txt").exists());
     assert_eq!(
@@ -202,11 +210,11 @@ fn a_failing_write_leaves_the_game_folder_unchanged() {
     let mut batch = vec![analyse(&e, "LSPDFR")];
     script_check::annotate(&e.db, &e.game, &mut batch).expect("check");
     let journal = Journal::new(&e.db, &e.backups);
-    for (step, stage) in [(0usize, Stage::AfterWriteTmp), (3, Stage::AfterRename)] {
+    for (step, stage) in [(0usize, Stage::AfterWriteTmp), (0, Stage::AfterRename)] {
         let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10)
             .expect("prepare");
         let fault = move |i: usize, s: Stage| {
-            if i == step && s == stage {
+            if i >= step && s == stage {
                 Err(std::io::Error::other("injected"))
             } else {
                 Ok(())

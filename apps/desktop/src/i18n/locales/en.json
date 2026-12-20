@@ -262,7 +262,9 @@
     "pedHow": "How to spawn — Menyoo: F8 → Player Options → Model Changer → Input Model → type the spawn name.",
     "weaponSpawnNames": "Weapon spawn names",
     "weaponHow": "How to get it — Menyoo: F8 → Weapon Options → Individual Weapons & Customisation → Favourites → Add New Weapon → type the spawn name (WEAPON_…) and a name → pick it in the list → Equip Weapon. (If Favourites is empty the first time, close and reopen it.)",
-    "pedsLeftOut": "Outfits not installed: {{names}}"
+    "pedsLeftOut": "Outfits not installed: {{names}}",
+    "openGameFolder": "Open game folder",
+    "rageStart": "LSPDFR / RAGE Plugin Hook is installed. For these plugins, start the game with RAGEPluginHook.exe in the game folder, not from Steam (\"Open game folder\" above). If LSPDFR does not load by itself, press F4 in the game and type LoadPlugin \"LSPD First Response.dll\"."
   },
   "packs": {
     "title": "Mod Packs",
@@ -734,7 +736,8 @@
       "foreign_files": "Files of this mod are already in the game and GTAForge did not install them (installed by hand, for example). What should happen?",
       "choose_replace_copy": "This model's files are in more than one folder. Which one should be installed?",
       "ped_gender": "The ReadMe gives no settings for this ped. What type of ped is it?",
-      "xinput": "RAGE Plugin Hook brings its own XInput1_4.dll. Put it in the game folder?"
+      "xinput": "RAGE Plugin Hook brings its own XInput1_4.dll. Put it in the game folder?",
+      "xinput_exists": "XInput1_4.dll is already in the game folder (not installed by GTAForge). Put RAGE Plugin Hook's own XInput1_4.dll there?"
     },
     "evidence": {
       "dlc_rpf_found": "dlc.rpf found: {{a0}}",
