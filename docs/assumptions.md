@@ -3205,3 +3205,17 @@ need it. Release blocker 31.
 Also from this test: Updated Spawn Colors works in the game (a DLC car
 spawned in five different colours), so A141's route is confirmed.
 
+## A143 — Simmy Motels Redux 2.1 does not load on Legacy SHVDN 3.7.0 · D (owner, 2026-12-20; rule 10)
+
+The script's assembly says API 3.6, so the API-version check called it
+compatible. In the game the constructor throws MissingMethodException for
+`GTA.FeedPost GTA.UI.Notification.PostTicker(string, bool, bool)`; the
+installed SHVDN has `FeedPost` but not this overload (it came with the
+Enhanced-era builds). Closed as a known issue (sha256 plus size, unticked by
+default), release blockers 32. Gap noted, not built: checking each member
+reference of a script against the installed SHVDN API would catch this
+before install. Version 2.0 of the mod was not tested (no archive).
+
+The game's ReShade is 6.8.0; its log cannot tell the full add-on build from
+the standard one, so GGX waits (owner, 2026-12-20).
+

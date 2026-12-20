@@ -329,6 +329,16 @@
       },
       "issue": "Bu mod oyunun genel hareket animasyonlarını değiştiriyor; oyunun yükleme sistemini tıkadığı için kurulmaz",
       "source": "Owner test, Legacy 3889, 2026-12-20: far textures, the pause map, car spawns, entering cars and car collisions all stalled; back to normal with only this mod disabled (A138)"
+    },
+    {
+      "sha256": "b5761376eae3c3179b2d588fccad021c272b7acc318fa79ae54018ed5666c980",
+      "size": 14848,
+      "name": "Simmy Motels Redux 2.1, SimmyMotelsRedux.dll",
+      "builds": {
+        "min": 3258
+      },
+      "issue": "Bu oyun sürümünde yüklenmiyor: mod, buradaki ScriptHookVDotNet'te olmayan bir bildirim metodunu (Enhanced için güncellenmiş sürüm) kullanıyor",
+      "source": "Owner test Gap round, Legacy 3889, SHVDN 3.7.0, 2026-12-20: ScriptHookVDotNet.log shows MissingMethodException for Notification.PostTicker returning FeedPost in the script constructor; the script never starts (A143)"
     }
   ]
 }
