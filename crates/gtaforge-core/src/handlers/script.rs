@@ -651,6 +651,54 @@ impl Handler for ScriptHandler {
                     }
                 }
             }
+            // A137: a data folder shipped under another name than the one
+            // the code opens (GTA Online Offline Mod: the archive has
+            // `GTA Online Offline Assets/`, the code reads `scripts\GTA
+            // Offline-Online Mod Assets\…`). When at least two files the
+            // code names by full path agree on one folder for another, the
+            // rest of that folder goes there too, keeping its layout.
+            let mut roots: BTreeMap<(String, String), usize> = BTreeMap::new();
+            for f in files
+                .iter()
+                .filter(|f| code_paths.iter().any(|p| p.eq_ignore_ascii_case(&f.target)))
+            {
+                let src: Vec<&str> = f.rel.split('/').collect();
+                let dst: Vec<&str> = f.target.split('/').collect();
+                let mut k = 1;
+                while k < src.len()
+                    && k < dst.len()
+                    && src[src.len() - 1 - k].eq_ignore_ascii_case(dst[dst.len() - 1 - k])
+                {
+                    k += 1;
+                }
+                if k < src.len() && k < dst.len() {
+                    let s_root = src[..src.len() - k].join("/");
+                    let d_root = dst[..dst.len() - k].join("/");
+                    *roots.entry((s_root, d_root)).or_default() += 1;
+                }
+            }
+            for ((s_root, d_root), n) in roots {
+                let one_target = |r: &str| {
+                    r.eq_ignore_ascii_case(&s_root)
+                        || !d_root.to_ascii_lowercase().starts_with("scripts/")
+                };
+                if n < 2 || one_target(&d_root) {
+                    continue;
+                }
+                let prefix = format!("{}/", s_root.to_ascii_lowercase());
+                for f in tree.files.iter().filter(|f| {
+                    f.rel.to_ascii_lowercase().starts_with(&prefix)
+                        && !mains.contains(f.rel.as_str())
+                        && !taken.contains(&f.rel)
+                }) {
+                    if !files.iter().any(|g| g.rel == f.rel) {
+                        files.push(ScriptFile {
+                            rel: f.rel.clone(),
+                            target: format!("{d_root}/{}", &f.rel[prefix.len()..]),
+                        });
+                    }
+                }
+            }
             let facts = x.facts.clone().unwrap_or_default();
             let assembly = facts.dotnet.as_ref().and_then(|d| d.assembly.clone());
             let libraries: Vec<AssemblyName> = facts
@@ -1280,6 +1328,45 @@ mod tests {
                 "scripts/WebWheelVIcons/tick.wav",
             ]
         );
+    }
+
+    /// A137 (GTA Online Offline Mod): the data folder shipped under
+    /// another name goes where the code reads it, whole.
+    #[test]
+    fn a_renamed_data_folder_follows_the_code() {
+        let code = dotnet_with_literals(
+            ("Offline", [1, 0, 0, 0]),
+            &[V3],
+            &[
+                "scripts\\Offline Assets\\Inventory\\Inv.xml",
+                "scripts\\Offline Assets\\Weapons\\Loadout.xml",
+                "scripts\\Offline Assets\\Save Data\\",
+            ],
+        );
+        let (_t, t) = tree(&[
+            ("Mod/Offline.dll", code),
+            ("Mod/Other Name Assets/Inventory/Inv.xml", b"<a/>".to_vec()),
+            (
+                "Mod/Other Name Assets/Weapons/Loadout.xml",
+                b"<a/>".to_vec(),
+            ),
+            ("Mod/Other Name Assets/Save Data/Save.xml", b"<a/>".to_vec()),
+            ("Mod/Other Name Assets/Missions/call.wav", b"RIFF".to_vec()),
+        ]);
+        let a = run(&t, &[]);
+        let mut got = targets(&a.claims[0]);
+        got.sort();
+        assert_eq!(
+            got,
+            [
+                "scripts/Offline Assets/Inventory/Inv.xml",
+                "scripts/Offline Assets/Missions/call.wav",
+                "scripts/Offline Assets/Save Data/Save.xml",
+                "scripts/Offline Assets/Weapons/Loadout.xml",
+                "scripts/Offline.dll",
+            ]
+        );
+        assert!(a.unclaimed.is_empty(), "{:?}", a.unclaimed);
     }
 
     #[test]

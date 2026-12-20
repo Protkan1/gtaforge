@@ -36,6 +36,7 @@ const MAP_EDITOR: &str = "scripts/MapEditor.dll";
 /// Answer key prefix of the "files exist" question.
 pub const FOREIGN: &str = "foreign:";
 const OURS: &[&str] = &[
+    "update_of",
     "taken_by_installed",
     "same_target",
     "foreign_kept",
@@ -71,6 +72,18 @@ fn clear(c: &mut Claim) {
     {
         c.question = None;
     }
+}
+
+/// A137: `new` is a build of the same .NET assembly as the installed
+/// `old`, not older, and not the same file: an update of it.
+fn is_update(new: &Path, old: &Path) -> bool {
+    let read = |p: &Path| crate::pe_facts::read(p).ok()?.dotnet?.assembly;
+    let (Some(n), Some(o)) = (read(new), read(old)) else {
+        return false;
+    };
+    n.name.eq_ignore_ascii_case(&o.name)
+        && n.version >= o.version
+        && crate::hash::sha256_file(new).ok() != crate::hash::sha256_file(old).ok()
 }
 
 pub fn annotate(db: &Db, game_root: &Path, batch: &mut [BatchMod]) -> Result<(), InstallError> {
@@ -132,6 +145,7 @@ pub fn annotate(db: &Db, game_root: &Path, batch: &mut [BatchMod]) -> Result<(),
     for m in batch.iter_mut() {
         let answers = crate::answers::load(db, &m.analysis.mod_id).unwrap_or_default();
         let mod_name = m.analysis.mod_name.clone();
+        let tree = &m.tree;
         for c in &mut m.analysis.claims {
             clear(c);
             // A38: a Menyoo placement needs Menyoo, and never replaces a
@@ -167,6 +181,7 @@ pub fn annotate(db: &Db, game_root: &Path, batch: &mut [BatchMod]) -> Result<(),
             let mut blocked = None;
             let mut present = Vec::new();
             let mut mine = Vec::new();
+            let mut updates: Vec<(String, String)> = Vec::new();
             for f in &sd.files {
                 let lower = f.target.to_ascii_lowercase();
                 let exists = game_root.join(&f.target).is_file();
@@ -177,6 +192,14 @@ pub fn annotate(db: &Db, game_root: &Path, batch: &mut [BatchMod]) -> Result<(),
                     continue;
                 }
                 if let Some((owner, _)) = written.get(&lower) {
+                    // A137: a newer build of the same .NET assembly is an
+                    // update of that mod's file (backed up, put back when
+                    // this mod goes).
+                    if is_update(&tree.path(&f.rel), &game_root.join(&f.target)) {
+                        updates.push((f.target.clone(), owner.clone()));
+                        mine.push(lower);
+                        continue;
+                    }
                     blocked = Some(Note::new("taken_by_installed", &[&f.target, owner]));
                     break;
                 }
@@ -195,6 +218,11 @@ pub fn annotate(db: &Db, game_root: &Path, batch: &mut [BatchMod]) -> Result<(),
             if let Some(b) = blocked {
                 c.blocker = Some(b);
                 continue;
+            }
+            if let Some((_, owner)) = updates.first() {
+                let list: Vec<&str> = updates.iter().map(|(t, _)| t.as_str()).collect();
+                c.evidence
+                    .push(Note::new("update_of", &[owner, &list.join(", ")]));
             }
             for t in mine {
                 seen.insert(t, mod_name.clone());
@@ -1013,5 +1041,81 @@ mod tests {
         assert!(!e.game.join("scripts/Burger.dll").exists());
         remove(&e, &["Club"]);
         assert!(!e.game.join("ikpMP3.dll").exists());
+    }
+
+    /// A137 (owner, 2026-12-20): iFruitAddon2 4.0 (iFruit Jailbreak) over
+    /// the installed 3.1.1, the GTA Online Offline Mod 3.0 DLL over 1.0: an
+    /// update of an installed mod's file, backed up and put back when the
+    /// update goes; the older mod cannot go first; an older build is no
+    /// update.
+    #[test]
+    fn a_newer_build_of_an_installed_file_is_an_update() {
+        let e = env();
+        let phone = |v: [u16; 4], extra: &[u8]| {
+            let mut b = dotnet(("Phone", v), &[V3]);
+            b.extend_from_slice(extra);
+            b
+        };
+        install(
+            &e,
+            vec![batch_mod(
+                &e,
+                "old",
+                &[("scripts/Phone.dll", phone([3, 1, 1, 0], b""))],
+            )],
+        )
+        .expect("old");
+        let before = std::fs::read(e.game.join("scripts/Phone.dll")).expect("read");
+
+        let mut b = vec![batch_mod(
+            &e,
+            "older",
+            &[("scripts/Phone.dll", phone([2, 0, 0, 0], b"x"))],
+        )];
+        annotate(&e.db, &e.game, &mut b).expect("check");
+        assert_eq!(
+            b[0].analysis.claims[0]
+                .blocker
+                .as_ref()
+                .map(|n| n.code.as_str()),
+            Some("taken_by_installed"),
+            "an older build is no update"
+        );
+
+        let new = phone([4, 0, 0, 0], b"new");
+        let mut b = vec![batch_mod(&e, "new", &[("scripts/Phone.dll", new.clone())])];
+        annotate(&e.db, &e.game, &mut b).expect("check");
+        let c = &b[0].analysis.claims[0];
+        assert!(c.blocker.is_none(), "{:?}", c.blocker);
+        assert!(
+            c.evidence
+                .iter()
+                .any(|n| n.code == "update_of" && n.args[0] == "old")
+        );
+        install(&e, b).expect("update");
+        assert_eq!(
+            std::fs::read(e.game.join("scripts/Phone.dll")).expect("read"),
+            new
+        );
+
+        let backups = e.t.path().join("backups");
+        let refused = mod_install::prepare_uninstall_many(
+            &e.db,
+            &e.game,
+            &e.t.path().join("work"),
+            &backups,
+            &["old".to_string()],
+            &|_, _| {},
+        );
+        assert!(matches!(refused, Err(InstallError::UpdatedBy(ref n)) if n == "new"));
+
+        remove(&e, &["new"]);
+        assert_eq!(
+            std::fs::read(e.game.join("scripts/Phone.dll")).expect("read"),
+            before,
+            "the old build is back"
+        );
+        remove(&e, &["old"]);
+        assert!(!e.game.join("scripts/Phone.dll").exists());
     }
 }

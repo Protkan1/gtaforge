@@ -65,6 +65,10 @@ pub enum InstallError {
     MapClash(String),
     #[error("gameconfig: {0}")]
     Gameconfig(String),
+    /// A137: another installed mod updated one of this mod's files; that
+    /// one goes first.
+    #[error("{0} updated this mod's files; remove it first")]
+    UpdatedBy(String),
 }
 
 impl InstallError {
@@ -76,6 +80,7 @@ impl InstallError {
             InstallError::MapClash(_) => "E_MAP_CLASH",
             InstallError::NotInstalled(_) => "E_MOD_NOT_INSTALLED",
             InstallError::Nothing => "E_NOTHING_TO_INSTALL",
+            InstallError::UpdatedBy(_) => "E_MOD_UPDATED_BY",
             _ => "E_INSTALL",
         }
     }
@@ -3454,7 +3459,12 @@ fn plan_script_part(
         PartKind::RagePlugin => "ragePlugin",
     };
     let library = claim.kind == PartKind::ScriptLibrary;
-    let replace = claim.evidence.iter().any(|n| n.code == "foreign_replace");
+    // A137: an update of another installed mod's file replaces it the same
+    // way (backed up, put back when this mod goes).
+    let replace = claim
+        .evidence
+        .iter()
+        .any(|n| n.code == "foreign_replace" || n.code == "update_of");
     let written = written_files(db)?;
     let mut part = PartRow::new(index, &claim.title, kind);
     let shared_before = mod_shared.len();
@@ -4327,6 +4337,35 @@ pub fn prepare_uninstall_many(
         names.push(name);
         store_dirs.push(PathBuf::from(store_dir));
         parts.extend(load_parts(db, id)?);
+    }
+    // A137: a mod whose file another installed mod updated (and keeps a
+    // backup of) stays until that update goes, or both go together.
+    {
+        let mine: BTreeSet<String> = parts
+            .iter()
+            .flat_map(|p| p.files.iter().map(|f| f.to_ascii_lowercase()))
+            .collect();
+        let mut stmt = db.conn.prepare(
+            "SELECT m.id, m.name, p.replaced_json FROM installed_part p JOIN installed_mod m ON m.id = p.mod_id",
+        )?;
+        let rows: Vec<(String, String, Option<String>)> = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<Result<_, _>>()?;
+        for (other, name, replaced) in rows {
+            if gone.contains(other.as_str()) {
+                continue;
+            }
+            let replaced: Vec<(String, String)> = replaced
+                .as_deref()
+                .and_then(|j| serde_json::from_str(j).ok())
+                .unwrap_or_default();
+            if replaced
+                .iter()
+                .any(|(rel, _)| mine.contains(&rel.to_ascii_lowercase()))
+            {
+                return Err(InstallError::UpdatedBy(name));
+            }
+        }
     }
     let work = work_root.join(uuid::Uuid::new_v4().to_string());
     fs::create_dir_all(&work)?;

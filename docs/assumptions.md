@@ -3075,3 +3075,28 @@ LML replaces those, and whether a name new to the game (MEZKUI's own
 so. Same-name files of different archives (Redux's 16) stay out: LML
 matches by name, so which one is meant cannot be told.
 
+## A137 — Updates of an installed mod's files; a renamed data folder · D (owner, 2026-12-20)
+
+GTA Online Offline Mod 3.0 is only a newer `GTA Offline-Online Mod.dll`
+("download 1.0 first"); iFruit Jailbreak ships `iFruitAddon2.dll` 4.0 over
+the installed 3.1.1 (owner: allowed, with the old one backed up). Local
+check: the only installed mod using iFruitAddon2 is Enable All Interiors,
+built against 2.1; whether it runs with 4.0 is part of the game test.
+
+Rule: a dropped script file whose target an installed mod owns is an
+update of it when both are builds of the same .NET assembly, the new one
+not older and not the same file. It goes in like a file the user chose
+to replace (backed up, put back when the update goes); the report says
+which mod it updates. An older build or another assembly stays refused
+("taken by an installed mod"). The older mod cannot be removed while the
+update holds a backup of its file (`E_MOD_UPDATED_BY`), unless both go
+together.
+
+The Offline Mod's DLL reads `scripts\GTA Offline-Online Mod Assets\…`
+(string literals: `Inventory\PlayerInventory.xml`,
+`Weapons\CurrentLoadout.xml`, `Save Data\`, `MissionStuff`,
+`TrevorMissions_RonCall.wav`, `Style Save Data`); the archive ships the
+folder as `GTA Online Offline Assets`. When at least two files the code
+names by full path map one archive folder onto one folder below
+`scripts/`, the rest of that folder follows, keeping its layout.
+

@@ -673,7 +673,8 @@
     "E_STORE_MODIFIED": "GTAForge’un sakladığı kopya değişmiş: {{message}}. Bu dosya oyundakiyle bağlantılıydı (hard link), oyundaki dosya düzenlenmiş olabilir. Hiçbir şey değişmedi; modu kaldırıp yeniden ekle.",
     "E_NO_SPACE": "Diskte yeterli yer yok; hiçbir şey değişmedi ({{message}}).",
     "E_INTAKE_MISSING_PART": "Çok parçalı arşivin bir parçası eksik ya da bozuk: {{message}}. Bütün parçaları aynı klasöre koy.",
-    "E_INTAKE_NEEDS_CONFIRM": "Bu mod 2 GB’tan büyük ve açılması onaylanmadı. Yeniden bırakıp onayla."
+    "E_INTAKE_NEEDS_CONFIRM": "Bu mod 2 GB’tan büyük ve açılması onaylanmadı. Yeniden bırakıp onayla.",
+    "E_MOD_UPDATED_BY": "Bu modun dosyalarını başka bir kurulu mod güncelledi. Önce o güncellemeyi kaldır."
   },
   "report": {
     "oivPreset": "ReShade görünümü (ön ayar):",
@@ -802,7 +803,8 @@
       "rage_package": "RAGE Plugin Hook paketi (RAGEPluginHook.exe)",
       "rage_plugin": "RAGE Plugin Hook / LSPDFR eklentisi (plugins klasöründe)",
       "els_vcf": "ELS ışık ayar dosyaları (VCF) şu araçlar için: {{a0}}",
-      "replace_named_by_docs": "Modun kendi talimatı bu oyun dosyalarını arşivleriyle birlikte adıyla anıyor: {{a0}}. Oyundaki aynı adlı dosyanın yerine geçer (LML)."
+      "replace_named_by_docs": "Modun kendi talimatı bu oyun dosyalarını arşivleriyle birlikte adıyla anıyor: {{a0}}. Oyundaki aynı adlı dosyanın yerine geçer (LML).",
+      "update_of": "Kurulu bir modun dosyasını güncelliyor ({{a0}}): {{a1}}. Eski sürüm yedeklenir; bu mod kaldırılınca geri gelir."
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",

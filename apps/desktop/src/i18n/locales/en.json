@@ -673,7 +673,8 @@
     "E_STORE_MODIFIED": "GTAForge's stored copy has changed: {{message}}. It was linked to the game's file (hard link), which was probably edited. Nothing changed; remove the mod and add it again.",
     "E_NO_SPACE": "Not enough disk space; nothing changed ({{message}}).",
     "E_INTAKE_MISSING_PART": "A part of the multi-part archive is missing or damaged: {{message}}. Put all parts in one folder.",
-    "E_INTAKE_NEEDS_CONFIRM": "This mod is larger than 2 GB and unpacking it was not confirmed. Drop it again and confirm."
+    "E_INTAKE_NEEDS_CONFIRM": "This mod is larger than 2 GB and unpacking it was not confirmed. Drop it again and confirm.",
+    "E_MOD_UPDATED_BY": "Another installed mod updated this mod's files. Remove that update first."
   },
   "report": {
     "oivPreset": "ReShade look (preset):",
@@ -802,7 +803,8 @@
       "rage_package": "RAGE Plugin Hook package (RAGEPluginHook.exe)",
       "rage_plugin": "RAGE Plugin Hook / LSPDFR plugin (in the plugins folder)",
       "els_vcf": "ELS light settings (VCF) for these cars: {{a0}}",
-      "replace_named_by_docs": "The mod's own instructions name these game files with their archives: {{a0}}. They replace the game's files of the same name (LML)."
+      "replace_named_by_docs": "The mod's own instructions name these game files with their archives: {{a0}}. They replace the game's files of the same name (LML).",
+      "update_of": "Updates a file of an installed mod ({{a0}}): {{a1}}. The old build is backed up and comes back when this mod goes."
     },
     "warning": {
       "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
