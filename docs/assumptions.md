@@ -3032,3 +3032,23 @@ folder from parts: `Path.Combine(<game>, "scripts", "WebWheelVIcons")`. A
 folder next to a source script whose name is a whole string literal of
 its code now goes whole below `scripts/` (A132 needed the full path).
 
+## A135 — An OIV package's ReShade presets; "partly installed" in the Garage · D (owner, 2026-12-20)
+
+GTA 5 Redux v1.21 (local check of the owner's install): the package
+(3.3 GB, not 30 GB) went in but for 48 steps (27 sound files, 16 files of
+the same name in two archives, 5 on purpose); timecycle, visualsettings
+and weather files are in. Its 14 ReShade presets were copied to the game
+folder, but ReShade kept its own empty `ReShadePreset.ini`: Redux's look
+was never on.
+
+Now a package's presets (`.ini` files for the game folder that read as
+ReShade presets) are offered in the report, default the one whose name
+has "original", else the first; the choice sets `[GENERAL] PresetPath` in
+`ReShade.ini` through the journal (the preset files themselves are not
+changed) and the old value comes back when the mod goes. The Garage
+lists the presets of an installed package and switches them without a
+re-install (also for packages installed before this). The Garage shows a
+package that left steps out as "partly installed", grouped (sound, same
+name, other, on purpose), with the list in the details; it is read again
+from the stored copy.
+

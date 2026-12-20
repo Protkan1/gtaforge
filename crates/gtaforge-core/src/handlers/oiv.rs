@@ -455,6 +455,33 @@ impl Handler for OivHandler {
                     .is_none_or(|v| v != crate::game_settings::KEEP);
                 pkg.msaa_off = Some(oiv::MsaaOff { document, turn_off });
             }
+            // A135: ReShade presets among the files for the game folder.
+            let presets: Vec<String> = pkg
+                .root_files
+                .iter()
+                .filter(|f| !f.dest.contains('/') && f.dest.to_ascii_lowercase().ends_with(".ini"))
+                .filter(|f| {
+                    tree.read_text(&f.source, 1 << 20)
+                        .is_ok_and(|t| crate::reshade::is_preset(&t))
+                })
+                .map(|f| f.dest.clone())
+                .collect();
+            if !presets.is_empty() {
+                let chosen = match self.choices.get(&oiv::preset_key(&dir)) {
+                    Some(v) if v == oiv::PRESET_KEEP => String::new(),
+                    Some(v) if presets.iter().any(|p| p == v) => v.clone(),
+                    // The mod's "original" look first, else its first preset.
+                    _ => presets
+                        .iter()
+                        .find(|p| p.to_ascii_lowercase().contains("original"))
+                        .unwrap_or(&presets[0])
+                        .clone(),
+                };
+                pkg.reshade_preset = Some(oiv::PresetChoice {
+                    options: presets,
+                    chosen,
+                });
+            }
             let mut c = claim(tree, &dir, pkg);
             if let Some((_, q)) = asked.iter().find(|(k, _)| *k == i) {
                 c.question = Some(q.clone());

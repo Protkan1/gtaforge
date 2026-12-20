@@ -370,6 +370,7 @@ export interface Claim {
         reshadeBuild?: { source: string; used: boolean } | null;
         /** A94: the mod's documents ask for in-game MSAA off. */
         msaaOff?: { document: string; turnOff: boolean } | null;
+        reshadePreset?: { options: string[]; chosen: string } | null;
         /** M6a: the mod's optional add-ons (first package only). */
         addons?: OivAddon[];
         /** M4.5b: the mod's layouts when this package is the chosen one. */
@@ -421,6 +422,8 @@ export const oivShadersKey = (dir: string) => `variant:oiv:shaders:${dir}`;
 /** Answer key of an OIV package's own ReShade build choice (A92). */
 export const oivReShadeBuildKey = (dir: string) => `variant:oiv:reshade_build:${dir}`;
 export const oivMsaaKey = (dir: string) => `variant:oiv:msaa:${dir}`;
+/** A135: the ReShade preset an OIV package's look starts with. */
+export const oivPresetKey = (dir: string) => `variant:oiv:reshade_preset:${dir}`;
 export const oivAddonKey = (dir: string) => `variant:oiv:addon:${dir}`;
 
 /** A group of an installed OIV package's LML replacements (M4.5b). */
@@ -745,6 +748,10 @@ export interface InstalledMod {
   reshadeBuild?: boolean | null;
   /** A94: the mod asks for MSAA off; whether GTAForge keeps it off. */
   msaaOff?: boolean | null;
+  /** What the mod's package left out (`oiv_skip_*` codes, what). */
+  leftOut?: { code: string; what: string }[];
+  /** A135: the package's ReShade presets and the one in use ("" = none). */
+  reshadePresets?: { options: string[]; current: string } | null;
   /** M6a: the mod's optional add-ons; `selected` = installed. */
   addons?: OivAddon[];
   /** Disabled for a while (M3.5): out of the game, stored copy kept. */
@@ -831,6 +838,8 @@ export const api = {
     call<null>("mods_set_setting", { id, file, key, apply }),
   modsReshadeBuild: (id: string, useBuild: boolean) =>
     call<null>("mods_reshade_build", { id, useBuild }),
+  modsReshadePreset: (id: string, preset: string) =>
+    call<null>("mods_reshade_preset", { id, preset }),
   modsMsaaOff: (id: string, off: boolean) => call<string | null>("mods_msaa_off", { id, off }),
   modsOivAddon: (id: string, dir: string, on: boolean) =>
     call<null>("mods_oiv_addon", { id, dir, on }),

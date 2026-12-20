@@ -2190,3 +2190,137 @@ fn parts_left_out_are_listed_for_the_garage() {
         .expect("mod");
     assert_eq!(m.parts_left_out, [left]);
 }
+
+/// A135 (owner, GTA 5 Redux): the package's presets go to the game folder;
+/// the chosen one (default: the "original" one) becomes ReShade's preset,
+/// and the old `PresetPath` comes back when the mod goes.
+#[test]
+fn a_package_s_chosen_preset_is_reshade_s_until_the_mod_goes() {
+    let e = env();
+    put(
+        &e.game,
+        "ReShade.ini",
+        b"[GENERAL]\r\nPresetPath=.\\ReShadePreset.ini\r\n",
+    );
+    put(&e.game, "ReShadePreset.ini", b"");
+    let assembly = r#"<?xml version="1.0" encoding="UTF-8"?>
+<package version="2.0" target="Five"><metadata><name>Looks</name></metadata>
+<content>
+<add source="reshade\Looks Vivid.ini">Looks Vivid.ini</add>
+<add source="reshade\Looks Original.ini">Looks Original.ini</add>
+<add source="reshade\Shaders\Vibrance.fx">reshade-shaders\Shaders\Vibrance.fx</add>
+</content></package>"#;
+    let dir = "Looks/Looks.oiv";
+    put(
+        &e.downloads,
+        &format!("{dir}/assembly.xml"),
+        assembly.as_bytes(),
+    );
+    for n in ["Looks Vivid", "Looks Original"] {
+        put(
+            &e.downloads,
+            &format!("{dir}/content/reshade/{n}.ini"),
+            b"Techniques=Vibrance@Vibrance.fx\r\nTechniqueSorting=Vibrance@Vibrance.fx\r\n\r\n[Vibrance.fx]\r\nVibrance=0.15\r\n",
+        );
+    }
+    put(
+        &e.downloads,
+        &format!("{dir}/content/reshade/Shaders/Vibrance.fx"),
+        b"technique Vibrance {}",
+    );
+    let m = analyse(&e, "Looks");
+    let c = &m.analysis.claims[0];
+    let engine::PartDetail::Oiv(p) = &c.detail else {
+        panic!("oiv: {:?}", m.analysis.claims);
+    };
+    let rp = p.reshade_preset.as_ref().expect("presets found");
+    assert_eq!(rp.chosen, "Looks Original.ini");
+    assert_eq!(rp.options.len(), 2);
+    let journal = Journal::new(&e.db, &e.backups);
+    let plan =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, std::slice::from_ref(&m), &[], 10)
+            .expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, plan).expect("commit");
+    let preset = || gtaforge_core::reshade::preset_path(&read(&e, "ReShade.ini"));
+    assert_eq!(preset().as_deref(), Some(".\\Looks Original.ini"));
+    assert!(e.game.join("Looks Original.ini").is_file());
+    let id = mod_install::installed(&e.db).expect("list")[0].id.clone();
+    uninstall(&e, &id);
+    assert_eq!(preset().as_deref(), Some(".\\ReShadePreset.ini"));
+    assert!(
+        e.game.join("ReShadePreset.ini").is_file(),
+        "the user's preset untouched"
+    );
+}
+
+/// A135: an installed package's preset is changed in the Garage without
+/// a re-install; removal still puts the user's own back.
+#[test]
+fn the_preset_is_changed_in_the_garage() {
+    let e = env();
+    put(
+        &e.game,
+        "ReShade.ini",
+        b"[GENERAL]\r\nPresetPath=.\\ReShadePreset.ini\r\n",
+    );
+    let assembly = r#"<?xml version="1.0" encoding="UTF-8"?>
+<package version="2.0" target="Five"><metadata><name>Looks</name></metadata>
+<content>
+<add source="reshade\A.ini">Looks A.ini</add>
+<add source="reshade\B.ini">Looks B.ini</add>
+<archive path="update\update.rpf" createIfNotExist="True" type="RPF7">
+<add source="gameconfig.xml">common\data\gameconfig.xml</add>
+</archive>
+</content></package>"#;
+    let dir = "Looks/Looks.oiv";
+    put(
+        &e.downloads,
+        &format!("{dir}/assembly.xml"),
+        assembly.as_bytes(),
+    );
+    put(
+        &e.downloads,
+        &format!("{dir}/content/gameconfig.xml"),
+        b"<CDataFileMgr/>",
+    );
+    for n in ["A", "B"] {
+        put(
+            &e.downloads,
+            &format!("{dir}/content/reshade/{n}.ini"),
+            b"Techniques=Vibrance@Vibrance.fx\r\n",
+        );
+    }
+    let m = analyse(&e, "Looks");
+    let journal = Journal::new(&e.db, &e.backups);
+    let plan =
+        mod_install::prepare_install(&e.db, &e.game, &e.work, std::slice::from_ref(&m), &[], 10)
+            .expect("prepare");
+    mod_install::commit_install(&e.db, &journal, &e.game, plan).expect("commit");
+    let id = mod_install::installed(&e.db).expect("list")[0].id.clone();
+    let preset = || gtaforge_core::reshade::preset_path(&read(&e, "ReShade.ini"));
+    assert_eq!(preset().as_deref(), Some(".\\Looks A.ini"));
+    // The Garage says what the package left out.
+    let left = mod_install::oiv_left_out(&e.db, &id).expect("left out");
+    assert!(
+        left.iter().any(|l| l.code == "oiv_skip_gameconfig"),
+        "{left:?}"
+    );
+    let set = |name: &str| {
+        let p = mod_install::prepare_reshade_preset(&e.db, &e.game, &e.work, &id, name)
+            .expect("prepare")
+            .expect("a change");
+        mod_install::commit_reshade_build(&e.db, |plan| journal.apply(&e.game, plan), p)
+            .expect("switch");
+    };
+    set("Looks B.ini");
+    assert_eq!(preset().as_deref(), Some(".\\Looks B.ini"));
+    let (opts, now) = mod_install::reshade_presets(&e.db, &e.game, &id)
+        .expect("read")
+        .expect("presets");
+    assert_eq!((opts.len(), now.as_str()), (2, "Looks B.ini"));
+    set("");
+    assert_eq!(preset().as_deref(), Some(".\\ReShadePreset.ini"));
+    set("Looks A.ini");
+    uninstall(&e, &id);
+    assert_eq!(preset().as_deref(), Some(".\\ReShadePreset.ini"));
+}

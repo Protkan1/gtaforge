@@ -48,6 +48,7 @@ const api = vi.hoisted(() => ({
   modsSetSetting: vi.fn(),
   modsReshadeBuild: vi.fn(),
   modsMsaaOff: vi.fn(),
+  modsReshadePreset: vi.fn(),
   modsOivAddon: vi.fn(),
   modsOivFileGroups: vi.fn(),
   modsOivFiles: vi.fn(),
@@ -3468,6 +3469,48 @@ describe("installed screen", () => {
     // The last car is one search away.
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "bcps150" } });
     expect(screen.getAllByTestId("installed-mod")).toHaveLength(1);
+  });
+
+  it("a partly installed package says what was left out and offers its presets", async () => {
+    const redux: InstalledMod = {
+      ...car(303),
+      id: "redux",
+      name: "Redux.oiv",
+      cleanName: "Redux",
+      parts: [
+        {
+          title: "Redux",
+          models: [],
+          renamedFrom: [],
+          classes: [],
+          pack: null,
+          folder: "lml/gtaforge_redux",
+          kind: "oivPackage",
+          files: ["Redux Original.ini", "Vivid.ini"],
+          sharedUsers: 0,
+        },
+      ],
+      leftOut: [
+        { code: "oiv_skip_audio", what: "a.awc" },
+        { code: "oiv_skip_audio", what: "b.awc" },
+        { code: "oiv_skip_same_name", what: "benson.ytd (2)" },
+        { code: "oiv_skip_gameconfig", what: "gameconfig.xml" },
+      ],
+      reshadePresets: { options: ["Redux Original.ini", "Vivid.ini"], current: "" },
+    };
+    api.modsInstalled.mockResolvedValue([redux]);
+    api.modsReshadePreset.mockResolvedValue(null);
+    renderAt("/installed");
+    const [card] = await screen.findAllByTestId("installed-mod");
+    if (!card) throw new Error("card");
+    expect(within(card).getByTestId("left-out")).toHaveTextContent(
+      "Kısmen kuruldu: 4 dosya kurulamadı (2 ses dosyası (desteklenmiyor), 1 aynı adlı dosya, 1 bilerek atlandı)",
+    );
+    const select = within(within(card).getByTestId("reshade-preset")).getByRole("combobox");
+    fireEvent.change(select, { target: { value: "Redux Original.ini" } });
+    await waitFor(() => {
+      expect(api.modsReshadePreset).toHaveBeenCalledWith("redux", "Redux Original.ini");
+    });
   });
 
   it("a mod with its own script keeps only the shared library on removal", async () => {

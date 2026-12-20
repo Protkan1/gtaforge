@@ -128,6 +128,11 @@ pub struct Package {
     /// it off in `settings.xml` unless the user unticks it.
     #[serde(default)]
     pub msaa_off: Option<MsaaOff>,
+    /// ReShade presets the package puts in the game folder (GTA 5 Redux):
+    /// the chosen one becomes ReShade's preset (`PresetPath`), put back when
+    /// the mod goes (A135).
+    #[serde(default)]
+    pub reshade_preset: Option<PresetChoice>,
     /// The package replaces the game's shader files (`.fxc`): installed
     /// switched off unless the user ticks them in or the package is known
     /// to work (`known-issues.json`, verdict works). Switched in the Garage.
@@ -230,6 +235,24 @@ pub struct MsaaOff {
 pub fn msaa_key(dir: &str) -> String {
     format!("oiv:msaa:{dir}")
 }
+
+/// The package's ReShade presets and the one ReShade starts with (A135).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PresetChoice {
+    /// Game-folder names of the presets (`Redux Original.ini`).
+    pub options: Vec<String>,
+    /// The one ReShade starts with; empty = leave ReShade's own.
+    pub chosen: String,
+}
+
+/// The answer key (below `answers::VARIANT`) for the preset (A135).
+pub fn preset_key(dir: &str) -> String {
+    format!("oiv:reshade_preset:{dir}")
+}
+
+/// Answer value: leave ReShade's preset as it is.
+pub const PRESET_KEEP: &str = "keep";
 
 /// A mod's own ReShade build (NVE's "ReShade NVE", A92).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

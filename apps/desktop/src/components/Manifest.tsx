@@ -21,6 +21,7 @@ import {
   pedOffKey,
   oivAddonKey,
   oivMsaaKey,
+  oivPresetKey,
   oivReShadeBuildKey,
   type Claim,
   type Compat,
@@ -556,6 +557,7 @@ function ClaimChoices({
       <OivShaderBox claim={claim} onAnswer={onAnswer} busy={busy} />
       <OivReShadeBuildBox claim={claim} onAnswer={onAnswer} busy={busy} />
       <OivMsaaBox claim={claim} onAnswer={onAnswer} busy={busy} />
+      <OivPresetBox claim={claim} onAnswer={onAnswer} busy={busy} />
       {claim.detail.type === "oiv" && (claim.detail.addons ?? []).length > 0 && (
         <NoteBox level="info">
           <OivAddons
@@ -739,6 +741,44 @@ function OivReShadeBuildBox({
 
 /** A94: in-game MSAA off for a mod whose documents ask for it, on by
  * default; `settings.xml` is backed up and the values come back on removal. */
+/** A135: which of the package's ReShade presets ReShade starts with. */
+function OivPresetBox({
+  claim,
+  onAnswer,
+  busy,
+}: {
+  claim: Claim;
+  onAnswer: AnswerFn | undefined;
+  busy: boolean;
+}) {
+  const { t } = useTranslation();
+  if (claim.detail.type !== "oiv" || !claim.detail.reshadePreset) return null;
+  const { options, chosen } = claim.detail.reshadePreset;
+  const key = oivPresetKey(claim.detail.dir);
+  return (
+    <NoteBox level="info">
+      <label className="flex flex-wrap items-center gap-2" data-testid="oiv-preset">
+        <span>{t("report.oivPreset")}</span>
+        <select
+          className="rounded border bg-background px-1 py-0.5"
+          value={chosen}
+          disabled={!onAnswer || busy}
+          onChange={(e) => {
+            onAnswer?.(key, e.target.value === "" ? "keep" : e.target.value);
+          }}
+        >
+          {options.map((o) => (
+            <option key={o} value={o}>
+              {o.replace(/\.ini$/i, "")}
+            </option>
+          ))}
+          <option value="">{t("report.oivPresetKeep")}</option>
+        </select>
+      </label>
+    </NoteBox>
+  );
+}
+
 function OivMsaaBox({
   claim,
   onAnswer,

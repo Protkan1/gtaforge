@@ -212,6 +212,7 @@ pub fn run() {
             mods::mods_replaced,
             mods::mods_replace_winner,
             mods::mods_reshade_build,
+            mods::mods_reshade_preset,
             mods::mods_msaa_off,
             mods::mods_oiv_addon,
             mods::mods_oiv_file_groups,

@@ -54,6 +54,16 @@ import { clearFinished } from "@/store/installSession";
 type View = "grid" | "list";
 const VIEW_KEY = "gtaforge.installed.view";
 
+/** Owner, 2026-12-20: what a package left out, in three plain groups. */
+const LEFT_OUT_ON_PURPOSE = ["oiv_skip_gameconfig", "oiv_skip_root_file", "oiv_movie_left_out"];
+function leftOutGroups(items: { code: string }[]) {
+  const same = items.filter((i) => i.code === "oiv_skip_same_name").length;
+  const purpose = items.filter((i) => LEFT_OUT_ON_PURPOSE.includes(i.code)).length;
+  const audio = items.filter((i) => i.code === "oiv_skip_audio").length;
+  const other = items.length - same - purpose - audio;
+  return { total: items.length, audio, same, purpose, other };
+}
+
 function loadView(): View {
   try {
     return localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid";
@@ -232,6 +242,25 @@ function DetailsPanel({
             )}
           </div>
         ))}
+        {(mod.leftOut ?? []).length > 0 && (
+          <div className="space-y-0.5" data-testid="left-out-files">
+            <dt className="text-muted-foreground">{t("installed.leftOutTitle")}</dt>
+            <dd>
+              <ul className="space-y-0.5">
+                {(mod.leftOut ?? []).map((l) => (
+                  <li key={`${l.code}-${l.what}`} className="text-xs break-all">
+                    <span className="font-mono">{l.what.replace(/\//g, "\\")}</span>
+                    <span className="ml-2 text-muted-foreground">
+                      {t(`installed.leftOutWhy.${l.code}`, {
+                        defaultValue: t("installed.leftOutWhy.other"),
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </div>
+        )}
         {(mod.libraries ?? []).length > 0 && (
           <div className="space-y-0.5" data-testid="shared-libraries">
             <dt className="text-muted-foreground">{t("installed.sharedLibraries")}</dt>
@@ -475,6 +504,14 @@ export function InstalledModsPage() {
       void qc.invalidateQueries({ queryKey: QK.installed });
     },
   });
+  // A135: the ReShade preset of a package with presets.
+  const preset = useMutation({
+    mutationFn: (v: { id: string; preset: string }) => api.modsReshadePreset(v.id, v.preset),
+    onSuccess: () => {
+      setMessage(t("installed.presetMsg"));
+      void qc.invalidateQueries({ queryKey: QK.installed });
+    },
+  });
   // A94: in-game MSAA off for a mod that asks for it.
   const msaaOff = useMutation({
     mutationFn: (v: { id: string; on: boolean }) => api.modsMsaaOff(v.id, v.on),
@@ -699,6 +736,46 @@ export function InstalledModsPage() {
                   }}
                 />
                 <span>{t("installed.reshadeBuild")}</span>
+              </label>
+            )}
+            {(m.leftOut ?? []).length > 0 && !m.disabled && (
+              <p className="text-xs text-warning" data-testid="left-out">
+                {(() => {
+                  const g = leftOutGroups(m.leftOut ?? []);
+                  const parts = [
+                    g.audio > 0 ? t("installed.leftOutAudio", { count: g.audio }) : null,
+                    g.same > 0 ? t("installed.leftOutSame", { count: g.same }) : null,
+                    g.other > 0 ? t("installed.leftOutOther", { count: g.other }) : null,
+                    g.purpose > 0 ? t("installed.leftOutPurpose", { count: g.purpose }) : null,
+                  ].filter((x) => x !== null);
+                  return t("installed.leftOut", { count: g.total, parts: parts.join(", ") });
+                })()}
+              </p>
+            )}
+            {m.reshadePresets && !m.disabled && (
+              <label
+                className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+                data-testid="reshade-preset"
+                onClick={(e) => {
+                  e.stopPropagation();
+                }}
+              >
+                <span>{t("installed.preset")}</span>
+                <select
+                  className="rounded border bg-background px-1 py-0.5"
+                  value={m.reshadePresets.current}
+                  disabled={busy || preset.isPending}
+                  onChange={(e) => {
+                    preset.mutate({ id: m.id, preset: e.target.value });
+                  }}
+                >
+                  {m.reshadePresets.options.map((o) => (
+                    <option key={o} value={o}>
+                      {o.replace(/\.ini$/i, "")}
+                    </option>
+                  ))}
+                  <option value="">{t("installed.presetNone")}</option>
+                </select>
               </label>
             )}
             {m.msaaOff !== undefined && m.msaaOff !== null && !m.disabled && (

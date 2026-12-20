@@ -148,6 +148,9 @@
     "doneEls_other": "{{count}} aracın ELS ayarları kuruldu"
   },
   "installed": {
+    "preset": "ReShade ön ayarı:",
+    "presetNone": "Modun ön ayarı değil (eski ayar)",
+    "presetMsg": "ReShade ön ayarı değiştirildi; oyunda hemen görünür.",
     "title": "Garaj",
     "description": "GTAForge'un kurduğu modlar. Bir modu kaldırınca bulunduğu paket o mod olmadan yeniden oluşturulur.",
     "empty": "Henüz GTAForge ile kurulmuş bir mod yok.",
@@ -270,7 +273,22 @@
     "rageStart": "LSPDFR / RAGE Plugin Hook kurulu. Bu eklentiler için oyunu Steam'den değil, oyun klasöründeki RAGEPluginHook.exe ile aç (yukarıdaki \"Oyun klasörünü aç\"). LSPDFR'ın her açılışta kendiliğinden yüklenmesi için: RAGE Plugin Hook ayar penceresi › Plugins sekmesi › \"Load these plugins on startup\" › LSPD First Response'u işaretle › Save and launch. Olmazsa oyunda F4 ile konsolu aç ve LoadPlugin \"LSPD First Response.dll\" yaz.",
     "rageNibConflict": "LSPDFR ile JulioNIB modları (Thor, Superman vb.) birlikte çalışmıyor: göreve çıkarken oyun donuyor. LSPDFR oynayacaksan JulioNIB modlarını Garaj'dan geçici olarak kapat.",
     "rageAltTab": "İpucu: Alt+Tab yapacaksan oyunu Pencereli Kenarlıksız modda çalıştır; tam ekranda RAGE Plugin Hook ile oyun yanıt vermez hale düşebiliyor.",
-    "rageTips": "RAGE Plugin Hook açıkken bilinen sorunlar (GTAForge'dan değil): Menyoo'da model adını yazı kutusuna yazmak oyunu donduruyor, aracı Menyoo favorilerinden çağır. LSPDFR'ın polis bilgisayarı (Q) oyunu dondurup çökertebiliyor."
+    "rageTips": "RAGE Plugin Hook açıkken bilinen sorunlar (GTAForge'dan değil): Menyoo'da model adını yazı kutusuna yazmak oyunu donduruyor, aracı Menyoo favorilerinden çağır. LSPDFR'ın polis bilgisayarı (Q) oyunu dondurup çökertebiliyor.",
+    "leftOut_one": "Kısmen kuruldu: 1 dosya kurulamadı ({{parts}}). Ayrıntılarda listesi var.",
+    "leftOut_other": "Kısmen kuruldu: {{count}} dosya kurulamadı ({{parts}}). Ayrıntılarda listesi var.",
+    "leftOutAudio": "{{count}} ses dosyası (desteklenmiyor)",
+    "leftOutSame": "{{count}} aynı adlı dosya",
+    "leftOutOther": "{{count}} desteklenmeyen adım",
+    "leftOutPurpose": "{{count}} bilerek atlandı",
+    "leftOutTitle": "Kurulamayan dosyalar",
+    "leftOutWhy": {
+      "oiv_skip_audio": "ses arşivi, desteklenmiyor",
+      "oiv_skip_same_name": "aynı ad başka bir arşivde de var; hangisi olduğu ayrılamıyor",
+      "oiv_skip_gameconfig": "bilerek: gameconfig'i GTAForge yönetiyor",
+      "oiv_skip_root_file": "bilerek: belge / lisans dosyası",
+      "oiv_movie_left_out": "bilerek: açılış videosu (Kurulum raporunda seçilebilir)",
+      "other": "desteklenmiyor"
+    }
   },
   "packs": {
     "title": "Mod Paketleri",
@@ -658,6 +676,8 @@
     "E_INTAKE_NEEDS_CONFIRM": "Bu mod 2 GB’tan büyük ve açılması onaylanmadı. Yeniden bırakıp onayla."
   },
   "report": {
+    "oivPreset": "ReShade görünümü (ön ayar):",
+    "oivPresetKeep": "ReShade'in şimdiki ön ayarı kalsın",
     "score": "Tanıma puanı: {{score}} / 100",
     "largeNote": "Büyük doku/model dosyası nedeniyle ayrı paket olarak kurulacak.",
     "ignored": {

@@ -148,6 +148,9 @@
     "doneEls_other": "ELS settings of {{count}} cars installed"
   },
   "installed": {
+    "preset": "ReShade preset:",
+    "presetNone": "Not the mod's preset (earlier one)",
+    "presetMsg": "ReShade preset changed; it shows in the game at once.",
     "title": "Garage",
     "description": "Mods GTAForge installed. Removing a mod rebuilds its pack without it.",
     "empty": "No mods installed with GTAForge yet.",
@@ -270,7 +273,22 @@
     "rageStart": "LSPDFR / RAGE Plugin Hook is installed. For these plugins, start the game with RAGEPluginHook.exe in the game folder, not from Steam (\"Open game folder\" above). To load LSPDFR on every start: RAGE Plugin Hook settings window › Plugins tab › \"Load these plugins on startup\" › tick LSPD First Response › Save and launch. Otherwise press F4 in the game and type LoadPlugin \"LSPD First Response.dll\".",
     "rageNibConflict": "LSPDFR and JulioNIB's mods (Thor, Superman, …) do not work together: the game freezes when going on duty. To play LSPDFR, switch the JulioNIB mods off in the Garage for the time being.",
     "rageAltTab": "Tip: if you Alt+Tab, run the game in Windowed Borderless mode; in full screen with RAGE Plugin Hook the game may stop responding.",
-    "rageTips": "Known issues while RAGE Plugin Hook runs (not from GTAForge): typing a model name into Menyoo's text box freezes the game, spawn the car from Menyoo favourites instead. LSPDFR's police computer (Q) can freeze and crash the game."
+    "rageTips": "Known issues while RAGE Plugin Hook runs (not from GTAForge): typing a model name into Menyoo's text box freezes the game, spawn the car from Menyoo favourites instead. LSPDFR's police computer (Q) can freeze and crash the game.",
+    "leftOut_one": "Partly installed: 1 file could not be installed ({{parts}}). The list is in the details.",
+    "leftOut_other": "Partly installed: {{count}} files could not be installed ({{parts}}). The list is in the details.",
+    "leftOutAudio": "{{count}} sound files (not supported)",
+    "leftOutSame": "{{count}} files with the same name",
+    "leftOutOther": "{{count}} unsupported steps",
+    "leftOutPurpose": "{{count}} left out on purpose",
+    "leftOutTitle": "Files not installed",
+    "leftOutWhy": {
+      "oiv_skip_audio": "sound archive, not supported",
+      "oiv_skip_same_name": "the same name is in another archive too; which one is meant cannot be told",
+      "oiv_skip_gameconfig": "on purpose: GTAForge manages the gameconfig",
+      "oiv_skip_root_file": "on purpose: a document / licence file",
+      "oiv_movie_left_out": "on purpose: start-up movie (can be ticked in the install report)",
+      "other": "not supported"
+    }
   },
   "packs": {
     "title": "Mod Packs",
@@ -658,6 +676,8 @@
     "E_INTAKE_NEEDS_CONFIRM": "This mod is larger than 2 GB and unpacking it was not confirmed. Drop it again and confirm."
   },
   "report": {
+    "oivPreset": "ReShade look (preset):",
+    "oivPresetKeep": "Keep ReShade's current preset",
     "score": "Recognition score: {{score}} / 100",
     "largeNote": "Installed as a separate pack because of a large texture/model file.",
     "ignored": {

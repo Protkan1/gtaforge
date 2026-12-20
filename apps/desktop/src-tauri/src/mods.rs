@@ -1583,6 +1583,11 @@ pub(crate) fn answer(
                             .contains(&value.as_str())
                             && p.msaa_off.is_some()
                             && key == variant(gtaforge_core::oiv::msaa_key(&p.dir)))
+                        // A135: the ReShade preset the package's look starts with.
+                        || (p.reshade_preset.as_ref().is_some_and(|r| {
+                            value == gtaforge_core::oiv::PRESET_KEEP
+                                || r.options.contains(&value)
+                        }) && key == variant(gtaforge_core::oiv::preset_key(&p.dir)))
                         // M4.5b: another layout of the mod, once one is chosen.
                         || (p.variant_key.as_ref().is_some_and(|k| key == variant(k.clone()))
                             && p.variants.iter().any(|v| v.dir == value))
@@ -2290,7 +2295,17 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
                     .flatten();
                 let addons =
                     mod_install::installed_addons(&lock(&state.db), &m.id).unwrap_or_default();
+                let reshade_presets = root.as_deref().and_then(|r| {
+                    mod_install::reshade_presets(&lock(&state.db), r, &m.id)
+                        .ok()
+                        .flatten()
+                        .map(|(options, current)| PresetView { options, current })
+                });
+                let left_out =
+                    mod_install::oiv_left_out(&lock(&state.db), &m.id).unwrap_or_default();
                 InstalledView {
+                    left_out,
+                    reshade_presets,
                     version,
                     reshade_build,
                     msaa_off,
@@ -2313,6 +2328,8 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
             .chain(disabled.into_iter().map(|d| {
                 let (location, _) = installed_extras(state, &d.snapshot.id, None);
                 InstalledView {
+                    left_out: Vec::new(),
+                    reshade_presets: None,
                     reshade_build: None,
                     msaa_off: None,
                     addons: Vec::new(),
@@ -2448,6 +2465,20 @@ pub struct InstalledView {
     pub msaa_off: Option<bool>,
     /// M6a: the mod's optional add-ons; `selected` = installed.
     pub addons: Vec<gtaforge_core::oiv::Addon>,
+    /// A135: the package's ReShade presets and the one in use.
+    pub reshade_presets: Option<PresetView>,
+    /// What the mod's package left out (owner, 2026-12-20): shown as
+    /// "partly installed" with the reasons.
+    pub left_out: Vec<gtaforge_core::oiv::Skipped>,
+}
+
+/// A135: an installed package's ReShade presets.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PresetView {
+    pub options: Vec<String>,
+    /// The one ReShade uses now; "" = none of them.
+    pub current: String,
 }
 
 /// The version of a library-only mod, from its stored copy (M4 close).
@@ -2538,6 +2569,28 @@ pub(crate) fn set_setting(
     let tx = Journal::new(&db, crate::commands::backups(&db, state)).apply(&game.root, &plan)?;
     tracing::info!(%tx, mod_id = %id, %key, %value, "mod setting changed");
     Ok(())
+}
+
+/// Makes one of an installed package's ReShade presets ReShade's preset
+/// ("" = the one ReShade had before), through the journal (A135).
+#[tauri::command]
+pub async fn mods_reshade_preset(app: AppHandle, id: String, preset: String) -> CmdResult<()> {
+    blocking(app, move |_, state| {
+        ensure_game_closed()?;
+        let game = current_game(state)?;
+        let db = lock(&state.db);
+        let backups = crate::commands::backups(&db, state);
+        let work = state.paths.build_dir().join("reshade-preset");
+        let Some(p) = mod_install::prepare_reshade_preset(&db, &game.root, &work, &id, &preset)?
+        else {
+            return Ok(());
+        };
+        let journal = Journal::new(&db, backups);
+        let tx = mod_install::commit_reshade_build(&db, |plan| journal.apply(&game.root, plan), p)?;
+        tracing::info!(%tx, mod_id = %id, "ReShade preset set");
+        Ok(())
+    })
+    .await
 }
 
 /// Switches an installed OIV package between its own ReShade build and the

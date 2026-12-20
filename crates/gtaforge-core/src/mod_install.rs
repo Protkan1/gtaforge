@@ -938,6 +938,28 @@ pub fn prepare_install_with(
                         written: &written_now,
                     }),
                 )?;
+                // A135: the package's chosen ReShade preset is the one
+                // ReShade starts with; the old `PresetPath` comes back
+                // when the mod goes (the preset file itself is untouched).
+                if let Some(rp) = pkg.reshade_preset.as_ref().filter(|r| !r.chosen.is_empty()) {
+                    let ini_path = game_root.join(crate::reshade::INI_NAME);
+                    if ini_path.is_file() || reshade_ini.is_some() {
+                        let (old, text) = match reshade_ini.take() {
+                            Some(x) => x,
+                            None => {
+                                let t = String::from_utf8_lossy(&fs::read(&ini_path)?).into_owned();
+                                (crate::reshade::preset_path(&t).unwrap_or_default(), t)
+                            }
+                        };
+                        let value = format!(".\\{}", rp.chosen);
+                        part.changes.push(AppliedChange {
+                            kind: crate::reshade::PRESET_CHANGE.into(),
+                            from: old.clone(),
+                            to: value.clone(),
+                        });
+                        reshade_ini = Some((old, crate::reshade::set_preset_path(&text, &value)));
+                    }
+                }
                 // M6a: the mod's optional add-ons, each its own part.
                 if !pkg.addons.is_empty() {
                     part.changes.push(catalog_change(&pkg.addons)?);
@@ -2698,6 +2720,110 @@ pub fn commit_reshade_build(
     Ok(tx)
 }
 
+/// The ReShade presets an installed OIV package put in the game folder
+/// and the one ReShade uses now (A135). `None` for a mod without presets.
+pub fn reshade_presets(
+    db: &Db,
+    game_root: &Path,
+    mod_id: &str,
+) -> Result<Option<(Vec<String>, String)>, InstallError> {
+    let Some(part) = load_parts(db, mod_id)?
+        .into_iter()
+        .find(|p| p.kind == "oivPackage")
+    else {
+        return Ok(None);
+    };
+    let options: Vec<String> = part
+        .files
+        .iter()
+        .filter(|f| !f.contains('/') && f.to_ascii_lowercase().ends_with(".ini"))
+        .filter(|f| {
+            fs::read(game_root.join(f.as_str()))
+                .is_ok_and(|b| crate::reshade::is_preset(&String::from_utf8_lossy(&b)))
+        })
+        .cloned()
+        .collect();
+    if options.is_empty() {
+        return Ok(None);
+    }
+    let ini = fs::read(game_root.join(crate::reshade::INI_NAME)).unwrap_or_default();
+    let now = crate::reshade::preset_path(&String::from_utf8_lossy(&ini)).unwrap_or_default();
+    let name = crate::reshade::preset_file_name(&now);
+    let current = options
+        .iter()
+        .find(|o| o.eq_ignore_ascii_case(name))
+        .cloned()
+        .unwrap_or_default();
+    Ok(Some((options, current)))
+}
+
+/// Plans making `preset` (one of the package's presets, or "" for the
+/// preset ReShade had before the mod) ReShade's preset (A135), through the
+/// journal; the first value is kept so removal puts it back.
+pub fn prepare_reshade_preset(
+    db: &Db,
+    game_root: &Path,
+    work: &Path,
+    mod_id: &str,
+    preset: &str,
+) -> Result<Option<PreparedReShadeSwitch>, InstallError> {
+    use crate::reshade::{INI_NAME, PRESET_CHANGE};
+    let (options, current) = reshade_presets(db, game_root, mod_id)?
+        .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: no presets")))?;
+    if !preset.is_empty() && !options.iter().any(|o| o == preset) {
+        return Err(InstallError::Corrupt(format!(
+            "{mod_id}: {preset} not its preset"
+        )));
+    }
+    let ini_path = game_root.join(INI_NAME);
+    if !ini_path.is_file() || current == preset {
+        return Ok(None);
+    }
+    let mut part = load_parts(db, mod_id)?
+        .into_iter()
+        .find(|p| p.kind == "oivPackage")
+        .ok_or_else(|| InstallError::Corrupt(format!("{mod_id}: no package part")))?;
+    let text = String::from_utf8_lossy(&fs::read(&ini_path)?).into_owned();
+    let before = part
+        .changes
+        .iter()
+        .find(|c| c.kind == PRESET_CHANGE)
+        .map(|c| c.from.clone())
+        .unwrap_or_else(|| crate::reshade::preset_path(&text).unwrap_or_default());
+    part.changes.retain(|c| c.kind != PRESET_CHANGE);
+    let value = if preset.is_empty() {
+        if before.is_empty() {
+            crate::reshade::DEFAULT_PRESET.to_string()
+        } else {
+            before.clone()
+        }
+    } else {
+        part.changes.push(AppliedChange {
+            kind: PRESET_CHANGE.into(),
+            from: before.clone(),
+            to: format!(".\\{preset}"),
+        });
+        format!(".\\{preset}")
+    };
+    fs::create_dir_all(work)?;
+    let src = work.join(INI_NAME);
+    fs::write(&src, crate::reshade::set_preset_path(&text, &value))?;
+    Ok(Some(PreparedReShadeSwitch {
+        plan: Plan {
+            kind: "reshadePreset".into(),
+            label: format!("{mod_id}: ReShade preset {value}"),
+            ops: vec![Op::Put {
+                rel: INI_NAME.into(),
+                source: src,
+                expected_replace: true,
+            }],
+            data_folders: Vec::new(),
+        },
+        mod_id: mod_id.to_string(),
+        part,
+    }))
+}
+
 fn loose_install_xml(name: &str) -> String {
     format!(
         "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<EasyInstall>\n  <Name>{name} (GTAForge)</Name>\n  <Author>GTAForge</Author>\n  <Version>1</Version>\n  <Addons>\n    <Addon name=\"{name}\">\n      <StreamingFiles>stream</StreamingFiles>\n      <DataFiles>data</DataFiles>\n    </Addon>\n  </Addons>\n</EasyInstall>\n"
@@ -3642,6 +3768,53 @@ pub fn store_of(db: &Db, mod_id: &str) -> Result<Option<(String, PathBuf)>, Inst
         .ok())
 }
 
+/// What an installed OIV package's steps left out, read again from the
+/// mod's stored copy (owner, 2026-12-20: GTA 5 Redux showed "installed"
+/// with 48 files left out). Empty when nothing was, or the mod has no
+/// package or stored copy.
+pub fn oiv_left_out(db: &Db, mod_id: &str) -> Result<Vec<crate::oiv::Skipped>, InstallError> {
+    let Some(part) = load_parts(db, mod_id)?
+        .into_iter()
+        .find(|p| p.kind == "oivPackage")
+    else {
+        return Ok(Vec::new());
+    };
+    let Some((name, store)) = store_of(db, mod_id)? else {
+        return Ok(Vec::new());
+    };
+    if !store.is_dir() {
+        return Ok(Vec::new());
+    }
+    let tree = ModTree::from_dir(mod_id, &name, &store)?;
+    let pkgs: Vec<crate::oiv::Package> = tree
+        .oiv_dirs()
+        .iter()
+        .filter_map(|d| crate::oiv::read(&tree, d))
+        .collect();
+    let Some(pkg) = pkgs
+        .iter()
+        .find(|p| p.title == part.title)
+        .or_else(|| pkgs.first())
+    else {
+        return Ok(Vec::new());
+    };
+    let mut out = pkg.skipped.clone();
+    // A movie the user ticked in is among the part's files.
+    let name_of = |p: &str| p.rsplit('/').next().unwrap_or(p).to_ascii_lowercase();
+    let taken: BTreeSet<String> = part.files.iter().map(|f| name_of(f)).collect();
+    for m in pkg
+        .movies
+        .iter()
+        .filter(|m| !taken.contains(&name_of(&m.shown)))
+    {
+        out.push(crate::oiv::Skipped {
+            code: "oiv_movie_left_out".into(),
+            what: m.shown.clone(),
+        });
+    }
+    Ok(out)
+}
+
 /// Names and ids of everything installed, for conflict checks.
 pub fn installed_index(db: &Db) -> Result<crate::conflicts::InstalledIndex, InstallError> {
     installed_index_except(db, &[])
@@ -4063,7 +4236,9 @@ fn reshade_preset_back(
         .iter()
         .filter_map(|p| {
             let c = p.changes.iter().find(|c| c.kind == PRESET_CHANGE)?;
-            Some((p.files.first()?.as_str(), c.from.as_str()))
+            // The preset the change put in (an OIV package's root file,
+            // A135, or a preset part's own file).
+            Some((preset_file_name(&c.to), c.from.as_str()))
         })
         .collect();
     // A92: the user's `DisabledAddons` comes back with the package.
