@@ -276,8 +276,7 @@ pub fn pick_image(tree: &ModTree) -> Option<String> {
         }
         // A script's icon folder (WebWheelV's `WebWheelVIcons/`, a white
         // icon became the cover, owner 2026-12-20) is data, not a picture.
-        let dir_of = lower.rsplit_once('/').map_or("", |(d, _)| d);
-        if dir_of.split('/').any(|d| d.contains("icon")) {
+        if in_icon_folder(&lower) {
             continue;
         }
         // Paint templates of a car are its unwrapped texture, not a
@@ -397,9 +396,22 @@ pub fn ped_thumb_path(dir: &Path, mod_id: &str, model: &str) -> std::path::PathB
     dir.join(format!("{mod_id}.ped.{safe}.jpg"))
 }
 
-/// The thumbnail to show for a mod, user's choice first.
+fn in_icon_folder(rel: &str) -> bool {
+    rel.to_ascii_lowercase()
+        .rsplit_once('/')
+        .is_some_and(|(d, _)| d.split('/').any(|p| p.contains("icon")))
+}
+
+/// The thumbnail to show for a mod, user's choice first. A cover made
+/// before a rule refused its picture (an icon folder, WebWheelV) is
+/// dropped, so the card shows the silhouette (owner, 2026-12-20).
 pub fn thumbnail_url(dir: &Path, mod_id: &str) -> Option<String> {
     let (auto, custom) = thumb_paths(dir, mod_id);
+    let src = auto.with_extension("src");
+    if std::fs::read_to_string(&src).is_ok_and(|r| in_icon_folder(&r)) {
+        let _ = std::fs::remove_file(&auto);
+        let _ = std::fs::remove_file(&src);
+    }
     data_url(&custom).or_else(|| data_url(&auto))
 }
 
@@ -589,6 +601,19 @@ mod tests {
         std::fs::write(t.path().join("shot.png"), &big).expect("w");
         let tree = ModTree::from_dir("w", "WebWheelV", t.path()).expect("tree");
         assert_eq!(pick_image(&tree).as_deref(), Some("shot.png"));
+    }
+
+    #[test]
+    fn an_old_icon_cover_is_dropped() {
+        let t = tempfile::tempdir().expect("tmp");
+        let (auto, _) = thumb_paths(t.path(), "m");
+        std::fs::write(&auto, b"jpg").expect("w");
+        std::fs::write(auto.with_extension("src"), "WebWheelVIcons/blur.png").expect("w");
+        assert_eq!(thumbnail_url(t.path(), "m"), None);
+        assert!(!auto.exists());
+        std::fs::write(&auto, b"jpg").expect("w");
+        std::fs::write(auto.with_extension("src"), "shots/1.png").expect("w");
+        assert!(thumbnail_url(t.path(), "m").is_some());
     }
 
     #[test]
