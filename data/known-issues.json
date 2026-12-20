@@ -319,6 +319,16 @@
       "verdict": "partial",
       "issue": "ELS V2 bu oyun sürümünde siren ve menüyle çalışıyor ama eski ELS araçlarının (ör. SFPD Pack) ışıklarını yakamıyor: ışıklar 3889'da çalışmıyor, siren çalışıyor.",
       "source": "Owner game test Gap round, Legacy 3889, 2026-12-20 (SFPD sfpd23chgr: ELSV2.log loads 5/5 VCFs and follows stage 3 and the siren; G siren works; J changes the panel only, no lamp; F7 editor shows patterns 0. The SFPD VCFs mark extras 1-10 as not ELS-controlled and the readme asks for SSLA (not installed). Second ELS test without lights after ELS 1.05: closed by rule 10, A133)"
+    },
+    {
+      "sha256": "e11ac5762978c3e68a3a68c7dc4262e88469ac95ad8b22cd2c51719b2100a585",
+      "size": 22728,
+      "name": "Faster Player Movement, move_action@generic@core.ycd (same file in all three sets)",
+      "builds": {
+        "min": 3258
+      },
+      "issue": "Bu mod oyunun genel hareket animasyonlarını değiştiriyor; oyunun yükleme sistemini tıkadığı için kurulmaz",
+      "source": "Owner test, Legacy 3889, 2026-12-20: far textures, the pause map, car spawns, entering cars and car collisions all stalled; back to normal with only this mod disabled (A138)"
     }
   ]
 }

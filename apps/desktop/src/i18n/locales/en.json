@@ -868,7 +868,8 @@
       "ped_duplicate": "A ped named {{a0}} is in two folders ({{a1}}, {{a2}}); which one to install is unclear",
       "ped_streamed_unsupported": "{{a0}}: characters whose clothes come in separate parts are not supported yet, not installed",
       "ped_male_unsupported": "{{a0}}: no template for male peds yet, not installed",
-      "xinput_skipped": "Your choice: XInput1_4.dll is left out."
+      "xinput_skipped": "Your choice: XInput1_4.dll is left out.",
+      "replace_animation_refused": "This mod replaces the game's general movement animations; it stalled the game's streaming (far textures, the map, spawning and entering cars), so it is not installed."
     },
     "ignoredSummary": "{{count}} unused files (other variants)",
     "info": {

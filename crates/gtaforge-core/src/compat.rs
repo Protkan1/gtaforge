@@ -281,10 +281,10 @@ pub fn hashed_file(rel: &str) -> bool {
 /// Files a known issue can name (M4: map files too, so a map shipped as
 /// loose files, an `.oiv` package or a ready pack is found by its map; M5d:
 /// `.xml`, for whole data files such as `water.xml`, and `.ytd`, for texture
-/// replacements such as the minimap). Only files of a listed size are
+/// replacements such as the minimap; A138: `.ycd`). Only files of a listed size are
 /// hashed, so this stays cheap.
-const HASHED_EXTS: [&str; 9] = [
-    ".rpf", ".asi", ".dll", ".oiv", ".ymap", ".ybn", ".ytyp", ".xml", ".ytd",
+const HASHED_EXTS: [&str; 10] = [
+    ".rpf", ".asi", ".dll", ".oiv", ".ymap", ".ybn", ".ytyp", ".xml", ".ytd", ".ycd",
 ];
 
 /// Map files inside a pack that a known issue can name.

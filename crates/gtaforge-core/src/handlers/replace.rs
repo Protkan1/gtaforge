@@ -1159,6 +1159,19 @@ fn named_game_files(tree: &ModTree, choices: &BTreeMap<String, String>) -> Vec<C
         picked.iter().map(|f| f.rel.clone()).collect()
     };
     let list: Vec<&str> = all_names.iter().map(String::as_str).collect();
+    // A138 (rule 10, owner 2026-12-20): an animation (`.ycd`) replaced by
+    // name stalled the game's streaming (Faster Player Movement: 307 KB
+    // `move_action@generic@core.ycd` → 22 KB). Never installed for now.
+    let ycd = named.iter().any(|f| f.ext() == "ycd");
+    let (question, blocker, claimed) = if ycd {
+        (
+            None,
+            Some(Note::new("replace_animation_refused", &[])),
+            by_dir.values().flatten().map(|f| f.rel.clone()).collect(),
+        )
+    } else {
+        (question, None, claimed)
+    };
     vec![Claim {
         handler: "replace".into(),
         kind: PartKind::Replace,
@@ -1171,7 +1184,7 @@ fn named_game_files(tree: &ModTree, choices: &BTreeMap<String, String>) -> Vec<C
         infos: vec![],
         needs: vec!["lml".into()],
         question,
-        blocker: None,
+        blocker,
         detail: PartDetail::Replace(Box::new(ReplaceDetail {
             category: ReplaceCategory::Game,
             keep_installed: choices
@@ -1696,35 +1709,18 @@ mod tests {
             ("BACKUP/move_p_m_zero.ycd", b"RSC7"),
             ("other.ycd", b"RSC7"),
         ]);
+        // A138: animations are refused (rule 10), whole, without asking.
         let c = &handler().detect(&t)[0];
-        let q = c.question.as_ref().expect("which set");
-        assert_eq!(q.key, "variant:replace:game:move_action@generic@core");
-        assert_eq!(q.options.len(), 2);
-        assert!(detail(c).files.is_empty());
+        assert!(c.question.is_none());
+        assert_eq!(
+            c.blocker.as_ref().map(|n| n.code.as_str()),
+            Some("replace_animation_refused")
+        );
+        assert_eq!(c.files.len(), 4);
         assert!(
             c.ignored
                 .iter()
                 .any(|i| i.rel == "BACKUP/move_p_m_zero.ycd")
-        );
-        let answered = ReplaceHandler {
-            choices: [(
-                "replace:game:move_action@generic@core".to_string(),
-                "VARIATION/RUN".to_string(),
-            )]
-            .into(),
-        };
-        let c = &answered.detect(&t)[0];
-        assert!(c.question.is_none());
-        let targets: Vec<&str> = detail(c).files.iter().map(|f| f.target.as_str()).collect();
-        assert_eq!(
-            targets,
-            ["move_action@generic@core.ycd", "move_p_m_zero.ycd"]
-        );
-        assert!(
-            detail(c)
-                .files
-                .iter()
-                .all(|f| f.rel.starts_with("VARIATION/RUN/"))
         );
         assert!(
             !c.files.iter().any(|f| f == "other.ycd"),

@@ -1864,6 +1864,21 @@ pub async fn mods_forget_disabled(app: AppHandle, id: String) -> CmdResult<()> {
 /// Installed mods that look risky on the current build (M3.5): a known
 /// issue, a script that needs more than any known runtime, or a script
 /// whose runtime is now missing or does not fit (after a game update).
+/// A known issue of a disabled mod's stored files (A138: Faster Player
+/// Movement stays marked in the Garage, so it is not enabled again by
+/// mistake).
+fn disabled_risk(
+    state: &AppState,
+    d: &mod_install::DisabledMod,
+) -> Option<gtaforge_core::compat::Compat> {
+    use gtaforge_core::compat::{self, CompatLabel};
+    let build = lock(&state.game).as_ref()?.build?;
+    let issues = compat::known_issues();
+    let tree = stored_tree(&d.snapshot.id, &d.snapshot.name, Path::new(&d.store_dir)).ok()?;
+    compat::known_issue_for(&issues, build, &|sz| compat::tree_hashes_sized(&tree, sz))
+        .filter(|c| c.label == CompatLabel::KnownIssue)
+}
+
 pub(crate) fn installed_risks(
     state: &AppState,
 ) -> std::collections::BTreeMap<String, gtaforge_core::compat::Compat> {
@@ -2343,7 +2358,7 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
                     ),
                     menu_key: None,
                     disabled: true,
-                    risk: None,
+                    risk: disabled_risk(state, &d),
                     location,
                     settings: Vec::new(),
                     installed: InstalledMod {

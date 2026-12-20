@@ -3108,3 +3108,33 @@ other picture the card shows the silhouette. Ped details say the game
 cannot see money and properties while you play an add-on ped; switch
 with the character wheel and back.
 
+## A138 — Animation (`.ycd`) replacements are not installed · D (owner, 2026-12-20; rule 10)
+
+A136 replaced loose `.ycd` files by name through LML. Owner game test
+(Legacy 3889): with Faster Player Movement installed, far textures stayed
+low-detail, the pause map never loaded, no car could be spawned, Franklin
+froze getting into his car and cars had no collision. LML's logs showed no
+error: both `.ycd` files were accepted. With only Faster Movement
+disabled, everything worked again (MEZKUI's `.gfx` / `.ytd` stayed
+installed, so they are not the cause). The mod's own `BACKUP/` copy of
+`move_action@generic@core.ycd` is 307 KB; its replacement is 22 KB: a
+dictionary every ped uses loses most of its clips.
+
+Decision: a mod whose instructions name `.ycd` game files is refused as a
+whole (`replace_animation_refused`), without the set question.
+`data/known-issues.json` lists the file (sha256), so an installed or
+disabled copy is marked "risky on this build" in the Garage. Note for
+later (not built): warn when a replacement is far smaller than the
+original the mod ships in its backup folder. Release blocker 30.
+
+## A139 — ReShade graphics mods with no preset look like they do nothing · V (owner, 2026-12-20)
+
+GTA 5 Redux was installed weeks earlier; its ReShade preset file
+(`ReShadePreset.ini`) stayed empty, so ReShade ran with no effects. For
+weeks distant areas looked pixelated and rain hid the road. With the
+"Redux Original" preset chosen (A135), both were gone and the look was
+right. Rule: a graphics mod that ships ReShade presets is asked for one
+at install (default: the one named "original", else the first), it can be
+changed in the Garage, and ReShade's earlier preset comes back when the
+mod goes.
+
