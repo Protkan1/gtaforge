@@ -55,7 +55,13 @@ type View = "grid" | "list";
 const VIEW_KEY = "gtaforge.installed.view";
 
 /** Owner, 2026-12-20: what a package left out, in three plain groups. */
-const LEFT_OUT_ON_PURPOSE = ["oiv_skip_gameconfig", "oiv_skip_root_file", "oiv_movie_left_out"];
+const LEFT_OUT_ON_PURPOSE = [
+  "oiv_skip_gameconfig",
+  "oiv_skip_root_file",
+  "oiv_movie_left_out",
+  "oiv_skip_mount",
+  "oiv_skip_needs_mount",
+];
 function leftOutGroups(items: { code: string }[]) {
   const same = items.filter((i) => i.code === "oiv_skip_same_name").length;
   const purpose = items.filter((i) => LEFT_OUT_ON_PURPOSE.includes(i.code)).length;

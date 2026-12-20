@@ -287,7 +287,9 @@
       "oiv_skip_gameconfig": "bilerek: gameconfig'i GTAForge yönetiyor",
       "oiv_skip_root_file": "bilerek: belge / lisans dosyası",
       "oiv_movie_left_out": "bilerek: açılış videosu (Kurulum raporunda seçilebilir)",
-      "other": "desteklenmiyor"
+      "other": "desteklenmiyor",
+      "oiv_skip_mount": "bilerek: oyunun şifreli dosyasına yama bağlantısı eklenmez",
+      "oiv_skip_needs_mount": "bilerek: yapılmayan yama bağlantısı olmadan oyun okumaz"
     },
     "pedMoneyTip": "Bu karakterdeyken oyun parayı ve mülkleri göremez; geri dönmek için karakter çarkından (Alt) başka bir karaktere geçip dön.",
     "updateOf": "{{name}} için güncelleme",
@@ -844,7 +846,9 @@
       "package_known_issue": "Bilinen sorun, bu paket kapalı kuruluyor (Garaj'dan açılabilir): {{a0}}",
       "ped_known_issue": "Bilinen sorun, varsayılan olarak kurulmuyor: {{a0}}",
       "sound_names_missing": "{{a0}}: ses adı okunamadı; paket kurulur ama araca takılacak ses listede görünmez",
-      "replace_game_file_untested": "Bu tür dosyaların (.ycd animasyon, .gfx web sayfası) LML ile değiştirilmesi henüz oyunda denenmedi. Oyunda yeni olan bir ad (ör. yeni bir web sayfası) eklenmez, yalnızca var olanın yerine geçer."
+      "replace_game_file_untested": "Bu tür dosyaların (.ycd animasyon, .gfx web sayfası) LML ile değiştirilmesi henüz oyunda denenmedi. Oyunda yeni olan bir ad (ör. yeni bir web sayfası) eklenmez, yalnızca var olanın yerine geçer.",
+      "oiv_skip_mount": "Oyunun şifreli extratitleupdatedata.meta dosyasına eklenen yeni yama bağlantısı yapılmaz (oyun dosyasına dokunulmaz): {{a1}}",
+      "oiv_skip_needs_mount": "{{a0}} dosya kurulmaz: yalnızca yapılmayan o yama bağlantısıyla okunurdu (bu DLC'nin araçları eski renkleriyle kalır): {{a1}}"
     },
     "blocker": {
       "pack_encrypted": "Paket şifreli, kurulamaz: {{a0}}",

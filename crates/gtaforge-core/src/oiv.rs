@@ -724,6 +724,26 @@ pub fn read_with(tree: &ModTree, dir: &str, install_movies: bool) -> Option<Pack
             pkg.skipped.push(skip("oiv_skip_root_file", &f));
         }
     }
+    // A141: files below a patch mount the package adds (and GTAForge
+    // leaves out) would not be read by the game.
+    let mounts: Vec<String> = pkg
+        .skipped
+        .iter()
+        .filter(|s| s.code == MOUNT_SKIP)
+        .map(|s| s.what.to_ascii_lowercase())
+        .collect();
+    if !mounts.is_empty() {
+        let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut pkg.replacements)
+            .into_iter()
+            .partition(|r| {
+                matches!(&r.target, Target::GamePath(g)
+                    if mounts.iter().any(|m| g.to_ascii_lowercase().starts_with(m)))
+            });
+        pkg.replacements = kept;
+        for r in gone {
+            pkg.skipped.push(skip("oiv_skip_needs_mount", &r.shown));
+        }
+    }
     split_movies(tree, &mut pkg, install_movies);
     pkg.registered.sort();
     pkg.registered.dedup();
@@ -849,6 +869,13 @@ fn walk(
                     // A39: never done, never blocks (any other form).
                     pkg.registered.extend(packs.into_iter().flatten());
                     pkg.skipped.push(skip("oiv_skip_dlclist", &path));
+                } else if let Some(mounts) = title_update_mounts(c, &path) {
+                    // A141: a new patch mount in the encrypted
+                    // `extratitleupdatedata.meta` is never written; the
+                    // files only that mount would load are left out below.
+                    for m in mounts {
+                        pkg.skipped.push(skip(MOUNT_SKIP, &m));
+                    }
                 } else {
                     pkg.skipped.push(skip("oiv_skip_xml", &path));
                 }
@@ -867,6 +894,39 @@ fn walk(
             n => pkg.skipped.push(skip("oiv_skip_step", n)),
         }
     }
+}
+
+/// A141: a patch mount added to `extratitleupdatedata.meta`, left out.
+pub const MOUNT_SKIP: &str = "oiv_skip_mount";
+
+/// The mount paths (`update:/dlc_patch/x/`) of an `<xml>` step that only
+/// adds `SExtraTitleUpdateMount` items to `extratitleupdatedata.meta`;
+/// `None` for any other step.
+fn title_update_mounts(c: &crate::xmldom::Element, path: &str) -> Option<Vec<String>> {
+    if !path
+        .to_ascii_lowercase()
+        .ends_with("extratitleupdatedata.meta")
+    {
+        return None;
+    }
+    let mut out = Vec::new();
+    for a in &c.children {
+        if a.name != "add" {
+            return None;
+        }
+        let items: Vec<&crate::xmldom::Element> = a.children_named("Item").collect();
+        if items.is_empty() {
+            return None;
+        }
+        for i in items {
+            let p = i.child("path")?.text.trim().to_string();
+            if p.is_empty() || !p.contains(":/") {
+                return None;
+            }
+            out.push(if p.ends_with('/') { p } else { format!("{p}/") });
+        }
+    }
+    (!out.is_empty()).then_some(out)
 }
 
 fn skip(code: &str, what: &str) -> Skipped {
@@ -1144,6 +1204,45 @@ mod tests {
             )]
         );
         assert!(p.skipped.iter().any(|s| s.code == "oiv_skip_gameconfig"));
+    }
+
+    /// A141 (Updated Spawn Colors): a patch mount added to
+    /// `extratitleupdatedata.meta` is left out, with the file only it
+    /// would load; the other files below `dlc_patch` install, and the
+    /// package is not blocked. Any other edit of that file still blocks.
+    #[test]
+    fn a_new_patch_mount_is_left_out_with_its_files() {
+        let asm = r#"<package><content>
+  <archive path="update\update.rpf" type="RPF7">
+    <xml path="common\data\extratitleupdatedata.meta"><add xpath="SExtraTitleUpdateData/Mounts"><Item type="SExtraTitleUpdateMount"><deviceName>dlc_new:/</deviceName><path>update:/dlc_patch/new/</path></Item></add></xml>
+    <add source="new\carvariations.meta">\dlc_patch\new\common\data\carvariations.meta</add>
+    <add source="old\carvariations.meta">\dlc_patch\old\common\data\carvariations.meta</add>
+  </archive>
+</content></package>"#;
+        let o = FileKind::Other;
+        let files = [
+            ("P.oiv/content/new/carvariations.meta", o.clone()),
+            ("P.oiv/content/old/carvariations.meta", o),
+        ];
+        let (_t, tree) = tree(&files, asm);
+        let p = read(&tree, "P.oiv").expect("package");
+        let targets: Vec<&Target> = p.replacements.iter().map(|r| &r.target).collect();
+        assert_eq!(
+            targets,
+            [&Target::GamePath(
+                "update:/dlc_patch/old/common/data/carvariations.meta".into()
+            )]
+        );
+        assert!(p.blocking().is_empty());
+        let codes: Vec<&str> = p.skipped.iter().map(|s| s.code.as_str()).collect();
+        assert!(codes.contains(&MOUNT_SKIP) && codes.contains(&"oiv_skip_needs_mount"));
+
+        let other = asm
+            .replace("<deviceName>dlc_new:/</deviceName>", "")
+            .replace("<path>update:/dlc_patch/new/</path>", "<other>x</other>");
+        let (_t2, tree) = super::tests::tree(&files, &other);
+        let p = read(&tree, "P.oiv").expect("package");
+        assert!(!p.blocking().is_empty(), "another edit of the file blocks");
     }
 
     /// A34 extended (A112): `NIBSHDotNet.ini` next to the package that

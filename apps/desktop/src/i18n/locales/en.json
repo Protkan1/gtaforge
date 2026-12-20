@@ -287,7 +287,9 @@
       "oiv_skip_gameconfig": "on purpose: GTAForge manages the gameconfig",
       "oiv_skip_root_file": "on purpose: a document / licence file",
       "oiv_movie_left_out": "on purpose: start-up movie (can be ticked in the install report)",
-      "other": "not supported"
+      "other": "not supported",
+      "oiv_skip_mount": "on purpose: no patch mount added to the game's encrypted file",
+      "oiv_skip_needs_mount": "on purpose: the game would not read it without the mount"
     },
     "pedMoneyTip": "While you play this character the game cannot see your money or properties; to get back, switch to another character with the character wheel (Alt) and back.",
     "updateOf": "Update of {{name}}",
@@ -844,7 +846,9 @@
       "package_known_issue": "Known problem, this package installs switched off (switch it on in the Garage): {{a0}}",
       "ped_known_issue": "Known problem, not installed by default: {{a0}}",
       "sound_names_missing": "{{a0}}: sound name could not be read; the pack installs but its sound is not offered for cars",
-      "replace_game_file_untested": "Replacing these kinds of files (.ycd animations, .gfx web pages) through LML is not tested in the game yet. A name new to the game (e.g. a new web page) is not added; only an existing one is replaced."
+      "replace_game_file_untested": "Replacing these kinds of files (.ycd animations, .gfx web pages) through LML is not tested in the game yet. A name new to the game (e.g. a new web page) is not added; only an existing one is replaced.",
+      "oiv_skip_mount": "The new patch mount added to the game's encrypted extratitleupdatedata.meta is not made (game files are not touched): {{a1}}",
+      "oiv_skip_needs_mount": "{{a0}} file(s) not installed: only that mount, which is not made, would load them (that DLC's cars keep their old colours): {{a1}}"
     },
     "blocker": {
       "pack_encrypted": "Pack is encrypted and cannot be installed: {{a0}}",

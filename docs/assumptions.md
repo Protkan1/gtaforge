@@ -3161,3 +3161,27 @@ installed (came with …)", shown as information, not as an error. If only
 some are, the part is refused as before (the rest would need that mod's
 file).
 
+## A141 — A patch mount added to `extratitleupdatedata.meta` is left out, with the files only it loads · O (owner, 2026-12-20; game test open)
+
+Updated DLC Vehicle Spawn Colors 3.0 (`.oiv`) puts 35 `carvariations.meta`
+files (the colours DLC cars spawn with) into
+`update.rpf/dlc_patch/<pack>/common/data/` and adds one patch mount
+(`dlc_mp2026_01:/` → `update:/dlc_patch/mp2026_01/`) to
+`common/data/extratitleupdatedata.meta`. All 35 packs are in the game on the
+test machine. `update.rpf` is encrypted (rule 4): the original file cannot
+be read, so the mount cannot be merged in.
+
+Rule: an `<xml>` step that only adds `SExtraTitleUpdateMount` items to that
+file is left out and does not block the package. Files the package puts
+below such a mount path are left out with it, since the game would not
+read them. The other files go in by LML game path
+(`update:/dlc_patch/<pack>/common/data/carvariations.meta`), like Redux's
+`update:/dlc_patch/mpluxe/common/data/handling.meta`, which LML's log
+accepted on the test machine. Any other edit of the file still blocks the
+package. The Garage lists both left-out items as "on purpose".
+
+Not proven: whether the game reads these 34 files through the existing
+patch mounts (colours of a DLC car vary after a few spawns). The owner's
+next game test checks it; mp2026_01 cars are expected to keep their old
+colours.
+
