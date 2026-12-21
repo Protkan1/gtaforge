@@ -2983,7 +2983,9 @@ Gtalua. The `addins` folder and the script style (`init`/`tick`/`unload`,
 gta5-mods) and its 2023 fork "Lua Plugin (Reloaded)" by JM36; no build
 newer than 2023 and no word on 3889 was found. Closed by local check: the
 report says plainly that such mods need an old Lua loader and are not
-recommended on 3889; GTAForge does not install them.
+recommended on 3889; GTAForge does not install them. Owner, 2026-12-21: closed as "not
+recommended" without a game test (the loader is not on the test machine
+and has no word on 3889).
 
 ## A132 — A folder a script's code reads goes whole · V (owner test, 2026-12-20)
 

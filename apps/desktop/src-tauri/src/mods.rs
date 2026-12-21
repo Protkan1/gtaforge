@@ -131,6 +131,34 @@ pub struct SettingView {
 
 /// The owner's facts entry for a mod tree (hashing only files of the sizes
 /// the entries name).
+/// A stored mod's facts entry and location, worked out once per app run:
+/// the stored copy does not change, and reading its map files took about
+/// a quarter of a second each time the Garage opened (2026-12-21).
+fn facts_and_location(
+    tree: &ModTree,
+) -> (
+    Option<gtaforge_core::mod_facts::FactEntry>,
+    Option<gtaforge_core::mod_facts::Location>,
+) {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    type Found = (
+        Option<gtaforge_core::mod_facts::FactEntry>,
+        Option<gtaforge_core::mod_facts::Location>,
+    );
+    static CACHE: OnceLock<Mutex<HashMap<(String, PathBuf), Found>>> = OnceLock::new();
+    let key = (tree.id.clone(), tree.root.clone());
+    let cache = CACHE.get_or_init(Mutex::default);
+    if let Some(f) = lock(cache).get(&key) {
+        return f.clone();
+    }
+    let entry = facts_of(tree);
+    let location = gtaforge_core::mod_facts::location(tree, entry.as_ref());
+    let found = (entry, location);
+    lock(cache).insert(key, found.clone());
+    found
+}
+
 fn facts_of(tree: &ModTree) -> Option<gtaforge_core::mod_facts::FactEntry> {
     let entries = gtaforge_core::mod_facts::facts();
     if entries.is_empty() {
@@ -163,8 +191,7 @@ fn mod_extras(
     tree: &ModTree,
     game_root: Option<&Path>,
 ) -> (Option<gtaforge_core::mod_facts::Location>, Vec<SettingView>) {
-    let entry = facts_of(tree);
-    let location = gtaforge_core::mod_facts::location(tree, entry.as_ref());
+    let (entry, location) = facts_and_location(tree);
     let settings = entry
         .map(|e| {
             e.settings
@@ -2387,15 +2414,18 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
                 }
             }))
             .collect();
-        tracing::info!(
-            mods = out.len(),
-            start_ms = started.as_millis() as u64,
-            backfill_ms = t_backfill.as_millis() as u64,
-            list_ms = (t_list - t_backfill).as_millis() as u64,
-            risks_ms = (t_risks - t_list).as_millis() as u64,
-            views_ms = (t.elapsed() - t_risks).as_millis() as u64,
-            "garage list timed"
-        );
+        // Developer builds only (owner, 2026-12-21).
+        if cfg!(debug_assertions) {
+            tracing::info!(
+                mods = out.len(),
+                start_ms = started.as_millis() as u64,
+                backfill_ms = t_backfill.as_millis() as u64,
+                list_ms = (t_list - t_backfill).as_millis() as u64,
+                risks_ms = (t_risks - t_list).as_millis() as u64,
+                views_ms = (t.elapsed() - t_risks).as_millis() as u64,
+                "garage list timed"
+            );
+        }
         Ok(out)
     })
     .await

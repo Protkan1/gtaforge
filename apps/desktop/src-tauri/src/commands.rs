@@ -71,8 +71,12 @@ pub(crate) type CmdResult<T> = Result<T, CommandError>;
 
 /// Locks `m`; a wait of more than half a second is logged with the caller,
 /// so a slow screen shows which lock it waited for (Garage, 2026-12-21).
+/// Developer builds only (owner, 2026-12-21).
 #[track_caller]
 pub(crate) fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    if !cfg!(debug_assertions) {
+        return m.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    }
     if let Ok(g) = m.try_lock() {
         return g;
     }
