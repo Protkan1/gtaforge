@@ -15,6 +15,9 @@ vi.mock("@/lib/api", async (orig) => {
     api: {
       ...real.api,
       packOpenLink: vi.fn(() => Promise.resolve(null)),
+      packSetLink: vi.fn(() => Promise.resolve(null)),
+      packReveal: vi.fn(() => Promise.resolve(null)),
+      packExport: vi.fn(() => Promise.resolve("C:\\x\\deneme.gfpack")),
       packPreview: vi.fn(() =>
         Promise.resolve([
           {
@@ -164,5 +167,21 @@ describe("mod packs (M7a)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tümünü seç" }));
     expect(screen.getByTestId("pack-count")).toHaveTextContent("1 / 2 mod seçili");
     expect(screen.getByRole("button", { name: "1 modu pakete kaydet" })).toBeEnabled();
+  });
+
+  it("saving closes the dialog and leaves a notice with an open-folder button", async () => {
+    render(
+      <QueryClientProvider client={makeQueryClient()}>
+        <PackExportButton />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByTestId("pack-export-open"));
+    await screen.findByText("Car A");
+    fireEvent.click(screen.getByRole("button", { name: "1 modu pakete kaydet" }));
+    expect(await screen.findByTestId("pack-saved")).toHaveTextContent(
+      "Paket kaydedildi: deneme.gfpack",
+    );
+    expect(screen.queryByTestId("pack-export")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Klasörü aç" }));
   });
 });

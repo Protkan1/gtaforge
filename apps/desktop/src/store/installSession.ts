@@ -15,7 +15,13 @@ import {
  * and the page shows it again on return (owner, M6a T1). */
 export interface InstallSession {
   report: BatchReport | null;
-  done: { outcome: ModsInstallOutcome; mods: ModReport[]; conflicts: Conflict[] } | null;
+  done: {
+    outcome: ModsInstallOutcome;
+    mods: ModReport[];
+    conflicts: Conflict[];
+    /** M7a: the pack these mods came from, with its installed / total. */
+    pack?: { name: string; installed: number; total: number };
+  } | null;
   items: ItemProgress[];
   installProgress: InstallProgress | null;
   runs: number;

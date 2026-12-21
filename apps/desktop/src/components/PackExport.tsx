@@ -16,6 +16,7 @@ import { useErrorText } from "@/lib/useErrorText";
 export function PackExportButton() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
   return (
     <>
       <Button
@@ -34,13 +35,37 @@ export function PackExportButton() {
           onClose={() => {
             setOpen(false);
           }}
+          onSaved={(path) => {
+            setSaved(path);
+            setOpen(false);
+          }}
         />
+      )}
+      {saved && (
+        <span className="flex items-center gap-2 text-sm" data-testid="pack-saved">
+          {t("pack.savedShort", { name: saved.split(/[\\/]/).pop() ?? saved })}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              void api.packReveal(saved).catch(() => undefined);
+            }}
+          >
+            {t("pack.openFolder")}
+          </Button>
+        </span>
       )}
     </>
   );
 }
 
-function PackExportDialog({ onClose }: { onClose: () => void }) {
+function PackExportDialog({
+  onClose,
+  onSaved,
+}: {
+  onClose: () => void;
+  onSaved: (path: string) => void;
+}) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const list = useQuery({ queryKey: ["packPreview"], queryFn: api.packPreview });
@@ -58,6 +83,9 @@ function PackExportDialog({ onClose }: { onClose: () => void }) {
         await api.packSetLink(id, link.trim() === "" ? null : link);
       }
       return api.packExport(name, ids);
+    },
+    onSuccess: (path) => {
+      if (path) onSaved(path);
     },
   });
   const mods = list.data ?? [];

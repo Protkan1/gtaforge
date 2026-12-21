@@ -922,6 +922,7 @@ export const api = {
   packOpen: (path: string) => call<PackView>("pack_open", { path }),
   packPick: () => call<string | null>("pack_pick"),
   packOpenLink: (url: string) => call<null>("pack_open_link", { url }),
+  packReveal: (path: string) => call<null>("pack_reveal", { path }),
   modsPickFolder: () => call<string[]>("mods_pick_folder"),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),
   backupInfo: (which: FolderWhich = "backups") => call<BackupInfo>("backup_info", { which }),

@@ -882,7 +882,8 @@
       "xinput_skipped": "Senin seçimin: XInput1_4.dll konmayacak.",
       "replace_animation_refused": "Bu mod oyunun genel hareket animasyonlarını değiştiriyor; oyunun yükleme sistemini tıkadığı (uzak dokular, harita, araç çağırma, arabaya binme durdu) için kurulmadı.",
       "same_as_installed": "Zaten kurulu ({{a0}} ile geldi, dosya birebir aynı); yeniden kurulmasına gerek yok.",
-      "replace_player_unsupported": "Karakter görünümü değiştiren modlar (Michael, Franklin, Trevor) bu sürümde desteklenmiyor; oyunda etkisi görülmedi, o yüzden kurulmadı."
+      "replace_player_unsupported": "Karakter görünümü değiştiren modlar (Michael, Franklin, Trevor) bu sürümde desteklenmiyor; oyunda etkisi görülmedi, o yüzden kurulmadı.",
+      "ragecoop_plus_refused": "Bu RageCoop+ (topluluk sürümü). Kurulumu asıl dosyaları kurulum sırasında başka bir sunucudan şifresiz bağlantıyla indiriyor ve kendi ScriptHookVDotNet kopyasını getiriyor; GTAForge bunları doğrulayamadığı için kurmuyor. Resmî RAGECOOP-V istemcisini kullanın."
     },
     "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)",
     "info": {
@@ -952,7 +953,8 @@
       "rage_start": "Bu eklentiler, oyunu oyun klasöründeki RAGEPluginHook.exe ile açınca yüklenir. GTAForge bu programı hiç çalıştırmaz.",
       "rage_xinput": "Bu dosya RAGE Plugin Hook'la birlikte gelir (oyun kumandası desteği). Oyun klasöründe zaten bir XInput1_4.dll varsa önce yedeklenir, mod kaldırılınca eskisi geri konur.",
       "els_vcf_place": "Bu dosyalar oyun klasöründeki ELS/pack_default klasörüne gider; mod kaldırılınca onlar da gider. ELS bu oyun sürümünde (3889) ışıkları yakamıyor: ayarlar okunuyor, tuşlar tıklıyor ama ışık yanmıyor. ELS'li araçlar yine kurulur ve ışıksız sürülebilir; ELS'li olmayan polis araçları oyunun kendi siren ve ışıklarıyla çalışır.",
-      "update_of": "Kurulu bir modun dosyasını güncelliyor ({{a0}}): {{a1}}. Eski sürüm yedeklenir; bu mod kaldırılınca geri gelir."
+      "update_of": "Kurulu bir modun dosyasını güncelliyor ({{a0}}): {{a1}}. Eski sürüm yedeklenir; bu mod kaldırılınca geri gelir.",
+      "ragecoop_server_guide": "Sunucuyu GTAForge kurmaz ve çalıştırmaz. Sunucuyu nasıl açarım: resmî RAGECOOP-V sayfasından sunucu zip’ini indir, oyun klasörünün dışında bir klasöre aç ve RageCoop.Server.exe’yi çalıştır; Windows Güvenlik Duvarı sorarsa özel ağlara izin ver. Herkes aynı Radmin VPN ağına girsin; oyunda RAGECOOP menüsünde sunucu adresi olarak sunucuyu açan kişinin Radmin IP’sini yazın. Sunucu hiçbir hata göstermeden hemen kapanıyorsa Microsoft’un .NET 6 Runtime’ı gerekebilir."
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -1442,6 +1444,11 @@
     "count": "{{chosen}} / {{total}} mod seçili",
     "selectAll": "Tümünü seç",
     "selectNone": "Seçimi kaldır",
-    "search": "Mod ara…"
+    "search": "Mod ara…",
+    "savedShort": "Paket kaydedildi: {{name}}",
+    "openFolder": "Klasörü aç",
+    "summary": "{{name}} paketi · {{count}} mod kurulacak",
+    "doneTitle": "{{name}} paketi kuruldu · {{installed}}/{{total}} mod",
+    "partOf": "Bu modlar {{name}} paketinin parçası"
   }
 }

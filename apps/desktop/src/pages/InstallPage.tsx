@@ -139,7 +139,10 @@ function SummaryBar({
   onCancel,
   onInstall,
   chosen,
+  packName,
 }: {
+  /** M7a: an open mod pack's name; the report belongs to it. */
+  packName?: string | null;
   report: BatchReport;
   busy: boolean;
   onCancel: () => void;
@@ -219,6 +222,12 @@ function SummaryBar({
       data-testid="summary-bar"
     >
       <p className="text-sm">
+        {packName && (
+          <span className="font-medium" data-testid="summary-pack">
+            {t("pack.summary", { name: packName, count: picked.length })}
+            {" · "}
+          </span>
+        )}
         <span className="font-medium">
           {[
             cars > 0 ? t("summary.cars", { count: cars }) : null,
@@ -320,10 +329,12 @@ function InstalledCards({
   mods,
   conflicts,
   outcome,
+  pack,
 }: {
   mods: ModReport[];
   conflicts: Conflict[];
   outcome: ModsInstallOutcome;
+  pack?: { name: string; installed: number; total: number } | undefined;
 }) {
   const { t } = useTranslation();
   const note = useNote();
@@ -468,8 +479,9 @@ function InstalledCards({
     oivParts > 0 ? t("install.doneShort.oiv", { count: oivParts }) : null,
     addons.length > 0 ? t("install.doneShort.addons", { count: addons.length }) : null,
   ].filter((p): p is string => p !== null);
-  const title =
-    kinds.length > 1
+  const title = pack
+    ? t("pack.doneTitle", { name: pack.name, installed: pack.installed, total: pack.total })
+    : kinds.length > 1
       ? t("install.doneMods", { count: shown.length, kinds: kinds.join(", ") })
       : parts.join(" · ");
   return (
@@ -682,13 +694,23 @@ export function InstallPage() {
         ...st.pack,
         mods: st.pack.mods.map((m) => (doneIds.has(m.id) ? { ...m, installed: true } : m)),
       };
+      // The pack's own result; its panel closes (owner, M7a test).
       useInstallSession.setState({
-        pack,
+        pack: null,
         packPaths: [],
         done: {
           outcome: out,
           mods: (st.report?.mods ?? []).filter((m) => !exclude.includes(m.analysis.modId)),
           conflicts: st.report?.conflicts ?? [],
+          ...(pack
+            ? {
+                pack: {
+                  name: pack.name,
+                  installed: pack.mods.filter((m) => m.installed).length,
+                  total: pack.mods.length,
+                },
+              }
+            : {}),
         },
         report: null,
         items: [],
@@ -937,7 +959,12 @@ export function InstallPage() {
       )}
 
       {done && (
-        <InstalledCards mods={done.mods} conflicts={done.conflicts} outcome={done.outcome} />
+        <InstalledCards
+          mods={done.mods}
+          conflicts={done.conflicts}
+          outcome={done.outcome}
+          pack={done.pack}
+        />
       )}
 
       {early.length > 0 && (
@@ -951,6 +978,7 @@ export function InstallPage() {
       {report && (
         <div className="relative mt-4">
           <SummaryBar
+            packName={session.pack?.name ?? null}
             report={report}
             chosen={chosen}
             busy={busy}
@@ -984,7 +1012,14 @@ export function InstallPage() {
               })().catch(() => undefined);
             }}
           />
-          <ul className="space-y-2">
+          {session.pack && (
+            <p className="text-sm font-medium text-primary" data-testid="pack-part-of">
+              {t("pack.partOf", { name: session.pack.name })}
+            </p>
+          )}
+          <ul
+            className={session.pack ? "space-y-2 border-l-2 border-primary/40 pl-3" : "space-y-2"}
+          >
             {report.mods.map((m, i) => (
               <ManifestRow
                 key={m.analysis.modId}

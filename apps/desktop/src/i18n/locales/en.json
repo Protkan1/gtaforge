@@ -882,7 +882,8 @@
       "xinput_skipped": "Your choice: XInput1_4.dll is left out.",
       "replace_animation_refused": "This mod replaces the game's general movement animations; it stalled the game's streaming (far textures, the map, spawning and entering cars), so it is not installed.",
       "same_as_installed": "Already installed (it came with {{a0}}, the very same file); nothing to install.",
-      "replace_player_unsupported": "Mods that change a story character's look (Michael, Franklin, Trevor) are not supported in this version; no effect was seen in the game, so it was not installed."
+      "replace_player_unsupported": "Mods that change a story character's look (Michael, Franklin, Trevor) are not supported in this version; no effect was seen in the game, so it was not installed.",
+      "ragecoop_plus_refused": "This is RageCoop+ (a community build). Its installer downloads the real files from another server over an unencrypted connection at install time and brings its own ScriptHookVDotNet copy; GTAForge cannot check them, so it is not installed. Use the official RAGECOOP-V client."
     },
     "ignoredSummary": "{{count}} unused files (other variants)",
     "info": {
@@ -952,7 +953,8 @@
       "rage_start": "These plugins load when you start the game with RAGEPluginHook.exe in the game folder. GTAForge never runs it.",
       "rage_xinput": "This file comes with RAGE Plugin Hook (game controller support). If the game folder already has an XInput1_4.dll, it is backed up first and put back when the mod is removed.",
       "els_vcf_place": "These files go to ELS/pack_default in the game folder and go with the mod. ELS cannot light the lamps on this game version (3889): settings load and the keys click, but no light comes on. ELS cars still install and can be driven without lights; police cars without ELS use the game's own sirens and lights.",
-      "update_of": "Updates a file of an installed mod ({{a0}}): {{a1}}. The old build is backed up and comes back when this mod goes."
+      "update_of": "Updates a file of an installed mod ({{a0}}): {{a1}}. The old build is backed up and comes back when this mod goes.",
+      "ragecoop_server_guide": "GTAForge does not install or run the server. How to open the server: download the server zip from the official RAGECOOP-V page, extract it to a folder outside the game folder and run RageCoop.Server.exe; if Windows Firewall asks, allow private networks. Everyone joins the same Radmin VPN network; in the game’s RAGECOOP menu, enter the Radmin IP of the person hosting as the server address. If the server closes at once without an error, Microsoft’s .NET 6 Runtime may be needed."
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -1442,6 +1444,11 @@
     "count": "{{chosen}} / {{total}} mods picked",
     "selectAll": "Select all",
     "selectNone": "Clear selection",
-    "search": "Search mods…"
+    "search": "Search mods…",
+    "savedShort": "Pack saved: {{name}}",
+    "openFolder": "Open folder",
+    "summary": "{{name}} pack · {{count}} mods to install",
+    "doneTitle": "{{name}} pack installed · {{installed}}/{{total}} mods",
+    "partOf": "These mods are part of the {{name}} pack"
   }
 }

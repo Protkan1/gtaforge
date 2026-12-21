@@ -766,6 +766,7 @@ impl Handler for ScriptHandler {
                 })),
             });
         }
+        let claims = ragecoop(tree, claims, &mut taken);
         let mut claims = self.variants(claims);
         ignored.extend(folder_ignores(tree, &ignored, &taken));
         if let Some(first) = claims.first_mut() {
@@ -773,6 +774,88 @@ impl Handler for ScriptHandler {
         }
         claims
     }
+}
+
+/// RAGECOOP-V's client (M7c). Its own installer copies the whole
+/// `RageCoop` folder to `scripts/RageCoop/` (strings in
+/// `RageCoop.Client.Installer.exe` 1.5: "Scripts", "RageCoop",
+/// "CopyFilesRecursively"); the client needs the DLLs next to it, so the
+/// folder goes whole, without the installer and the developer files.
+/// The community "RageCoop+" (client 1.0.x) installer downloads its real
+/// files over plain http from another server at install time; GTAForge
+/// cannot check them, so it is refused with a plain reason.
+fn ragecoop(tree: &ModTree, claims: Vec<Claim>, taken: &mut BTreeSet<String>) -> Vec<Claim> {
+    let client = claims.iter().position(|c| {
+        c.files.first().is_some_and(|f| {
+            f.rsplit('/')
+                .next()
+                .is_some_and(|n| n.eq_ignore_ascii_case("RageCoop.Client.dll"))
+        })
+    });
+    let Some(i) = client else {
+        return claims;
+    };
+    let main = claims[i].files[0].clone();
+    let dir = dir_of(&main).to_string();
+    let version = match &claims[i].detail {
+        PartDetail::Script(d) => d.assembly.as_ref().map(|a| a.version),
+        _ => None,
+    };
+    let official = version.is_some_and(|v| (v[0], v[1]) >= (1, 5));
+    let mut claims = claims;
+    if !official {
+        for c in &mut claims {
+            if c.files
+                .iter()
+                .any(|f| f.to_ascii_lowercase().contains("ragecoop"))
+            {
+                c.blocker = Some(Note::new("ragecoop_plus_refused", &[]));
+                c.question = None;
+            }
+        }
+        return claims;
+    }
+    let prefix = if dir.is_empty() {
+        String::new()
+    } else {
+        format!("{dir}/")
+    };
+    let skip = |name: &str| {
+        let n = name.to_ascii_lowercase();
+        n.starts_with("ragecoop.client.installer") || n.ends_with(".xml") || n.ends_with(".pdb")
+    };
+    let files: Vec<ScriptFile> = tree
+        .files
+        .iter()
+        .filter_map(|f| {
+            let rest = f.rel.strip_prefix(&prefix)?;
+            (!skip(f.name())).then(|| ScriptFile {
+                rel: f.rel.clone(),
+                target: format!("scripts/RageCoop/{rest}"),
+            })
+        })
+        .collect();
+    // The library part of the same folder joins the client.
+    claims.retain(|c| {
+        c.files.first() == Some(&main)
+            || !c
+                .files
+                .iter()
+                .all(|f| f.starts_with(&prefix) && dir_of(f) == dir)
+    });
+    let Some(c) = claims.iter_mut().find(|c| c.files.first() == Some(&main)) else {
+        return claims;
+    };
+    for f in &files {
+        taken.insert(f.rel.clone());
+    }
+    c.title = "RAGECOOP-V".into();
+    c.files = files.iter().map(|f| f.rel.clone()).collect();
+    c.infos.push(Note::new("ragecoop_server_guide", &[]));
+    if let PartDetail::Script(d) = &mut c.detail {
+        d.files = files;
+    }
+    claims
 }
 
 /// A mod whose scripts exist only for GTA V Enhanced: one part that
@@ -1545,6 +1628,70 @@ mod tests {
         assert_eq!(key("x.ini").as_deref(), Some("F9"));
         assert_eq!(key("y.ini"), None);
         assert_eq!(key("missing.ini"), None);
+    }
+
+    /// M7c: RAGECOOP-V's client folder goes whole to `scripts/RageCoop/`,
+    /// without its installer and developer files.
+    #[test]
+    fn the_ragecoop_client_folder_goes_whole() {
+        let lib = |name: &str, ver: [u16; 4]| dotnet((name, ver), &[]);
+        let client = |ver: [u16; 4]| {
+            dotnet(
+                ("RageCoop.Client", ver),
+                &[V3, ("RageCoop.Core", [0, 1, 0, 0])],
+            )
+        };
+        let (_t, tr) = tree(&[
+            ("RageCoop/RageCoop.Client.dll", client([1, 5, 4, 7])),
+            (
+                "RageCoop/RageCoop.Core.dll",
+                lib("RageCoop.Core", [0, 1, 0, 0]),
+            ),
+            (
+                "RageCoop/System.Buffers.dll",
+                lib("System.Buffers", [4, 0, 3, 0]),
+            ),
+            ("RageCoop/RageCoop.Client.Installer.exe", b"MZ".to_vec()),
+            ("RageCoop/NAudio.xml", b"<doc/>".to_vec()),
+        ]);
+        let a = run(&tr, &[]);
+        let c: Vec<_> = a.claims.iter().filter(|c| c.handler == "script").collect();
+        assert_eq!(
+            c.len(),
+            1,
+            "{:?}",
+            c.iter().map(|c| &c.title).collect::<Vec<_>>()
+        );
+        assert_eq!(c[0].title, "RAGECOOP-V");
+        assert!(c[0].blocker.is_none());
+        let mut t = targets(c[0]);
+        t.sort();
+        assert_eq!(
+            t,
+            [
+                "scripts/RageCoop/RageCoop.Client.dll",
+                "scripts/RageCoop/RageCoop.Core.dll",
+                "scripts/RageCoop/System.Buffers.dll"
+            ]
+        );
+        assert!(c[0].infos.iter().any(|n| n.code == "ragecoop_server_guide"));
+
+        // RageCoop+ (client 1.0.x) is refused.
+        let (_t, tr) = tree(&[
+            ("Client/RageCoop.Client.dll", client([1, 0, 8, 8])),
+            (
+                "Client/RageCoop.Core.dll",
+                lib("RageCoop.Core", [0, 1, 0, 0]),
+            ),
+        ]);
+        let a = run(&tr, &[]);
+        assert!(
+            a.claims.iter().filter(|c| c.handler == "script").all(|c| c
+                .blocker
+                .as_ref()
+                .map(|b| b.code.as_str())
+                == Some("ragecoop_plus_refused"))
+        );
     }
 
     #[test]

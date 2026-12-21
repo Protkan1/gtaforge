@@ -3274,3 +3274,19 @@ iFruitAddon2 4.0 with Enable All Interiors: not needed now (EAI works with
 3.1.1; 4.0 comes only with Offline Mod 3.0 or Jailbreak, both off). Check
 it when Offline Mod is switched on again.
 
+## A145 — RAGECOOP-V client (M7c), status O
+
+- Official client 1.5 (`RageCoop.Client.dll` 1.5.4.7): its own installer
+  copies the whole `RageCoop` folder to `scripts/RageCoop/`, requires
+  ScriptHookVDotNet 3.6.0 or newer and brings LemonUI.SHVDN3 (strings in
+  `RageCoop.Client.Installer.exe`). GTAForge installs the folder the same
+  way, without the installer, `.pdb` and `.xml` files; LemonUI is reported
+  as needed. The installer's Menyoo menu-key check is not repeated.
+- No local evidence that it runs on build 3889 (the DLL names no build);
+  the owner's C1 test decides. Status stays O until then.
+- RageCoop+ (client 1.0.x): its installer downloads the real files over
+  plain http from a third-party server and the archive carries its own
+  ScriptHookVDotNet; refused (`ragecoop_plus_refused`).
+- The server is never installed or run by GTAForge; the client shows a
+  plain guide (Radmin VPN, host's Radmin IP). A .NET 6 runtime hint comes
+  from user reports on the mod page, not from a test.

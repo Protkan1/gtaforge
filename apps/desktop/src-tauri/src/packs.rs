@@ -270,6 +270,26 @@ pub async fn pack_open_link(app: AppHandle, url: String) -> CmdResult<()> {
     .await
 }
 
+/// Shows a saved pack in Explorer ("Klasörü aç"); only an existing
+/// `.gfpack` file.
+#[tauri::command]
+pub async fn pack_reveal(app: AppHandle, path: String) -> CmdResult<()> {
+    use tauri_plugin_opener::OpenerExt;
+    blocking(app, move |app, _| {
+        let p = std::path::PathBuf::from(&path);
+        let ok = p.is_file()
+            && p.extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case(gfpack::EXTENSION));
+        if !ok {
+            return Err(CommandError::new("E_IO", "not a saved pack"));
+        }
+        app.opener()
+            .reveal_item_in_dir(p)
+            .map_err(|e| CommandError::new("E_IO", e))
+    })
+    .await
+}
+
 /// Lets the user pick a pack.
 #[tauri::command]
 pub async fn pack_pick(app: AppHandle) -> CmdResult<Option<String>> {
