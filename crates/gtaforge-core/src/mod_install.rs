@@ -3556,8 +3556,13 @@ fn plan_script_part(
             Some(p) => {
                 let name = dest.rsplit('/').next().unwrap_or(&dest);
                 let out = work.join("compat").join(&tree.id).join(name);
-                crate::compat_patch::write_patched(tree, &f.rel, &out)
-                    .map_err(InstallError::Corrupt)?;
+                crate::compat_patch::write_patched(
+                    tree,
+                    &f.rel,
+                    &out,
+                    &crate::compat_patch::moves_for(game_root),
+                )
+                .map_err(InstallError::Corrupt)?;
                 part.changes.push(AppliedChange {
                     kind: crate::compat_patch::CHANGE.into(),
                     from: dest.clone(),

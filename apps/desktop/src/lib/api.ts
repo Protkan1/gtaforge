@@ -416,6 +416,8 @@ export interface CompatPatch {
   target: string;
   sha256: string;
   fromVersion: string;
+  /** A145: moved SHVDN methods the copy is pointed at (empty for the v2 name). */
+  methods?: string[];
   toVersion: string;
   state: "off" | "on" | "refused" | "forbidden";
   refusal?: string | null;

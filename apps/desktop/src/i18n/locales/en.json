@@ -707,7 +707,8 @@
       "sound_copy_unused": "Another copy of the same sound (FiveM or documentation); not used in story mode",
       "rage_file_unused": "Not needed by the game (readme, licence, screenshot or link)",
       "replace_backup_copy": "Backup copy (the game's own file); not installed",
-      "replace_new_web_page": "the site's file: a new web page cannot be added to the game"
+      "replace_new_web_page": "the site's file: a new web page cannot be added to the game",
+      "own_installer": "the mod’s own installer (GTAForge installs instead; never run)"
     },
     "unclaimed": "{{count}} unrecognised files will not be installed:",
     "nothingRecognised": "Nothing installable was recognised in this mod.",
@@ -763,7 +764,8 @@
         "damaged": "the file could not be read",
         "verify": "the check after patching failed"
       },
-      "tick": "Apply the compatibility patch: {{file}} (old SHVDN script, may not load without it)"
+      "tick": "Apply the compatibility patch: {{file}} (old SHVDN script, may not load without it)",
+      "textMethods": "{{file}} calls methods that the game's SHVDN nightly moved to another class, so it stops right after starting. The patch only points these calls at their new place in the copy installed into the game folder ({{methods}}); parameters and return type are the same. Nothing else changes; the original stays in GTAForge, and removing the mod or choosing “No” and reinstalling brings it back. This is a change to the author's file: do not apply it if the mod's licence forbids changes."
     },
     "question": {
       "choose_variant": "This mod has several equal variants. Which one should be installed?",
@@ -954,7 +956,8 @@
       "rage_xinput": "This file comes with RAGE Plugin Hook (game controller support). If the game folder already has an XInput1_4.dll, it is backed up first and put back when the mod is removed.",
       "els_vcf_place": "These files go to ELS/pack_default in the game folder and go with the mod. ELS cannot light the lamps on this game version (3889): settings load and the keys click, but no light comes on. ELS cars still install and can be driven without lights; police cars without ELS use the game's own sirens and lights.",
       "update_of": "Updates a file of an installed mod ({{a0}}): {{a1}}. The old build is backed up and comes back when this mod goes.",
-      "ragecoop_server_guide": "GTAForge does not install or run the server. How to open the server: download the server zip from the official RAGECOOP-V page, extract it to a folder outside the game folder and run RageCoop.Server.exe; if Windows Firewall asks, allow private networks. Everyone joins the same Radmin VPN network; in the game’s RAGECOOP menu, enter the Radmin IP of the person hosting as the server address. If the server closes at once without an error, Microsoft’s .NET 6 Runtime may be needed."
+      "ragecoop_server_guide": "GTAForge does not install or run the server. How to open the server: download the server zip from the official RAGECOOP-V page, extract it to a folder outside the game folder and run RageCoop.Server.exe; if Windows Firewall asks, allow private networks. Everyone joins the same Radmin VPN network; in the game’s RAGECOOP menu, enter the Radmin IP of the person hosting as the server address. If the server closes at once without an error, Microsoft’s .NET 6 Runtime may be needed.",
+      "compat_patch_methods_advised": "{{a0}} calls methods the game's SHVDN nightly moved: without the compatibility patch it stops right after starting. Choose “Yes, apply the patch” below."
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -1260,7 +1263,8 @@
       "rage_missing": "{{name}} is not installed (needed by {{mods}}). Download it from its official page and drop the archive into this batch; GTAForge installs it too.",
       "key_conflict": "ELS V2's menu and Map Editor open with the same key ({{present}}); both menus open at once. Change one key: for ELS V2 the \"Editor =\" line in ELSV2/ELSV2.ini in the game folder (e.g. F9), for Map Editor ActivationKey in scripts/MapEditor.xml.",
       "els_conflict": "The old ELS (ELS.asi) and ELS V2 cannot run together. After installing, turn the old ELS off in the Garage (nothing is deleted; you can turn it back on); ELS cars then run with ELS V2.",
-      "conflict": "LSPDFR and JulioNIB's mods (Thor, Superman, …) do not work together: the game freezes when going on duty. To play LSPDFR, switch the JulioNIB mods off in the Garage for the time being."
+      "conflict": "LSPDFR and JulioNIB's mods (Thor, Superman, …) do not work together: the game freezes when going on duty. To play LSPDFR, switch the JulioNIB mods off in the Garage for the time being.",
+      "key_conflict_ragecoop": "The RAGECOOP menu and Menyoo’s Spooner mode open with the same key ({{present}}); the RAGECOOP menu seems not to open. Change RAGECOOP’s key: in scripts/RageCoop/Data/RageCoop.Client.Settings.xml in the game folder, change <MenuKey>{{present}}</MenuKey> to e.g. <MenuKey>F10</MenuKey> and restart the game."
     },
     "keyTitle": "Key clash"
   },

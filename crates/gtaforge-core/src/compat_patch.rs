@@ -58,6 +58,11 @@ pub struct CompatPatch {
     /// [`crate::dotnet_patch::Refusal::code`] when refused.
     #[serde(default)]
     pub refusal: Option<String>,
+    /// A145: moved ScriptHookVDotNet methods the copy is pointed at
+    /// (`NativeMemory.FindPattern → MemScanner.FindPatternNaive`); empty
+    /// for the legacy-name patch.
+    #[serde(default)]
+    pub methods: Vec<String>,
 }
 
 impl CompatPatch {
@@ -106,34 +111,87 @@ pub fn offer(
     target: &str,
     answers: &std::collections::BTreeMap<String, String>,
     forbid: &dyn Fn(&str) -> bool,
+    moves: &[crate::member_patch::Move],
 ) -> Option<CompatPatch> {
     let data = std::fs::read(tree.path(rel)).ok()?;
     let facts = crate::pe_facts::parse(&data).ok()?;
-    let from = crate::dotnet_patch::legacy_reference(&facts)?;
-    let to = if from < [2, 9, 0, 0] {
-        crate::dotnet_patch::V2_FALLBACK
-    } else {
-        from
+    let legacy = crate::dotnet_patch::legacy_reference(&facts);
+    let moved = crate::member_patch::needed(&data, moves);
+    if legacy.is_none() && moved.is_empty() {
+        return None;
+    }
+    let (from, to) = match legacy {
+        Some(from) => (
+            ver(from),
+            ver(if from < [2, 9, 0, 0] {
+                crate::dotnet_patch::V2_FALLBACK
+            } else {
+                from
+            }),
+        ),
+        None => (String::new(), String::new()),
     };
     let sha256 = crate::hash::sha256_bytes(&data);
     let mut p = CompatPatch {
         rel: rel.to_string(),
         target: target.to_string(),
-        from_version: ver(from),
-        to_version: ver(to),
+        from_version: from,
+        to_version: to,
         state: PatchState::Off,
         refusal: None,
         sha256,
+        methods: moved
+            .iter()
+            .map(|m| {
+                format!(
+                    "{}.{} → {}.{}",
+                    m.class, m.method, m.new_class, m.new_method
+                )
+            })
+            .collect(),
     };
     if forbid(&p.sha256) {
         p.state = PatchState::Forbidden;
-    } else if let Err(r) = crate::dotnet_patch::check(&data) {
+    } else if let Err(r) = make(&data, moves) {
         p.state = PatchState::Refused;
         p.refusal = Some(r.code().to_string());
     } else if answers.get(&p.key()).map(String::as_str) == Some(YES) {
         p.state = PatchState::On;
     }
     Some(p)
+}
+
+/// The patched copy: the legacy name renamed when there is one, then the
+/// moved methods pointed at their new place when the script calls any.
+pub fn make(
+    data: &[u8],
+    moves: &[crate::member_patch::Move],
+) -> Result<Vec<u8>, crate::dotnet_patch::Refusal> {
+    let facts = crate::pe_facts::parse(data)
+        .map_err(|e| crate::dotnet_patch::Refusal::Damaged(e.to_string()))?;
+    let mut out = if crate::dotnet_patch::legacy_reference(&facts).is_some() {
+        crate::dotnet_patch::patch(data)?
+    } else {
+        data.to_vec()
+    };
+    if !crate::member_patch::needed(&out, moves).is_empty() {
+        out = crate::member_patch::patch(&out, moves)?;
+    }
+    if out == data {
+        return Err(crate::dotnet_patch::Refusal::NothingToDo);
+    }
+    Ok(out)
+}
+
+/// The moved methods the game's ScriptHookVDotNet needs patched (A145):
+/// all known moves when its core has the new places, else none.
+pub fn moves_for(game_root: &Path) -> Vec<crate::member_patch::Move> {
+    match std::fs::read(game_root.join("ScriptHookVDotNet.dll")) {
+        Ok(core) if crate::member_patch::game_has_moves(&core) => {
+            crate::member_patch::SHVDN_MOVES.to_vec()
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// The report note of a patch state (`compat_patch_*` codes).
@@ -152,9 +210,14 @@ pub fn note(p: &CompatPatch) -> Note {
 
 /// Writes the patched copy of `rel` to `out` (install time). Patched again
 /// from the store copy and checked again; any refusal stops the install.
-pub fn write_patched(tree: &ModTree, rel: &str, out: &Path) -> Result<String, String> {
+pub fn write_patched(
+    tree: &ModTree,
+    rel: &str,
+    out: &Path,
+    moves: &[crate::member_patch::Move],
+) -> Result<String, String> {
     let data = std::fs::read(tree.path(rel)).map_err(|e| e.to_string())?;
-    let new = crate::dotnet_patch::patch(&data).map_err(|e| format!("{rel}: {e}"))?;
+    let new = make(&data, moves).map_err(|e| format!("{rel}: {e}"))?;
     if let Some(parent) = out.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
@@ -225,7 +288,15 @@ mod tests {
         );
         let none = BTreeMap::new();
         let never = |_: &str| false;
-        let p = offer(&tr, "scripts/Shop.dll", "scripts/Shop.dll", &none, &never).expect("offer");
+        let p = offer(
+            &tr,
+            "scripts/Shop.dll",
+            "scripts/Shop.dll",
+            &none,
+            &never,
+            &[],
+        )
+        .expect("offer");
         assert_eq!(p.state, PatchState::Off, "default is no");
         assert_eq!(
             (p.from_version.as_str(), p.to_version.as_str()),
@@ -234,23 +305,56 @@ mod tests {
         assert_eq!(p.sha256, sha);
         assert_eq!(p.key(), "compat_patch:scripts/shop.dll");
         let yes = BTreeMap::from([(p.key(), YES.to_string())]);
-        let on = offer(&tr, "scripts/Shop.dll", "scripts/Shop.dll", &yes, &never).expect("on");
+        let on = offer(
+            &tr,
+            "scripts/Shop.dll",
+            "scripts/Shop.dll",
+            &yes,
+            &never,
+            &[],
+        )
+        .expect("on");
         assert_eq!(on.state, PatchState::On);
         assert_eq!(note(&on).code, "compat_patch_on");
         let no = BTreeMap::from([(p.key(), NO.to_string())]);
         assert_eq!(
-            offer(&tr, "scripts/Shop.dll", "scripts/Shop.dll", &no, &never)
-                .expect("no")
-                .state,
+            offer(
+                &tr,
+                "scripts/Shop.dll",
+                "scripts/Shop.dll",
+                &no,
+                &never,
+                &[]
+            )
+            .expect("no")
+            .state,
             PatchState::Off
         );
         let forbid = |s: &str| s == sha;
-        let f = offer(&tr, "scripts/Shop.dll", "scripts/Shop.dll", &yes, &forbid).expect("f");
+        let f = offer(
+            &tr,
+            "scripts/Shop.dll",
+            "scripts/Shop.dll",
+            &yes,
+            &forbid,
+            &[],
+        )
+        .expect("f");
         assert_eq!(f.state, PatchState::Forbidden, "noPatch wins over a yes");
-        assert!(offer(&tr, "scripts/New.dll", "scripts/New.dll", &none, &never).is_none());
+        assert!(
+            offer(
+                &tr,
+                "scripts/New.dll",
+                "scripts/New.dll",
+                &none,
+                &never,
+                &[]
+            )
+            .is_none()
+        );
         // The patched copy is written elsewhere; the store copy is unchanged.
         let out = t.path().join("work/compat/0.dll");
-        let new_sha = write_patched(&tr, "scripts/Shop.dll", &out).expect("write");
+        let new_sha = write_patched(&tr, "scripts/Shop.dll", &out, &[]).expect("write");
         assert_ne!(new_sha, sha);
         assert_eq!(
             crate::hash::sha256_file(&tr.path("scripts/Shop.dll")).expect("h"),
@@ -271,6 +375,7 @@ mod tests {
             "scripts/Shop.dll",
             &BTreeMap::new(),
             &|_| false,
+            &[],
         )
         .expect("offer");
         assert_eq!(p.state, PatchState::Refused);

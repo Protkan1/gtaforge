@@ -341,6 +341,7 @@ fn compat_patches(
     if !crate::compat_patch::nightly_layout(game_root) {
         return;
     }
+    let moves = crate::compat_patch::moves_for(game_root);
     for m in batch.iter_mut() {
         let given = answers(&m.analysis.mod_id);
         for c in &mut m.analysis.claims {
@@ -361,6 +362,7 @@ fn compat_patches(
                         &f.target,
                         &given,
                         &crate::compat_patch::forbidden,
+                        &moves,
                     )
                 })
                 .collect();
@@ -377,13 +379,21 @@ fn compat_patches(
             }
             // Not chosen: SHVDN's nightly will not load the original, so
             // say it plainly (After Hours SP installed but never ran).
-            c.warnings.retain(|w| w.code != ADVISED);
+            c.warnings
+                .retain(|w| w.code != ADVISED && w.code != METHODS_ADVISED);
             for p in found
                 .iter()
                 .filter(|p| p.state == crate::compat_patch::PatchState::Off)
             {
                 let file = p.target.rsplit('/').next().unwrap_or(&p.target);
-                c.warnings.push(Note::new(ADVISED, &[file]));
+                c.warnings.push(Note::new(
+                    if p.methods.is_empty() {
+                        ADVISED
+                    } else {
+                        METHODS_ADVISED
+                    },
+                    &[file],
+                ));
             }
             sd.compat_patch = found;
         }
@@ -392,6 +402,8 @@ fn compat_patches(
 
 /// Warning on a script whose compatibility patch is offered but not chosen.
 pub const ADVISED: &str = "compat_patch_advised";
+/// The same for a script that calls moved SHVDN methods (A145).
+pub const METHODS_ADVISED: &str = "compat_patch_methods_advised";
 
 #[cfg(test)]
 mod tests {

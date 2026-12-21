@@ -3299,3 +3299,17 @@ it when Offline Mod is switched on again.
   reason. So RAGECOOP-V 1.5.4 does not run with current SHVDN nightlies.
   Its menu key (`MenuKey` in `scripts/RageCoop/Data/RageCoop.Client.Settings.xml`,
   default F9) also equals Menyoo's Spooner hotkey (F9).
+- Compatibility patch, second kind (`member_patch`, owner decision
+  2026-12-21): the installed copy's two calls are pointed at
+  `SHVDN.MemScanner.FindPatternNaive` and `SHVDN.MemDataMarshal.ReadFloat`
+  (signatures equal, read by reflection from 3.7.0.211; with the patch every
+  ScriptHookVDotNet call of RageCoop.Client.dll resolves). Offered only when
+  the game's core has the new places and no `FindPattern`; asked at install,
+  default No. RageCoop.Core.dll calls none of them. Behaviour of
+  `FindPatternNaive` against the old `FindPattern` (both a plain scan of
+  the game module by name) is not proven; C1 decides. Licence: the RAGECOOP
+  documentation says MIT, which allows changes; the copy is made on the
+  user's machine and never redistributed.
+- Same method for Simmy Motels (release-blockers 32,
+  `Notification.PostTicker`): possible only if that method moved under the
+  same signature; not checked yet.

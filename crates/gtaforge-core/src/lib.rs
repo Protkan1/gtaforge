@@ -36,6 +36,7 @@ pub mod lml;
 pub mod logging;
 pub mod map_names;
 pub mod mask;
+pub mod member_patch;
 pub mod mod_facts;
 pub mod mod_install;
 pub mod mods_folder;

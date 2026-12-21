@@ -68,7 +68,14 @@ export function ScriptNeeds({ needs }: { needs: ScriptNeed[] }) {
             <p>{t("needs.keyTitle")}</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-5">
               {keys.map((n) => (
-                <li key={n.id}>{t("needs.state.key_conflict", { present: n.present ?? "" })}</li>
+                <li key={n.id}>
+                  {t(
+                    n.id === "conflict:key-ragecoop-menyoo"
+                      ? "needs.state.key_conflict_ragecoop"
+                      : "needs.state.key_conflict",
+                    { present: n.present ?? "" },
+                  )}
+                </li>
               ))}
             </ul>
           </div>

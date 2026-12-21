@@ -84,6 +84,12 @@ fn setting(game_root: &Path, rel: &str, pick: impl Fn(&str) -> Option<String>) -
         .filter(|v| !v.is_empty())
 }
 
+/// A Windows virtual-key code for F1–F24 (112–135) as its name.
+fn vk_name(v: &str) -> Option<String> {
+    let n: u32 = v.parse().ok()?;
+    (112..=135).contains(&n).then(|| format!("F{}", n - 111))
+}
+
 pub fn script_needs(
     mods: &[(&str, &Analysis)],
     deps: &[DepStatus],
@@ -404,6 +410,46 @@ pub fn script_needs(
             });
         }
     }
+    // A145: RAGECOOP-V's menu and Menyoo's Spooner mode both open with F9
+    // by default (RAGECOOP `scripts/RageCoop/Data/RageCoop.Client.Settings.xml`
+    // `<MenuKey>`; Menyoo `menyooStuff/menyooConfig.ini`
+    // `SpoonerModeHotkey`, a Windows key code, 120 = F9; owner C1 test).
+    let ragecoop = "scripts/ragecoop/ragecoop.client.dll";
+    let ragecoop_here = batch_brings(ragecoop)
+        || game_root
+            .join("scripts/RageCoop/RageCoop.Client.dll")
+            .is_file();
+    let menyoo_here = batch_brings("menyoo.asi") || game_root.join("Menyoo.asi").is_file();
+    if ragecoop_here && menyoo_here && (batch_brings(ragecoop) || batch_brings("menyoo.asi")) {
+        let rc_key = setting(
+            game_root,
+            "scripts/RageCoop/Data/RageCoop.Client.Settings.xml",
+            |l| {
+                let rest = l.trim().strip_prefix("<MenuKey>")?;
+                Some(rest.split('<').next()?.trim().to_string())
+            },
+        )
+        .unwrap_or_else(|| "F9".into());
+        let menyoo_key = setting(game_root, "menyooStuff/menyooConfig.ini", |l| {
+            let (k, v) = l.split_once('=')?;
+            k.trim()
+                .eq_ignore_ascii_case("SpoonerModeHotkey")
+                .then(|| v.trim().to_string())
+        })
+        .and_then(|v| vk_name(&v))
+        .unwrap_or_else(|| "F9".into());
+        if rc_key.eq_ignore_ascii_case(&menyoo_key) {
+            out.push(ScriptNeed {
+                id: "conflict:key-ragecoop-menyoo".into(),
+                name: "RAGECOOP-V".into(),
+                state: NeedState::Conflict,
+                needed: None,
+                present: Some(rc_key),
+                mods: Vec::new(),
+                action: NeedAction::None,
+            });
+        }
+    }
     for (lib, (min, users)) in libs {
         let in_batch = batch_libs.get(&lib.to_ascii_lowercase()).copied();
         let in_game = assembly_version(game_root, &format!("scripts/{lib}.dll"));
@@ -686,5 +732,45 @@ mod tests {
         )
         .expect("ini");
         assert_eq!(key(&run(&[("ELS V2", &elsv2)], &[])), None);
+
+        // A145: RAGECOOP and Menyoo's Spooner mode, F9 (key code 120).
+        let (_r, rc) = analysis(&[
+            (
+                "RageCoop/RageCoop.Client.dll",
+                dotnet(
+                    ("RageCoop.Client", [1, 5, 4, 7]),
+                    &[
+                        ("ScriptHookVDotNet3", [3, 6, 0, 0]),
+                        ("RageCoop.Core", [0, 1, 0, 0]),
+                    ],
+                ),
+            ),
+            (
+                "RageCoop/RageCoop.Core.dll",
+                dotnet(("RageCoop.Core", [0, 1, 0, 0]), &[]),
+            ),
+        ]);
+        let rkey = |n: &[ScriptNeed]| {
+            n.iter()
+                .find(|x| x.id == "conflict:key-ragecoop-menyoo")
+                .and_then(|x| x.present.clone())
+        };
+        assert_eq!(rkey(&run(&[("RAGECOOP", &rc)], &[])), None, "no Menyoo");
+        std::fs::write(game.path().join("Menyoo.asi"), b"MZ").expect("menyoo");
+        std::fs::create_dir_all(game.path().join("menyooStuff")).expect("dir");
+        std::fs::write(
+            game.path().join("menyooStuff/menyooConfig.ini"),
+            "; Defaults: Keyboard=F9\nSpoonerModeHotkey = 120\n",
+        )
+        .expect("ini");
+        assert_eq!(rkey(&run(&[("RAGECOOP", &rc)], &[])).as_deref(), Some("F9"));
+        std::fs::create_dir_all(game.path().join("scripts/RageCoop/Data")).expect("dir");
+        std::fs::write(
+            game.path()
+                .join("scripts/RageCoop/Data/RageCoop.Client.Settings.xml"),
+            "<Settings>\n  <MenuKey>F10</MenuKey>\n</Settings>\n",
+        )
+        .expect("xml");
+        assert_eq!(rkey(&run(&[("RAGECOOP", &rc)], &[])), None);
     }
 }

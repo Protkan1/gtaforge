@@ -707,7 +707,8 @@
       "sound_copy_unused": "Aynı sesin başka bir kopyası (FiveM veya belge); hikâye modunda kullanılmaz",
       "rage_file_unused": "Oyuna gerekmiyor (okuma dosyası, lisans, ekran görüntüsü ya da bağlantı)",
       "replace_backup_copy": "Yedek kopya (oyunun kendi dosyası); kurulmaz",
-      "replace_new_web_page": "sitenin dosyası: oyuna yeni web sayfası eklenemiyor"
+      "replace_new_web_page": "sitenin dosyası: oyuna yeni web sayfası eklenemiyor",
+      "own_installer": "modun kendi kurulum programı (GTAForge kurar, çalıştırılmaz)"
     },
     "unclaimed": "Tanınmayan {{count}} dosya kurulmayacak:",
     "nothingRecognised": "Bu modda kurulabilecek bir şey tanınmadı.",
@@ -763,7 +764,8 @@
         "damaged": "dosya okunamadı",
         "verify": "yama sonrası kontrol tutmadı"
       },
-      "tick": "Uyumluluk yamasını uygula: {{file}} (eski SHVDN script'i, yamasız yüklenmeyebilir)"
+      "tick": "Uyumluluk yamasını uygula: {{file}} (eski SHVDN script'i, yamasız yüklenmeyebilir)",
+      "textMethods": "{{file}}, oyundaki SHVDN nightly'de başka bir sınıfa taşınmış yöntemleri çağırıyor; bu yüzden açılır açılmaz duruyor. Yama, oyun klasörüne kurulacak kopyada yalnızca bu çağrıları yeni yerlerine yönlendirir ({{methods}}); parametreler ve dönüş tipi aynı. Başka hiçbir şey değişmez; GTAForge'daki asıl dosya aynen kalır ve modu kaldırınca ya da “Hayır” seçip yeniden kurunca orijinal geri gelir. Bu, yazarın dosyasında yapılan bir değişikliktir: modun lisansı değiştirmeyi yasaklıyorsa uygulama."
     },
     "question": {
       "choose_variant": "Bu modda birbirine eşit birden fazla varyant var. Hangisi kurulsun?",
@@ -954,7 +956,8 @@
       "rage_xinput": "Bu dosya RAGE Plugin Hook'la birlikte gelir (oyun kumandası desteği). Oyun klasöründe zaten bir XInput1_4.dll varsa önce yedeklenir, mod kaldırılınca eskisi geri konur.",
       "els_vcf_place": "Bu dosyalar oyun klasöründeki ELS/pack_default klasörüne gider; mod kaldırılınca onlar da gider. ELS bu oyun sürümünde (3889) ışıkları yakamıyor: ayarlar okunuyor, tuşlar tıklıyor ama ışık yanmıyor. ELS'li araçlar yine kurulur ve ışıksız sürülebilir; ELS'li olmayan polis araçları oyunun kendi siren ve ışıklarıyla çalışır.",
       "update_of": "Kurulu bir modun dosyasını güncelliyor ({{a0}}): {{a1}}. Eski sürüm yedeklenir; bu mod kaldırılınca geri gelir.",
-      "ragecoop_server_guide": "Sunucuyu GTAForge kurmaz ve çalıştırmaz. Sunucuyu nasıl açarım: resmî RAGECOOP-V sayfasından sunucu zip’ini indir, oyun klasörünün dışında bir klasöre aç ve RageCoop.Server.exe’yi çalıştır; Windows Güvenlik Duvarı sorarsa özel ağlara izin ver. Herkes aynı Radmin VPN ağına girsin; oyunda RAGECOOP menüsünde sunucu adresi olarak sunucuyu açan kişinin Radmin IP’sini yazın. Sunucu hiçbir hata göstermeden hemen kapanıyorsa Microsoft’un .NET 6 Runtime’ı gerekebilir."
+      "ragecoop_server_guide": "Sunucuyu GTAForge kurmaz ve çalıştırmaz. Sunucuyu nasıl açarım: resmî RAGECOOP-V sayfasından sunucu zip’ini indir, oyun klasörünün dışında bir klasöre aç ve RageCoop.Server.exe’yi çalıştır; Windows Güvenlik Duvarı sorarsa özel ağlara izin ver. Herkes aynı Radmin VPN ağına girsin; oyunda RAGECOOP menüsünde sunucu adresi olarak sunucuyu açan kişinin Radmin IP’sini yazın. Sunucu hiçbir hata göstermeden hemen kapanıyorsa Microsoft’un .NET 6 Runtime’ı gerekebilir.",
+      "compat_patch_methods_advised": "{{a0}}, oyundaki SHVDN nightly'de taşınmış yöntemleri çağırıyor: uyumluluk yaması olmadan açılır açılmaz durur. Aşağıdan “Evet, yamayı uygula”yı seç."
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -1260,7 +1263,8 @@
       "rage_missing": "{{name}} kurulu değil ({{mods}} için gerekli). Resmî sayfasından indir ve arşivi bu partiye bırak; GTAForge onu da kurar.",
       "key_conflict": "ELS V2'nin menüsü ve Map Editor aynı tuşla ({{present}}) açılıyor; iki menü üst üste açılır. Birinin tuşunu değiştir: ELS V2 için oyun klasöründeki ELSV2/ELSV2.ini dosyasında \"Editor =\" satırı (ör. F9), Map Editor için scripts/MapEditor.xml dosyasında ActivationKey.",
       "els_conflict": "Eski ELS (ELS.asi) ile ELS V2 birlikte çalışmıyor. Kurulumdan sonra Garaj'da eski ELS'i devre dışı bırak (silinmez, istersen geri açarsın); ELS'li araçlar ELS V2 ile çalışır.",
-      "conflict": "LSPDFR ile JulioNIB modları (Thor, Superman vb.) birlikte çalışmıyor: göreve çıkarken oyun donuyor. LSPDFR oynayacaksan JulioNIB modlarını Garaj'dan geçici olarak kapat."
+      "conflict": "LSPDFR ile JulioNIB modları (Thor, Superman vb.) birlikte çalışmıyor: göreve çıkarken oyun donuyor. LSPDFR oynayacaksan JulioNIB modlarını Garaj'dan geçici olarak kapat.",
+      "key_conflict_ragecoop": "RAGECOOP menüsü ve Menyoo’nun Spooner modu aynı tuşla ({{present}}) açılıyor; RAGECOOP menüsü açılmaz gibi görünür. RAGECOOP’un tuşunu değiştir: oyun klasöründeki scripts/RageCoop/Data/RageCoop.Client.Settings.xml dosyasında <MenuKey>{{present}}</MenuKey> satırını örneğin <MenuKey>F10</MenuKey> yap ve oyunu yeniden başlat."
     },
     "keyTitle": "Tuş çakışması"
   },

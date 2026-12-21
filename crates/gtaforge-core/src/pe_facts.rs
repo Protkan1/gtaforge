@@ -404,6 +404,23 @@ pub(crate) struct MetaLayout {
     pub assembly_ref_row: usize,
     pub assembly_ref_rows: usize,
     pub assembly_ref_name_col: usize,
+    /// Present tables, row counts and where the row counts start.
+    pub valid: u64,
+    pub rows: [u32; 64],
+    pub counts_at: usize,
+    /// Start and row size of tables 0x00..0x24.
+    pub starts: [usize; 0x24],
+    pub row_size: [usize; 0x24],
+    /// Sizes of the ResolutionScope and MemberRefParent coded indexes.
+    pub resolution_scope_size: usize,
+    pub member_ref_parent_size: usize,
+    pub blob_index_size: usize,
+}
+
+impl MetaLayout {
+    pub fn blob_size(&self) -> usize {
+        self.blob_index_size
+    }
 }
 
 /// CLR runtime header (data directory 14) → metadata root → streams →
@@ -458,7 +475,8 @@ fn meta_layout(img: &Image<'_>) -> Result<Option<MetaLayout>, PeError> {
     let heap = b.u8(t + 6)?;
     let valid = b.u64(t + 8)?;
     let mut rows = [0u32; 64];
-    let mut at = t + 24;
+    let counts_at = t + 24;
+    let mut at = counts_at;
     for (i, r) in rows.iter_mut().enumerate() {
         if valid & (1 << i) != 0 {
             *r = b.u32(at)?;
@@ -494,17 +512,19 @@ fn meta_layout(img: &Image<'_>) -> Result<Option<MetaLayout>, PeError> {
     };
     // Tables follow each other in number order; skip to the ones we need.
     let mut start = [0usize; 0x24];
+    let mut row_size = [0usize; 0x24];
     let mut pos = at;
     for (n, s) in start.iter_mut().enumerate() {
         *s = pos;
+        let cols = layout(n);
+        row_size[n] = cols.iter().map(|&c| size(c)).sum();
         if valid & (1 << n) == 0 {
             continue;
         }
-        let cols = layout(n);
         if cols.is_empty() {
             return Err(PeError::Damaged("unknown metadata table"));
         }
-        let row: usize = cols.iter().map(|&c| size(c)).sum();
+        let row: usize = row_size[n];
         pos = pos
             .checked_add(row * rows[n] as usize)
             .ok_or(PeError::Damaged("table size"))?;
@@ -533,6 +553,14 @@ fn meta_layout(img: &Image<'_>) -> Result<Option<MetaLayout>, PeError> {
             0
         },
         assembly_ref_name_col: col_at(ASSEMBLY_REF, 6),
+        valid,
+        rows,
+        counts_at,
+        starts: start,
+        row_size,
+        resolution_scope_size: size(RESOLUTION_SCOPE),
+        member_ref_parent_size: size(MEMBER_REF_PARENT),
+        blob_index_size: blob_size,
     }))
 }
 
@@ -849,6 +877,51 @@ pub(crate) mod test_files {
         s[8..12].copy_from_slice(&(0x1000u32 + 72).to_le_bytes());
         s[12..16].copy_from_slice(&(root.len() as u32).to_le_bytes());
         // Flags: IL only.
+        s[16..20].copy_from_slice(&1u32.to_le_bytes());
+        s.extend_from_slice(&root);
+        s
+    }
+
+    /// A CLI section from a ready `#~` stream, `#Strings` and `#Blob`
+    /// (member patch tests).
+    pub(crate) fn dotnet_section_raw(t: &[u8], strings: &[u8], blob: &[u8]) -> Vec<u8> {
+        let pad = |v: &[u8]| {
+            let mut v = v.to_vec();
+            while !v.len().is_multiple_of(4) {
+                v.push(0);
+            }
+            v
+        };
+        let (t, strings, blob, user) = (pad(t), pad(strings), pad(blob), vec![0u8; 4]);
+        let mut root = Vec::new();
+        root.extend_from_slice(&0x424A_5342u32.to_le_bytes());
+        root.extend_from_slice(&[1, 0, 1, 0, 0, 0, 0, 0]);
+        root.extend_from_slice(&12u32.to_le_bytes());
+        root.extend_from_slice(b"v4.0.30319  ");
+        root.extend_from_slice(&[0, 0, 4, 0]);
+        let headers = 8 + 4 + 8 + 12 + 8 + 4 + 8 + 8;
+        let t_off = (root.len() + headers) as u32;
+        let s_off = t_off + t.len() as u32;
+        let u_off = s_off + strings.len() as u32;
+        let b_off = u_off + user.len() as u32;
+        for (off, data, name) in [
+            (t_off, &t, &b"#~\0\0"[..]),
+            (s_off, &strings, &b"#Strings\0\0\0\0"[..]),
+            (u_off, &user, &b"#US\0"[..]),
+            (b_off, &blob, &b"#Blob\0\0\0"[..]),
+        ] {
+            root.extend_from_slice(&off.to_le_bytes());
+            root.extend_from_slice(&(data.len() as u32).to_le_bytes());
+            root.extend_from_slice(name);
+        }
+        root.extend_from_slice(&t);
+        root.extend_from_slice(&strings);
+        root.extend_from_slice(&user);
+        root.extend_from_slice(&blob);
+        let mut s = vec![0u8; 72];
+        s[0..4].copy_from_slice(&72u32.to_le_bytes());
+        s[8..12].copy_from_slice(&(0x1000u32 + 72).to_le_bytes());
+        s[12..16].copy_from_slice(&(root.len() as u32).to_le_bytes());
         s[16..20].copy_from_slice(&1u32.to_le_bytes());
         s.extend_from_slice(&root);
         s

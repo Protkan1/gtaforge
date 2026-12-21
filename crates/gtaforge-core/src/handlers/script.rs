@@ -849,6 +849,26 @@ fn ragecoop(tree: &ModTree, claims: Vec<Claim>, taken: &mut BTreeSet<String>) ->
     for f in &files {
         taken.insert(f.rel.clone());
     }
+    // Left out on purpose, said so (not "unrecognised", owner C1 test).
+    for f in tree
+        .files
+        .iter()
+        .filter(|f| f.rel.starts_with(&prefix) && skip(f.name()))
+    {
+        let n = f.name().to_ascii_lowercase();
+        let code = if n.starts_with("ragecoop.client.installer") {
+            "own_installer"
+        } else if n.ends_with(".pdb") {
+            "debug_symbols"
+        } else {
+            "developer_docs"
+        };
+        taken.insert(f.rel.clone());
+        c.ignored.push(Ignored {
+            rel: f.rel.clone(),
+            reason: Note::new(code, &[f.name()]),
+        });
+    }
     c.title = "RAGECOOP-V".into();
     c.files = files.iter().map(|f| f.rel.clone()).collect();
     c.infos.push(Note::new("ragecoop_server_guide", &[]));

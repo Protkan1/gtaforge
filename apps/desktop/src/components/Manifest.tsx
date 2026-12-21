@@ -1132,7 +1132,9 @@ function CompatPatchBox({
         <div data-testid="compat-patch">
           <p className="font-medium">{t("report.compatPatch.title", { file })}</p>
           <p className="mt-1">
-            {t("report.compatPatch.text", { file, from: p.fromVersion, to: p.toVersion })}
+            {p.methods && p.methods.length > 0
+              ? t("report.compatPatch.textMethods", { file, methods: p.methods.join("; ") })
+              : t("report.compatPatch.text", { file, from: p.fromVersion, to: p.toVersion })}
           </p>
           <div
             className="mt-2 flex flex-wrap gap-2"

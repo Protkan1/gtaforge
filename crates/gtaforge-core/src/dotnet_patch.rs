@@ -116,41 +116,41 @@ pub fn check(data: &[u8]) -> Result<(), Refusal> {
     patch(data).map(|_| ())
 }
 
-fn damaged(what: &str) -> Refusal {
+pub(crate) fn damaged(what: &str) -> Refusal {
     Refusal::Damaged(what.to_string())
 }
 
-fn rd16(d: &[u8], at: usize) -> Result<u16, Refusal> {
+pub(crate) fn rd16(d: &[u8], at: usize) -> Result<u16, Refusal> {
     d.get(at..at + 2)
         .map(|b| u16::from_le_bytes([b[0], b[1]]))
         .ok_or_else(|| damaged("short file"))
 }
 
-fn rd32(d: &[u8], at: usize) -> Result<u32, Refusal> {
+pub(crate) fn rd32(d: &[u8], at: usize) -> Result<u32, Refusal> {
     d.get(at..at + 4)
         .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
         .ok_or_else(|| damaged("short file"))
 }
 
-fn wr16(d: &mut [u8], at: usize, v: u16) {
+pub(crate) fn wr16(d: &mut [u8], at: usize, v: u16) {
     d[at..at + 2].copy_from_slice(&v.to_le_bytes());
 }
 
-fn wr32(d: &mut [u8], at: usize, v: u32) {
+pub(crate) fn wr32(d: &mut [u8], at: usize, v: u32) {
     d[at..at + 4].copy_from_slice(&v.to_le_bytes());
 }
 
-fn align(v: usize, a: usize) -> usize {
+pub(crate) fn align(v: usize, a: usize) -> usize {
     if a == 0 { v } else { v.div_ceil(a) * a }
 }
 
-fn to_u32(v: usize) -> Result<u32, Refusal> {
+pub(crate) fn to_u32(v: usize) -> Result<u32, Refusal> {
     u32::try_from(v).map_err(|_| damaged("size"))
 }
 
 /// The PE headers the rewrite needs (file offsets and values).
 #[derive(Debug, Clone)]
-struct Headers {
+pub(crate) struct Headers {
     pe: usize,
     opt: usize,
     sections_at: usize,
@@ -172,7 +172,7 @@ struct Section {
     raw_size: usize,
 }
 
-fn headers(d: &[u8]) -> Result<Headers, Refusal> {
+pub(crate) fn headers(d: &[u8]) -> Result<Headers, Refusal> {
     let pe = rd32(d, 0x3C)? as usize;
     if d.get(pe..pe + 4) != Some(b"PE\0\0".as_slice()) {
         return Err(Refusal::NotDotNet);
@@ -262,14 +262,14 @@ fn targets(d: &[u8], m: &pe_facts::MetaLayout) -> Result<Vec<usize>, Refusal> {
     Ok(out)
 }
 
-fn layout(d: &[u8]) -> Result<pe_facts::MetaLayout, Refusal> {
+pub(crate) fn layout(d: &[u8]) -> Result<pe_facts::MetaLayout, Refusal> {
     pe_facts::layout_of(d)
         .map_err(|e| Refusal::Damaged(e.to_string()))?
         .ok_or(Refusal::NotDotNet)
 }
 
-/// Refusals that do not depend on the rewrite itself.
-fn screen(d: &[u8], h: &Headers, m: &pe_facts::MetaLayout) -> Result<Vec<usize>, Refusal> {
+/// Signed, mixed-mode or unusual files are never patched.
+pub(crate) fn screen_file(d: &[u8], h: &Headers, m: &pe_facts::MetaLayout) -> Result<(), Refusal> {
     if dir(d, h, 4)?.1 != 0 {
         return Err(Refusal::Signed);
     }
@@ -283,6 +283,13 @@ fn screen(d: &[u8], h: &Headers, m: &pe_facts::MetaLayout) -> Result<Vec<usize>,
     if !m.compressed {
         return Err(Refusal::Uncompressed);
     }
+    Ok(())
+}
+
+/// Refusals that do not depend on the rewrite itself, and the rows to
+/// rename.
+fn screen(d: &[u8], h: &Headers, m: &pe_facts::MetaLayout) -> Result<Vec<usize>, Refusal> {
+    screen_file(d, h, m)?;
     let t = targets(d, m)?;
     if t.is_empty() {
         return Err(Refusal::NothingToDo);
@@ -348,6 +355,19 @@ fn rewrite(data: &[u8]) -> Result<Vec<u8>, Refusal> {
         }
     }
 
+    emit(data, &h, &m, &strings, &tables)
+}
+
+/// Writes a copy of `data` whose metadata has the new `#Strings` and `#~`
+/// streams (every other stream as it was), in a new section at the end.
+pub(crate) fn emit(
+    data: &[u8],
+    h: &Headers,
+    m: &pe_facts::MetaLayout,
+    strings: &[u8],
+    tables: &[u8],
+) -> Result<Vec<u8>, Refusal> {
+    let h = h.clone();
     // The new metadata block: same header, same stream order.
     let root = data
         .get(m.root..m.root + m.header_len)
@@ -361,8 +381,8 @@ fn rewrite(data: &[u8]) -> Result<Vec<u8>, Refusal> {
     let first = m.header_len + hdr_len;
     for s in &m.streams {
         let bytes: Vec<u8> = match s.name.as_str() {
-            "#Strings" => strings.clone(),
-            "#~" => tables.clone(),
+            "#Strings" => strings.to_vec(),
+            "#~" => tables.to_vec(),
             _ => data
                 .get(m.root + s.offset..m.root + s.offset + s.size)
                 .ok_or_else(|| damaged("stream"))?
@@ -534,43 +554,9 @@ fn verify(old: &[u8], new: &[u8]) -> Result<(), Refusal> {
     if legacy_reference(&b).is_some() {
         return Err(fail("legacy reference left"));
     }
-    // Sections: same data at the (possibly moved) offsets.
-    let (ho, hn) = (headers(old)?, headers(new)?);
-    let (so, sn) = (sections(old, &ho)?, sections(new, &hn)?);
-    if sn.len() != so.len() + 1 {
-        return Err(fail("section count"));
-    }
-    let shift = hn.size_of_headers - ho.size_of_headers;
+    same_sections(old, new)?;
     let mo = layout(old)?;
     let mn = layout(new)?;
-    if mn.cli != mo.cli + shift {
-        return Err(fail("CLI header moved"));
-    }
-    let cli_dir = (mo.cli + 8)..(mo.cli + 16);
-    for (x, y) in so.iter().zip(&sn) {
-        if (x.va, x.vsize, x.raw_size) != (y.va, y.vsize, y.raw_size)
-            || (x.raw != 0 && y.raw != x.raw + shift)
-        {
-            return Err(fail("section header"));
-        }
-        if x.raw_size == 0 {
-            continue;
-        }
-        let ob = old
-            .get(x.raw..x.raw + x.raw_size)
-            .ok_or_else(|| fail("old section"))?;
-        let nb = new
-            .get(y.raw..y.raw + y.raw_size)
-            .ok_or_else(|| fail("new section"))?;
-        for (k, (p, q)) in ob.iter().zip(nb).enumerate() {
-            if p != q && !cli_dir.contains(&(x.raw + k)) {
-                // The debug directory's file pointers move with the data.
-                if !debug_pointer(old, &ho, &so, x.raw + k)? {
-                    return Err(fail("section data"));
-                }
-            }
-        }
-    }
     // Metadata streams.
     if mo.streams.len() != mn.streams.len() {
         return Err(fail("streams"));
@@ -615,6 +601,50 @@ fn verify(old: &[u8], new: &[u8]) -> Result<(), Refusal> {
             _ => {
                 if xb != yb {
                     return Err(fail(&x.name));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Every original section byte for byte at its (possibly moved) offset,
+/// except the CLI header's MetaData directory; one section more.
+pub(crate) fn same_sections(old: &[u8], new: &[u8]) -> Result<(), Refusal> {
+    let fail = |w: &str| Refusal::Verify(w.to_string());
+    // Sections: same data at the (possibly moved) offsets.
+    let (ho, hn) = (headers(old)?, headers(new)?);
+    let (so, sn) = (sections(old, &ho)?, sections(new, &hn)?);
+    if sn.len() != so.len() + 1 {
+        return Err(fail("section count"));
+    }
+    let shift = hn.size_of_headers - ho.size_of_headers;
+    let mo = layout(old)?;
+    let mn = layout(new)?;
+    if mn.cli != mo.cli + shift {
+        return Err(fail("CLI header moved"));
+    }
+    let cli_dir = (mo.cli + 8)..(mo.cli + 16);
+    for (x, y) in so.iter().zip(&sn) {
+        if (x.va, x.vsize, x.raw_size) != (y.va, y.vsize, y.raw_size)
+            || (x.raw != 0 && y.raw != x.raw + shift)
+        {
+            return Err(fail("section header"));
+        }
+        if x.raw_size == 0 {
+            continue;
+        }
+        let ob = old
+            .get(x.raw..x.raw + x.raw_size)
+            .ok_or_else(|| fail("old section"))?;
+        let nb = new
+            .get(y.raw..y.raw + y.raw_size)
+            .ok_or_else(|| fail("new section"))?;
+        for (k, (p, q)) in ob.iter().zip(nb).enumerate() {
+            if p != q && !cli_dir.contains(&(x.raw + k)) {
+                // The debug directory's file pointers move with the data.
+                if !debug_pointer(old, &ho, &so, x.raw + k)? {
+                    return Err(fail("section data"));
                 }
             }
         }
