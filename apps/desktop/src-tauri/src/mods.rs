@@ -2280,16 +2280,22 @@ fn install_mods(
 
 #[tauri::command]
 pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
+    let asked = std::time::Instant::now();
     blocking(app, move |_, state| {
+        let started = asked.elapsed();
+        let t = std::time::Instant::now();
         let thumbs = state.paths.thumbs();
         backfill(state, &thumbs);
         refresh_package_names(state);
+        let t_backfill = t.elapsed();
         let list = mod_install::installed(&lock(&state.db))?;
         let disabled = mod_install::disabled(&lock(&state.db))?;
+        let t_list = t.elapsed();
         let risks = installed_risks(state);
+        let t_risks = t.elapsed();
         let links = mod_install::update_links(&lock(&state.db)).unwrap_or_default();
         let root = lock(&state.game).as_ref().map(|g| g.root.clone());
-        Ok(list
+        let out: Vec<InstalledView> = list
             .into_iter()
             .map(|m| {
                 let menu_key = root.as_ref().and_then(|r| {
@@ -2380,7 +2386,17 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
                     },
                 }
             }))
-            .collect())
+            .collect();
+        tracing::info!(
+            mods = out.len(),
+            start_ms = started.as_millis() as u64,
+            backfill_ms = t_backfill.as_millis() as u64,
+            list_ms = (t_list - t_backfill).as_millis() as u64,
+            risks_ms = (t_risks - t_list).as_millis() as u64,
+            views_ms = (t.elapsed() - t_risks).as_millis() as u64,
+            "garage list timed"
+        );
+        Ok(out)
     })
     .await
 }

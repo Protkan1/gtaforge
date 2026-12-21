@@ -69,8 +69,21 @@ impl From<gtaforge_core::db::DbError> for CommandError {
 
 pub(crate) type CmdResult<T> = Result<T, CommandError>;
 
+/// Locks `m`; a wait of more than half a second is logged with the caller,
+/// so a slow screen shows which lock it waited for (Garage, 2026-12-21).
+#[track_caller]
 pub(crate) fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    if let Ok(g) = m.try_lock() {
+        return g;
+    }
+    let at = std::panic::Location::caller();
+    let t = std::time::Instant::now();
+    let g = m.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let waited = t.elapsed();
+    if waited.as_millis() > 500 {
+        tracing::warn!(at = %at, ms = waited.as_millis() as u64, "slow lock wait");
+    }
+    g
 }
 
 /// Run blocking work off the UI thread with access to the app state.
