@@ -634,6 +634,181 @@ fn has_addon_car(tree: &ModTree, excluded: &[(String, &'static str)]) -> bool {
 
 /// Folders named like a base-game ped that hold files not named after it
 /// (ped component files).
+/// Story characters' streamed-ped folders and the words that name them.
+const PLAYERS: [(&str, &[&str]); 3] = [
+    ("player_zero", &["player_zero", "michael"]),
+    ("player_one", &["player_one", "franklin"]),
+    ("player_two", &["player_two", "trevor"]),
+];
+
+/// A ped component file name: `head_000_r.ydd`, `head_diff_000_a_bla.ytd`.
+fn is_ped_part(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    let Some((stem, ext)) = n.rsplit_once('.') else {
+        return false;
+    };
+    if ext != "ydd" && ext != "ytd" {
+        return false;
+    }
+    let mut parts = stem.split('_');
+    let comp = parts.next().unwrap_or_default();
+    let mut next = parts.next().unwrap_or_default();
+    if next == "diff" || next == "normal" || next == "spec" {
+        next = parts.next().unwrap_or_default();
+    }
+    [
+        "head", "berd", "hair", "uppr", "lowr", "hand", "feet", "teef", "accs", "task", "decl",
+        "jbib", "p_head", "p_eyes", "p_ears",
+    ]
+    .contains(&comp)
+        && next.len() == 3
+        && next.bytes().all(|b| b.is_ascii_digit())
+        || n.starts_with("p_") && is_ped_part(&n[2..])
+}
+
+/// Loose component files of a story character (A144): `head_diff_000_a_bla.ytd`
+/// for Franklin. LML replaces them by name; whether a ped of another
+/// character shares the name is not known (the game's archives are
+/// encrypted), so the report says it. Only textures, one per folder, are
+/// installed: a folder is one look and the user picks one. A mod that
+/// brings models or several parts (Ryder over Franklin: heads, clothes,
+/// hats with names every ped uses) is refused.
+fn player_parts(tree: &ModTree, choices: &BTreeMap<String, String>) -> Vec<Claim> {
+    let parts: Vec<&ModFile> = tree
+        .files
+        .iter()
+        .filter(|f| matches!(f.kind, FileKind::Resource { .. }) && is_ped_part(f.name()))
+        .collect();
+    if parts.is_empty() {
+        return Vec::new();
+    }
+    let mut words = tree.name.to_ascii_lowercase();
+    for f in &tree.files {
+        words.push('\n');
+        words.push_str(&f.rel.to_ascii_lowercase());
+        if f.kind == FileKind::Text
+            && let Ok(t) = tree.read_text(&f.rel, 64 * 1024)
+        {
+            words.push_str(&t.to_ascii_lowercase());
+        }
+    }
+    let Some((player, _)) = PLAYERS
+        .iter()
+        .find(|(_, ws)| ws.iter().any(|w| words.contains(w)))
+    else {
+        return Vec::new();
+    };
+    let mut by_dir: BTreeMap<String, Vec<&ModFile>> = BTreeMap::new();
+    for f in &parts {
+        by_dir.entry(f.dir().to_string()).or_default().push(f);
+    }
+    let textures_only = parts.iter().all(|f| f.ext() == "ytd");
+    let one_each = by_dir.values().all(|v| v.len() == 1);
+    let rels: Vec<String> = parts.iter().map(|f| f.rel.clone()).collect();
+    let names: BTreeSet<String> = parts
+        .iter()
+        .map(|f| f.name().to_ascii_lowercase())
+        .collect();
+    let list = names.iter().cloned().collect::<Vec<_>>().join(", ");
+    let model = (*player).to_string();
+    let base = |files, question, blocker, ignored| Claim {
+        handler: "replace".into(),
+        kind: PartKind::Replace,
+        title: list.clone(),
+        files: rels.clone(),
+        ignored,
+        score: 70,
+        evidence: vec![Note::new("replace_player_named", &[player])],
+        warnings: vec![Note::new("replace_player_shared_name", &[])],
+        infos: vec![],
+        needs: vec!["lml".into()],
+        question,
+        blocker,
+        detail: PartDetail::Replace(Box::new(ReplaceDetail {
+            category: ReplaceCategory::Ped,
+            keep_installed: false,
+            model: model.clone(),
+            files,
+        })),
+    };
+    if !textures_only || !one_each {
+        return vec![base(
+            Vec::new(),
+            None,
+            Some(Note::new("replace_player_parts_refused", &[])),
+            Vec::new(),
+        )];
+    }
+    let key = format!("{ANSWER_PREFIX}player:{player}");
+    let picked: Vec<&str> = if by_dir.len() == 1 {
+        by_dir.keys().map(String::as_str).collect()
+    } else {
+        choices
+            .get(&key)
+            .filter(|d| by_dir.contains_key(d.as_str()))
+            .map(String::as_str)
+            .into_iter()
+            .collect()
+    };
+    let question = (picked.is_empty()).then(|| Question {
+        key: format!("{}{key}", crate::answers::VARIANT),
+        code: "replace_player_choose_look".into(),
+        options: by_dir
+            .keys()
+            .map(|d| {
+                let last = d.rsplit('/').next().unwrap_or(d);
+                let label = last
+                    .trim_start_matches(|c: char| {
+                        c.is_ascii_digit() || c == ' ' || c == '-' || c == '_'
+                    })
+                    .trim();
+                Choice {
+                    id: d.clone(),
+                    label: Note::new(
+                        "replace_player_look",
+                        &[if label.is_empty() { last } else { label }],
+                    ),
+                }
+            })
+            .collect(),
+        suggested: None,
+    });
+    let files: Vec<ReplaceFile> = picked
+        .iter()
+        .filter_map(|d| by_dir.get(*d))
+        .flatten()
+        .map(|f| ReplaceFile {
+            rel: f.rel.clone(),
+            target: f.name().to_ascii_lowercase(),
+            game_path: None,
+            inner: None,
+        })
+        .collect();
+    let ignored: Vec<Ignored> = if picked.is_empty() {
+        Vec::new()
+    } else {
+        by_dir
+            .iter()
+            .filter(|(d, _)| !picked.contains(&d.as_str()))
+            .flat_map(|(_, v)| v.iter())
+            .map(|f| Ignored {
+                rel: f.rel.clone(),
+                reason: Note::new("variant_other_copy", &[]),
+            })
+            .collect()
+    };
+    let mut c = base(files, question, None, ignored);
+    if !picked.is_empty() {
+        c.files = picked
+            .iter()
+            .filter_map(|d| by_dir.get(*d))
+            .flatten()
+            .map(|f| f.rel.clone())
+            .collect();
+    }
+    vec![c]
+}
+
 fn ped_component_dirs(tree: &ModTree) -> BTreeSet<String> {
     tree.files
         .iter()
@@ -961,6 +1136,9 @@ impl Handler for ReplaceHandler {
             });
         }
         claims.extend(named_game_files(tree, &self.choices));
+        if claims.is_empty() {
+            claims.extend(player_parts(tree, &self.choices));
+        }
         claims
     }
 
@@ -1300,6 +1478,68 @@ mod tests {
             PartDetail::Replace(d) => d,
             _ => panic!("not a replace claim"),
         }
+    }
+
+    #[test]
+    fn a_story_characters_face_textures_are_one_look_to_pick() {
+        let files = ["1 teddy", "2 full teddy", "4 bonus"]
+            .iter()
+            .zip(["a", "b", "d"])
+            .map(|(d, l)| res(&format!("v2/{d}/head_diff_000_{l}_bla.ytd")))
+            .collect();
+        let t = ModTree::from_files(
+            "id",
+            "Franklin new hair v2.zip",
+            std::path::Path::new("."),
+            files,
+        );
+        let c = handler().detect(&t);
+        assert_eq!(c.len(), 1);
+        let q = c[0].question.as_ref().expect("asks which look");
+        assert_eq!(q.code, "replace_player_choose_look");
+        let labels: Vec<&str> = q.options.iter().map(|o| o.label.args[0].as_str()).collect();
+        assert_eq!(labels, ["teddy", "full teddy", "bonus"]);
+        assert_eq!(c[0].warnings[0].code, "replace_player_shared_name");
+        assert!(detail(&c[0]).files.is_empty());
+        let mut h = handler();
+        h.choices.insert(
+            format!("{ANSWER_PREFIX}player:player_one"),
+            "v2/2 full teddy".into(),
+        );
+        let c = h.detect(&t);
+        assert!(c[0].question.is_none() && c[0].blocker.is_none());
+        let d = detail(&c[0]);
+        assert_eq!(d.model, "player_one");
+        assert_eq!(d.files.len(), 1);
+        assert_eq!(d.files[0].target, "head_diff_000_b_bla.ytd");
+        assert_eq!(c[0].ignored.len(), 2);
+    }
+
+    #[test]
+    fn a_characters_models_and_clothes_by_common_names_are_refused() {
+        let t = ModTree::from_files(
+            "id",
+            "ryder replaces franklin.rar",
+            std::path::Path::new("."),
+            vec![
+                res("x64v/head_000_r.ydd"),
+                res("x64v/uppr_011_u.ydd"),
+                res("hat/p_head_016.ydd"),
+            ],
+        );
+        let c = handler().detect(&t);
+        assert_eq!(c.len(), 1);
+        assert_eq!(
+            c[0].blocker.as_ref().expect("refused").code,
+            "replace_player_parts_refused"
+        );
+        assert_eq!(c[0].files.len(), 3);
+        // Without a story character named nothing is claimed.
+        assert!(
+            handler()
+                .detect(&tree(vec![res("x64v/head_000_r.ydd")]))
+                .is_empty()
+        );
     }
 
     #[test]

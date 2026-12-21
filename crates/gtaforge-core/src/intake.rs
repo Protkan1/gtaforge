@@ -812,12 +812,29 @@ impl<'c> Budget<'c> {
     }
 }
 
+/// Drops the trailing spaces and dots of every part of an entry name, as
+/// Windows itself does when it creates the file (`v2/1 teddy /x.ytd` in
+/// Franklin's New Face V2). A part that is nothing but spaces and dots stays
+/// empty, so it is still refused.
+fn windows_name(name: &str) -> String {
+    name.split('/')
+        .map(|p| {
+            if p == "." || p == ".." {
+                p
+            } else {
+                p.trim_end_matches([' ', '.'])
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
 /// Validates an entry name and returns its target path under `dest`.
 fn target_for(dest: &Path, raw: &str) -> Result<(PathBuf, String), IntakeError> {
     let trimmed = raw.replace('\\', "/");
-    let trimmed = trimmed.trim_end_matches('/');
+    let trimmed = windows_name(trimmed.trim_end_matches('/'));
     let rel =
-        crate::policy::rel_path(trimmed).map_err(|_| ArchiveError::UnsafeName(raw.to_string()))?;
+        crate::policy::rel_path(&trimmed).map_err(|_| ArchiveError::UnsafeName(raw.to_string()))?;
     Ok((dest.join(rel.as_str()), rel.as_str().to_string()))
 }
 
@@ -901,7 +918,13 @@ fn unpack_zip<R: Read + Seek>(
         }
         // Our own validation, on top of the zip crate's `enclosed_name`.
         let (target, rel) = target_for(dest, &raw)?;
-        if entry.enclosed_name().is_none() && !crate::policy::device_named_file(&rel) {
+        // The zip crate also refuses a part ending in a space; ours dropped
+        // it (as Windows would) and checked the result, which is stricter.
+        let trimmed_by_us = rel != raw.replace('\\', "/").trim_end_matches('/');
+        if entry.enclosed_name().is_none()
+            && !crate::policy::device_named_file(&rel)
+            && !trimmed_by_us
+        {
             return Err(ArchiveError::UnsafeName(raw).into());
         }
         let declared = entry.size();
@@ -1200,4 +1223,25 @@ fn process_written() -> Option<u64> {
         sysinfo::ProcessRefreshKind::nothing().with_disk_usage(),
     );
     sys.process(pid).map(|p| p.disk_usage().total_written_bytes)
+}
+
+#[cfg(test)]
+mod entry_name_tests {
+    use super::*;
+
+    #[test]
+    fn trailing_spaces_and_dots_of_entry_parts_are_dropped_as_windows_does() {
+        let d = Path::new("x");
+        assert_eq!(
+            target_for(d, "v2/1 teddy /a.ytd").expect("accepted").1,
+            "v2/1 teddy/a.ytd"
+        );
+        assert_eq!(
+            target_for(d, "v2/4  bonus. /a.ytd").expect("accepted").1,
+            "v2/4  bonus/a.ytd"
+        );
+        assert!(target_for(d, "v2/ /a.ytd").is_err());
+        assert!(target_for(d, "v2/../a.ytd").is_err());
+        assert!(target_for(d, "v2/ .. /a.ytd").is_err());
+    }
 }

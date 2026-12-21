@@ -774,7 +774,8 @@
       "ped_gender": "ReadMe bu ped için ayar vermiyor. Ped türü nedir?",
       "xinput": "RAGE Plugin Hook kendi XInput1_4.dll dosyasını getiriyor. Oyun klasörüne konsun mu?",
       "xinput_exists": "XInput1_4.dll oyun klasöründe zaten var (GTAForge kurmadı). RAGE Plugin Hook'un kendi XInput1_4.dll'i konsun mu?",
-      "replace_choose_set": "Bu mod aynı dosyaların birden çok setini getiriyor; hangisi kurulsun?"
+      "replace_choose_set": "Bu mod aynı dosyaların birden çok setini getiriyor; hangisi kurulsun?",
+      "replace_player_choose_look": "Bu mod karakterin görünümü için birkaç seçenek getiriyor; hangisi kurulsun?"
     },
     "evidence": {
       "dlc_rpf_found": "dlc.rpf bulundu: {{a0}}",
@@ -810,7 +811,8 @@
       "rage_plugin": "RAGE Plugin Hook / LSPDFR eklentisi (plugins klasöründe)",
       "els_vcf": "ELS ışık ayar dosyaları (VCF) şu araçlar için: {{a0}}",
       "replace_named_by_docs": "Modun kendi talimatı bu oyun dosyalarını arşivleriyle birlikte adıyla anıyor: {{a0}}. Oyundaki aynı adlı dosyanın yerine geçer (LML).",
-      "update_of": "Kurulu bir modun dosyasını güncelliyor ({{a0}}): {{a1}}. Eski sürüm yedeklenir; bu mod kaldırılınca geri gelir."
+      "update_of": "Kurulu bir modun dosyasını güncelliyor ({{a0}}): {{a1}}. Eski sürüm yedeklenir; bu mod kaldırılınca geri gelir.",
+      "replace_player_named": "Modun adı ya da dosyaları bir hikâye karakterini anıyor ({{a0}}); dokular adıyla değiştirilir."
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -850,7 +852,8 @@
       "replace_game_file_untested": "Bu tür dosyaların (.ycd animasyon, .gfx web sayfası) LML ile değiştirilmesi henüz oyunda denenmedi. Oyunda yeni olan bir ad (ör. yeni bir web sayfası) eklenmez, yalnızca var olanın yerine geçer.",
       "oiv_skip_mount": "Oyunun şifreli extratitleupdatedata.meta dosyasına eklenen yeni yama bağlantısı yapılmaz (oyun dosyasına dokunulmaz): {{a1}}",
       "oiv_skip_needs_mount": "{{a0}} dosya kurulmaz: yalnızca yapılmayan o yama bağlantısıyla okunurdu (bu DLC'nin araçları eski renkleriyle kalır): {{a1}}",
-      "replace_new_web_page": "Modun kendi web sitesi ({{a0}}) oyunda açılmaz: oyuna yeni bir web sayfası eklenemiyor, sayfa bembeyaz kalır. Mod kısmen çalışır (sitedeki işlemler, ör. satın alma, yapılamaz); Eyefind listesindeki bağlantı görünür."
+      "replace_new_web_page": "Modun kendi web sitesi ({{a0}}) oyunda açılmaz: oyuna yeni bir web sayfası eklenemiyor, sayfa bembeyaz kalır. Mod kısmen çalışır (sitedeki işlemler, ör. satın alma, yapılamaz); Eyefind listesindeki bağlantı görünür.",
+      "replace_player_shared_name": "Aynı adlı doku oyundaki başka karakterlerde de olabilir; onların görünümü de değişebilir."
     },
     "blocker": {
       "pack_encrypted": "Paket şifreli, kurulamaz: {{a0}}",
@@ -878,7 +881,8 @@
       "ped_male_unsupported": "{{a0}}: erkek ped'ler için henüz şablon yok, kurulmuyor",
       "xinput_skipped": "Senin seçimin: XInput1_4.dll konmayacak.",
       "replace_animation_refused": "Bu mod oyunun genel hareket animasyonlarını değiştiriyor; oyunun yükleme sistemini tıkadığı (uzak dokular, harita, araç çağırma, arabaya binme durdu) için kurulmadı.",
-      "same_as_installed": "Zaten kurulu ({{a0}} ile geldi, dosya birebir aynı); yeniden kurulmasına gerek yok."
+      "same_as_installed": "Zaten kurulu ({{a0}} ile geldi, dosya birebir aynı); yeniden kurulmasına gerek yok.",
+      "replace_player_parts_refused": "Bu mod karakterin birçok parçasını (kafa, saç, kıyafet, şapka) oyundaki pek çok karakterin de kullandığı adlarla değiştiriyor. Hangi karakterlerin değişeceği bilinmediği için kurulmadı."
     },
     "ignoredSummary": "Kullanılmayan {{count}} dosya (diğer varyantlar)",
     "info": {
@@ -1006,7 +1010,8 @@
       "ped_gender_female": "{{a0}}: kadın",
       "ped_gender_male": "{{a0}}: erkek",
       "xinput_install": "Evet, koy (varsa eskisi yedeklenir, kaldırınca geri gelir)",
-      "xinput_skip": "Hayır, koyma"
+      "xinput_skip": "Hayır, koyma",
+      "replace_player_look": "{{a0}}"
     },
     "readmes": "Yazarın notları ({{count}})",
     "select": "{{name}} kurulsun",

@@ -3219,3 +3219,30 @@ before install. Version 2.0 of the mod was not tested (no archive).
 The game's ReShade is 6.8.0; its log cannot tell the full add-on build from
 the standard one, so GGX waits (owner, 2026-12-20).
 
+## A144 — A story character's face textures by name; models and clothes refused · O (owner, 2026-12-21; game test pending)
+
+Archive entries whose folder ends in a space or dot (`v2/1 teddy /`) were
+refused; they are now stored as Windows itself would name them (trailing
+spaces and dots dropped, then the usual strict check), for every archive
+kind.
+
+A mod whose name, paths or readme name Michael, Franklin or Trevor
+(`player_zero/one/two`) and brings loose ped component files is a
+replacement by name through LML. Only textures, one per folder, are
+installed; each folder is a look and the user picks one (label: the folder
+name without its number). The report warns that another character may use
+a texture of the same name: the game's ped archives are encrypted, so it is
+not known locally (rule 4, rule 5). Franklin's New Face V2 brings
+`head_diff_000_a/b/c/d_bla.ytd`, one per folder: each look replaces a
+different texture variation of the same head, so which one shows depends on
+the variation Franklin wears; the game test answers it. A mod with models
+(`.ydd`) or several parts per folder (Ryder over Franklin: head, hair,
+beard, clothes, hats with names every ped uses) is refused with a plain
+reason.
+
+## Waiting tests (owner, 2026-12-21)
+
+iFruitAddon2 4.0 with Enable All Interiors: not needed now (EAI works with
+3.1.1; 4.0 comes only with Offline Mod 3.0 or Jailbreak, both off). Check
+it when Offline Mod is switched on again.
+
