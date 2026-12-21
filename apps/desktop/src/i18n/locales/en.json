@@ -1435,9 +1435,13 @@
     "save_one": "Save {{count}} mod in the pack",
     "save_other": "Save {{count}} mods in the pack",
     "saved": "Pack saved: {{path}}",
-    "disabled": "(off)",
+    "disabled": "Disabled (not picked by default)",
     "linkPlaceholder": "Download link (optional), e.g. https://…",
     "linkFor": "Download link for {{name}}",
-    "loading": "Loading the mods…"
+    "loading": "Loading the mods…",
+    "count": "{{chosen}} / {{total}} mods picked",
+    "selectAll": "Select all",
+    "selectNone": "Clear selection",
+    "search": "Search mods…"
   }
 }

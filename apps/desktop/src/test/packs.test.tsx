@@ -153,8 +153,16 @@ describe("mod packs (M7a)", () => {
     expect(screen.getByText("Map B")).toBeInTheDocument();
     expect(screen.getAllByRole("checkbox")).toHaveLength(2);
     expect(screen.getByLabelText("Car A için indirme linki")).toHaveValue("https://example.com/a");
-    expect(screen.getByRole("button", { name: "2 modu pakete kaydet" })).toBeEnabled();
-    fireEvent.click(screen.getAllByRole("checkbox")[1] as HTMLElement);
+    // A disabled mod starts unpicked, with a note.
+    expect(screen.getByTestId("pack-count")).toHaveTextContent("1 / 2 mod seçili");
+    expect(screen.getByText("Devre dışı (seçili gelmez)")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Seçimi kaldır" }));
+    expect(screen.getByTestId("pack-count")).toHaveTextContent("0 / 2 mod seçili");
+    // Search, then "select all" picks only what is shown.
+    fireEvent.change(screen.getByPlaceholderText("Mod ara…"), { target: { value: "map" } });
+    expect(screen.queryByText("Car A")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Tümünü seç" }));
+    expect(screen.getByTestId("pack-count")).toHaveTextContent("1 / 2 mod seçili");
     expect(screen.getByRole("button", { name: "1 modu pakete kaydet" })).toBeEnabled();
   });
 });

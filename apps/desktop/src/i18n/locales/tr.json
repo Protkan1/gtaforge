@@ -1435,9 +1435,13 @@
     "save_one": "{{count}} modu pakete kaydet",
     "save_other": "{{count}} modu pakete kaydet",
     "saved": "Paket kaydedildi: {{path}}",
-    "disabled": "(kapalı)",
+    "disabled": "Devre dışı (seçili gelmez)",
     "linkPlaceholder": "İndirme linki (isteğe bağlı), ör. https://…",
     "linkFor": "{{name}} için indirme linki",
-    "loading": "Modlar yükleniyor…"
+    "loading": "Modlar yükleniyor…",
+    "count": "{{chosen}} / {{total}} mod seçili",
+    "selectAll": "Tümünü seç",
+    "selectNone": "Seçimi kaldır",
+    "search": "Mod ara…"
   }
 }

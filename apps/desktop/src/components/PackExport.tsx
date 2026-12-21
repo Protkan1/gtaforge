@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Package } from "lucide-react";
+import { Package, Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -45,11 +45,15 @@ function PackExportDialog({ onClose }: { onClose: () => void }) {
   const errorText = useErrorText();
   const list = useQuery({ queryKey: ["packPreview"], queryFn: api.packPreview });
   const [name, setName] = useState(t("pack.defaultName"));
-  const [off, setOff] = useState<string[]>([]);
+  // Ticks the user changed; the rest follow the default (on, off when the
+  // mod is disabled in the Garage).
+  const [sel, setSel] = useState<Record<string, boolean>>({});
+  const [query, setQuery] = useState("");
+  const isOn = (m: { id: string; enabled: boolean }) => sel[m.id] ?? m.enabled;
   const [links, setLinks] = useState<Record<string, string>>({});
   const save = useMutation({
     mutationFn: async () => {
-      const ids = (list.data ?? []).map((m) => m.id).filter((id) => !off.includes(id));
+      const ids = (list.data ?? []).filter(isOn).map((m) => m.id);
       for (const [id, link] of Object.entries(links)) {
         await api.packSetLink(id, link.trim() === "" ? null : link);
       }
@@ -57,7 +61,14 @@ function PackExportDialog({ onClose }: { onClose: () => void }) {
     },
   });
   const mods = list.data ?? [];
-  const chosen = mods.filter((m) => !off.includes(m.id)).length;
+  const q = query.trim().toLowerCase();
+  const shown = q
+    ? mods.filter((m) => m.title.toLowerCase().includes(q) || m.archive.toLowerCase().includes(q))
+    : mods;
+  const chosen = mods.filter(isOn).length;
+  const setAll = (on: boolean) => {
+    setSel((old) => ({ ...old, ...Object.fromEntries(shown.map((m) => [m.id, on])) }));
+  };
   return (
     <Dialog
       open
@@ -95,16 +106,57 @@ function PackExportDialog({ onClose }: { onClose: () => void }) {
         {list.error && <NoteBox level="blocker">{errorText(list.error)}</NoteBox>}
         {save.data && <NoteBox level="info">{t("pack.saved", { path: save.data })}</NoteBox>}
         {save.error && <NoteBox level="blocker">{errorText(save.error)}</NoteBox>}
+        {mods.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-medium" data-testid="pack-count">
+                {t("pack.count", { chosen, total: mods.length })}
+              </span>
+              <span className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setAll(true);
+                  }}
+                >
+                  {t("pack.selectAll")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setAll(false);
+                  }}
+                >
+                  {t("pack.selectNone")}
+                </Button>
+              </span>
+            </div>
+            <label className="flex items-center gap-2 rounded-md border bg-background px-2 py-1">
+              <Search className="size-4 text-muted-foreground" aria-hidden />
+              <input
+                className="w-full bg-transparent outline-none"
+                placeholder={t("pack.search")}
+                aria-label={t("pack.search")}
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                }}
+              />
+            </label>
+          </div>
+        )}
         <ul className="max-h-[50vh] divide-y overflow-y-auto">
-          {mods.map((m) => (
+          {shown.map((m) => (
             <li key={m.id} className="space-y-1 py-2">
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
-                  checked={!off.includes(m.id)}
+                  checked={isOn(m)}
                   onChange={(e) => {
                     const on = e.target.checked;
-                    setOff((o) => (on ? o.filter((x) => x !== m.id) : [...o, m.id]));
+                    setSel((old) => ({ ...old, [m.id]: on }));
                   }}
                 />
                 <span className="font-medium">{m.title}</span>
