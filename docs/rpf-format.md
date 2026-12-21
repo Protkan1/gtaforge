@@ -53,8 +53,10 @@ not read. ragekit.dev/formats/rpf has no technical details.
 
 **Provenance note (A20).** S2 and S3 both say they were written with the help
 of CodeWalker's source code. We used only the facts they document, in our own
-words and our own code; nothing was copied from them. The owner should
-confirm this is acceptable under the clean-room rule.
+words and our own code; nothing was copied from them. **Decision (owner,
+2026-12-21):** taking facts from public format documentation is acceptable,
+even when that documentation was written with the help of another tool's
+source code; reading or adapting that tool's code stays forbidden (A20 D).
 
 ## Roadmap
 

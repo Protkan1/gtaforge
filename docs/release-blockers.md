@@ -52,7 +52,7 @@ Each must be settled (V / D / X) or its limit explained to the user.
 
 | # | Item | Ref | Status |
 |---|---|---|---|
-| 8 | Sources derived from CodeWalker: owner to confirm clean-room use is acceptable. | A20 | open |
+| 8 | Sources derived from CodeWalker: owner to confirm clean-room use is acceptable. | A20 | closed 2026-12-21 (owner accepted facts from public format docs) |
 | 9 | OpenIV terms not read yet. | `docs/licenses.md` | open |
 | 10 | How map mods are recognised (heuristic for loose map replacements). | A37 | open |
 | 11 | OIV packages: only a subset of `assembly.xml` is read. | A39 | open |

@@ -265,12 +265,16 @@ confirmed. Large HD `.ytd`/`.yft` files hit this limit, so it needs a
 decision: the owner could check an existing large resource in a real
 add-on `dlc.rpf` (size field and first 16 bytes) for us.
 
-## A20 — Documentation sources derived from CodeWalker · O
+## A20 — Documentation sources derived from CodeWalker · D (owner, 2026-12-21)
 
 S2 and S3 say they were written with help from CodeWalker's source code. We
 read only their prose and field tables, never code, and copied nothing. Under
 clean-room practice, facts from a spec someone else wrote are allowed, but the
 owner should confirm this is acceptable.
+
+Decision (owner, 2026-12-21): accepted. Facts from public format
+documentation may be used; the source code of the tools stays off limits.
+Recorded in `docs/rpf-format.md`.
 
 ## A21 — Names inside resources do not matter for a renamed add-on car · D (verified 2026-11-29, T8)
 
