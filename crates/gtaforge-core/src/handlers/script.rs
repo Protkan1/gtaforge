@@ -853,6 +853,14 @@ fn ragecoop(tree: &ModTree, claims: Vec<Claim>, taken: &mut BTreeSet<String>) ->
     c.files = files.iter().map(|f| f.rel.clone()).collect();
     c.infos.push(Note::new("ragecoop_server_guide", &[]));
     if let PartDetail::Script(d) = &mut c.detail {
+        // A library that ships in the folder (RageCoop.Core) is not a need:
+        // owner test 2026-12-21 showed "RageCoop.Core 0.1.0.0 gerekli".
+        let shipped: Vec<String> = files
+            .iter()
+            .map(|f| stem_of(&f.rel).to_ascii_lowercase())
+            .collect();
+        d.libraries
+            .retain(|l| !shipped.contains(&l.name.to_ascii_lowercase()));
         d.files = files;
     }
     claims
@@ -1675,6 +1683,12 @@ mod tests {
             ]
         );
         assert!(c[0].infos.iter().any(|n| n.code == "ragecoop_server_guide"));
+        assert!(
+            detail(c[0])
+                .libraries
+                .iter()
+                .all(|l| l.name != "RageCoop.Core")
+        );
 
         // RageCoop+ (client 1.0.x) is refused.
         let (_t, tr) = tree(&[
