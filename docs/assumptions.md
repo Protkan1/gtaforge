@@ -3274,7 +3274,7 @@ iFruitAddon2 4.0 with Enable All Interiors: not needed now (EAI works with
 3.1.1; 4.0 comes only with Offline Mod 3.0 or Jailbreak, both off). Check
 it when Offline Mod is switched on again.
 
-## A145 — RAGECOOP-V client (M7c), status O
+## A145 — RAGECOOP-V client (M7c), status V (C1, 2026-12-21)
 
 - Official client 1.5 (`RageCoop.Client.dll` 1.5.4.7): its own installer
   copies the whole `RageCoop` folder to `scripts/RageCoop/`, requires
@@ -3313,3 +3313,11 @@ it when Offline Mod is switched on again.
 - Same method for Simmy Motels (release-blockers 32,
   `Notification.PostTicker`): possible only if that method moved under the
   same signature; not checked yet.
+- **Verified (owner C1, 2026-12-21):** RAGECOOP-V 1.5.4.7 with the
+  compatibility patch (FindPattern → MemScanner.FindPatternNaive,
+  ReadFloat → MemDataMarshal.ReadFloat) runs on Legacy 3889 with
+  ScriptHookVDotNet 3.7.0.211: menu, connection to a local server and to a
+  public server, chat, 15 minutes without a crash. Known issue entry with
+  `patchFixes`. The patch question stays default No for now (owner rule
+  M4); a default Yes for hashes whose fix is game-tested is an open owner
+  decision. Two-player test pending.

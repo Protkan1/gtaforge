@@ -90,6 +90,67 @@ fn vk_name(v: &str) -> Option<String> {
     (112..=135).contains(&n).then(|| format!("F{}", n - 111))
 }
 
+/// The key ELS V2's editor and Map Editor share, if they share one (A133;
+/// files missing count as the default F7).
+pub fn elsv2_mapeditor_key(game_root: &Path) -> Option<String> {
+    let els_key = setting(game_root, "ELSV2/ELSV2.ini", |l| {
+        let (k, v) = l.split_once('=')?;
+        k.trim()
+            .eq_ignore_ascii_case("Editor")
+            .then(|| v.trim().to_string())
+    })
+    .unwrap_or_else(|| "F7".into());
+    let me_key = setting(game_root, "scripts/MapEditor.xml", |l| {
+        let rest = l.trim().strip_prefix("<ActivationKey>")?;
+        Some(rest.split('<').next()?.trim().to_string())
+    })
+    .unwrap_or_else(|| "F7".into());
+    els_key.eq_ignore_ascii_case(&me_key).then_some(els_key)
+}
+
+/// The key RAGECOOP's menu and Menyoo's Spooner mode share, if they share
+/// one (A145; default F9 for both).
+pub fn ragecoop_menyoo_key(game_root: &Path) -> Option<String> {
+    let rc_key = setting(
+        game_root,
+        "scripts/RageCoop/Data/RageCoop.Client.Settings.xml",
+        |l| {
+            let rest = l.trim().strip_prefix("<MenuKey>")?;
+            Some(rest.split('<').next()?.trim().to_string())
+        },
+    )
+    .unwrap_or_else(|| "F9".into());
+    let menyoo_key = setting(game_root, "menyooStuff/menyooConfig.ini", |l| {
+        let (k, v) = l.split_once('=')?;
+        k.trim()
+            .eq_ignore_ascii_case("SpoonerModeHotkey")
+            .then(|| v.trim().to_string())
+    })
+    .and_then(|v| vk_name(&v))
+    .unwrap_or_else(|| "F9".into());
+    rc_key.eq_ignore_ascii_case(&menyoo_key).then_some(rc_key)
+}
+
+/// Key clashes between installed mods, for the Garage: (id, key).
+pub fn installed_key_conflicts(game_root: &Path) -> Vec<(&'static str, String)> {
+    let mut out = Vec::new();
+    if game_root.join("ELSV2.asi").is_file()
+        && game_root.join("scripts/MapEditor.dll").is_file()
+        && let Some(k) = elsv2_mapeditor_key(game_root)
+    {
+        out.push(("conflict:key-elsv2-mapeditor", k));
+    }
+    if game_root
+        .join("scripts/RageCoop/RageCoop.Client.dll")
+        .is_file()
+        && game_root.join("Menyoo.asi").is_file()
+        && let Some(k) = ragecoop_menyoo_key(game_root)
+    {
+        out.push(("conflict:key-ragecoop-menyoo", k));
+    }
+    out
+}
+
 pub fn script_needs(
     mods: &[(&str, &Analysis)],
     deps: &[DepStatus],
@@ -385,30 +446,20 @@ pub fn script_needs(
     // Said only when the batch brings one of the two (owner, 2026-12-20).
     let mapeditor_in_batch = batch_brings("scripts/mapeditor.dll");
     let mapeditor_here = mapeditor_in_batch || game_root.join("scripts/MapEditor.dll").is_file();
-    if (elsv2_in_batch || mapeditor_in_batch) && elsv2_here && mapeditor_here {
-        let els_key = setting(game_root, "ELSV2/ELSV2.ini", |l| {
-            let (k, v) = l.split_once('=')?;
-            k.trim()
-                .eq_ignore_ascii_case("Editor")
-                .then(|| v.trim().to_string())
-        })
-        .unwrap_or_else(|| "F7".into());
-        let me_key = setting(game_root, "scripts/MapEditor.xml", |l| {
-            let rest = l.trim().strip_prefix("<ActivationKey>")?;
-            Some(rest.split('<').next()?.trim().to_string())
-        })
-        .unwrap_or_else(|| "F7".into());
-        if els_key.eq_ignore_ascii_case(&me_key) {
-            out.push(ScriptNeed {
-                id: "conflict:key-elsv2-mapeditor".into(),
-                name: "ELS V2 (Beta)".into(),
-                state: NeedState::Conflict,
-                needed: None,
-                present: Some(els_key),
-                mods: Vec::new(),
-                action: NeedAction::None,
-            });
-        }
+    if (elsv2_in_batch || mapeditor_in_batch)
+        && elsv2_here
+        && mapeditor_here
+        && let Some(els_key) = elsv2_mapeditor_key(game_root)
+    {
+        out.push(ScriptNeed {
+            id: "conflict:key-elsv2-mapeditor".into(),
+            name: "ELS V2 (Beta)".into(),
+            state: NeedState::Conflict,
+            needed: None,
+            present: Some(els_key),
+            mods: Vec::new(),
+            action: NeedAction::None,
+        });
     }
     // A145: RAGECOOP-V's menu and Menyoo's Spooner mode both open with F9
     // by default (RAGECOOP `scripts/RageCoop/Data/RageCoop.Client.Settings.xml`
@@ -420,35 +471,20 @@ pub fn script_needs(
             .join("scripts/RageCoop/RageCoop.Client.dll")
             .is_file();
     let menyoo_here = batch_brings("menyoo.asi") || game_root.join("Menyoo.asi").is_file();
-    if ragecoop_here && menyoo_here && (batch_brings(ragecoop) || batch_brings("menyoo.asi")) {
-        let rc_key = setting(
-            game_root,
-            "scripts/RageCoop/Data/RageCoop.Client.Settings.xml",
-            |l| {
-                let rest = l.trim().strip_prefix("<MenuKey>")?;
-                Some(rest.split('<').next()?.trim().to_string())
-            },
-        )
-        .unwrap_or_else(|| "F9".into());
-        let menyoo_key = setting(game_root, "menyooStuff/menyooConfig.ini", |l| {
-            let (k, v) = l.split_once('=')?;
-            k.trim()
-                .eq_ignore_ascii_case("SpoonerModeHotkey")
-                .then(|| v.trim().to_string())
-        })
-        .and_then(|v| vk_name(&v))
-        .unwrap_or_else(|| "F9".into());
-        if rc_key.eq_ignore_ascii_case(&menyoo_key) {
-            out.push(ScriptNeed {
-                id: "conflict:key-ragecoop-menyoo".into(),
-                name: "RAGECOOP-V".into(),
-                state: NeedState::Conflict,
-                needed: None,
-                present: Some(rc_key),
-                mods: Vec::new(),
-                action: NeedAction::None,
-            });
-        }
+    if ragecoop_here
+        && menyoo_here
+        && (batch_brings(ragecoop) || batch_brings("menyoo.asi"))
+        && let Some(rc_key) = ragecoop_menyoo_key(game_root)
+    {
+        out.push(ScriptNeed {
+            id: "conflict:key-ragecoop-menyoo".into(),
+            name: "RAGECOOP-V".into(),
+            state: NeedState::Conflict,
+            needed: None,
+            present: Some(rc_key),
+            mods: Vec::new(),
+            action: NeedAction::None,
+        });
     }
     for (lib, (min, users)) in libs {
         let in_batch = batch_libs.get(&lib.to_ascii_lowercase()).copied();

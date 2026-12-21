@@ -339,6 +339,17 @@
       },
       "issue": "Bu oyun sürümünde yüklenmiyor: mod, buradaki ScriptHookVDotNet'te olmayan bir bildirim metodunu (Enhanced için güncellenmiş sürüm) kullanıyor",
       "source": "Owner test Gap round, Legacy 3889, SHVDN 3.7.0, 2026-12-20: ScriptHookVDotNet.log shows MissingMethodException for Notification.PostTicker returning FeedPost in the script constructor; the script never starts (A143)"
+    },
+    {
+      "sha256": "6b919094ad87fee7e487664bcc421744411d56e1d0a1fe2cde576369bc8f7b09",
+      "size": 1468416,
+      "name": "RAGECOOP-V 1.5.4.7, RageCoop.Client.dll",
+      "builds": {
+        "min": 3258
+      },
+      "issue": "Şu anki SHVDN nightly'de açılır açılmaz duruyor (taşınmış SHVDN yöntemlerini çağırıyor); uyumluluk yamasıyla çalışıyor",
+      "patchFixes": true,
+      "source": "Owner test C1, Legacy 3889, SHVDN 3.7.0.211, 2026-12-21: unpatched, ScriptHookVDotNet.log shows MissingMethodException (NativeMemory.FindPattern); patched (A145), menu, connect to a local server and to a public 32-player server, chat, 15 minutes without a crash."
     }
   ]
 }

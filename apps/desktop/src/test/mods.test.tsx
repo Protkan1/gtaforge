@@ -3738,6 +3738,7 @@ describe("installed screen", () => {
       name: "SimplePoliceMenu.rar",
       cleanName: "Police Menu",
       menuKey: "F7",
+      keyConflict: ["conflict:key-ragecoop-menyoo", "F9"],
       parts: [
         {
           title: "SimplePoliceMenu.dll",
@@ -3769,6 +3770,11 @@ describe("installed screen", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Ayrıntılar" }));
     const panel = await screen.findByTestId("details-panel");
     expect(within(panel).getByTestId("menu-key")).toHaveTextContent("F7");
+    // A145: a key clash shows on the card and in the details.
+    expect(within(policeCard).getByTestId("key-conflict-badge")).toHaveTextContent(
+      "Tuş çakışması: F9",
+    );
+    expect(within(panel).getByTestId("key-conflict")).toHaveTextContent("<MenuKey>F10</MenuKey>");
     expect(within(panel).getByTestId("part-files")).toHaveTextContent(
       "scripts\\SimplePoliceMenu.ini",
     );

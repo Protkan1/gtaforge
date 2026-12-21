@@ -2329,6 +2329,28 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
         let t_risks = t.elapsed();
         let links = mod_install::update_links(&lock(&state.db)).unwrap_or_default();
         let root = lock(&state.game).as_ref().map(|g| g.root.clone());
+        let clashes = root
+            .as_deref()
+            .map(gtaforge_core::script_needs::installed_key_conflicts)
+            .unwrap_or_default();
+        let clash_of = |m: &InstalledMod| -> Option<(String, String)> {
+            let has = |f: &str| {
+                m.parts
+                    .iter()
+                    .any(|p| p.files.iter().any(|x| x.eq_ignore_ascii_case(f)))
+            };
+            clashes.iter().find_map(|(id, key)| {
+                let files: &[&str] = if *id == "conflict:key-ragecoop-menyoo" {
+                    &["scripts/RageCoop/RageCoop.Client.dll", "Menyoo.asi"]
+                } else {
+                    &["ELSV2.asi", "scripts/MapEditor.dll"]
+                };
+                files
+                    .iter()
+                    .any(|f| has(f))
+                    .then(|| ((*id).to_string(), key.clone()))
+            })
+        };
         let out: Vec<InstalledView> = list
             .into_iter()
             .map(|m| {
@@ -2360,6 +2382,7 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
                 let left_out =
                     mod_install::oiv_left_out(&lock(&state.db), &m.id).unwrap_or_default();
                 InstalledView {
+                    key_conflict: clash_of(&m),
                     left_out,
                     update_of: links
                         .iter()
@@ -2392,6 +2415,7 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
             .chain(disabled.into_iter().map(|d| {
                 let (location, _) = installed_extras(state, &d.snapshot.id, None);
                 InstalledView {
+                    key_conflict: None,
                     left_out: Vec::new(),
                     update_of: None,
                     updated_by: None,
@@ -2526,6 +2550,9 @@ pub struct InstalledView {
     pub ped_pictures: std::collections::BTreeMap<String, String>,
     /// The key that opens a script's menu, when its `.ini` says so.
     pub menu_key: Option<String>,
+    /// A key clash with another installed mod (A133, A145): the clash's id
+    /// and the shared key.
+    pub key_conflict: Option<(String, String)>,
     /// Disabled for a while (M3.5): out of the game, stored copy kept.
     pub disabled: bool,
     /// Why the mod looks risky on this game build (M3.5), if it does.

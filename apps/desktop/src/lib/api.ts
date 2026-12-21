@@ -778,6 +778,8 @@ export interface InstalledMod {
   libraries?: { name: string; with: string[] }[];
   /** The key that opens a script's menu, when its .ini says so. */
   menuKey?: string | null;
+  /** A key clash with another installed mod: [clash id, shared key]. */
+  keyConflict?: [string, string] | null;
   /** A92: the package's own ReShade build in use (true) or offered (false). */
   reshadeBuild?: boolean | null;
   /** A94: the mod asks for MSAA off; whether GTAForge keeps it off. */

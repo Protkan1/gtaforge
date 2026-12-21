@@ -291,6 +291,19 @@ function DetailsPanel({
             </dd>
           </div>
         )}
+        {mod.keyConflict && (
+          <div className="text-warning" data-testid="key-conflict">
+            <dt className="font-medium">{t("needs.keyTitle")}</dt>
+            <dd>
+              {t(
+                mod.keyConflict[0] === "conflict:key-ragecoop-menyoo"
+                  ? "needs.state.key_conflict_ragecoop"
+                  : "needs.state.key_conflict",
+                { present: mod.keyConflict[1] },
+              )}
+            </dd>
+          </div>
+        )}
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground">{t("installed.size")}</dt>
           <dd className="tabular-nums">{mod.sizeBytes > 0 ? formatBytes(mod.sizeBytes) : "—"}</dd>
@@ -705,6 +718,20 @@ export function InstalledModsPage() {
                 data-testid="patched-badge"
               >
                 {t("installed.patchedBadge")}
+              </p>
+            )}
+            {m.keyConflict && (
+              <p
+                className="text-xs font-medium text-warning"
+                title={t(
+                  m.keyConflict[0] === "conflict:key-ragecoop-menyoo"
+                    ? "needs.state.key_conflict_ragecoop"
+                    : "needs.state.key_conflict",
+                  { present: m.keyConflict[1] },
+                )}
+                data-testid="key-conflict-badge"
+              >
+                {t("needs.keyTitle")}: {m.keyConflict[1]}
               </p>
             )}
             {m.risk && (
