@@ -111,6 +111,7 @@ fn claim(kind: PartKind, title: String, files: Vec<ScriptFile>, needs: Vec<Strin
         warnings: Vec::new(),
         infos: Vec::new(),
         needs,
+        answered: None,
         question: None,
         blocker: None,
         detail: PartDetail::Script(Box::new(detail(files, None))),

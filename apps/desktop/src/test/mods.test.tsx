@@ -394,6 +394,83 @@ describe("install screen", () => {
     expect(screen.queryByText(/Kurulmadı: Chromatix: Hammer props/)).toBeNull();
   });
 
+  it("a remembered choice shows as picked and can be changed (A144)", async () => {
+    const question = {
+      key: "variant:replace:game:www_eyefind_info",
+      code: "replace_choose_set",
+      options: [
+        { id: "dark", label: { code: "replace_set", args: ["dark"] } },
+        { id: "light", label: { code: "replace_set", args: ["light"] } },
+      ],
+      suggested: null,
+    };
+    api.modsPickFiles.mockResolvedValue(["a.zip"]);
+    api.modsAnalyze.mockResolvedValue({
+      ...report,
+      mods: [
+        {
+          analysis: {
+            modId: "w1",
+            modName: "web.zip",
+            claims: [
+              {
+                handler: "replace",
+                kind: "replace",
+                title: "www_eyefind_info.gfx",
+                files: ["light/www_eyefind_info.gfx"],
+                ignored: [],
+                score: 80,
+                evidence: [],
+                warnings: [],
+                infos: [],
+                needs: ["lml"],
+                question: null,
+                answered: { question, chosen: "light" },
+                blocker: null,
+                detail: {
+                  type: "replace",
+                  category: "game",
+                  model: "www_eyefind_info",
+                  files: [{ rel: "light/www_eyefind_info.gfx", target: "www_eyefind_info.gfx" }],
+                  keepInstalled: false,
+                },
+              },
+            ],
+            overlaps: [],
+            unclaimed: [],
+            readmes: [],
+            extras: [],
+            infos: [],
+          },
+          readmes: [],
+          cleanName: "web",
+          displayName: null,
+          thumbnail: null,
+          mapped: {},
+          installable: 0,
+          installableScripts: 0,
+          installableMaps: 0,
+          installableReplaces: 1,
+          installableParts: 1,
+        },
+      ],
+      conflicts: [],
+      installable: 0,
+      installableScripts: 0,
+      installableMaps: 0,
+      installableReplaces: 1,
+      replaceConflicts: [],
+      limits: null,
+    });
+    renderAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
+    const picked = await screen.findByTestId("answered-choice");
+    expect(picked).toHaveTextContent("Seçili:");
+    expect(picked).toHaveTextContent("light");
+    fireEvent.click(screen.getByRole("button", { name: "değiştir" }));
+    expect(await screen.findByRole("button", { name: /dark/ })).toBeInTheDocument();
+  });
+
   it("replace-only batches count every part: the button installs all three (M5a test 1)", async () => {
     const replaceMod = (id: string, model: string, category: string) => ({
       analysis: {

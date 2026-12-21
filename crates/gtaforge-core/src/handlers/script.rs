@@ -751,6 +751,7 @@ impl Handler for ScriptHandler {
                 warnings: Vec::new(),
                 infos,
                 needs,
+                answered: None,
                 question: None,
                 blocker: None,
                 detail: PartDetail::Script(Box::new(ScriptDetail {
@@ -804,6 +805,7 @@ fn enhanced_only(tree: &ModTree, ignored: Vec<Ignored>) -> Vec<Claim> {
         warnings: Vec::new(),
         infos: Vec::new(),
         needs: Vec::new(),
+        answered: None,
         question: None,
         blocker: Some(Note::new("enhanced_only", &[&title])),
         detail: PartDetail::None,

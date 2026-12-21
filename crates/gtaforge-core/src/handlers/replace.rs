@@ -666,14 +666,15 @@ fn is_ped_part(name: &str) -> bool {
         || n.starts_with("p_") && is_ped_part(&n[2..])
 }
 
-/// Loose component files of a story character (A144): `head_diff_000_a_bla.ytd`
+/// Loose component files of a story character (A144, closed by rule 10):
+/// recognised and refused with a plain reason. Was: `head_diff_000_a_bla.ytd`
 /// for Franklin. LML replaces them by name; whether a ped of another
 /// character shares the name is not known (the game's archives are
 /// encrypted), so the report says it. Only textures, one per folder, are
 /// installed: a folder is one look and the user picks one. A mod that
 /// brings models or several parts (Ryder over Franklin: heads, clothes,
 /// hats with names every ped uses) is refused.
-fn player_parts(tree: &ModTree, choices: &BTreeMap<String, String>) -> Vec<Claim> {
+fn player_parts(tree: &ModTree) -> Vec<Claim> {
     let parts: Vec<&ModFile> = tree
         .files
         .iter()
@@ -698,115 +699,34 @@ fn player_parts(tree: &ModTree, choices: &BTreeMap<String, String>) -> Vec<Claim
     else {
         return Vec::new();
     };
-    let mut by_dir: BTreeMap<String, Vec<&ModFile>> = BTreeMap::new();
-    for f in &parts {
-        by_dir.entry(f.dir().to_string()).or_default().push(f);
-    }
-    let textures_only = parts.iter().all(|f| f.ext() == "ytd");
-    let one_each = by_dir.values().all(|v| v.len() == 1);
-    let rels: Vec<String> = parts.iter().map(|f| f.rel.clone()).collect();
     let names: BTreeSet<String> = parts
         .iter()
         .map(|f| f.name().to_ascii_lowercase())
         .collect();
-    let list = names.iter().cloned().collect::<Vec<_>>().join(", ");
-    let model = (*player).to_string();
-    let base = |files, question, blocker, ignored| Claim {
+    // A144 closed by rule 10 (owner tests 1 and 2, 2026-12-21): Franklin's
+    // face texture under its own name and as `player_one^<file>` showed no
+    // change in the game. Nothing of a story character is installed.
+    vec![Claim {
         handler: "replace".into(),
         kind: PartKind::Replace,
-        title: list.clone(),
-        files: rels.clone(),
-        ignored,
+        title: names.into_iter().collect::<Vec<_>>().join(", "),
+        files: parts.iter().map(|f| f.rel.clone()).collect(),
+        ignored: Vec::new(),
         score: 70,
         evidence: vec![Note::new("replace_player_named", &[player])],
-        warnings: vec![Note::new("replace_player_shared_name", &[])],
+        warnings: Vec::new(),
         infos: vec![],
         needs: vec!["lml".into()],
-        question,
-        blocker,
+        answered: None,
+        question: None,
+        blocker: Some(Note::new("replace_player_unsupported", &[])),
         detail: PartDetail::Replace(Box::new(ReplaceDetail {
             category: ReplaceCategory::Ped,
             keep_installed: false,
-            model: model.clone(),
-            files,
+            model: (*player).to_string(),
+            files: Vec::new(),
         })),
-    };
-    if !textures_only || !one_each {
-        return vec![base(
-            Vec::new(),
-            None,
-            Some(Note::new("replace_player_parts_refused", &[])),
-            Vec::new(),
-        )];
-    }
-    let key = format!("{ANSWER_PREFIX}player:{player}");
-    let picked: Vec<&str> = if by_dir.len() == 1 {
-        by_dir.keys().map(String::as_str).collect()
-    } else {
-        choices
-            .get(&key)
-            .filter(|d| by_dir.contains_key(d.as_str()))
-            .map(String::as_str)
-            .into_iter()
-            .collect()
-    };
-    let question = (picked.is_empty()).then(|| Question {
-        key: format!("{}{key}", crate::answers::VARIANT),
-        code: "replace_player_choose_look".into(),
-        options: by_dir
-            .keys()
-            .map(|d| {
-                let last = d.rsplit('/').next().unwrap_or(d);
-                let label = last
-                    .trim_start_matches(|c: char| {
-                        c.is_ascii_digit() || c == ' ' || c == '-' || c == '_'
-                    })
-                    .trim();
-                Choice {
-                    id: d.clone(),
-                    label: Note::new(
-                        "replace_player_look",
-                        &[if label.is_empty() { last } else { label }],
-                    ),
-                }
-            })
-            .collect(),
-        suggested: None,
-    });
-    let files: Vec<ReplaceFile> = picked
-        .iter()
-        .filter_map(|d| by_dir.get(*d))
-        .flatten()
-        .map(|f| ReplaceFile {
-            rel: f.rel.clone(),
-            target: format!("{player}^{}", f.name().to_ascii_lowercase()),
-            game_path: None,
-            inner: None,
-        })
-        .collect();
-    let ignored: Vec<Ignored> = if picked.is_empty() {
-        Vec::new()
-    } else {
-        by_dir
-            .iter()
-            .filter(|(d, _)| !picked.contains(&d.as_str()))
-            .flat_map(|(_, v)| v.iter())
-            .map(|f| Ignored {
-                rel: f.rel.clone(),
-                reason: Note::new("variant_other_copy", &[]),
-            })
-            .collect()
-    };
-    let mut c = base(files, question, None, ignored);
-    if !picked.is_empty() {
-        c.files = picked
-            .iter()
-            .filter_map(|d| by_dir.get(*d))
-            .flatten()
-            .map(|f| f.rel.clone())
-            .collect();
-    }
-    vec![c]
+    }]
 }
 
 fn ped_component_dirs(tree: &ModTree) -> BTreeSet<String> {
@@ -976,6 +896,7 @@ impl Handler for ReplaceHandler {
                 },
                 infos: vec![],
                 needs: vec!["lml".into()],
+                answered: None,
                 question,
                 blocker: None,
                 detail: PartDetail::Replace(Box::new(ReplaceDetail {
@@ -1035,6 +956,7 @@ impl Handler for ReplaceHandler {
                 warnings: vec![],
                 infos: vec![],
                 needs: vec!["lml".into()],
+                answered: None,
                 question: None,
                 blocker: None,
                 detail: PartDetail::Replace(Box::new(ReplaceDetail {
@@ -1077,6 +999,7 @@ impl Handler for ReplaceHandler {
                 warnings: vec![],
                 infos: vec![Note::new("replace_whole_archive", &[archive])],
                 needs: vec!["lml".into()],
+                answered: None,
                 question: None,
                 blocker: None,
                 detail: PartDetail::Replace(Box::new(ReplaceDetail {
@@ -1122,6 +1045,7 @@ impl Handler for ReplaceHandler {
                 warnings: vec![],
                 infos: vec![],
                 needs: vec!["lml".into()],
+                answered: None,
                 question: None,
                 blocker: None,
                 detail: PartDetail::Replace(Box::new(ReplaceDetail {
@@ -1137,7 +1061,7 @@ impl Handler for ReplaceHandler {
         }
         claims.extend(named_game_files(tree, &self.choices));
         if claims.is_empty() {
-            claims.extend(player_parts(tree, &self.choices));
+            claims.extend(player_parts(tree));
         }
         claims
     }
@@ -1307,30 +1231,35 @@ fn named_game_files(tree: &ModTree, choices: &BTreeMap<String, String>) -> Vec<C
             > all_names.len();
     let model = all_names.iter().next().map(|n| stem(n)).unwrap_or_default();
     let key = format!("{ANSWER_PREFIX}game:{model}");
-    let (chosen, question) = if overlap {
+    let set_question = || Question {
+        key: format!("{}{key}", crate::answers::VARIANT),
+        code: "replace_choose_set".into(),
+        options: by_dir
+            .keys()
+            .map(|d| Choice {
+                id: d.clone(),
+                label: Note::new("replace_set", &[d]),
+            })
+            .collect(),
+        suggested: None,
+    };
+    let (chosen, question, answered) = if overlap {
         match choices
             .get(&key)
             .filter(|v| by_dir.contains_key(v.as_str()))
         {
-            Some(d) => (vec![d.clone()], None),
-            None => (
-                Vec::new(),
-                Some(Question {
-                    key: format!("{}{key}", crate::answers::VARIANT),
-                    code: "replace_choose_set".into(),
-                    options: by_dir
-                        .keys()
-                        .map(|d| Choice {
-                            id: d.clone(),
-                            label: Note::new("replace_set", &[d]),
-                        })
-                        .collect(),
-                    suggested: None,
+            Some(d) => (
+                vec![d.clone()],
+                None,
+                Some(crate::engine::Answered {
+                    question: set_question(),
+                    chosen: d.clone(),
                 }),
             ),
+            None => (Vec::new(), Some(set_question()), None),
         }
     } else {
-        (by_dir.keys().cloned().collect(), None)
+        (by_dir.keys().cloned().collect(), None, None)
     };
     let mut ignored = left_out;
     for (d, fs) in &by_dir {
@@ -1396,6 +1325,7 @@ fn named_game_files(tree: &ModTree, choices: &BTreeMap<String, String>) -> Vec<C
         },
         infos: vec![],
         needs: vec!["lml".into()],
+        answered,
         question,
         blocker,
         detail: PartDetail::Replace(Box::new(ReplaceDetail {
@@ -1481,38 +1411,24 @@ mod tests {
     }
 
     #[test]
-    fn a_story_characters_face_textures_are_one_look_to_pick() {
-        let files = ["1 teddy", "2 full teddy", "4 bonus"]
-            .iter()
-            .zip(["a", "b", "d"])
-            .map(|(d, l)| res(&format!("v2/{d}/head_diff_000_{l}_bla.ytd")))
-            .collect();
+    fn a_story_characters_face_textures_are_refused_rule_10() {
         let t = ModTree::from_files(
             "id",
             "Franklin new hair v2.zip",
             std::path::Path::new("."),
-            files,
+            vec![
+                res("v2/1 teddy/head_diff_000_a_bla.ytd"),
+                res("v2/2 full teddy/head_diff_000_b_bla.ytd"),
+            ],
         );
         let c = handler().detect(&t);
         assert_eq!(c.len(), 1);
-        let q = c[0].question.as_ref().expect("asks which look");
-        assert_eq!(q.code, "replace_player_choose_look");
-        let labels: Vec<&str> = q.options.iter().map(|o| o.label.args[0].as_str()).collect();
-        assert_eq!(labels, ["teddy", "full teddy", "bonus"]);
-        assert_eq!(c[0].warnings[0].code, "replace_player_shared_name");
-        assert!(detail(&c[0]).files.is_empty());
-        let mut h = handler();
-        h.choices.insert(
-            format!("{ANSWER_PREFIX}player:player_one"),
-            "v2/2 full teddy".into(),
+        assert!(c[0].question.is_none());
+        assert_eq!(
+            c[0].blocker.as_ref().expect("refused").code,
+            "replace_player_unsupported"
         );
-        let c = h.detect(&t);
-        assert!(c[0].question.is_none() && c[0].blocker.is_none());
-        let d = detail(&c[0]);
-        assert_eq!(d.model, "player_one");
-        assert_eq!(d.files.len(), 1);
-        assert_eq!(d.files[0].target, "player_one^head_diff_000_b_bla.ytd");
-        assert_eq!(c[0].ignored.len(), 2);
+        assert!(detail(&c[0]).files.is_empty());
     }
 
     #[test]
@@ -1531,7 +1447,7 @@ mod tests {
         assert_eq!(c.len(), 1);
         assert_eq!(
             c[0].blocker.as_ref().expect("refused").code,
-            "replace_player_parts_refused"
+            "replace_player_unsupported"
         );
         assert_eq!(c[0].files.len(), 3);
         // Without a story character named nothing is claimed.
@@ -1970,6 +1886,35 @@ mod tests {
     /// A136: the owner's gap round samples (Faster Player Movement,
     /// MEZKUI Surf): game files the readme names, a set to pick, backups
     /// left out.
+    #[test]
+    fn a_remembered_set_is_shown_as_the_answered_question() {
+        let (_t, t) = disk_tree(&[
+            (
+                "README.txt",
+                b"Open scaleform_web.rpf and replace www_eyefind_info.gfx",
+            ),
+            ("dark/www_eyefind_info.gfx", b"CFX"),
+            ("light/www_eyefind_info.gfx", b"CFX"),
+        ]);
+        let c = &handler().detect(&t)[0];
+        assert_eq!(
+            c.question.as_ref().map(|q| q.code.as_str()),
+            Some("replace_choose_set")
+        );
+        assert!(c.answered.is_none());
+        let mut h = handler();
+        h.choices.insert(
+            format!("{ANSWER_PREFIX}game:www_eyefind_info"),
+            "light".into(),
+        );
+        let c = &h.detect(&t)[0];
+        assert!(c.question.is_none());
+        let a = c.answered.as_ref().expect("answered");
+        assert_eq!(a.chosen, "light");
+        assert_eq!(a.question.options.len(), 2);
+        assert_eq!(detail(c).files[0].rel, "light/www_eyefind_info.gfx");
+    }
+
     #[test]
     fn game_files_the_readme_names_go_by_name() {
         let (_t, t) = disk_tree(&[

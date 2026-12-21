@@ -24,6 +24,7 @@ import {
   oivPresetKey,
   oivReShadeBuildKey,
   type Claim,
+  type Question,
   type Compat,
   type Conflict,
   type ModReport,
@@ -396,7 +397,42 @@ function QuestionBox({
   busy: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  const q = claim.question;
+  // A144: a remembered answer is shown as picked; "change" opens the options.
+  const [changing, setChanging] = useState(false);
+  const answered = claim.question ? undefined : claim.answered;
+  const q = claim.question ?? (changing ? answered?.question : undefined);
+  const label = (o: Question["options"][number]): React.ReactNode =>
+    i18n.exists(`report.choice.${o.label.code}`) ? (
+      t(
+        `report.choice.${o.label.code}`,
+        Object.fromEntries(o.label.args.map((a, i) => [`a${String(i)}`, a])),
+      )
+    ) : (
+      <span className="font-mono text-xs">{o.id}</span>
+    );
+  if (answered && !changing) {
+    const picked = answered.question.options.find((o) => o.id === answered.chosen);
+    return (
+      <p className="text-sm" data-testid="answered-choice">
+        {t("report.question.chosen")} {picked ? label(picked) : answered.chosen}
+        {onAnswer && (
+          <>
+            {" · "}
+            <button
+              type="button"
+              className="underline underline-offset-2"
+              disabled={busy}
+              onClick={() => {
+                setChanging(true);
+              }}
+            >
+              {t("report.question.change")}
+            </button>
+          </>
+        )}
+      </p>
+    );
+  }
   // Add-on peds: one question on the mod's card instead (PedGenderBox).
   if (!q || q.code === LAYOUT_QUESTION || q.code === "ped_gender") return null;
   return (
@@ -414,17 +450,11 @@ function QuestionBox({
             variant="secondary"
             disabled={!onAnswer || busy}
             onClick={() => {
+              setChanging(false);
               onAnswer?.(q.key, o.id);
             }}
           >
-            {i18n.exists(`report.choice.${o.label.code}`) ? (
-              t(
-                `report.choice.${o.label.code}`,
-                Object.fromEntries(o.label.args.map((a, i) => [`a${String(i)}`, a])),
-              )
-            ) : (
-              <span className="font-mono text-xs">{o.id}</span>
-            )}
+            {label(o)}
           </Button>
         ))}
       </div>
@@ -1327,6 +1357,16 @@ export function ManifestRow({
                 {t("report.confidence.low")}
               </span>
             )}
+            {a.claims
+              .filter((c) => c.question === null && c.answered !== undefined)
+              .map((c, i) => (
+                <QuestionBox
+                  key={`answered-${String(i)}`}
+                  claim={c}
+                  onAnswer={onAnswer}
+                  busy={busy}
+                />
+              ))}
           </div>
           <div className="shrink-0 text-right text-sm" data-testid="row-status">
             {blocked && keptOnly ? (

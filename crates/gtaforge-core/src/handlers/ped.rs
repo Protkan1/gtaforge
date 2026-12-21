@@ -515,6 +515,7 @@ impl Handler for PedHandler {
                 warnings: Vec::new(),
                 infos,
                 needs: vec!["lml".into()],
+                answered: None,
                 question,
                 blocker,
                 detail: PartDetail::Map(Box::new(d)),
@@ -672,6 +673,7 @@ impl PedHandler {
                 warnings: Vec::new(),
                 infos,
                 needs: vec!["lml".into()],
+                answered: None,
                 question,
                 blocker,
                 detail: PartDetail::Map(Box::new(d)),
@@ -704,6 +706,7 @@ fn outfits_claim(tree: &ModTree) -> Option<Claim> {
         warnings: Vec::new(),
         infos: Vec::new(),
         needs: vec!["menyoo".into()],
+        answered: None,
         question: None,
         blocker: None,
         detail: PartDetail::Placement(Box::new(crate::handlers::map::PlacementDetail {

@@ -210,6 +210,7 @@ impl Handler for ReShadeHandler {
                     warnings,
                     infos: Vec::new(),
                     needs: Vec::new(),
+                    answered: None,
                     question: None,
                     blocker: None,
                     detail: PartDetail::ReShade(Box::new(ReShadeDetail {

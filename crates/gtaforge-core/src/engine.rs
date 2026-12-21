@@ -64,6 +64,14 @@ pub struct Question {
     pub suggested: Option<String>,
 }
 
+/// A question and the option a remembered answer picked.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Answered {
+    pub question: Question,
+    pub chosen: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Choice {
@@ -128,6 +136,10 @@ pub struct Claim {
     /// Dependency ids from `data/dependencies.json`.
     pub needs: Vec<String>,
     pub question: Option<Question>,
+    /// A question already answered by a remembered choice: shown on the
+    /// card as the picked option, which the user can change (owner, A144).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answered: Option<Answered>,
     /// Set when the part cannot be installed at all (e.g. an encrypted pack).
     pub blocker: Option<Note>,
     /// Handler-specific facts used for planning and the report.
@@ -604,6 +616,7 @@ mod tests {
                 warnings: vec![],
                 infos: vec![],
                 needs: vec![],
+                answered: None,
                 question: None,
                 blocker: None,
                 detail: PartDetail::None,

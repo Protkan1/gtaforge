@@ -853,6 +853,7 @@ fn claim(tree: &ModTree, dir: &str, pkg: oiv::Package) -> Claim {
         warnings,
         infos,
         needs: vec!["lml".into()],
+        answered: None,
         question: None,
         blocker: None,
         detail: PartDetail::Oiv(Box::new(pkg)),

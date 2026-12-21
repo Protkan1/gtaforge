@@ -3219,7 +3219,13 @@ before install. Version 2.0 of the mod was not tested (no archive).
 The game's ReShade is 6.8.0; its log cannot tell the full add-on build from
 the standard one, so GGX waits (owner, 2026-12-20).
 
-## A144 — A story character's face textures by name; models and clothes refused · O (owner, 2026-12-21; game test pending)
+Checked again (2026-12-21): the file name and size do not tell the builds
+apart, and the binary holds the texts of both cases. What does tell them
+apart: ReShade's in-game Add-ons tab says whether this build has limited or
+full add-on support, and with an `.addon` file present a limited build logs
+that it skipped it. GGX waits for that check.
+
+## A144 — A story character's look by name: closed by rule 10 · D (owner, 2026-12-21)
 
 Archive entries whose folder ends in a space or dot (`v2/1 teddy /`) were
 refused; they are now stored as Windows itself would name them (trailing
@@ -3246,7 +3252,10 @@ no game file was replaced by it. Assumption for test 2 (community
 knowledge, not proven locally because the ped archives are encrypted): a
 streamed ped's files are known to the game as `<ped>^<file>`
 (`player_one^head_diff_000_a_bla`). The target is now that name. If test 2
-shows no change either, the feature is closed by rule 10. While a part
+shows no change either, the feature is closed by rule 10. Test 2 (owner,
+2026-12-21): no change on texture variations 0-9, no NPC changed. Closed:
+every story-character part is refused with a plain reason, release
+blockers 33. The archive name fix stays. While a part
 waits for an answer the summary bar says so instead of "nothing to
 install".
 

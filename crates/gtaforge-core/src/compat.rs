@@ -763,6 +763,7 @@ mod tests {
                 warnings: Vec::new(),
                 infos: Vec::new(),
                 needs: Vec::new(),
+                answered: None,
                 question: None,
                 blocker: None,
                 detail,

@@ -236,6 +236,13 @@ export interface Note {
   args: string[];
 }
 
+export interface Question {
+  key: string;
+  code: string;
+  options: { id: string; label: Note }[];
+  suggested: string | null;
+}
+
 export interface Claim {
   handler: string;
   kind:
@@ -262,12 +269,9 @@ export interface Claim {
   /** Neutral facts that need no action (A29). */
   infos: Note[];
   needs: string[];
-  question: {
-    key: string;
-    code: string;
-    options: { id: string; label: Note }[];
-    suggested: string | null;
-  } | null;
+  question: Question | null;
+  /** A question a remembered choice answered (A144): shown as picked, changeable. */
+  answered?: { question: Question; chosen: string };
   blocker: Note | null;
   detail:
     | { type: "none" }

@@ -68,6 +68,7 @@ impl Handler for WeaponHandler {
                 warnings,
                 infos: vec![Note::new("weapon_spawn_name", &[&names])],
                 needs: vec!["lml".into()],
+                answered: None,
                 question: None,
                 blocker: None,
                 detail: PartDetail::Map(Box::new(d)),

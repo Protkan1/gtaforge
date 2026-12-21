@@ -775,7 +775,8 @@
       "xinput": "RAGE Plugin Hook brings its own XInput1_4.dll. Put it in the game folder?",
       "xinput_exists": "XInput1_4.dll is already in the game folder (not installed by GTAForge). Put RAGE Plugin Hook's own XInput1_4.dll there?",
       "replace_choose_set": "This mod ships several sets of the same files; which one to install?",
-      "replace_player_choose_look": "This mod brings several looks for the character; which one should be installed?"
+      "chosen": "Picked:",
+      "change": "change"
     },
     "evidence": {
       "dlc_rpf_found": "dlc.rpf found: {{a0}}",
@@ -812,7 +813,7 @@
       "els_vcf": "ELS light settings (VCF) for these cars: {{a0}}",
       "replace_named_by_docs": "The mod's own instructions name these game files with their archives: {{a0}}. They replace the game's files of the same name (LML).",
       "update_of": "Updates a file of an installed mod ({{a0}}): {{a1}}. The old build is backed up and comes back when this mod goes.",
-      "replace_player_named": "The mod's name or files name a story character ({{a0}}); its textures are replaced by name."
+      "replace_player_named": "The mod's name or files name a story character ({{a0}})."
     },
     "warning": {
       "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
@@ -852,8 +853,7 @@
       "replace_game_file_untested": "Replacing these kinds of files (.ycd animations, .gfx web pages) through LML is not tested in the game yet. A name new to the game (e.g. a new web page) is not added; only an existing one is replaced.",
       "oiv_skip_mount": "The new patch mount added to the game's encrypted extratitleupdatedata.meta is not made (game files are not touched): {{a1}}",
       "oiv_skip_needs_mount": "{{a0}} file(s) not installed: only that mount, which is not made, would load them (that DLC's cars keep their old colours): {{a1}}",
-      "replace_new_web_page": "The mod's own web site ({{a0}}) does not open in the game: a new web page cannot be added, it stays blank. The mod works in part (what the site does, e.g. buying, is not available); the link in the Eyefind list shows.",
-      "replace_player_shared_name": "Other characters in the game may use a texture of the same name; their look may change too."
+      "replace_new_web_page": "The mod's own web site ({{a0}}) does not open in the game: a new web page cannot be added, it stays blank. The mod works in part (what the site does, e.g. buying, is not available); the link in the Eyefind list shows."
     },
     "blocker": {
       "pack_encrypted": "Pack is encrypted and cannot be installed: {{a0}}",
@@ -882,7 +882,7 @@
       "xinput_skipped": "Your choice: XInput1_4.dll is left out.",
       "replace_animation_refused": "This mod replaces the game's general movement animations; it stalled the game's streaming (far textures, the map, spawning and entering cars), so it is not installed.",
       "same_as_installed": "Already installed (it came with {{a0}}, the very same file); nothing to install.",
-      "replace_player_parts_refused": "This mod replaces many parts of the character (head, hair, clothes, hats) with names many other characters use too. It was not installed because it is not known which characters would change."
+      "replace_player_unsupported": "Mods that change a story character's look (Michael, Franklin, Trevor) are not supported in this version; no effect was seen in the game, so it was not installed."
     },
     "ignoredSummary": "{{count}} unused files (other variants)",
     "info": {
@@ -1010,8 +1010,7 @@
       "ped_gender_female": "{{a0}}: female",
       "ped_gender_male": "{{a0}}: male",
       "xinput_install": "Yes (an existing one is backed up and comes back on removal)",
-      "xinput_skip": "No, leave it out",
-      "replace_player_look": "{{a0}}"
+      "xinput_skip": "No, leave it out"
     },
     "readmes": "Author’s notes ({{count}})",
     "select": "Install {{name}}",

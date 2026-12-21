@@ -280,6 +280,7 @@ impl Handler for VehicleHandler {
                 warnings: chosen.warnings.clone(),
                 infos: chosen.infos.clone(),
                 needs: vec!["lml".into()],
+                answered: None,
                 question,
                 blocker: chosen.blocker.clone(),
                 detail: PartDetail::Vehicle(Box::new(chosen.detail.clone())),

@@ -79,6 +79,7 @@ impl Handler for SoundHandler {
                 warnings,
                 infos: vec![Note::new("sound_name", &[&names])],
                 needs: vec!["lml".into()],
+                answered: None,
                 question: None,
                 blocker: None,
                 detail: PartDetail::Map(Box::new(d)),
