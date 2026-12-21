@@ -3240,6 +3240,16 @@ the variation Franklin wears; the game test answers it. A mod with models
 beard, clothes, hats with names every ped uses) is refused with a plain
 reason.
 
+Game test 1 (owner, 2026-12-21): no change. LML's vfs log registered the
+texture as a replacement for the bare name `head_diff_000_a_bla.ytd` and
+no game file was replaced by it. Assumption for test 2 (community
+knowledge, not proven locally because the ped archives are encrypted): a
+streamed ped's files are known to the game as `<ped>^<file>`
+(`player_one^head_diff_000_a_bla`). The target is now that name. If test 2
+shows no change either, the feature is closed by rule 10. While a part
+waits for an answer the summary bar says so instead of "nothing to
+install".
+
 ## Waiting tests (owner, 2026-12-21)
 
 iFruitAddon2 4.0 with Enable All Interiors: not needed now (EAI works with

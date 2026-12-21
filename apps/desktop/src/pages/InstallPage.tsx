@@ -208,6 +208,10 @@ function SummaryBar({
   const others =
     outfits + scripts + maps + peds + pedsPending + weapons + sounds + replaces + presets + oivs;
   const files = report.mapped;
+  // A mod whose part waits for an answer is not "nothing" (owner, A144).
+  const waiting = picked.filter((m) =>
+    m.analysis.claims.some((c) => c.question !== null && c.blocker === null),
+  ).length;
   return (
     <div
       className="sticky top-0 z-10 -mx-1 flex items-center justify-between gap-4 rounded-md bg-background/90 px-1 py-3 backdrop-blur"
@@ -228,7 +232,8 @@ function SummaryBar({
             presets > 0 ? t("summary.presets", { count: presets }) : null,
             oivs > 0 ? t("summary.oiv", { count: oivs }) : null,
             // Nothing installable: say so, not "0 cars" (owner, Lara).
-            cars + others + files === 0 ? t("summary.nothing") : null,
+            waiting > 0 ? t("summary.waitingChoice", { count: waiting }) : null,
+            cars + others + files + waiting === 0 ? t("summary.nothing") : null,
           ]
             .filter((p): p is string => p !== null)
             .join(" · ")}

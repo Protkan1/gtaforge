@@ -1154,7 +1154,9 @@
     "outfits_one": "Menyoo outfits ({{count}})",
     "outfits_other": "Menyoo outfits ({{count}})",
     "sounds_one": "{{count}} sound",
-    "sounds_other": "{{count}} sounds"
+    "sounds_other": "{{count}} sounds",
+    "waitingChoice_one": "{{count}} mod waits for a choice",
+    "waitingChoice_other": "{{count}} mods wait for a choice"
   },
   "shutter": {
     "starting": "Starting the install…",

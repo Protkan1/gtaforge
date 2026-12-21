@@ -1154,7 +1154,9 @@
     "outfits_one": "Menyoo kıyafetleri ({{count}})",
     "outfits_other": "Menyoo kıyafetleri ({{count}})",
     "sounds_one": "{{count}} ses",
-    "sounds_other": "{{count}} ses"
+    "sounds_other": "{{count}} ses",
+    "waitingChoice_one": "{{count}} mod seçim bekliyor",
+    "waitingChoice_other": "{{count}} mod seçim bekliyor"
   },
   "shutter": {
     "starting": "Kurulum başlıyor…",

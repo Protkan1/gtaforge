@@ -387,6 +387,7 @@ describe("install screen", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
     const summary = await screen.findByTestId("summary-bar");
     expect(summary).toHaveTextContent("1 görsel preset");
+    expect(summary).toHaveTextContent("1 mod seçim bekliyor");
     expect(summary).not.toHaveTextContent("araç");
     fireEvent.click(await screen.findByRole("button", { name: "1 parçayı kur" }));
     await screen.findByTestId("install-done");

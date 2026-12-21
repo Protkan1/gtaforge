@@ -779,7 +779,7 @@ fn player_parts(tree: &ModTree, choices: &BTreeMap<String, String>) -> Vec<Claim
         .flatten()
         .map(|f| ReplaceFile {
             rel: f.rel.clone(),
-            target: f.name().to_ascii_lowercase(),
+            target: format!("{player}^{}", f.name().to_ascii_lowercase()),
             game_path: None,
             inner: None,
         })
@@ -1511,7 +1511,7 @@ mod tests {
         let d = detail(&c[0]);
         assert_eq!(d.model, "player_one");
         assert_eq!(d.files.len(), 1);
-        assert_eq!(d.files[0].target, "head_diff_000_b_bla.ytd");
+        assert_eq!(d.files[0].target, "player_one^head_diff_000_b_bla.ytd");
         assert_eq!(c[0].ignored.len(), 2);
     }
 
