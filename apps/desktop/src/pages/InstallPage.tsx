@@ -9,6 +9,7 @@ import { Dropzone } from "@/components/Dropzone";
 import { LargeModDialog } from "@/components/LargeModDialog";
 import { ManifestRow } from "@/components/Manifest";
 import { ModThumb } from "@/components/ModThumb";
+import { PackPanel } from "@/components/PackPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { Renamed } from "@/components/Renamed";
 import { ReplaceConflicts } from "@/components/ReplaceConflicts";
@@ -671,7 +672,19 @@ export function InstallPage() {
     onSuccess: (out, exclude) => {
       // Only what was installed: unticked mods stay out of the result (M3.5).
       const st = useInstallSession.getState();
+      // M7a: installed pack mods show as installed in the pack list.
+      const doneIds = new Set(
+        (st.report?.mods ?? [])
+          .filter((m) => !exclude.includes(m.analysis.modId))
+          .map((m) => m.analysis.modId.toLowerCase()),
+      );
+      const pack = st.pack && {
+        ...st.pack,
+        mods: st.pack.mods.map((m) => (doneIds.has(m.id) ? { ...m, installed: true } : m)),
+      };
       useInstallSession.setState({
+        pack,
+        packPaths: [],
         done: {
           outcome: out,
           mods: (st.report?.mods ?? []).filter((m) => !exclude.includes(m.analysis.modId)),
@@ -709,7 +722,25 @@ export function InstallPage() {
       analyze.mutate({ paths });
     },
   });
-  const start = (paths: string[]) => {
+  // M7a: a dropped `.gfpack` opens the pack; with a pack open, every drop
+  // is analysed together with the archives dropped for it before.
+  const openPack = useMutation({
+    mutationFn: (path: string) => api.packOpen(path),
+    onSuccess: (p) => {
+      useInstallSession.setState({ pack: p, packPaths: [] });
+    },
+  });
+  const start = (all: string[]) => {
+    const packs = all.filter((p) => p.toLowerCase().endsWith(".gfpack"));
+    const first = packs[0];
+    if (first) openPack.mutate(first);
+    let paths = all.filter((p) => !p.toLowerCase().endsWith(".gfpack"));
+    if (paths.length === 0) return;
+    const st = useInstallSession.getState();
+    if (st.pack && !first) {
+      paths = [...st.packPaths, ...paths.filter((p) => !st.packPaths.includes(p))];
+      useInstallSession.setState({ packPaths: paths });
+    }
     // A new analysis replaces the one left from an earlier run: its offer
     // must not come back once this batch is installed (owner, Mai test).
     setPending([]);
@@ -719,6 +750,12 @@ export function InstallPage() {
     mutationFn: (folder: boolean) => (folder ? api.modsPickFolder() : api.modsPickFiles()),
     onSuccess: (paths) => {
       if (paths.length > 0) start(paths);
+    },
+  });
+  const pickPack = useMutation({
+    mutationFn: () => api.packPick(),
+    onSuccess: (path) => {
+      if (path) start([path]);
     },
   });
   const cancel = useMutation({ mutationFn: () => api.modsCancel() });
@@ -820,6 +857,31 @@ export function InstallPage() {
           pick.mutate(true);
         }}
       />
+      <div className="flex justify-end">
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={busy}
+          onClick={() => {
+            pickPack.mutate();
+          }}
+        >
+          {t("pack.openButton")}
+        </Button>
+      </div>
+      {openPack.error && <NoteBox level="blocker">{errorText(openPack.error)}</NoteBox>}
+      {session.pack && (
+        <PackPanel
+          pack={session.pack}
+          report={report}
+          onClose={() => {
+            useInstallSession.setState({ pack: null, packPaths: [] });
+          }}
+          onUntick={(id) => {
+            setPicks((p) => ({ ...p, [id]: false }));
+          }}
+        />
+      )}
 
       {pending.length > 0 && !report && !analyzing && (
         <NoteBox

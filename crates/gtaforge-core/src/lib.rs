@@ -25,6 +25,7 @@ pub mod engine;
 pub mod game;
 pub mod game_settings;
 pub mod gameconfig;
+pub mod gfpack;
 pub mod handlers;
 pub mod hash;
 pub mod intake;

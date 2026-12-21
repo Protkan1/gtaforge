@@ -1405,5 +1405,38 @@
     "bulkTitle": "Araç sesleri: toplu değiştir",
     "fixedCount_one": "{{count}} araç listede yok: modun kendi paketiyle olduğu gibi kuruldu, sesi şimdilik değiştirilemiyor.",
     "fixedCount_other": "{{count}} araç listede yok: modlarının kendi paketiyle olduğu gibi kuruldu, sesleri şimdilik değiştirilemiyor."
+  },
+  "pack": {
+    "title": "Mod paketi: {{name}}",
+    "allInstalled": "Paketteki bütün modlar zaten kurulu.",
+    "ready": "Mod paketi kurulmaya hazır.",
+    "missing": "Bu paket için {{count}} mod eksik. İndirip buraya bırak; GTAForge parmak iziyle tanır.",
+    "close": "Paketi kapat",
+    "buildDiffers": "Paket {{build}} oyun sürümünde hazırlanmış; senin sürümün farklı. Bazı modlar farklı çalışabilir.",
+    "readyHint": "Hepsi hazır. Aşağıdaki kur düğmesi paketteki aynı seçimlerle kurar.",
+    "openLink": "Sayfayı aç",
+    "noLink": "Bu mod için link yok; adıyla arayıp indir.",
+    "otherVersion": "Bırakılan dosya paketteki sürümle aynı değil (parmak izi tutmuyor). Yine de bu sürüm kurulsun mu?",
+    "useAnyway": "Yine de kur",
+    "skipIt": "Kurma",
+    "state": {
+      "installed": "kurulu",
+      "ready": "hazır",
+      "waiting": "bekleniyor",
+      "otherVersion": "farklı sürüm"
+    },
+    "openButton": "Mod paketi aç…",
+    "exportButton": "Mod paketi oluştur",
+    "exportTitle": "Mod paketi oluştur",
+    "exportHint": "Pakete mod dosyaları girmez; sadece liste: ad, sürüm, arşiv adı, parmak izi, kurulum seçimleri, model adları ve indirme linki. Arkadaşın modları linklerden kendisi indirir.",
+    "name": "Paket adı",
+    "defaultName": "Mod paketim",
+    "cancel": "Vazgeç",
+    "save_one": "{{count}} modu pakete kaydet",
+    "save_other": "{{count}} modu pakete kaydet",
+    "saved": "Paket kaydedildi: {{path}}",
+    "disabled": "(kapalı)",
+    "linkPlaceholder": "İndirme linki (isteğe bağlı), ör. https://…",
+    "linkFor": "{{name}} için indirme linki"
   }
 }

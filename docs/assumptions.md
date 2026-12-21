@@ -2788,6 +2788,13 @@ whose licence forbids distribution; only its name, version and official
 download link (`docs/milestones/M7.md`, `docs/release-blockers.md`
 item 26). Yayın öncesi yazarlara sorulabilir (G17, RPH authors).
 
+- **M7a (owner, 2026-12-21): a `.gfpack` holds no mod files at all**, only
+  a list: per mod its name, version, archive name, sha256, install choices,
+  car model names and download link. There is no licence allow-list for
+  now. GTAForge never downloads from the links (same line as A125: site
+  rules, waiting pages, robot checks); the user opens a link in the
+  browser, downloads and drops the archive.
+
 ## A122 — RPH / LSPDFR plugins and callout packs: layouts · D (owner, 2026-12-19)
 
 Samples (listed read-only):

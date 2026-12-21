@@ -6,6 +6,7 @@ mod commands;
 #[cfg(test)]
 mod m2final;
 mod mods;
+mod packs;
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -206,6 +207,12 @@ pub fn run() {
             mods::mods_forget_disabled,
             mods::mods_install,
             mods::mods_installed,
+            packs::pack_preview,
+            packs::pack_set_link,
+            packs::pack_export,
+            packs::pack_open,
+            packs::pack_pick,
+            packs::pack_open_link,
             mods::disk_usage_cached,
             mods::disk_usage_scan,
             mods::mods_uninstall,

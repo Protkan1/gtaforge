@@ -1052,3 +1052,106 @@ fn removing_many_mods_rebuilds_each_pack_at_most_once() {
     );
     assert_eq!(mod_install::installed(&e.db).expect("list").len(), 13);
 }
+
+/// M7a end to end on one machine: PC A installs and exports a pack, PC B
+/// (its own game folder and data) opens it, drops the same downloads, and
+/// ends with the same mods and model names. Another version is flagged.
+#[test]
+fn a_mod_pack_from_one_pc_installs_the_same_mods_on_another() {
+    use gtaforge_core::gfpack::{self, PackModState};
+    let install = |e: &Env, names: &[&str]| {
+        let batch: Vec<BatchMod> = names.iter().map(|n| analyse(e, n)).collect();
+        let journal = Journal::new(&e.db, &e.backups);
+        let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10)
+            .expect("prepare");
+        mod_install::commit_install(&e.db, &journal, &e.game, p).expect("commit");
+        batch
+    };
+    let summary = |db: &Db| -> Vec<(String, Vec<String>)> {
+        let mut v: Vec<_> = mod_install::installed(db)
+            .expect("l")
+            .into_iter()
+            .map(|m| (m.id, m.parts.into_iter().flat_map(|p| p.models).collect()))
+            .collect();
+        v.sort();
+        v
+    };
+
+    // PC A.
+    let a = env();
+    put(&a.downloads, "One/car/dlc.rpf", &dlc_rpf("jdcar"));
+    put(&a.downloads, "Three/x/dlc.rpf", &dlc_rpf("other"));
+    install(&a, &["One", "Three"]);
+    let ids: Vec<String> = mod_install::installed(&a.db)
+        .expect("l")
+        .into_iter()
+        .map(|m| m.id)
+        .collect();
+    gfpack::set_link(&a.db, &ids[0], Some("https://example.com/one")).expect("link");
+    let mods = gfpack::export_mods(&a.db, &ids, &|m| (m.name.clone(), None)).expect("export");
+    let pack_file = a.work.join("coop.gfpack");
+    std::fs::create_dir_all(&a.work).expect("mkdir");
+    gfpack::write(
+        &pack_file,
+        &gfpack::new_pack("Co-op", "legacy", Some(3889), BTreeMap::new(), mods),
+    )
+    .expect("write");
+
+    // PC B: opens the pack, nothing there yet.
+    let b = env();
+    let pack = gfpack::read(&pack_file).expect("read");
+    gfpack::prepare_import(&b.db, &pack).expect("prepare import");
+    let none = Default::default();
+    assert!(
+        gfpack::states(&pack, &none, &[])
+            .iter()
+            .all(|(_, s)| *s == PackModState::Waiting)
+    );
+    assert!(
+        pack.mods
+            .iter()
+            .any(|m| m.link.as_deref() == Some("https://example.com/one"))
+    );
+
+    // B downloads "One" and a changed "Three": One is ready, Three is
+    // another version.
+    put(&b.downloads, "One/car/dlc.rpf", &dlc_rpf("jdcar"));
+    // (A dropped folder's id comes from its file names and sizes, so the
+    // other version differs in size here.)
+    put(
+        &b.downloads,
+        "Three/x/dlc.rpf",
+        &dlc_rpf_with(
+            "other",
+            &(0..20_000u32)
+                .map(|i| (i.wrapping_mul(2_654_435_761) >> 24) as u8)
+                .collect::<Vec<u8>>(),
+        ),
+    );
+    let one = analyse(&b, "One");
+    let three = analyse(&b, "Three");
+    let dropped = vec![
+        (one.analysis.mod_id.clone(), "One".to_string()),
+        (three.analysis.mod_id.clone(), "Three".to_string()),
+    ];
+    let states: Vec<PackModState> = gfpack::states(&pack, &none, &dropped)
+        .into_iter()
+        .map(|(_, s)| s)
+        .collect();
+    assert!(states.contains(&PackModState::Ready));
+    assert!(states.contains(&PackModState::OtherVersion {
+        dropped: three.analysis.mod_id.clone()
+    }));
+
+    // The same "Three" arrives: everything ready, installed, same state.
+    put(&b.downloads, "Three/x/dlc.rpf", &dlc_rpf("other"));
+    install(&b, &["One", "Three"]);
+    assert_eq!(summary(&b.db), summary(&a.db));
+    let have: std::collections::BTreeSet<String> =
+        summary(&b.db).into_iter().map(|(id, _)| id).collect();
+    assert!(
+        gfpack::states(&pack, &have, &[])
+            .iter()
+            .all(|(_, s)| *s == PackModState::Installed)
+    );
+}

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { PackExportButton } from "@/components/PackExport";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   Check,
@@ -977,6 +978,7 @@ export function InstalledModsPage() {
   return (
     <>
       <PageHeader title={t("installed.title")} description={t("installed.description")}>
+        <PackExportButton />
         <Button
           size="sm"
           variant="secondary"

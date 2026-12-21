@@ -7,6 +7,7 @@ import {
   type ItemProgress,
   type ModReport,
   type ModsInstallOutcome,
+  type PackView,
 } from "@/lib/api";
 
 /** What the Kurulum page shows, kept outside the page: an analysis or an
@@ -26,6 +27,9 @@ export interface InstallSession {
   installing: boolean;
   analyzeError: unknown;
   installError: unknown;
+  /** M7a: the mod pack being installed, and the archives dropped for it. */
+  pack: PackView | null;
+  packPaths: string[];
 }
 
 const initial: InstallSession = {
@@ -42,6 +46,8 @@ const initial: InstallSession = {
   installing: false,
   analyzeError: null,
   installError: null,
+  pack: null,
+  packPaths: [],
 };
 
 type Update<T> = T | ((old: T) => T);

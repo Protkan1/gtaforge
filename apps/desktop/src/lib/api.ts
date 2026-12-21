@@ -236,6 +236,33 @@ export interface Note {
   args: string[];
 }
 
+/** M7a: a Garage mod as a pack would list it. */
+export interface PackEntry {
+  id: string;
+  title: string;
+  archive: string;
+  version: string | null;
+  link: string | null;
+  enabled: boolean;
+}
+
+/** M7a: a mod pack opened on the Install page. */
+export interface PackView {
+  name: string;
+  edition: string;
+  build: number | null;
+  buildDiffers: boolean;
+  mods: {
+    id: string;
+    title: string;
+    archive: string;
+    version: string | null;
+    link: string | null;
+    installed: boolean;
+    models: string[];
+  }[];
+}
+
 export interface Question {
   key: string;
   code: string;
@@ -888,6 +915,13 @@ export const api = {
       { includeDeps },
     ),
   modsPickFiles: () => call<string[]>("mods_pick_files"),
+  packPreview: () => call<PackEntry[]>("pack_preview"),
+  packSetLink: (id: string, link: string | null) =>
+    call<string | null>("pack_set_link", { id, link }),
+  packExport: (name: string, ids: string[]) => call<string | null>("pack_export", { name, ids }),
+  packOpen: (path: string) => call<PackView>("pack_open", { path }),
+  packPick: () => call<string | null>("pack_pick"),
+  packOpenLink: (url: string) => call<null>("pack_open_link", { url }),
   modsPickFolder: () => call<string[]>("mods_pick_folder"),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),
   backupInfo: (which: FolderWhich = "backups") => call<BackupInfo>("backup_info", { which }),

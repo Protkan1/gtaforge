@@ -1405,5 +1405,38 @@
     "bulkTitle": "Car sounds: bulk change",
     "fixedCount_one": "{{count}} car is not listed: installed with its mod's own pack, its sound cannot be changed yet.",
     "fixedCount_other": "{{count}} cars are not listed: installed with their mods' own packs, their sounds cannot be changed yet."
+  },
+  "pack": {
+    "title": "Mod pack: {{name}}",
+    "allInstalled": "Every mod of the pack is already installed.",
+    "ready": "The mod pack is ready to install.",
+    "missing": "{{count}} mods of this pack are missing. Download them and drop them here; GTAForge knows them by their fingerprint.",
+    "close": "Close the pack",
+    "buildDiffers": "The pack was made on game build {{build}}; yours differs. Some mods may work differently.",
+    "readyHint": "All ready. The install button below installs them with the pack's choices.",
+    "openLink": "Open the page",
+    "noLink": "No link for this mod; search for it by name.",
+    "otherVersion": "The dropped file is not the version in the pack (the fingerprint differs). Install this version anyway?",
+    "useAnyway": "Install anyway",
+    "skipIt": "Leave it out",
+    "state": {
+      "installed": "installed",
+      "ready": "ready",
+      "waiting": "waiting",
+      "otherVersion": "other version"
+    },
+    "openButton": "Open a mod pack…",
+    "exportButton": "Make a mod pack",
+    "exportTitle": "Make a mod pack",
+    "exportHint": "No mod files go into the pack, only a list: name, version, archive name, fingerprint, install choices, model names and download link. Your friend downloads the mods from the links.",
+    "name": "Pack name",
+    "defaultName": "My mod pack",
+    "cancel": "Cancel",
+    "save_one": "Save {{count}} mod in the pack",
+    "save_other": "Save {{count}} mods in the pack",
+    "saved": "Pack saved: {{path}}",
+    "disabled": "(off)",
+    "linkPlaceholder": "Download link (optional), e.g. https://…",
+    "linkFor": "Download link for {{name}}"
   }
 }

@@ -1026,6 +1026,13 @@ pub(crate) fn analyze_paths(
                                         handlers::ped::OFF_PREFIX
                                     ),
                                 );
+                                // M7a: a download link Windows noted on the
+                                // file fills the mod's link for packs.
+                                let _ = gtaforge_core::gfpack::remember_zone_link(
+                                    &lock(&state.db),
+                                    &tree.id,
+                                    Path::new(p),
+                                );
                                 let mut analysis = analyse(state, &tree);
                                 let mapped = mappings_for(state, &tree, &mut analysis);
                                 BatchMod { tree, analysis, mapped }
@@ -2558,7 +2565,7 @@ pub struct PresetView {
 }
 
 /// The version of a library-only mod, from its stored copy (M4 close).
-fn library_version(state: &AppState, m: &InstalledMod) -> Option<String> {
+pub(crate) fn library_version(state: &AppState, m: &InstalledMod) -> Option<String> {
     if !m.parts.iter().all(|p| p.kind == "scriptLibrary") {
         return None;
     }
