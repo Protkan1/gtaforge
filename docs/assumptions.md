@@ -3290,3 +3290,12 @@ it when Offline Mod is switched on again.
 - The server is never installed or run by GTAForge; the client shows a
   plain guide (Radmin VPN, host's Radmin IP). A .NET 6 runtime hint comes
   from user reports on the mod page, not from a test.
+- Owner C1 test (2026-12-21): the client loads but its main script stops
+  at the first tick with `MissingMethodException`: it calls the internal
+  `SHVDN.NativeMemory.FindPattern(string, string)`, which the installed
+  ScriptHookVDotNet nightly (3.7.0.x) no longer has (it has
+  `FindPatternBmh` / `FindPatternNaive`). RageCoop+ clients call the same
+  method; that archive ships its own older ScriptHookVDotNet for this
+  reason. So RAGECOOP-V 1.5.4 does not run with current SHVDN nightlies.
+  Its menu key (`MenuKey` in `scripts/RageCoop/Data/RageCoop.Client.Settings.xml`,
+  default F9) also equals Menyoo's Spooner hotkey (F9).
