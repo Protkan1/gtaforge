@@ -856,19 +856,10 @@ export function InstallPage() {
         onPickFolder={() => {
           pick.mutate(true);
         }}
+        onPickPack={() => {
+          pickPack.mutate();
+        }}
       />
-      <div className="flex justify-end">
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={busy}
-          onClick={() => {
-            pickPack.mutate();
-          }}
-        >
-          {t("pack.openButton")}
-        </Button>
-      </div>
       {openPack.error && <NoteBox level="blocker">{errorText(openPack.error)}</NoteBox>}
       {session.pack && (
         <PackPanel

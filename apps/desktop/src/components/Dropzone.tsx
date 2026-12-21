@@ -1,4 +1,4 @@
-import { FileArchive, FolderOpen, UploadCloud } from "lucide-react";
+import { FileArchive, FolderOpen, Package, UploadCloud } from "lucide-react";
 import { motion, useAnimationControls } from "motion/react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,6 +15,7 @@ export function Dropzone({
   drops,
   onPickFiles,
   onPickFolder,
+  onPickPack,
 }: {
   dragging: boolean;
   busy: boolean;
@@ -22,6 +23,8 @@ export function Dropzone({
   drops: number;
   onPickFiles: () => void;
   onPickFolder: () => void;
+  /** M7a: opens a `.gfpack` mod pack. */
+  onPickPack: () => void;
 }) {
   const { t } = useTranslation();
   const off = useMotionOff();
@@ -79,6 +82,10 @@ export function Dropzone({
           <Button size="sm" variant="secondary" disabled={busy} onClick={onPickFolder}>
             <FolderOpen aria-hidden />
             {t("install.pickFolder")}
+          </Button>
+          <Button size="sm" variant="secondary" disabled={busy} onClick={onPickPack}>
+            <Package aria-hidden />
+            {t("pack.openButton")}
           </Button>
         </div>
       </motion.div>

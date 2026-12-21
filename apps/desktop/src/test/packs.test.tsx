@@ -1,13 +1,42 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 import "@/i18n";
+import { PackExportButton } from "@/components/PackExport";
 import { PackPanel } from "@/components/PackPanel";
+import { makeQueryClient } from "@/lib/queryClient";
+import { QueryClientProvider } from "@tanstack/react-query";
 import type { BatchReport, PackView } from "@/lib/api";
 import { packStates } from "@/lib/packs";
 
 vi.mock("@/lib/api", async (orig) => {
   const real = await orig<typeof import("@/lib/api")>();
-  return { ...real, api: { ...real.api, packOpenLink: vi.fn(() => Promise.resolve(null)) } };
+  return {
+    ...real,
+    api: {
+      ...real.api,
+      packOpenLink: vi.fn(() => Promise.resolve(null)),
+      packPreview: vi.fn(() =>
+        Promise.resolve([
+          {
+            id: "a".repeat(64),
+            title: "Car A",
+            archive: "a.zip",
+            version: null,
+            link: "https://example.com/a",
+            enabled: true,
+          },
+          {
+            id: "b".repeat(64),
+            title: "Map B",
+            archive: "b.zip",
+            version: null,
+            link: null,
+            enabled: false,
+          },
+        ]),
+      ),
+    },
+  };
 });
 
 const id = (c: string) => c.repeat(64);
@@ -109,5 +138,23 @@ describe("mod packs (M7a)", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Kurma" }));
     expect(untick).toHaveBeenCalledWith(id("e"));
+  });
+
+  // Owner test 2026-12-21: the dialog showed no mods ("0 modu pakete
+  // kaydet") while the Garage had 77.
+  it("the export dialog lists the Garage's mods with tick boxes and links", async () => {
+    render(
+      <QueryClientProvider client={makeQueryClient()}>
+        <PackExportButton />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByTestId("pack-export-open"));
+    expect(await screen.findByText("Car A")).toBeInTheDocument();
+    expect(screen.getByText("Map B")).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+    expect(screen.getByLabelText("Car A için indirme linki")).toHaveValue("https://example.com/a");
+    expect(screen.getByRole("button", { name: "2 modu pakete kaydet" })).toBeEnabled();
+    fireEvent.click(screen.getAllByRole("checkbox")[1] as HTMLElement);
+    expect(screen.getByRole("button", { name: "1 modu pakete kaydet" })).toBeEnabled();
   });
 });

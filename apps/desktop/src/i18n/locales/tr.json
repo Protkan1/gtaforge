@@ -32,7 +32,7 @@
   "install": {
     "title": "Mod Kurulumu",
     "description": "İndirdiğin mod arşivlerini (zip / 7z / rar) veya klasörlerini buraya bırak. Kurulumdan önce bir rapor gösterilir; onaylamadan hiçbir dosyaya dokunulmaz.",
-    "dropzone": "Modları buraya sürükle-bırak",
+    "dropzone": "Modları buraya sürükle-bırak; .gfpack mod paketlerini de bırakabilirsin",
     "working": "Çalışıyor…",
     "pickFiles": "Arşiv seç…",
     "pickFolder": "Klasör seç…",
@@ -1428,7 +1428,7 @@
     "openButton": "Mod paketi aç…",
     "exportButton": "Mod paketi oluştur",
     "exportTitle": "Mod paketi oluştur",
-    "exportHint": "Pakete mod dosyaları girmez; sadece liste: ad, sürüm, arşiv adı, parmak izi, kurulum seçimleri, model adları ve indirme linki. Arkadaşın modları linklerden kendisi indirir.",
+    "exportHint": "Pakete mod dosyaları girmez; sadece liste: ad, sürüm, arşiv adı, parmak izi, kurulum seçimleri, model adları ve indirme linki. Arkadaşın paketi açınca eksik modların listesini ve indirme linklerini görür; indirip bırakınca GTAForge onları tanır ve aynı ayarlarla kurar.",
     "name": "Paket adı",
     "defaultName": "Mod paketim",
     "cancel": "Vazgeç",
@@ -1437,6 +1437,7 @@
     "saved": "Paket kaydedildi: {{path}}",
     "disabled": "(kapalı)",
     "linkPlaceholder": "İndirme linki (isteğe bağlı), ör. https://…",
-    "linkFor": "{{name}} için indirme linki"
+    "linkFor": "{{name}} için indirme linki",
+    "loading": "Modlar yükleniyor…"
   }
 }

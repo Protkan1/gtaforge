@@ -32,7 +32,7 @@
   "install": {
     "title": "Install mods",
     "description": "Drop your downloaded mod archives (zip / 7z / rar) or folders here. A report is shown first; nothing is touched before you confirm.",
-    "dropzone": "Drag and drop mods here",
+    "dropzone": "Drag and drop mods here; .gfpack mod packs work too",
     "working": "Working…",
     "pickFiles": "Pick archives…",
     "pickFolder": "Pick a folder…",
@@ -1428,7 +1428,7 @@
     "openButton": "Open a mod pack…",
     "exportButton": "Make a mod pack",
     "exportTitle": "Make a mod pack",
-    "exportHint": "No mod files go into the pack, only a list: name, version, archive name, fingerprint, install choices, model names and download link. Your friend downloads the mods from the links.",
+    "exportHint": "No mod files go into the pack, only a list: name, version, archive name, fingerprint, install choices, model names and download link. When your friend opens the pack, they see the missing mods and their download links; once they download and drop them, GTAForge knows them and installs them with the same settings.",
     "name": "Pack name",
     "defaultName": "My mod pack",
     "cancel": "Cancel",
@@ -1437,6 +1437,7 @@
     "saved": "Pack saved: {{path}}",
     "disabled": "(off)",
     "linkPlaceholder": "Download link (optional), e.g. https://…",
-    "linkFor": "Download link for {{name}}"
+    "linkFor": "Download link for {{name}}",
+    "loading": "Loading the mods…"
   }
 }

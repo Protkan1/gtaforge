@@ -91,6 +91,8 @@ function PackExportDialog({ onClose }: { onClose: () => void }) {
             }}
           />
         </label>
+        {list.isPending && <p className="text-muted-foreground">{t("pack.loading")}</p>}
+        {list.error && <NoteBox level="blocker">{errorText(list.error)}</NoteBox>}
         {save.data && <NoteBox level="info">{t("pack.saved", { path: save.data })}</NoteBox>}
         {save.error && <NoteBox level="blocker">{errorText(save.error)}</NoteBox>}
         <ul className="max-h-[50vh] divide-y overflow-y-auto">

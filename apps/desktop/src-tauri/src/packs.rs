@@ -49,11 +49,33 @@ fn entries(state: &AppState, ids: Option<&[String]>) -> CmdResult<Vec<gfpack::Pa
             v
         }
     };
+    // Names and versions first, without the database lock held: a
+    // library's version reads its stored copy, which locks the database
+    // again (a held lock here hung the export dialog, owner test 2026-12-21).
+    let mods: Vec<InstalledMod> = {
+        let db = lock(&state.db);
+        let mut v = mod_install::installed(&db)?;
+        v.extend(mod_install::disabled(&db)?.into_iter().map(|d| d.snapshot));
+        v
+    };
+    let shown: BTreeMap<String, (String, Option<String>)> = mods
+        .iter()
+        .filter(|m| all.contains(&m.id))
+        .map(|m| {
+            (
+                m.id.clone(),
+                (
+                    presentation::clean_name(m.display_name.as_deref().unwrap_or(&m.name)),
+                    crate::mods::library_version(state, m),
+                ),
+            )
+        })
+        .collect();
     let title = |m: &InstalledMod| {
-        (
-            presentation::clean_name(m.display_name.as_deref().unwrap_or(&m.name)),
-            crate::mods::library_version(state, m),
-        )
+        shown
+            .get(&m.id)
+            .cloned()
+            .unwrap_or_else(|| (presentation::clean_name(&m.name), None))
     };
     let db = lock(&state.db);
     Ok(gfpack::export_mods(&db, &all, &title)?)
@@ -266,6 +288,67 @@ pub async fn pack_pick(app: AppHandle) -> CmdResult<Option<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Owner test 2026-12-21: the export dialog listed nothing, because the
+    /// list held the database lock while a library's version took it
+    /// again. The list must come back, with every installed mod.
+    #[test]
+    fn the_export_list_comes_back_with_the_installed_mods() {
+        use gtaforge_core::game::{GameEdition, GameInstall};
+        let t = tempfile::tempdir().expect("tmp");
+        let game_root = t.path().join("game");
+        std::fs::create_dir_all(game_root.join("lml")).expect("game");
+        std::fs::write(game_root.join("GTA5.exe"), b"MZ").expect("exe");
+        let rsc = |ver: u32, body: &[u8]| {
+            let mut v = b"RSC7".to_vec();
+            v.extend_from_slice(&ver.to_le_bytes());
+            v.extend_from_slice(&[0; 8]);
+            let mut e = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::fast());
+            std::io::Write::write_all(&mut e, body).expect("deflate");
+            v.extend(e.finish().expect("deflate"));
+            v
+        };
+        let root = t.path().join("drop").join("JDoe ped");
+        for (rel, data) in [
+            ("Ped/JDoeX.yft", rsc(162, b"yft")),
+            ("Ped/JDoeX.ymt", rsc(2, b"ymt")),
+            ("Ped/JDoeX/berd_001_u.ydd", rsc(165, b"own")),
+            (
+                "ReadMe.txt",
+                b"Ped Type: Female\nIs Streamed: True\n".to_vec(),
+            ),
+        ] {
+            let p = root.join(rel);
+            std::fs::create_dir_all(p.parent().expect("parent")).expect("dir");
+            std::fs::write(p, data).expect("w");
+        }
+        let game = GameInstall {
+            root: game_root,
+            edition: GameEdition::Legacy,
+            sources: Vec::new(),
+            exe_version: None,
+            build: Some(3889),
+        };
+        let state = std::sync::Arc::new(AppState::for_test(&t.path().join("app"), Some(game)));
+        crate::mods::analyze_paths(
+            &state,
+            vec![root.to_string_lossy().into_owned()],
+            &[],
+            &|_| {},
+        )
+        .expect("analysis");
+        crate::mods::install_batch(&state, &[], &|_| {}).expect("install");
+        // In a thread with a time limit: a lock taken twice hangs forever.
+        let (tx, rx) = std::sync::mpsc::channel();
+        let s = std::sync::Arc::clone(&state);
+        std::thread::spawn(move || {
+            let _ = tx.send(entries(&s, None).map(|v| v.len()).ok());
+        });
+        let got = rx
+            .recv_timeout(std::time::Duration::from_secs(20))
+            .expect("the export list did not come back (lock taken twice?)");
+        assert_eq!(got, Some(1));
+    }
 
     #[test]
     fn file_names_keep_letters_only() {
