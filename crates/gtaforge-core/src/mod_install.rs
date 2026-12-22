@@ -3885,7 +3885,7 @@ pub struct OrphanFolder {
 type FolderContents = (Vec<(String, u64)>, Vec<String>);
 
 /// Files and sub-folders below `rel`.
-pub(crate) fn walk_folder(game_root: &Path, rel: &str) -> std::io::Result<FolderContents> {
+pub fn walk_folder(game_root: &Path, rel: &str) -> std::io::Result<FolderContents> {
     let mut files = Vec::new();
     let mut dirs = Vec::new();
     let mut stack = vec![rel.to_string()];

@@ -471,6 +471,18 @@
       },
       "scriptHookV": {
         "missingForShvdn": "{{file}} var ama ScriptHookV.dll yok. ScriptHookVDotNet onsuz yüklenmez (oyun açılırken \"Error: 126\" görünebilir). Script Hook V zip'ini resmî sayfadan indirip Kurulum ekranına bırak."
+      },
+      "gameconfigSeveral": {
+        "found": "Oyunda birden fazla gameconfig var: {{paths}}. Hangisinin kullanılacağı belli olmaz ve oyun açılırken çökebilir. Bir tane kalmalı."
+      },
+      "gameconfigBroken": {
+        "found": "Bozuk gameconfig paketi: {{paths}}. İçindeki dosya eksik ya da okunamıyor."
+      },
+      "gameconfigNoInstall": {
+        "found": "Yüklenmeyen gameconfig: {{paths}}. Yanında install.xml yok, LML onu görmez."
+      },
+      "gameconfigAside": {
+        "aside": "Fazla ya da bozuk gameconfig kenara alındı: {{paths}}. Dosyalar yedeklerde duruyor."
       }
     },
     "fix": {
@@ -483,7 +495,9 @@
       "changeBackupLocation": "Yedek konumunu değiştir",
       "changeStoreLocation": "Depo konumunu değiştir",
       "putEnhancedLoaderAside": "Kenara al",
-      "restoreEnhancedLoader": "Geri koy"
+      "restoreEnhancedLoader": "Geri koy",
+      "fixGameconfig": "Kenara al ve doğrusunu kur",
+      "restoreGameconfig": "Geri koy"
     },
     "orphans": {
       "cleanTitle": "Boş klasörler silinsin mi?",
@@ -496,7 +510,21 @@
       "done": "Klasörler kaldırıldı."
     },
     "reshadeFixed": "ReShade düzeltildi: artık oyunda çalışıyor (menü: End)",
-    "checking": "Oyun kontrolleri yapılıyor…"
+    "checking": "Oyun kontrolleri yapılıyor…",
+    "gameconfigFix": {
+      "title": "Gameconfig düzeltilsin mi?",
+      "aside": "Bunlar oyundan çıkarılıp yedeklere taşınacak. Hiçbiri silinmez, sonra geri koyabilirsin.",
+      "fault": {
+        "extra": "fazla",
+        "noInstallXml": "install.xml yok",
+        "broken": "bozuk"
+      },
+      "install": {
+        "gtaforge": "Yerine GTAForge'un kendi gameconfig'i kurulacak. Dosya bilgisayarda yoksa GitHub'dan indirilir.",
+        "community": "Yerine oyununun sürümüne uygun topluluk gameconfig'i kurulacak. Dosya bilgisayarda yoksa GitHub'dan indirilir."
+      },
+      "keep": "{{path}} yerinde kalacak; yeni bir şey kurulmayacak."
+    }
   },
   "deps": {
     "description": "Hiçbir üçüncü parti dosya GTAForge'un içinde gelmez. Sadece kaynağın izin verdiği ve hash'i bilinen dosyalar otomatik indirilir; diğerleri için resmî sayfa açılır.",
@@ -781,7 +809,8 @@
     "E_INTAKE_DAMAGED": "Arşiv bozuk ya da eksik inmiş: {{message}}. Yeniden indirip dene.",
     "E_INTAKE_UNREADABLE": "GTAForge bu arşiv türünü açamıyor: {{message}}. Bu arşivi kendin açıp klasörü buraya bırak.",
     "E_APP_UPDATE": "GTAForge güncellenemedi. İnternetini kontrol edip tekrar dene.",
-    "E_APP_UPDATE_BUSY": "Şu anda bir işlem sürüyor. Bitince tekrar dene."
+    "E_APP_UPDATE_BUSY": "Şu anda bir işlem sürüyor. Bitince tekrar dene.",
+    "E_GAMECONFIG_IN_THE_WAY": "Kenara alınanın yerinde şimdi başka bir gameconfig var: {{message}}. Önce onu Bağımlılıklar ekranından kaldır."
   },
   "report": {
     "oivPreset": "ReShade görünümü (ön ayar):",

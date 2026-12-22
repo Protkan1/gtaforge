@@ -43,6 +43,11 @@ pub enum Fix {
     PutEnhancedLoaderAside,
     /// Put it back.
     RestoreEnhancedLoader,
+    /// Put extra or broken gameconfigs aside and install the right one
+    /// (journal; [`crate::gameconfig_check`]).
+    FixGameconfig,
+    /// Put those back.
+    RestoreGameconfig,
     /// Open Microsoft's download page ([`VC_REDIST_PAGE`]).
     OpenVcRedistPage,
     /// Open Microsoft's download page ([`DOTNET_48_PAGE`]).
@@ -247,6 +252,36 @@ pub fn runtime_checks(fs: &dyn GameFs, reg: &dyn crate::game::Registry) -> Vec<C
             check("scriptHookV", "missingForShvdn", Severity::Error)
                 .param("file", file)
                 .fix(Fix::OpenDependencies),
+        );
+    }
+    out
+}
+
+/// More than one gameconfig, or one LML cannot use (release blocker 52).
+/// One button settles all lines, so only the first has it.
+pub fn gameconfig_checks(
+    working: &[String],
+    no_install: &[String],
+    broken: &[String],
+    aside: Option<&[String]>,
+) -> Vec<Check> {
+    let several = if working.len() > 1 { working } else { &[] };
+    let mut out: Vec<Check> = [
+        ("gameconfigSeveral", several),
+        ("gameconfigBroken", broken),
+        ("gameconfigNoInstall", no_install),
+    ]
+    .into_iter()
+    .filter(|(_, paths)| !paths.is_empty())
+    .map(|(id, paths)| check(id, "found", Severity::Warning).param("paths", paths.join(", ")))
+    .collect();
+    if let Some(first) = out.first_mut() {
+        first.fix = Some(Fix::FixGameconfig);
+    } else if let Some(paths) = aside {
+        out.push(
+            check("gameconfigAside", "aside", Severity::Info)
+                .param("paths", paths.join(", "))
+                .fix(Fix::RestoreGameconfig),
         );
     }
     out

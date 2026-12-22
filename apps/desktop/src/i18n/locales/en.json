@@ -471,6 +471,18 @@
       },
       "scriptHookV": {
         "missingForShvdn": "{{file}} is there but ScriptHookV.dll is missing. ScriptHookVDotNet does not load without it (the game may show \"Error: 126\" at start-up). Download the Script Hook V zip from the official page and drop it on the Install screen."
+      },
+      "gameconfigSeveral": {
+        "found": "There is more than one gameconfig in the game: {{paths}}. It is not certain which one is used, and the game may crash while loading. Only one should stay."
+      },
+      "gameconfigBroken": {
+        "found": "Broken gameconfig package: {{paths}}. Its file is missing or cannot be read."
+      },
+      "gameconfigNoInstall": {
+        "found": "A gameconfig that is not loaded: {{paths}}. There is no install.xml next to it, so LML does not see it."
+      },
+      "gameconfigAside": {
+        "aside": "An extra or broken gameconfig was put aside: {{paths}}. The files are in the backups."
       }
     },
     "fix": {
@@ -483,7 +495,9 @@
       "changeBackupLocation": "Change backup location",
       "changeStoreLocation": "Change mod store location",
       "putEnhancedLoaderAside": "Put aside",
-      "restoreEnhancedLoader": "Put back"
+      "restoreEnhancedLoader": "Put back",
+      "fixGameconfig": "Put aside and install the right one",
+      "restoreGameconfig": "Put back"
     },
     "orphans": {
       "cleanTitle": "Delete the empty folders?",
@@ -496,7 +510,21 @@
       "done": "Folders removed."
     },
     "reshadeFixed": "ReShade fixed: it now runs in the game (menu: End)",
-    "checking": "Running the game checks…"
+    "checking": "Running the game checks…",
+    "gameconfigFix": {
+      "title": "Fix the gameconfig?",
+      "aside": "These are taken out of the game and moved to the backups. Nothing is deleted; you can put them back later.",
+      "fault": {
+        "extra": "extra",
+        "noInstallXml": "no install.xml",
+        "broken": "broken"
+      },
+      "install": {
+        "gtaforge": "GTAForge's own gameconfig is installed instead. If its file is not on this PC, it is downloaded from GitHub.",
+        "community": "The community gameconfig for your game version is installed instead. If its file is not on this PC, it is downloaded from GitHub."
+      },
+      "keep": "{{path}} stays; nothing new is installed."
+    }
   },
   "deps": {
     "description": "GTAForge ships no third-party files. Only files whose source allows it and whose hash is known are downloaded automatically; for everything else the official page is opened.",
@@ -781,7 +809,8 @@
     "E_INTAKE_DAMAGED": "The archive is damaged or incomplete: {{message}}. Download it again and retry.",
     "E_INTAKE_UNREADABLE": "GTAForge cannot open this kind of archive: {{message}}. Unpack it yourself and drop the folder here.",
     "E_APP_UPDATE": "GTAForge could not be updated. Check your connection and try again.",
-    "E_APP_UPDATE_BUSY": "Something is still running. Try again when it is done."
+    "E_APP_UPDATE_BUSY": "Something is still running. Try again when it is done.",
+    "E_GAMECONFIG_IN_THE_WAY": "Another gameconfig is now where the old one was: {{message}}. Remove it on the Dependencies screen first."
   },
   "report": {
     "oivPreset": "ReShade look (preset):",

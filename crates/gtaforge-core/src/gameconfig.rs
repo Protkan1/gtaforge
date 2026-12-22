@@ -28,7 +28,7 @@ use crate::limits::BuildLimits;
 
 /// Folder of GTAForge's gameconfig mod.
 pub const FOLDER: &str = "lml/gtaforge_gameconfig";
-const GAME_PATH: &str = "update:/common/data/gameconfig.xml";
+pub(crate) const GAME_PATH: &str = "update:/common/data/gameconfig.xml";
 
 #[derive(Debug, thiserror::Error)]
 pub enum GameconfigError {

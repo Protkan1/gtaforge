@@ -141,3 +141,21 @@ Sources read 2026-12-22 on learn.microsoft.com / dotnet.microsoft.com.
   LML mod that replaces the file, whatever its folder is called.
 - When the download fails, the drag and drop way and the official page are
   shown.
+
+## Several or broken gameconfigs (Doctor, 2026-12-22)
+
+`gameconfig_check` looks at every folder in `lml/`:
+- **extra**: more than one works. GTAForge's own stays; else the known
+  community file for this build; of unknown files none stays, unless there is
+  only one.
+- **no install.xml**: a `gameconfig.xml` in a folder (or loose in `lml/`)
+  without an `install.xml` at the top of the folder.
+- **broken**: `install.xml` cannot be read, or no gameconfig it names exists,
+  is readable XML and has the `chandlingobject` pool.
+
+"Kenara al ve doğrusunu kur" first gets the right file (cache, a package in
+the game, or the pinned download), then takes the others out in one journal
+transaction and installs the right one in a second. If the second fails, the
+first is reverted. Files are never deleted: they are in the backups, and the
+record of the transaction keeps the backup clean-up away from them. "Geri koy"
+puts back the last ones. Folders GTAForge installed for a mod are not touched.

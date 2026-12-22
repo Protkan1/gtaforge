@@ -9,6 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { api, type Check, type OrphanFolder, QK, type Severity } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import { useErrorText } from "@/lib/useErrorText";
+import { GameconfigFixButton } from "@/components/GameconfigFixButton";
 import { BACKUP_CARD_ID, STORE_CARD_ID } from "@/components/BackupLocationCard";
 
 const ICON: Record<Severity, typeof Info> = {
@@ -143,6 +144,9 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
           </Button>
         );
       }
+      case "fixGameconfig":
+      case "restoreGameconfig":
+        return <GameconfigFixButton restore={c.fix === "restoreGameconfig"} onDone={refreshAll} />;
       case "openVcRedistPage":
       case "openDotnetPage": {
         const which = c.fix === "openVcRedistPage" ? "vcRedist" : "dotnet48";

@@ -5,6 +5,7 @@
 mod app_update;
 mod commands;
 mod dropped;
+mod gameconfig_fix;
 #[cfg(test)]
 mod m2final;
 mod mods;
@@ -277,6 +278,9 @@ pub fn run() {
             dropped::deps_install_dropped,
             dropped::enhanced_loader_aside,
             dropped::enhanced_loader_restore,
+            gameconfig_fix::gameconfig_fix_preview,
+            gameconfig_fix::gameconfig_fix,
+            gameconfig_fix::gameconfig_fix_undo,
             commands::deps_download,
             commands::deps_pick_file,
             commands::deps_confirm_install,

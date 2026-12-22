@@ -53,6 +53,14 @@ export interface AppUpdate {
   notes: string | null;
 }
 
+/** What "Kenara al ve doğrusunu kur" does with the gameconfigs. */
+export interface GameconfigFix {
+  aside: { path: string; fault: "extra" | "noInstallXml" | "broken" }[];
+  /** The one that stays. */
+  keep: string | null;
+  install: "gtaforge" | "community" | null;
+}
+
 export type Severity = "ok" | "info" | "warning" | "error";
 export type Fix =
   | "closeGame"
@@ -65,6 +73,8 @@ export type Fix =
   | "moveReShadeToAsi"
   | "putEnhancedLoaderAside"
   | "restoreEnhancedLoader"
+  | "fixGameconfig"
+  | "restoreGameconfig"
   | "openVcRedistPage"
   | "openDotnetPage";
 
@@ -970,6 +980,9 @@ export const api = {
   modsReplaceWinner: (modId: string, part: number) =>
     call<null>("mods_replace_winner", { modId, part }),
   modsSetImage: (id: string) => call<string | null>("mods_set_image", { id }),
+  gameconfigFixPreview: () => call<GameconfigFix>("gameconfig_fix_preview"),
+  gameconfigFix: () => call<GameconfigFix>("gameconfig_fix"),
+  gameconfigFixUndo: () => call<string[]>("gameconfig_fix_undo"),
   doctorOrphans: () => call<OrphanFolder[]>("doctor_orphans"),
   doctorCleanOrphans: (folders: string[]) => call<string>("doctor_clean_orphans", { folders }),
   modsAnswer: (modId: string, key: string, value: string) =>

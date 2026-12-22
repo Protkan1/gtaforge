@@ -81,6 +81,9 @@ const api = vi.hoisted(() => ({
   ackBuildChange: vi.fn(),
   reshadeMoveToAsi: vi.fn(),
   enhancedLoaderAside: vi.fn(),
+  gameconfigFixPreview: vi.fn(),
+  gameconfigFix: vi.fn(),
+  gameconfigFixUndo: vi.fn(),
   runtimeOpenPage: vi.fn(),
   enhancedLoaderRestore: vi.fn(),
   reshadeAutoFix: vi.fn(),
@@ -575,6 +578,71 @@ describe("the Enhanced ASI loader in a Legacy folder", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Geri koy" }));
     expect(await screen.findByText(/Önce oyunu kapat/)).toHaveAttribute("role", "alert");
     expect(api.enhancedLoaderAside).not.toHaveBeenCalled();
+  });
+});
+
+describe("extra or broken gameconfigs (release-blockers 52)", () => {
+  const line = (id: string, code: string, fix: string | null) => ({
+    id,
+    code,
+    severity: "warning",
+    params: { paths: "lml/a, lml/b" },
+    fix,
+  });
+
+  it("shows what moves before anything happens, then a failure or the result", async () => {
+    api.doctorRun.mockResolvedValue({
+      game: null,
+      checks: [
+        line("gameconfigSeveral", "found", "fixGameconfig"),
+        line("gameconfigBroken", "found", null),
+      ],
+    });
+    api.gameconfigFixPreview.mockResolvedValue({
+      aside: [
+        { path: "lml/a", fault: "extra" },
+        { path: "lml/b", fault: "broken" },
+      ],
+      keep: null,
+      install: "community",
+    });
+    api.gameconfigFix.mockRejectedValueOnce({ code: "E_GAME_RUNNING", message: "x" });
+    renderAt("/doctor");
+    expect(await screen.findByText(/birden fazla gameconfig var: lml\/a, lml\/b/)).toBeVisible();
+    const open = screen.getAllByRole("button", { name: "Kenara al ve doğrusunu kur" });
+    expect(open).toHaveLength(1);
+    if (open[0]) fireEvent.click(open[0]);
+    const list = await screen.findByTestId("gameconfig-aside");
+    expect(list).toHaveTextContent("lml/a");
+    expect(list).toHaveTextContent("bozuk");
+    expect(screen.getByText(/topluluk gameconfig'i kurulacak/)).toBeInTheDocument();
+    expect(api.gameconfigFix).not.toHaveBeenCalled();
+    const confirm = () => {
+      const all = screen.getAllByRole("button", { name: "Kenara al ve doğrusunu kur" });
+      const last = all[all.length - 1];
+      if (last) fireEvent.click(last);
+    };
+    confirm();
+    expect(await screen.findByText(/Önce oyunu kapat/)).toHaveAttribute("role", "alert");
+    api.gameconfigFix.mockResolvedValue({ aside: [], keep: null, install: null });
+    confirm();
+    await waitFor(() => {
+      expect(screen.queryByTestId("gameconfig-aside")).not.toBeInTheDocument();
+    });
+  });
+
+  it("the ones put aside can be put back", async () => {
+    api.doctorRun.mockResolvedValue({
+      game: null,
+      checks: [line("gameconfigAside", "aside", "restoreGameconfig")],
+    });
+    api.gameconfigFixUndo.mockResolvedValue(["lml/a"]);
+    renderAt("/doctor");
+    fireEvent.click(await screen.findByRole("button", { name: "Geri koy" }));
+    await waitFor(() => {
+      expect(api.gameconfigFixUndo).toHaveBeenCalledTimes(1);
+    });
+    expect(api.gameconfigFixPreview).not.toHaveBeenCalled();
   });
 });
 

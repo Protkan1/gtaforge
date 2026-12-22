@@ -37,7 +37,6 @@ impl CommandError {
         }
     }
 
-    #[cfg(test)]
     pub(crate) fn code(&self) -> &str {
         &self.code
     }
@@ -427,6 +426,7 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
                 checks.push(gtaforge_core::backup_location::doctor_check(&info));
             }
         }
+        checks.extend(crate::gameconfig_fix::doctor_checks(state));
         let aside = crate::dropped::loader_aside(&lock(&state.db)).is_some();
         if aside && !checks.iter().any(|c| c.id == "enhancedAsiLoader") {
             checks.push(doctor::enhanced_loader_aside());
@@ -455,7 +455,7 @@ pub async fn deps_status(app: AppHandle) -> CmdResult<Vec<DepStatus>> {
     blocking(app, |_, state| dep_statuses(state, &current_game(state)?)).await
 }
 
-fn dependency<'a>(state: &'a AppState, id: &str) -> CmdResult<&'a deps::Dependency> {
+pub(crate) fn dependency<'a>(state: &'a AppState, id: &str) -> CmdResult<&'a deps::Dependency> {
     state
         .manifest
         .get(id)
@@ -537,6 +537,47 @@ fn prepare_and_hold(state: &AppState, id: &str, file: &Path) -> CmdResult<Previe
     Ok(preview)
 }
 
+/// Downloads a pinned release and verifies it; a verified copy from before is
+/// used again.
+pub(crate) fn download_release(
+    app: &AppHandle,
+    state: &AppState,
+    id: &str,
+    release: &deps::Release,
+) -> CmdResult<PathBuf> {
+    let url = release.download_url.clone().unwrap_or_default();
+    let sha = release.sha256.clone().unwrap_or_default();
+    let file_name = format!("{sha}.download");
+    let dest = state.paths.root().join("cache").join("downloads");
+    let req = download::DownloadRequest {
+        url: &url,
+        expected_sha256: &sha,
+        file_name: &file_name,
+        dest_dir: &dest,
+        max_bytes: 512 * 1024 * 1024,
+    };
+    let path = dest.join(&file_name);
+    if path.is_file()
+        && gtaforge_core::hash::sha256_file(&path).ok().as_deref() == Some(sha.as_str())
+    {
+        return Ok(path);
+    }
+    let mut last = 0u64;
+    Ok(download::download_verified(&req, |received, total| {
+        if received - last >= 256 * 1024 || Some(received) == total {
+            last = received;
+            let _ = app.emit(
+                "deps://progress",
+                DownloadProgress {
+                    id: id.to_owned(),
+                    received,
+                    total,
+                },
+            );
+        }
+    })?)
+}
+
 /// Download (only if allowed and hash-pinned), verify, and prepare. Returns a
 /// preview for the user to confirm.
 #[tauri::command]
@@ -552,38 +593,7 @@ pub async fn deps_download(app: AppHandle, id: String) -> CmdResult<Preview> {
         let release = dep
             .downloadable_for(build)
             .ok_or_else(|| CommandError::new("E_NO_DIRECT_DOWNLOAD", &dep.name))?;
-        let url = release.download_url.clone().unwrap_or_default();
-        let sha = release.sha256.clone().unwrap_or_default();
-        let file_name = format!("{sha}.download");
-        let dest = state.paths.root().join("cache").join("downloads");
-        let req = download::DownloadRequest {
-            url: &url,
-            expected_sha256: &sha,
-            file_name: &file_name,
-            dest_dir: &dest,
-            max_bytes: 512 * 1024 * 1024,
-        };
-        let path = dest.join(&file_name);
-        let path = if path.is_file()
-            && gtaforge_core::hash::sha256_file(&path).ok().as_deref() == Some(sha.as_str())
-        {
-            path
-        } else {
-            let mut last = 0u64;
-            download::download_verified(&req, |received, total| {
-                if received - last >= 256 * 1024 || Some(received) == total {
-                    last = received;
-                    let _ = app.emit(
-                        "deps://progress",
-                        DownloadProgress {
-                            id: id.clone(),
-                            received,
-                            total,
-                        },
-                    );
-                }
-            })?
-        };
+        let path = download_release(app, state, &id, release)?;
         prepare_and_hold(state, &id, &path)
     })
     .await
@@ -898,7 +908,10 @@ pub(crate) fn set_limits_managed(state: &AppState, managed: bool) -> CmdResult<L
         if managed {
             gtaforge_core::gameconfig::set_managed(&db, true).map_err(err)?;
             let usage = gtaforge_core::mod_install::installed_usage(&db)?;
-            if usage.cars > 0 {
+            let ours = gtaforge_core::gameconfig::installed(&db)
+                .map_err(err)?
+                .is_some();
+            if usage.cars > 0 || ours {
                 ensure_game_closed()?;
                 if let Some(u) = gtaforge_core::gameconfig::auto(
                     &db,
