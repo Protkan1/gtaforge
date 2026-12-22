@@ -103,7 +103,7 @@ fixtures/                synthetic test data only
    - Commit at the end of each logical step.
    - **Push only when the owner explicitly asks, and only after the privacy
      check (rule 9) has passed.** The remote is
-     `github.com/Protkan1/gtaforge` (private).
+     `github.com/Protkan1/gtaforge` (public).
    - **Actions minutes are limited (owner, 2026-12-16).** Do not push after
      every fix. Commit locally; before **every** commit run the full local
      check (cargo fmt, clippy `-D warnings`, workspace tests, typecheck,
@@ -130,7 +130,9 @@ fixtures/                synthetic test data only
      check the result (`.git/push-via-ci-<topic>.log`) in the next message.
    - Commits use the repo-local identity `Protkan1` with the owner's GitHub
      noreply address (`git config --local`); never the global identity.
-   - There is no LICENSE file on purpose, because the repo is private.
+   - The license is GPL-3.0-only (`LICENSE`, 2026-12-22); the copyright line
+     is "GTAForge contributors", never a real name. A new dependency must be
+     compatible with it (`docs/licenses.md`).
 8. **Milestones.** Work one milestone at a time. Each one ends with acceptance
    criteria, tests, updated docs, a commit and a manual test list for the
    owner, and then waits for the owner's approval.
@@ -197,6 +199,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | `docs/dependencies.md` | Dependencies screen rules and states |
 | `docs/licenses.md` | License decisions; terms checked for each dependency source |
 | `docs/game-detection.md` | Edition/build/discovery details (pelite word order!) |
+| `docs/updater.md` | Updates of GTAForge itself: plan, owner's key steps; code is there but switched off |
 | `docs/dev-setup.md` | Toolchain, checks, apostrophe-path issue |
 | `docs/milestones/M0.md`, `M1.md` | Acceptance criteria and manual test lists |
 | `THIRD_PARTY_NOTICES.md` | What ships in the installer |

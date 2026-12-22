@@ -47,7 +47,10 @@ elle kopyalama; GTAForge doğru yere koyar ve geri alabilir.
 
 ### Lisans
 
-Yakında (GPL-3.0 planlanıyor).
+Copyright (C) 2026 GTAForge contributors. GTAForge özgür yazılımdır; yalnızca
+**GNU GPL sürüm 3** koşullarıyla (`GPL-3.0-only`) dağıtılır: [`LICENSE`](LICENSE).
+Hiçbir garanti verilmez. İçindeki üçüncü parti bileşenler:
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ---
 
@@ -97,7 +100,10 @@ This is an early test build; known issues:
 
 ### License
 
-Coming soon (GPL-3.0 planned).
+Copyright (C) 2026 GTAForge contributors. GTAForge is free software under the
+**GNU GPL version 3** only (`GPL-3.0-only`): [`LICENSE`](LICENSE). It comes
+with no warranty. Bundled third-party components:
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ### For developers
 

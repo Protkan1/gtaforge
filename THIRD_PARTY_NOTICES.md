@@ -1,5 +1,9 @@
 # Third-Party Notices
 
+GTAForge itself is Copyright (C) 2026 GTAForge contributors and licensed under
+the GNU General Public License, version 3 only (`LICENSE`, installed as
+`LICENSE.txt`). Source code: https://github.com/Protkan1/gtaforge
+
 GTAForge bundles the components listed below. Each one is used under its own
 license. The table is a summary for information only; the authoritative text is
 the license that ships with each component (linked in the table).
@@ -12,7 +16,7 @@ Grand Theft Auto and related marks belong to their respective owners.
 | Component | License | Source |
 |---|---|---|
 | Tauri (runtime + plugins) | MIT OR Apache-2.0 | https://github.com/tauri-apps/tauri |
-| Microsoft WebView2 (system component, not redistributed) | Microsoft | https://developer.microsoft.com/microsoft-edge/webview2/ |
+| Microsoft WebView2 loader (the WebView2 runtime is a system component, not redistributed) | BSD-3-Clause (Microsoft) | https://developer.microsoft.com/microsoft-edge/webview2/ |
 | React, React DOM | MIT | https://github.com/facebook/react |
 | React Router | MIT | https://github.com/remix-run/react-router |
 | TanStack Query | MIT | https://github.com/TanStack/query |

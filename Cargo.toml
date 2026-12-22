@@ -7,6 +7,7 @@ version = "0.1.2"
 edition = "2024"
 rust-version = "1.90"
 publish = false
+license = "GPL-3.0-only"
 
 [workspace.lints.rust]
 # No unsafe anywhere in our code. Windows APIs only through safe wrapper crates.

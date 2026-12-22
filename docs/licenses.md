@@ -5,8 +5,8 @@ also the installer's license page and is summarised in the About screen
 (`apps/desktop/src/lib/licenses.ts`). This file records decisions and the
 dependencies that are coming.
 
-GTAForge itself has no LICENSE file yet. The repo is private, and the owner
-will decide on a license later.
+GTAForge itself is under **GPL-3.0-only** since 2026-12-22 (`LICENSE`, the
+unchanged text from gnu.org; copyright line "GTAForge contributors").
 
 ## Rules
 
@@ -107,3 +107,30 @@ Open items:
   supports (the user is asked to unpack it).
 - **Version:** pinned exactly (`=0.1.0`). It is young: a new version is
   compared with the old one on real archives before it is taken.
+
+## GPL-3.0 audit (2026-12-22)
+
+Every package in `Cargo.lock` that is built for Windows (344, of which 320 end
+up in the app) and every npm package in `package-lock.json` (27 in the app,
+287 for development only) was listed with its license field. **Nothing
+incompatible was found.**
+
+| License | Where | GPL-3.0 |
+|---|---|---|
+| MIT, ISC, BSD-2/3-Clause, Zlib, 0BSD, Unlicense, CC0, Unicode-3.0 | most packages | compatible (permissive) |
+| Apache-2.0 only | `sevenz-rust2`, `lzma-rust2`, `zopfli`, `tao`, `sync_wrapper`, parts of `ring` and `aws-lc-sys`, `class-variance-authority` | compatible with version 3 (not with version 2) |
+| MPL-2.0 | `selectors`, `cssparser`, `cssparser-macros`, `dtoa-short`, `option-ext` (through Tauri) | compatible: none carries the "Incompatible With Secondary Licenses" notice (searched in their sources) |
+| BSD-3-Clause (Microsoft) | WebView2 loader inside `webview2-com-sys` | compatible; read in the WebView2 SDK package. The WebView2 runtime itself is part of the system and not shipped |
+| SIL OFL 1.1 | Archivo font | a separate work bundled with the app, which the OFL allows; the font stays under the OFL |
+| CC-BY-4.0, BlueOak-1.0.0, MPL-2.0 | `caniuse-lite`, some build tools | development only, not shipped |
+
+The switched-off updater (`docs/updater.md`) would add three packages, all MIT
+or Apache-2.0/MIT: `tauri-plugin-updater`, `minisign-verify`,
+`windows-registry`.
+
+`aws-lc-sys`: its OpenSSL-derived parts are under Apache-2.0, not the old
+OpenSSL license, whose advertising clause would be a problem.
+
+Sources: the packages' own license fields and files, and the FSF's license
+list (https://www.gnu.org/licenses/license-list.html, read 2026-12-22). This
+is a check of declared licenses, not legal advice.

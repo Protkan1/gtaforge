@@ -29,7 +29,12 @@
     "targets": ["nsis", "msi"],
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
     "licenseFile": "../../../THIRD_PARTY_NOTICES.md",
+    "license": "GPL-3.0-only",
     "copyright": "GTAForge contributors",
+    "resources": {
+      "../../../LICENSE": "LICENSE.txt",
+      "../../../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md"
+    },
     "category": "Utility",
     "shortDescription": "One-click mod installer for GTA V Legacy (story mode)",
     "windows": {
