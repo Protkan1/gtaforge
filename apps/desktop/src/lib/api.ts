@@ -53,6 +53,22 @@ export interface AppUpdate {
   notes: string | null;
 }
 
+/** A group of tools the "Oyun açılmıyor" helper turned off. */
+export interface LaunchGroup {
+  layer: "shvdn" | "asi" | "cars" | "lml";
+  files: string[];
+}
+
+/** The "Oyun açılmıyor" helper (docs/launch-check.md). */
+export interface LaunchCheck {
+  off: LaunchGroup[];
+  outcome: { culprit: LaunchGroup | null } | null;
+  /** Something is put back as soon as the game is closed. */
+  waiting: boolean;
+  /** Error code when putting back failed. */
+  error: string | null;
+}
+
 /** What "Kenara al ve doğrusunu kur" does with the gameconfigs. */
 export interface GameconfigFix {
   aside: { path: string; fault: "extra" | "noInstallXml" | "broken" }[];
@@ -980,6 +996,10 @@ export const api = {
   modsReplaceWinner: (modId: string, part: number) =>
     call<null>("mods_replace_winner", { modId, part }),
   modsSetImage: (id: string) => call<string | null>("mods_set_image", { id }),
+  launchCheckState: () => call<LaunchCheck>("launch_check_state"),
+  launchCheckNext: () => call<LaunchCheck>("launch_check_next"),
+  launchCheckOpened: () => call<LaunchCheck>("launch_check_opened"),
+  launchCheckStop: () => call<LaunchCheck>("launch_check_stop"),
   gameconfigFixPreview: () => call<GameconfigFix>("gameconfig_fix_preview"),
   gameconfigFix: () => call<GameconfigFix>("gameconfig_fix"),
   gameconfigFixUndo: () => call<string[]>("gameconfig_fix_undo"),
@@ -1125,6 +1145,7 @@ export const QK = {
   systemInfo: ["systemInfo"] as const,
   games: ["games"] as const,
   doctor: ["doctor"] as const,
+  launchCheck: ["launch-check"] as const,
   reshadeAuto: ["reshade-auto"] as const,
   deps: ["deps"] as const,
   firstRun: ["firstRun"] as const,

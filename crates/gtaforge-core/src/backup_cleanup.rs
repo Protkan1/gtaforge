@@ -122,7 +122,7 @@ pub fn plan(db: &Db, dir: &Path) -> Result<Cleanup, CleanupError> {
             .query_row("SELECT COUNT(*) FROM tx WHERE state = 'pending'", [], |r| {
                 r.get(0)
             })?;
-    if pending > 0 || crate::backup_location::moving(db)? {
+    if pending > 0 || crate::launch_check::is_open(db)? || crate::backup_location::moving(db)? {
         return Err(CleanupError::Busy);
     }
     let unused = unused(db)?;

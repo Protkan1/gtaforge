@@ -3352,3 +3352,12 @@ it when Offline Mod is switched on again.
   seen by us on a GTA V install yet. It only chooses the store name shown.
 - The Rockstar value name `InstallFolderEpic` is likely, not seen. Every
   `InstallFolder*` value is read, so nothing depends on it.
+
+## A148 — LML does not load a folder without `install.xml` · O (2026-12-22)
+
+LML's documentation and our tests know a mod folder only through its
+`install.xml` (`docs/rpf-options.md`). The "Oyun açılmıyor" helper turns car packs off by taking away
+that one file, and Doctor reports a gameconfig without it as not loaded. If a
+version of LML loads such folders after all, the helper's car step does
+nothing and the LML step still catches the fault. Not tested in the game on
+its own.

@@ -524,6 +524,38 @@
         "community": "Yerine oyununun sürümüne uygun topluluk gameconfig'i kurulacak. Dosya bilgisayarda yoksa GitHub'dan indirilir."
       },
       "keep": "{{path}} yerinde kalacak; yeni bir şey kurulmayacak."
+    },
+    "launch": {
+      "title": "Oyun açılmıyor",
+      "intro": "Oyun açılmıyor ya da açılırken çöküyorsa hangi araçtan kaynaklandığını birlikte bulalım. GTAForge araçları sırayla geçici olarak kapatır, sen her seferinde oyunu denersin. Hiçbir dosya silinmez, sonunda her şey eski hâline döner.",
+      "start": "Başla",
+      "off": "Geçici olarak kapatıldı: {{name}}.",
+      "question": "Şimdi oyunu aç ve hikâye moduna gir. Açıldı mı? \"Hayır\" dersen önce oyunun kapandığından emin ol.",
+      "yes": "Evet, açıldı",
+      "no": "Hayır, açılmadı",
+      "giveUp": "Vazgeç",
+      "culprit": "Sorun büyük olasılıkla burada: {{name}}.",
+      "elsewhere": "Hepsi kapalıyken de oyun açılmadı. Sebep büyük olasılıkla bu araçlar değil. Mağazandan oyun dosyalarını doğrulat, sonra ekran kartı sürücüsünü güncelle.",
+      "restored": "Her şey eski hâline döndü. Oyun bazen açılıp bazen açılmıyorsa sonuç yanıltabilir; emin olmak için bir kez daha dene.",
+      "waiting": "Oyunu kapat; kapatılan araçlar kendiliğinden eski hâline dönecek.",
+      "close": "Tamam",
+      "again": "Yeniden dene",
+      "files": "{{count}} dosya",
+      "banner": "\"Oyun açılmıyor\" denemesi sürüyor; bazı araçlar geçici olarak kapalı.",
+      "bannerWaiting": "Bazı araçlar geçici olarak kapalı. Oyunu kapatınca kendiliğinden eski hâline dönecek.",
+      "toDoctor": "Doctor'a git",
+      "layer": {
+        "shvdn": "ScriptHookVDotNet",
+        "asi": "diğer ASI eklentileri",
+        "cars": "add-on araçlar",
+        "lml": "LML ve onunla yüklenen modlar"
+      },
+      "advice": {
+        "shvdn": "Bağımlılıklar ekranından ScriptHookVDotNet'i güncelle. Düzelmezse scripts klasöründeki modları Garaj'dan tek tek kapatıp dene.",
+        "asi": "Aşağıdaki eklentilerden biri oyunu durduruyor. En son eklediğinden başlayarak tek tek kaldırıp dene.",
+        "cars": "Son kurduğun araçları Garaj'dan kapatıp dene. Doctor'daki gameconfig ve limit uyarılarına da bak.",
+        "lml": "LML ile yüklenen harita, karakter ya da gameconfig de sebep olabilir. Önce Doctor'daki gameconfig uyarılarına bak, sonra bu modları Garaj'dan tek tek kapatıp dene."
+      }
     }
   },
   "deps": {
@@ -810,7 +842,9 @@
     "E_INTAKE_UNREADABLE": "GTAForge bu arşiv türünü açamıyor: {{message}}. Bu arşivi kendin açıp klasörü buraya bırak.",
     "E_APP_UPDATE": "GTAForge güncellenemedi. İnternetini kontrol edip tekrar dene.",
     "E_APP_UPDATE_BUSY": "Şu anda bir işlem sürüyor. Bitince tekrar dene.",
-    "E_GAMECONFIG_IN_THE_WAY": "Kenara alınanın yerinde şimdi başka bir gameconfig var: {{message}}. Önce onu Bağımlılıklar ekranından kaldır."
+    "E_GAMECONFIG_IN_THE_WAY": "Kenara alınanın yerinde şimdi başka bir gameconfig var: {{message}}. Önce onu Bağımlılıklar ekranından kaldır.",
+    "E_LAUNCH_CHECK": "\"Oyun açılmıyor\" denemesi sürüyor. Önce onu bitir ya da vazgeç; Doctor ekranında.",
+    "E_LAUNCH_CHECK_EMPTY": "Kapatılacak bir araç bulunamadı. Sebep büyük olasılıkla modlar değil; mağazandan oyun dosyalarını doğrulat."
   },
   "report": {
     "oivPreset": "ReShade görünümü (ön ayar):",

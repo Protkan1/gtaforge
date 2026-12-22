@@ -55,6 +55,8 @@ pub enum JournalError {
         failed: usize,
         first: String,
     },
+    #[error("tools are turned off for the launch check")]
+    LaunchCheck,
     #[error("the backups are being moved; installing and removing wait until it is done")]
     BackupsMoving,
     #[error("the mod store is being moved; installing and removing wait until it is done")]
@@ -85,6 +87,7 @@ impl JournalError {
             JournalError::Modified(_) => "E_TX_MODIFIED",
             JournalError::BadTx(_) => "E_TX_STATE",
             JournalError::RollbackFailed { .. } => "E_ROLLBACK_FAILED",
+            JournalError::LaunchCheck => "E_LAUNCH_CHECK",
             JournalError::BackupsMoving => "E_BACKUPS_MOVING",
             JournalError::StoreMoving => "E_STORE_MOVING",
             JournalError::StoreModified(_) => "E_STORE_MODIFIED",
@@ -388,6 +391,14 @@ impl<'a> Journal<'a> {
         }
         if crate::backup_location::moving_of(crate::backup_location::Which::Store, self.db)? {
             return Err(JournalError::StoreMoving);
+        }
+        // Nothing is installed into a game whose tools are off for the
+        // moment: undoing that would mix with the new files.
+        if ![crate::launch_check::KIND, crate::launch_check::UNDO_KIND]
+            .contains(&plan.kind.as_str())
+            && crate::launch_check::is_open(self.db)?
+        {
+            return Err(JournalError::LaunchCheck);
         }
         // 1. Validate every step before touching anything.
         for f in &plan.data_folders {
@@ -853,6 +864,8 @@ impl<'a> Journal<'a> {
                 // A settings change is undone under the same narrow rule.
                 kind: if kind == crate::game_settings::KIND {
                     kind
+                } else if kind == crate::launch_check::KIND {
+                    crate::launch_check::UNDO_KIND.into()
                 } else {
                     "revert".into()
                 },

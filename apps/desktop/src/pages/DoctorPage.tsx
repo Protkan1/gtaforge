@@ -6,6 +6,7 @@ import { ChecksPanel } from "@/components/ChecksPanel";
 import { DependenciesPanel } from "@/components/DependenciesPanel";
 import { DiskUsagePanel } from "@/components/DiskUsagePanel";
 import { GameCard } from "@/components/GameCard";
+import { LaunchCheckCard } from "@/components/LaunchCheckCard";
 import { PageHeader } from "@/components/PageHeader";
 import { SystemStatusCard } from "@/components/SystemStatusCard";
 import { Button } from "@/components/ui/button";
@@ -78,6 +79,7 @@ export function DoctorPage() {
         <div className="grid gap-4 xl:grid-cols-2">
           <div className="space-y-4">
             <GameCard />
+            <LaunchCheckCard />
             <SystemStatusCard />
             <BackupLocationCard />
             <BackupLocationCard which="store" />

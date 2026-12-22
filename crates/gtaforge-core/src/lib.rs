@@ -33,6 +33,7 @@ pub mod hash;
 pub mod intake;
 pub mod journal;
 pub mod kept_settings;
+pub mod launch_check;
 pub mod limits;
 pub mod lml;
 pub mod logging;

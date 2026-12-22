@@ -6,6 +6,7 @@ mod app_update;
 mod commands;
 mod dropped;
 mod gameconfig_fix;
+mod launch_check;
 #[cfg(test)]
 mod m2final;
 mod mods;
@@ -43,6 +44,9 @@ pub struct AppState {
     pub analysing: std::sync::atomic::AtomicBool,
     /// Set to stop the search for the game.
     pub find_cancel: std::sync::atomic::AtomicBool,
+    /// The "Oyun açılmıyor" helper runs in this program; without it, groups
+    /// still off were left behind and are put back.
+    pub launch_check: std::sync::atomic::AtomicBool,
     /// Held for reading by every running command, for writing while an update
     /// of the app is installed (`app_update`).
     pub work: std::sync::RwLock<()>,
@@ -75,6 +79,7 @@ impl AppState {
             cancel: std::sync::atomic::AtomicBool::new(false),
             analysing: std::sync::atomic::AtomicBool::new(false),
             find_cancel: std::sync::atomic::AtomicBool::new(false),
+            launch_check: std::sync::atomic::AtomicBool::new(false),
             work: std::sync::RwLock::default(),
             settings_dir: None,
             _log_guard: None,
@@ -164,6 +169,7 @@ fn setup_state(app: &tauri::App) -> Result<AppState, Box<dyn std::error::Error>>
         cancel: std::sync::atomic::AtomicBool::new(false),
         analysing: std::sync::atomic::AtomicBool::new(false),
         find_cancel: std::sync::atomic::AtomicBool::new(false),
+        launch_check: std::sync::atomic::AtomicBool::new(false),
         work: std::sync::RwLock::default(),
         settings_dir: app
             .path()
@@ -281,6 +287,10 @@ pub fn run() {
             gameconfig_fix::gameconfig_fix_preview,
             gameconfig_fix::gameconfig_fix,
             gameconfig_fix::gameconfig_fix_undo,
+            launch_check::launch_check_state,
+            launch_check::launch_check_next,
+            launch_check::launch_check_opened,
+            launch_check::launch_check_stop,
             commands::deps_download,
             commands::deps_pick_file,
             commands::deps_confirm_install,
@@ -291,10 +301,19 @@ pub fn run() {
             app_update::app_update_check,
             app_update::app_update_install,
         ])
-        .run(tauri::generate_context!());
+        .build(tauri::generate_context!());
 
-    if let Err(e) = result {
-        eprintln!("failed to start GTAForge: {e}");
-        std::process::exit(1);
+    match result {
+        Ok(app) => app.run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit)
+                && let Some(state) = app.try_state::<AppState>()
+            {
+                launch_check::on_exit(&state);
+            }
+        }),
+        Err(e) => {
+            eprintln!("failed to start GTAForge: {e}");
+            std::process::exit(1);
+        }
     }
 }

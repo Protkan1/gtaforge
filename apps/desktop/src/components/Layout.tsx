@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { cn } from "@/lib/utils";
 import { AppUpdateBanner } from "./AppUpdateBanner";
+import { LaunchCheckBanner } from "@/components/LaunchCheckBanner";
 import { BuildChangeBanner } from "./BuildChangeBanner";
 import { FirstRunRedirect } from "./FirstRunRedirect";
 import { NAV_ITEMS } from "./nav";
@@ -78,6 +79,7 @@ export function Layout() {
           <SafetyBanner />
           <AppUpdateBanner />
           <BuildChangeBanner />
+          <LaunchCheckBanner />
           <FirstRunRedirect />
           <main className="flex-1 overflow-y-auto p-6">
             <Outlet />
