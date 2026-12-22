@@ -106,4 +106,6 @@ Each must be settled (V / D / X) or its limit explained to the user.
 | 49 | Windows signature: apply to SignPath | owner, then Claude | no, recommended | medium, waiting time |
 | 17, 23 | Ped replace by game model name; hear the RB26 sound | owner (game test) | no | easy |
 
+Built, reach the users with 0.1.5 (not released yet): 51 to 54.
+
 Built, reach the users with 0.1.4: 47 (uninstall text), 48 (licence texts).
