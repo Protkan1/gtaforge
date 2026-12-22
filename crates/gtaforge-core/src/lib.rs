@@ -44,6 +44,7 @@ pub mod modtree;
 pub mod multipart;
 pub mod oiv;
 pub mod oiv_files;
+pub mod pack_list;
 pub mod paths;
 pub mod pe_facts;
 pub mod policy;

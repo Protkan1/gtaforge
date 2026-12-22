@@ -3327,7 +3327,7 @@ it when Offline Mod is switched on again.
   in the game); every other file keeps the default No. The user can still
   say No. Two-player test pending.
 
-## A146 — Ready add-on ped packs (`dlc.rpf` with `peds.meta`), status O
+## A146 — Ready add-on ped packs (`dlc.rpf` with `peds.meta`), status V (2026-12-22)
 
 - Facts from one released pack (read locally, 2026-12-22): `content.xml`
   lists `common/data/peds.meta` as `PED_METADATA_FILE` and one archive as
@@ -3340,5 +3340,6 @@ it when Offline Mod is switched on again.
 - `peds.meta` also named a ped with no model in the pack. Only names whose
   `.yft` is in the pack are shown as spawn names.
 - Assumption: LML loads such a pack unchanged from its own folder, as it
-  does for ped packs GTAForge builds (A105, same file types). The owner's
-  game test decides.
+  does for ped packs GTAForge builds (A105, same file types). **Verified in
+  the game** (owner, 3889, 2026-12-22): recognised as an add-on ped,
+  installed, and spawned by name in Menyoo; model and textures fine.

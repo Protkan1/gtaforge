@@ -334,6 +334,121 @@ fn a_gameconfig_folder_and_a_second_gameconfig() {
     assert_eq!(r.expect_err("refused").code(), "E_OTHER_GAMECONFIG");
 }
 
+fn prepare_download(
+    e: &Env,
+    file: &Path,
+    build: Option<u32>,
+    managed: bool,
+) -> Result<install::Prepared, install::InstallError> {
+    let mut dep = e.manifest.get("gameconfig-lml").expect("dep").clone();
+    dep.releases[0].sha256 = Some(sha256_bytes(GC_XML));
+    install::prepare_gameconfig(&dep, build, file, &e.game(), managed, &e.p("staging"))
+}
+
+#[test]
+fn the_downloaded_gameconfig_gets_an_install_xml_lml_can_read() {
+    let e = Env::new();
+    let file = e.p("download");
+    std::fs::write(&file, GC_XML).expect("write");
+    let install::Prepared::Copy { plan, preview } =
+        prepare_download(&e, &file, Some(3889), false).expect("prepare")
+    else {
+        panic!("copy")
+    };
+    let journal = Journal::new(&e.db, e.p("backups"));
+    install::install(&journal, &e.db, &e.game(), &plan, &preview).expect("install");
+    let others = gameconfig::other_mods(&e.game(), Some(&sha256_bytes(GC_XML)));
+    assert_eq!(others.len(), 1);
+    assert_eq!(
+        (
+            others[0].folder.as_str(),
+            others[0].file.as_str(),
+            others[0].pinned
+        ),
+        (
+            "lml/gameconfig",
+            "lml/gameconfig/versions/3889/gameconfig.xml",
+            true
+        )
+    );
+    assert_eq!(
+        std::fs::read(e.game().join(&others[0].file)).expect("xml"),
+        GC_XML,
+        "unchanged, credits kept"
+    );
+    // It works now: a second one is refused.
+    let again = prepare_download(&e, &file, Some(3889), false).expect_err("second");
+    assert_eq!(again.code(), "E_OTHER_GAMECONFIG");
+    e.uninstall("gameconfig-lml");
+    assert!(!e.game().join("lml/gameconfig").exists());
+}
+
+#[test]
+fn a_gameconfig_download_is_refused_when_it_does_not_fit() {
+    let e = Env::new();
+    let file = e.p("download");
+    std::fs::write(&file, GC_XML).expect("write");
+    let code = |r: Result<install::Prepared, install::InstallError>| {
+        r.expect_err("refused").code().to_string()
+    };
+    for build in [Some(3751), Some(3900), None] {
+        assert_eq!(
+            code(prepare_download(&e, &file, build, false)),
+            "E_GAMECONFIG_NO_RELEASE"
+        );
+    }
+    assert_eq!(
+        code(prepare_download(&e, &file, Some(3889), true)),
+        "E_OTHER_GAMECONFIG"
+    );
+    std::fs::write(&file, b"tampered").expect("write");
+    assert_eq!(
+        code(prepare_download(&e, &file, Some(3889), false)),
+        "E_HASH_MISMATCH"
+    );
+    // A working gameconfig of the user, under any folder name, stays.
+    std::fs::write(&file, GC_XML).expect("write");
+    let own = e.game().join("lml/My config");
+    std::fs::create_dir_all(own.join("versions/3889")).expect("mkdir");
+    std::fs::write(own.join("install.xml"), GC_INSTALL).expect("write");
+    std::fs::write(own.join("versions/3889/gameconfig.xml"), b"mine").expect("write");
+    assert_eq!(
+        code(prepare_download(&e, &file, Some(3889), false)),
+        "E_OTHER_GAMECONFIG"
+    );
+    assert!(!e.game().join("lml/gameconfig").exists());
+}
+
+/// The real download from GitHub, into an empty fake game (needs network).
+#[test]
+#[ignore = "downloads from GitHub"]
+fn the_real_gameconfig_download_installs() {
+    use gtaforge_core::deps::download::{DownloadRequest, download_verified};
+    let e = Env::new();
+    let dep = e.manifest.get("gameconfig-lml").expect("dep");
+    let r = install::gameconfig_release(dep, Some(3889)).expect("release");
+    let req = DownloadRequest {
+        url: r.download_url.as_deref().expect("url"),
+        expected_sha256: r.sha256.as_deref().expect("sha"),
+        file_name: "gc.download",
+        dest_dir: &e.p("dl"),
+        max_bytes: 1 << 22,
+    };
+    let file = download_verified(&req, |_, _| {}).expect("download");
+    let p = install::prepare_gameconfig(dep, Some(3889), &file, &e.game(), false, &e.p("staging"))
+        .expect("prepare");
+    let install::Prepared::Copy { plan, preview } = p else {
+        panic!("copy")
+    };
+    let journal = Journal::new(&e.db, e.p("backups"));
+    install::install(&journal, &e.db, &e.game(), &plan, &preview).expect("install");
+    let limits = gtaforge_core::limits::for_build(3889).expect("limits");
+    assert!(
+        gameconfig::pinned_source(&e.game(), &e.p("cache"), &limits).is_some(),
+        "GTAForge can manage the limits from it"
+    );
+}
+
 #[test]
 fn a_lone_gameconfig_xml_is_named() {
     let e = Env::new();

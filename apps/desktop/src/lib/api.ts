@@ -171,6 +171,7 @@ export type DepReason =
   | "newerRelease"
   | "versionUnknown"
   | "testedByGtaforge"
+  | "noReleaseForBuild"
   | "scriptHookVLoader"
   | "otherLoader"
   | "managedByGtaforge";
@@ -254,6 +255,18 @@ export interface PackEntry {
   version: string | null;
   link: string | null;
   enabled: boolean;
+}
+
+/** A row of "Paketlerim": a pack made or opened on this PC. */
+export interface ListedPack {
+  path: string;
+  name: string;
+  mods: number;
+  /** In the Garage; `null` when the file cannot be read. */
+  installed: number | null;
+  created: boolean;
+  at: number;
+  file: "ok" | "missing" | "broken";
 }
 
 /** M7a: a mod pack opened on the Install page. */
@@ -969,6 +982,8 @@ export const api = {
   packPick: () => call<string | null>("pack_pick"),
   packOpenLink: (url: string) => call<null>("pack_open_link", { url }),
   packReveal: (path: string) => call<null>("pack_reveal", { path }),
+  packsList: () => call<ListedPack[]>("packs_list"),
+  packsForget: (path: string) => call<null>("packs_forget", { path }),
   modsPickFolder: () => call<string[]>("mods_pick_folder"),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),
   backupInfo: (which: FolderWhich = "backups") => call<BackupInfo>("backup_info", { which }),
@@ -1076,6 +1091,8 @@ export const QK = {
   /** Under `installed`: an OIV mod's file groups (M4.5b). */
   fileGroups: (id: string) => ["installed", "file-groups", id] as const,
   sounds: ["installed", "sounds"] as const,
+  /** Under `installed`: its counts change with the Garage. */
+  packs: ["installed", "packs"] as const,
   backups: ["backups"] as const,
   store: ["store"] as const,
   diskUsage: ["disk-usage"] as const,

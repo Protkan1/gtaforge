@@ -1,11 +1,13 @@
 //! GTAForge mod packs (M7a): export the Garage's mods as a list, open a
 //! pack on another PC. Logic lives in `gtaforge_core::gfpack`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use gtaforge_core::db::Db;
 use gtaforge_core::gfpack::{self, Pack, PackError};
 use gtaforge_core::mod_install::{self, InstalledMod};
+use gtaforge_core::pack_list;
 use gtaforge_core::presentation;
 use serde::Serialize;
 use tauri::AppHandle;
@@ -167,6 +169,7 @@ pub async fn pack_export(
             .into_path()
             .map_err(|e| CommandError::new("E_IO", e))?;
         gfpack::write(&path, &pack)?;
+        pack_list::remember(&lock(&state.db), &path, &pack.name, pack.mods.len(), true)?;
         tracing::info!(mods = pack.mods.len(), "mod pack exported");
         Ok(Some(path.to_string_lossy().into_owned()))
     })
@@ -207,19 +210,99 @@ pub struct PackModView {
     pub models: Vec<String>,
 }
 
+/// Mods in the Garage, disabled ones too (lower case).
+fn garage_ids(db: &Db) -> CmdResult<BTreeSet<String>> {
+    let on = mod_install::installed(db)?.into_iter().map(|m| m.id);
+    let off = mod_install::disabled(db)?
+        .into_iter()
+        .map(|d| d.snapshot.id);
+    Ok(on.chain(off).map(|i| i.to_ascii_lowercase()).collect())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PackFile {
+    Ok,
+    /// Moved or deleted.
+    Missing,
+    /// There, but not a pack GTAForge can read.
+    Broken,
+}
+
+/// One row of "Paketlerim".
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListedPack {
+    pub path: String,
+    pub name: String,
+    pub mods: usize,
+    /// How many of them are in the Garage; `None` when the file cannot be
+    /// read.
+    pub installed: Option<usize>,
+    pub created: bool,
+    pub at: i64,
+    pub file: PackFile,
+}
+
+/// Reads the packs again for their counts; stores nothing.
+pub(crate) fn listed(state: &AppState) -> CmdResult<Vec<ListedPack>> {
+    let (list, have) = {
+        let db = lock(&state.db);
+        (pack_list::all(&db)?, garage_ids(&db)?)
+    };
+    Ok(list
+        .into_iter()
+        .map(|l| {
+            let path = Path::new(&l.path);
+            let read = path.is_file().then(|| gfpack::read(path));
+            let file = match &read {
+                None => PackFile::Missing,
+                Some(Err(_)) => PackFile::Broken,
+                Some(Ok(_)) => PackFile::Ok,
+            };
+            let pack = read.and_then(Result::ok);
+            ListedPack {
+                installed: pack.as_ref().map(|p| {
+                    p.mods
+                        .iter()
+                        .filter(|m| have.contains(&m.id.to_ascii_lowercase()))
+                        .count()
+                }),
+                mods: pack.as_ref().map_or(l.mods, |p| p.mods.len()),
+                name: pack.map_or(l.name, |p| p.name),
+                path: l.path,
+                created: l.created,
+                at: l.at,
+                file,
+            }
+        })
+        .collect())
+}
+
+/// "Paketlerim": packs made or opened on this PC.
+#[tauri::command]
+pub async fn packs_list(app: AppHandle) -> CmdResult<Vec<ListedPack>> {
+    blocking(app, move |_, state| listed(state)).await
+}
+
+/// Takes a pack off the list; its file and the installed mods stay.
+#[tauri::command]
+pub async fn packs_forget(app: AppHandle, path: String) -> CmdResult<()> {
+    blocking(app, move |_, state| {
+        Ok(pack_list::forget(&lock(&state.db), &path)?)
+    })
+    .await
+}
+
 pub(crate) fn open_pack(state: &AppState, path: &Path) -> CmdResult<PackView> {
+    if !path.is_file() {
+        return Err(CommandError::new("E_PACK_MISSING", "file not found"));
+    }
     let pack = gfpack::read(path)?;
     let db = lock(&state.db);
     gfpack::prepare_import(&db, &pack)?;
-    let mut have: Vec<String> = mod_install::installed(&db)?
-        .into_iter()
-        .map(|m| m.id)
-        .collect();
-    have.extend(
-        mod_install::disabled(&db)?
-            .into_iter()
-            .map(|d| d.snapshot.id),
-    );
+    pack_list::remember(&db, path, &pack.name, pack.mods.len(), false)?;
+    let have = garage_ids(&db)?;
     drop(db);
     let here = lock(&state.game).as_ref().and_then(|g| g.build);
     Ok(PackView {
@@ -231,7 +314,7 @@ pub(crate) fn open_pack(state: &AppState, path: &Path) -> CmdResult<PackView> {
             .mods
             .into_iter()
             .map(|m| PackModView {
-                installed: have.iter().any(|h| h.eq_ignore_ascii_case(&m.id)),
+                installed: have.contains(&m.id.to_ascii_lowercase()),
                 id: m.id.to_ascii_lowercase(),
                 title: m.title,
                 archive: m.archive,
@@ -281,7 +364,7 @@ pub async fn pack_reveal(app: AppHandle, path: String) -> CmdResult<()> {
             && p.extension()
                 .is_some_and(|e| e.eq_ignore_ascii_case(gfpack::EXTENSION));
         if !ok {
-            return Err(CommandError::new("E_IO", "not a saved pack"));
+            return Err(CommandError::new("E_PACK_MISSING", "not a saved pack"));
         }
         app.opener()
             .reveal_item_in_dir(p)
@@ -368,6 +451,32 @@ mod tests {
             .recv_timeout(std::time::Duration::from_secs(20))
             .expect("the export list did not come back (lock taken twice?)");
         assert_eq!(got, Some(1));
+
+        // The list: made, opened, moved away, broken, taken off.
+        let file = t.path().join("co-op.gfpack");
+        let mut pack = build_pack(&state, "Co-op", &[]).expect("pack");
+        pack.mods = entries(&state, None).expect("entries");
+        let mut other = pack.mods[0].clone();
+        other.id = "e".repeat(64);
+        pack.mods.push(other);
+        gfpack::write(&file, &pack).expect("write");
+        open_pack(&state, &file).expect("open");
+        let row = |s: &AppState| listed(s).expect("list").remove(0);
+        let r = row(&state);
+        assert_eq!(
+            (r.name.as_str(), r.mods, r.installed, r.file),
+            ("Co-op", 2, Some(1), PackFile::Ok)
+        );
+        std::fs::write(&file, b"junk").expect("junk");
+        assert_eq!(row(&state).file, PackFile::Broken);
+        std::fs::remove_file(&file).expect("gone");
+        let r = row(&state);
+        assert_eq!((r.file, r.mods, r.installed), (PackFile::Missing, 2, None));
+        let e = open_pack(&state, &file).expect_err("missing");
+        assert_eq!(e.code(), "E_PACK_MISSING");
+        pack_list::forget(&lock(&state.db), &r.path).expect("forget");
+        assert!(listed(&state).expect("list").is_empty());
+        assert_eq!(garage_ids(&lock(&state.db)).expect("ids").len(), 1);
     }
 
     #[test]

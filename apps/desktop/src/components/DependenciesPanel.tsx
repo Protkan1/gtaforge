@@ -299,6 +299,9 @@ export function DependenciesPanel() {
             {errorText(error)}
           </p>
         )}
+        {download.isError && download.variables === "gameconfig-lml" && (
+          <p className="mt-1 text-sm">{t("deps.gameconfig.fallback")}</p>
+        )}
       </CardContent>
 
       <Dialog

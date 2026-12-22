@@ -49,9 +49,9 @@ The sources and terms behind that file are in `docs/licenses.md`.
 
 | Way | Dependencies | Why |
 |---|---|---|
-| Downloaded by GTAForge ("İndir") | Ultimate ASI Loader, ScriptHookVDotNet, NativeUI | GitHub release assets with a pinned hash |
+| Downloaded by GTAForge ("İndir") | Ultimate ASI Loader, ScriptHookVDotNet, NativeUI, gameconfig for LML (see "Gameconfig download") | GitHub release assets with a pinned hash |
 | "İndirdiğim dosyayı seç…" | HeapAdjuster, Packfile Limit Adjuster | On gta5-mods pages, whose terms do not mention automated downloads; `directDownload` is false. The user downloads, picks the file, GTAForge checks the pinned hash and installs it. There is no automatic download for these two |
-| Drop on the Install screen | Script Hook V, LML, gameconfig for LML | See rule 9 |
+| Drop on the Install screen | Script Hook V, LML; gameconfig for LML also works this way | See rule 9 |
 
 ## States
 
@@ -72,7 +72,7 @@ ASI loader shipped with Script Hook V reports `1.0.0.1`, for example.
 | Dependency | Required | Install | Auto download | Hash |
 |---|---|---|---|---|
 | Lenny's Mod Loader | yes (LML backend) | drop (2026-12-22) | no (LCPDFR page) | owner's download pinned; other versions by layout |
-| Gameconfig for LML | yes (2026-12-22: cars crash without it) | drop | no (LCPDFR page) | `gameconfig.xml` pinned per version |
+| Gameconfig for LML | yes (2026-12-22: cars crash without it) | download button or drop | yes (GitHub release, on a click only) | `gameconfig.xml` pinned per version |
 | Ultimate ASI Loader | yes | copyFiles | **yes** (GitHub v10.0.5 x64) | GitHub digest |
 | HeapAdjuster | yes | copyFiles | no (gta5-mods page) | VirusTotal link on the page (unverified) |
 | Packfile Limit Adjuster | yes | copyFiles | no (gta5-mods page) | VirusTotal link on the page (unverified) |
@@ -121,3 +121,23 @@ Sources read 2026-12-22 on learn.microsoft.com / dotnet.microsoft.com.
 |---|---|---|
 | Visual C++ 2015-2022 x64 | `SOFTWARE\Wow6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x64`, `Version` ("Redistributing Visual C++ Files"); the same key without `Wow6432Node` is also accepted (seen on the test machine) | `learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist` |
 | .NET Framework 4.8 | `SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full`, `Release` >= 528040 ("Determine which .NET Framework versions are installed") | `dotnet.microsoft.com/en-us/download/dotnet-framework/net48` |
+
+## Gameconfig download (owner decision, 2026-12-22)
+
+- Starts only when the user clicks the button (Install page warning or
+  Dependencies screen), and only from the official
+  `pnwparksfan/gameconfig` GitHub release.
+- One pinned release per game build, checked by SHA-256; a mismatch is
+  deleted and not installed. A game build without a listed release is
+  refused (`E_GAMECONFIG_NO_RELEASE`); the newest one is never taken
+  instead.
+- The release asset is a lone `gameconfig.xml`. GTAForge writes
+  `lml/gameconfig/versions/<build>/gameconfig.xml` and an `install.xml`
+  with the structure of the official LML package's entry for that build:
+  one `ResourceGroup` naming one `Resource` with a `FileReplacement` of
+  `update:/common/data/gameconfig.xml`. GTAForge's own gameconfig (A32) has
+  used the same structure since M2.
+- Refused while any gameconfig works in the game: GTAForge's own, or any
+  LML mod that replaces the file, whatever its folder is called.
+- When the download fails, the drag and drop way and the official page are
+  shown.

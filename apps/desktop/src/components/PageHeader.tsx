@@ -1,6 +1,4 @@
 import type { ReactNode } from "react";
-import { useTranslation } from "react-i18next";
-import { Badge } from "@/components/ui/badge";
 
 export function PageHeader({
   title,
@@ -22,9 +20,4 @@ export function PageHeader({
       {children}
     </header>
   );
-}
-
-export function ComingIn({ milestone }: { milestone: string }) {
-  const { t } = useTranslation();
-  return <Badge variant="outline">{t("common.comingIn", { milestone })}</Badge>;
 }

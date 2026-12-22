@@ -39,6 +39,8 @@ pub enum InstallError {
     Ambiguous(String),
     #[error("another gameconfig mod is already in the game")]
     OtherGameconfig,
+    #[error("no gameconfig is known for this game version ({0})")]
+    NoGameconfigForBuild(String),
     #[error("{0} is not installed by GTAForge")]
     NotInstalled(String),
     #[error(transparent)]
@@ -66,6 +68,7 @@ impl InstallError {
             InstallError::MissingFile(_) => "E_FILE_NOT_IN_ARCHIVE",
             InstallError::Ambiguous(_) => "E_ARCHIVE_AMBIGUOUS",
             InstallError::OtherGameconfig => "E_OTHER_GAMECONFIG",
+            InstallError::NoGameconfigForBuild(_) => "E_GAMECONFIG_NO_RELEASE",
             InstallError::NotInstalled(_) => "E_NOT_INSTALLED",
             InstallError::Archive(e) => e.code(),
             InstallError::Journal(e) => e.code(),
@@ -194,6 +197,90 @@ pub fn prepare(
             Ok(Prepared::Copy { plan, preview })
         }
     }
+}
+
+/// The gameconfig release meant for exactly this game build. Never the
+/// newest one instead: a gameconfig of another build can crash the game.
+pub fn gameconfig_release(dep: &Dependency, build: Option<u32>) -> Result<&Release, InstallError> {
+    build
+        .and_then(|b| dep.releases.iter().find(|r| r.builds.fits(b)))
+        .ok_or_else(|| {
+            InstallError::NoGameconfigForBuild(build.map_or("?".into(), |b| b.to_string()))
+        })
+}
+
+/// Refuses when a gameconfig already works in the game: GTAForge's own
+/// (`managed`) or any LML mod that replaces the game's file.
+pub fn no_gameconfig_yet(game_root: &Path, managed: bool) -> Result<(), InstallError> {
+    if managed || !crate::gameconfig::other_mods(game_root, None).is_empty() {
+        return Err(InstallError::OtherGameconfig);
+    }
+    Ok(())
+}
+
+/// [`prepare`] for the bare community `gameconfig.xml` (GitHub release):
+/// LML cannot load it alone, so an `install.xml` is written next to it.
+pub fn prepare_gameconfig(
+    dep: &Dependency,
+    build: Option<u32>,
+    file: &Path,
+    game_root: &Path,
+    managed: bool,
+    staging: &Path,
+) -> Result<Prepared, InstallError> {
+    let release = gameconfig_release(dep, build)?;
+    let build = build.unwrap_or_default();
+    let expected = release
+        .sha256
+        .as_deref()
+        .ok_or_else(|| InstallError::NoHash(dep.name.clone()))?;
+    let actual = sha256_file(file)?;
+    if actual != expected {
+        return Err(InstallError::HashMismatch { actual });
+    }
+    no_gameconfig_yet(game_root, managed)?;
+    let dir = staging.join(&actual);
+    std::fs::create_dir_all(&dir)?;
+    let xml = dir.join("gameconfig.xml");
+    let manifest = dir.join("install.xml");
+    std::fs::copy(file, &xml)?;
+    std::fs::write(&manifest, crate::gameconfig::community_install_xml(build))?;
+    let folder = super::dropped::GAMECONFIG_FOLDER;
+    let files = [
+        (format!("{folder}/versions/{build}/gameconfig.xml"), xml),
+        (format!("{folder}/install.xml"), manifest),
+    ];
+    let items = files
+        .iter()
+        .map(|(rel, _)| PreviewItem {
+            path: rel.clone(),
+            replaces: game_root.join(rel).is_file(),
+        })
+        .collect::<Vec<_>>();
+    let ops = files
+        .into_iter()
+        .zip(&items)
+        .map(|((rel, source), i)| Op::Put {
+            rel,
+            source,
+            expected_replace: i.replaces,
+        })
+        .collect();
+    Ok(Prepared::Copy {
+        plan: Plan {
+            kind: "install-dependency".into(),
+            label: format!("{} {}", dep.name, release.version),
+            ops,
+            ..Default::default()
+        },
+        preview: Preview {
+            dep_id: dep.id.clone(),
+            version: super::manifest::display_version(&release.version),
+            sha256: actual,
+            items,
+            runs_installer: false,
+        },
+    })
 }
 
 /// Apply a prepared copy-install and record it.

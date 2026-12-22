@@ -221,6 +221,8 @@ pub fn run() {
             packs::pack_pick,
             packs::pack_open_link,
             packs::pack_reveal,
+            packs::packs_list,
+            packs::packs_forget,
             mods::disk_usage_cached,
             mods::disk_usage_scan,
             mods::mods_uninstall,

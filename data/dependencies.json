@@ -120,9 +120,8 @@
       "requirementNote": "Raises pool limits for many add-ons through an LML FileReplacement of update:/common/data/gameconfig.xml; update.rpf is not touched. Required: add-on cars crash the loading screen without it (T4, field tests 2026-12-22).",
       "officialPage": "https://www.lcpdfr.com/downloads/gta5mods/misc/24718-gameconfigxml-for-lml/",
       "install": "pageOnly",
-      "directDownload": false,
+      "directDownload": true,
       "dropInstall": true,
-      "directDownloadReason": "The LML package is on an LCPDFR page (login may be needed); the user drops the zip on the Install screen (owner, 2026-12-22). The GitHub release asset is only the XML, which LML cannot load by itself.",
       "detect": { "anyOf": ["lml/gameconfig/install.xml"], "verified": false },
       "releases": [
         {

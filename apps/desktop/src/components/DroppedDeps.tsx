@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { GameconfigDownload } from "@/components/GameconfigDownload";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NoteBox } from "@/components/ui/note";
@@ -105,8 +106,9 @@ export function DroppedDeps({
     <>
       {report.bareGameconfig && (
         <div className="mb-3" data-testid="bare-gameconfig">
-          <NoteBox level="warning" action={page("gameconfig-lml")}>
+          <NoteBox level="warning">
             {t("install.deps.bareGameconfig")}
+            <GameconfigDownload busy={busy} />
           </NoteBox>
         </div>
       )}
@@ -119,7 +121,13 @@ export function DroppedDeps({
       )}
       {deps.length > 0 && (
         <section className="mb-3 space-y-2">
-          <h2 className="text-sm font-medium">{t("install.deps.title")}</h2>
+          <h2 className="text-sm font-medium">
+            {t(
+              deps.every((d) => d.state === "alreadyInstalled")
+                ? "install.deps.allInstalled"
+                : "install.deps.title",
+            )}
+          </h2>
           <ul className="space-y-2">{deps.map(row)}</ul>
         </section>
       )}

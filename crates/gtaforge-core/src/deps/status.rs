@@ -40,6 +40,8 @@ pub enum Reason {
     NewerRelease,
     /// Installed from a download whose version is not known.
     VersionUnknown,
+    /// No gameconfig is known for this game build.
+    NoReleaseForBuild,
     /// This very file was run on this game build by GTAForge's owner.
     TestedByGtaforge,
     /// `dinput8.dll` is the loader Script Hook V ships; it loads `.asi`
@@ -252,7 +254,10 @@ fn status_of(
         installed_version: installed_version.map(|v| super::manifest::display_version(&v)),
         installed_by_gtaforge: ours.is_some(),
         latest_version: latest.map(|r| super::manifest::display_version(&r.version)),
-        can_download: d.downloadable_for(build).is_some(),
+        can_download: d.downloadable_for(build).is_some_and(|r| {
+            // A gameconfig is only for its own game build.
+            d.id != super::dropped::GAMECONFIG || build.is_some_and(|b| r.builds.fits(b))
+        }),
         can_install_from_file: has_hash
             && match d.install {
                 InstallKind::PageOnly => false,
@@ -290,6 +295,9 @@ pub fn with_gameconfig(
     d.reasons = Vec::new();
     d.state = if others.is_empty() {
         d.installed_version = None;
+        if !d.can_download {
+            d.reasons.push(Reason::NoReleaseForBuild);
+        }
         DepState::Missing
     } else if others.iter().any(|o| o.pinned) {
         d.installed_version = d.latest_version.clone();

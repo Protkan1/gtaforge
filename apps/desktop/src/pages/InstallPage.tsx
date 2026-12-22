@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FileArchive, FileJson, FileText } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { AnalysisStrip } from "@/components/AnalysisStrip";
 import { DroppedDeps } from "@/components/DroppedDeps";
+import { GameconfigDownload } from "@/components/GameconfigDownload";
 import { Dropzone } from "@/components/Dropzone";
 import { LargeModDialog } from "@/components/LargeModDialog";
 import { ManifestRow } from "@/components/Manifest";
@@ -26,7 +27,6 @@ import {
   compatPatchKey,
   type Conflict,
   type DepDone,
-  inTauri,
   isOff,
   type LimitAdvice,
   type ItemProgress,
@@ -48,6 +48,8 @@ import {
   patchesNotChosen,
   vehicleModels,
 } from "@/lib/report";
+import { useFileDrop } from "@/lib/useFileDrop";
+import { isPack, useOpenPack } from "@/lib/useOpenPack";
 import { useErrorText } from "@/lib/useErrorText";
 import { useNote } from "@/lib/useNote";
 import { useInstallSession } from "@/store/installSession";
@@ -318,7 +320,9 @@ function LimitNotes({
   advice,
   managed,
   gameconfigComing,
+  busy,
 }: {
+  busy: boolean;
   advice: LimitAdvice;
   managed: boolean;
   /** The gameconfig package is in the same drop and ticked. */
@@ -337,23 +341,9 @@ function LimitNotes({
   return (
     <div className="mb-3 space-y-2" data-testid="limit-notes">
       {!managed && h !== "ok" && !(h === "noGameconfig" && gameconfigComing) && (
-        <NoteBox
-          level={h === "raiseNeeded" || h === "noGameconfig" ? "warning" : "info"}
-          action={
-            h === "noGameconfig" && (
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  void api.depsOpenPage("gameconfig-lml").catch(() => undefined);
-                }}
-              >
-                {t("deps.actions.openPage")}
-              </Button>
-            )
-          }
-        >
+        <NoteBox level={h === "raiseNeeded" || h === "noGameconfig" ? "warning" : "info"}>
           {t(`limits.handling.${h}`, params)}
+          {h === "noGameconfig" && <GameconfigDownload busy={busy} />}
         </NoteBox>
       )}
       {(a === "near" || a === "over") && (
@@ -642,8 +632,6 @@ export function InstallPage() {
   const setPicks = (v: Parameters<typeof put<"picks">>[1]) => {
     put("picks", v);
   };
-  const [dragging, setDragging] = useState(false);
-  const [drops, setDrops] = useState(0);
   const chosen = new Set(
     (report?.mods ?? [])
       // An archive already installed starts unticked (owner, M6).
@@ -812,17 +800,12 @@ export function InstallPage() {
   });
   // M7a: a dropped `.gfpack` opens the pack; with a pack open, every drop
   // is analysed together with the archives dropped for it before.
-  const openPack = useMutation({
-    mutationFn: (path: string) => api.packOpen(path),
-    onSuccess: (p) => {
-      useInstallSession.setState({ pack: p, packPaths: [] });
-    },
-  });
+  const openPack = useOpenPack();
   const start = (all: string[]) => {
-    const packs = all.filter((p) => p.toLowerCase().endsWith(".gfpack"));
+    const packs = all.filter(isPack);
     const first = packs[0];
     if (first) openPack.mutate(first);
-    let paths = all.filter((p) => !p.toLowerCase().endsWith(".gfpack"));
+    let paths = all.filter((p) => !isPack(p));
     if (paths.length === 0) return;
     const st = useInstallSession.getState();
     if (st.pack && !first) {
@@ -876,44 +859,7 @@ export function InstallPage() {
   const analyzing = session.analyzing;
   const installing = session.installing;
   const busy = analyzing || installing || pick.isPending || precheck.isPending || !!large;
-  const busyRef = useRef(busy);
-  const analyzeRef = useRef(start);
-  useEffect(() => {
-    busyRef.current = busy;
-    analyzeRef.current = start;
-  });
-
-  // Files dropped on the window (Tauri gives real paths).
-  useEffect(() => {
-    if (!inTauri()) return;
-    // The listener is registered asynchronously: if the page is gone (or
-    // React re-runs the effect) before it is ready, remove it at once, or
-    // every drop would start one analysis per leaked listener.
-    let un: (() => void) | undefined;
-    let gone = false;
-    void import("@tauri-apps/api/webview").then(({ getCurrentWebview }) =>
-      getCurrentWebview()
-        .onDragDropEvent((ev) => {
-          if (ev.payload.type === "over" || ev.payload.type === "enter") setDragging(true);
-          else if (ev.payload.type === "leave") setDragging(false);
-          else {
-            setDragging(false);
-            if (ev.payload.paths.length > 0 && !busyRef.current) {
-              setDrops((n) => n + 1);
-              analyzeRef.current(ev.payload.paths);
-            }
-          }
-        })
-        .then((f) => {
-          if (gone) f();
-          else un = f;
-        }),
-    );
-    return () => {
-      gone = true;
-      un?.();
-    };
-  }, []);
+  const { dragging, drops } = useFileDrop(start, busy);
 
   // A second analysis request while one runs is refused by the backend and
   // is not an error for the user.
@@ -950,7 +896,9 @@ export function InstallPage() {
           pickPack.mutate();
         }}
       />
-      {openPack.error && <NoteBox level="blocker">{errorText(openPack.error)}</NoteBox>}
+      {(openPack.error ?? pickPack.error) && (
+        <NoteBox level="blocker">{errorText(openPack.error ?? pickPack.error)}</NoteBox>
+      )}
       {session.pack && (
         <PackPanel
           pack={session.pack}
@@ -1091,6 +1039,7 @@ export function InstallPage() {
             <LimitNotes
               advice={report.limits}
               managed={report.limitsManaged}
+              busy={busy}
               gameconfigComing={depPicks.some((d) => d.id === "gameconfig-lml")}
             />
           )}

@@ -4,7 +4,7 @@ import { AboutPage } from "@/pages/AboutPage";
 import { DoctorPage } from "@/pages/DoctorPage";
 import { InstallPage } from "@/pages/InstallPage";
 import { InstalledModsPage } from "@/pages/InstalledModsPage";
-import { PacksPage } from "@/pages/PlaceholderPages";
+import { PacksPage } from "@/pages/PacksPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 
 export const routes: RouteObject[] = [

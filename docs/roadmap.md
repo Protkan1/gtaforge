@@ -106,7 +106,7 @@ installed without a manual mapping (A30).
 | Limit adjusters (Heap Adjuster, Packfile Limit Adjuster), gameconfig | ✅ | M1 / M2 | Dependencies screen; gameconfig managed (A32) |
 | `.oiv` packages (any type inside) | ⏳ | M6a ✅ (NVE) / M6 | `assembly.xml` read (public docs only) → mapped to our own plans; never run |
 | Save games | explained only | never (owner, 2026-12-01) | not installed (target outside the game folder); the report explains it |
-| GTAForge mod packs (`.gfpack`) | ⏳ | M7 | manifest + sha256 (+ final model names for co-op) → one-click install |
+| GTAForge mod packs (`.gfpack`) | ✅ | M7a | manifest + sha256 (+ final model names for co-op) → one-click install |
 | Story-mode co-op (RAGECOOP-V) | ⏳ | M7 | script mod, installed without running its installer; mod list comparison between two players; sync by model hash (A86–A88) |
 
 ## Tools
@@ -156,3 +156,12 @@ installed without a manual mapping (A30).
   (whether RAGECOOP supports Enhanced is checked during M7c and M8).
   GTAForge's part: the same mod list and model names on both sides. Can be
   tested with the same VM setup as M7c.
+- **"Topluluk paketleri" (community packs)** (owner, 2026-12-22; after
+  0.9.0-beta, idea only, no code): users share their pack lists inside the
+  app, others find and open them.
+  - Path: GTAForge → an API → Turso. The database key never goes into the
+    app or the repo; only the API has it.
+  - Only the `.gfpack` list is stored, never mod files. GTAForge does not
+    download from the links in a pack (A121 stays valid).
+  - Needed first: sign-in, deleting one's own pack, approval and reporting,
+    a list of allowed sites for links, rate limits, a privacy policy.

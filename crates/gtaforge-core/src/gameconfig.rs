@@ -195,16 +195,37 @@ pub fn with_chandling(xml: &str, value: u32) -> Result<String, GameconfigError> 
 }
 
 fn install_xml(build: u32, value: u32) -> String {
+    install_xml_of(
+        build,
+        &format!("Gameconfig {build} (GTAForge, chandlingobject {value})"),
+        "; adjusted by GTAForge",
+        "GTAForge raised only chandlingobject.",
+    )
+}
+
+/// `install.xml` for the unchanged community file downloaded by GTAForge
+/// (release blocker 43). Same structure as the official LML package's
+/// entry for one build, and as GTAForge's own gameconfig (A32).
+pub fn community_install_xml(build: u32) -> String {
+    install_xml_of(
+        build,
+        &format!("Gameconfig {build}"),
+        "",
+        "Unchanged file; install.xml written by GTAForge.",
+    )
+}
+
+fn install_xml_of(build: u32, name: &str, credit: &str, note: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="utf-8"?>
 <EasyInstall>
-  <Name>Gameconfig {build} (GTAForge, chandlingobject {value})</Name>
-  <Author>Dilapidated, PNWParksFan, Jax765, RDE Team and contributors; adjusted by GTAForge</Author>
+  <Name>{name}</Name>
+  <Author>Dilapidated, PNWParksFan, Jax765, RDE Team and contributors{credit}</Author>
   <Version>{build}</Version>
   <Link>https://github.com/pnwparksfan/gameconfig</Link>
   <ResourceGroups>
     <ResourceGroup name="GTAForge Gameconfig" scriptName="gtaforge_{build}">
-      <Description>Community gameconfig.xml for GTA V {build}; GTAForge raised only chandlingobject.</Description>
+      <Description>Community gameconfig.xml for GTA V {build}. {note}</Description>
       <Resources>
         <Resource>gameconfig_{build}</Resource>
       </Resources>

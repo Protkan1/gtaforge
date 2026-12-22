@@ -280,6 +280,8 @@ pub mod keys {
     /// Paths of the last analysis that was neither installed nor dropped
     /// (offered again after a restart).
     pub const PENDING_ANALYSIS: &str = "pending_analysis";
+    /// Mod packs the user made or opened (`pack_list::Listed` as JSON).
+    pub const PACK_LIST: &str = "pack_list";
     /// The folder the user chose for backups (absent: AppData default).
     pub const BACKUP_DIR: &str = "backup_dir";
     /// A backup move in progress (`backup_location::MoveRecord` as JSON).

@@ -457,6 +457,14 @@ struct DownloadProgress {
     total: Option<u64>,
 }
 
+/// GTAForge's own gameconfig is in the game (A32).
+fn gameconfig_managed(state: &AppState) -> bool {
+    matches!(
+        gtaforge_core::gameconfig::installed(&lock(&state.db)),
+        Ok(Some(_))
+    )
+}
+
 fn prepare_and_hold(state: &AppState, id: &str, file: &Path) -> CmdResult<Preview> {
     let game = current_game(state)?;
     let dep = dependency(state, id)?;
@@ -464,7 +472,12 @@ fn prepare_and_hold(state: &AppState, id: &str, file: &Path) -> CmdResult<Previe
         .for_build(game.build)
         .ok_or_else(|| CommandError::new("E_NOT_INSTALLABLE", id))?;
     let staging = state.paths.root().join("cache").join("staging");
-    let prepared = install::prepare(dep, release, file, &game.root, &staging)?;
+    let prepared = if id == deps::dropped::GAMECONFIG {
+        let managed = gameconfig_managed(state);
+        install::prepare_gameconfig(dep, game.build, file, &game.root, managed, &staging)?
+    } else {
+        install::prepare(dep, release, file, &game.root, &staging)?
+    };
     let preview = prepared.preview().clone();
     lock(&state.pending).insert(id.to_owned(), prepared);
     Ok(preview)
@@ -477,6 +490,11 @@ pub async fn deps_download(app: AppHandle, id: String) -> CmdResult<Preview> {
     blocking(app, move |app, state| {
         let dep = dependency(state, &id)?;
         let build = lock(&state.game).as_ref().and_then(|g| g.build);
+        if id == deps::dropped::GAMECONFIG {
+            // Checked before anything is downloaded.
+            install::gameconfig_release(dep, build)?;
+            install::no_gameconfig_yet(&current_game(state)?.root, gameconfig_managed(state))?;
+        }
         let release = dep
             .downloadable_for(build)
             .ok_or_else(|| CommandError::new("E_NO_DIRECT_DOWNLOAD", &dep.name))?;
@@ -550,9 +568,16 @@ pub async fn deps_confirm_install(app: AppHandle, id: String) -> CmdResult<Insta
             Prepared::Copy { plan, preview } => {
                 ensure_game_closed()?;
                 let game = current_game(state)?;
+                if id == deps::dropped::GAMECONFIG {
+                    install::no_gameconfig_yet(&game.root, gameconfig_managed(state))?;
+                }
                 let db = lock(&state.db);
                 let journal = Journal::new(&db, crate::commands::backups(&db, state));
                 let tx = install::install(&journal, &db, &game.root, &plan, &preview)?;
+                if id == deps::dropped::GAMECONFIG {
+                    // A lone gameconfig.xml in the open report is settled.
+                    lock(&state.dropped).bare_gameconfig = false;
+                }
                 Ok(InstallOutcome {
                     tx_id: Some(tx),
                     launched_installer: false,

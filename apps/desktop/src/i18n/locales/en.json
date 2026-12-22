@@ -20,7 +20,6 @@
     "buildChangedAck": "Got it"
   },
   "common": {
-    "comingIn": "Coming in {{milestone}}",
     "yes": "Yes",
     "no": "No",
     "unknown": "Unknown",
@@ -152,7 +151,7 @@
       "title": "These files are not mods; mods need them to work. They are installed first.",
       "done": "Installed: {{names}}",
       "lmlFirst": "LML is needed first: it loads these mods into the game, and the game does not have it. Download the LML zip from the official page and drop it here together with the mods.",
-      "bareGameconfig": "This single file (gameconfig.xml) is not enough for LML; download the LML package. Drop the zip here without unpacking it.",
+      "bareGameconfig": "This single file (gameconfig.xml) is not enough for LML, which needs the LML package. GTAForge can download and install the right one for you.",
       "state": {
         "new": "Will be installed",
         "alreadyInstalled": "Already installed",
@@ -174,7 +173,8 @@
         "buildMismatch": "This file is for game build {{a}}; yours is {{b}}. It may not work; download the version for your game.",
         "gameconfigManaged": "GTAForge uses its own gameconfig.",
         "gameconfigOther": "The game has another gameconfig mod: {{a}}. The two do not work together; remove that one first."
-      }
+      },
+      "allInstalled": "Everything is already installed; you do not need to do anything."
     }
   },
   "installed": {
@@ -327,7 +327,26 @@
   },
   "packs": {
     "title": "Mod Packs",
-    "description": "Create, share and one-click install .gfpack packs."
+    "description": "Collect the list of your installed mods in one .gfpack file and share it with a friend. A pack holds no mod files, only the list.",
+    "mine": "My packs",
+    "dropHint": "or drop a .gfpack file on this page",
+    "onlyPacks": "Drop one mod pack (.gfpack) at a time here. Mod files go on the Install page.",
+    "working": "Something is running on the Install page. You can open a pack when it is finished.",
+    "mods_one": "{{count}} mod",
+    "mods_other": "{{count}} mods",
+    "created": "Made: {{date}}",
+    "opened": "Opened: {{date}}",
+    "complete": "All installed",
+    "counts": "{{installed}} installed, {{missing}} missing",
+    "file": {
+      "missing": "File not found: it was moved or deleted. If you know where it is, choose it with “Open a mod pack…”.",
+      "broken": "The file cannot be read: it is damaged or not a GTAForge pack."
+    },
+    "open": "Open / Install",
+    "reveal": "Show in folder",
+    "forget": "Remove from list",
+    "forgetHint": "“Remove from list” only removes it from this list; your .gfpack file and installed mods stay.",
+    "empty": "No packs yet. Use “Make a pack” to list your installed mods and send it to a friend, or open a pack you received with “Open a mod pack…”. Packs you make or open are shown here."
   },
   "doctor": {
     "title": "Doctor / Prerequisites",
@@ -506,7 +525,8 @@
       "versionUnknown": "The version could not be told; it is not the file tested with this game build.",
       "testedByGtaforge": "Tested on this version (GTAForge).",
       "scriptHookVLoader": "This is Script Hook V's own ASI loader; it is enough for .asi mods.",
-      "otherLoader": "dinput8.dll is not a known ASI loader; .asi mods may not load."
+      "otherLoader": "dinput8.dll is not a known ASI loader; .asi mods may not load.",
+      "noReleaseForBuild": "No gameconfig is known for this game version; GTAForge does not install the wrong one."
     },
     "purpose": {
       "nibshdotnet": "Runs JulioNIB's script mods (.ndll); works next to ScriptHookVDotNet. JulioNIB's mods may now and then close the game on the first start; starting it again fixes it.",
@@ -518,7 +538,7 @@
       "shvdn": "Runs script mods written in .NET.",
       "openiv": "Provides OpenIV.asi for OpenIV's mods-folder method (later).",
       "menyoo": "Trainer for spawning vehicles in story mode (used in tests; not needed by GTAForge).",
-      "gameconfig-lml": "Raises the game's pool limits through LML without touching update.rpf.",
+      "gameconfig-lml": "Needed for car mods: it raises the game's limits. GTAForge can download it from its official GitHub page and install it.",
       "ragepluginhook": "Needed by LSPDFR and RAGE Plugin Hook plugins. It comes inside the LSPDFR download; drop the LSPDFR archive into the Install screen.",
       "lspdfr": "Story mode police mod. Callout packs need it. Download it from the official page and drop the archive into the Install screen; GTAForge installs it.",
       "els": "Siren lights of police cars (for ELS cars). Download it from the official page and drop the archive into the Install screen; GTAForge installs it.",
@@ -562,7 +582,13 @@
     "battleyeNote": "Note: it does not run while BattlEye is on; turn it off in the Rockstar Games Launcher.",
     "elsNote": "ELS cannot light the lamps on this game version (3889): settings load and the keys click, but no light comes on. ELS cars still install and can be driven without lights; police cars without ELS use the game's own sirens and lights.",
     "dropHint": "Drop the zip you downloaded from the official page on the Install screen without unpacking it; GTAForge puts it in the right place.",
-    "toInstall": "Open Install"
+    "toInstall": "Open Install",
+    "gameconfig": {
+      "install": "Download and install",
+      "working": "Downloading the gameconfig…",
+      "done": "The gameconfig is installed.",
+      "fallback": "You can also download the LML package from the official page and drop the zip, unopened, on the Install page."
+    }
   },
   "system": {
     "title": "RPF library and game",
@@ -729,7 +755,11 @@
     "E_NO_SPACE": "Not enough disk space; nothing changed ({{message}}).",
     "E_INTAKE_MISSING_PART": "A part of the multi-part archive is missing or damaged: {{message}}. Put all parts in one folder.",
     "E_INTAKE_NEEDS_CONFIRM": "This mod is larger than 2 GB and unpacking it was not confirmed. Drop it again and confirm.",
-    "E_MOD_UPDATED_BY": "Another installed mod updated this mod's files. Remove that update first."
+    "E_MOD_UPDATED_BY": "Another installed mod updated this mod's files. Remove that update first.",
+    "E_GAMECONFIG_NO_RELEASE": "No gameconfig is known for your game version ({{message}}). The wrong one can break the game, so nothing was installed.",
+    "E_PACK_MISSING": "The pack file was not found: it was moved or deleted.",
+    "E_PACK_INVALID": "This file is not a GTAForge mod pack, or it is damaged.",
+    "E_BAD_LINK": "This link cannot be opened; only web addresses are."
   },
   "report": {
     "oivPreset": "ReShade look (preset):",
@@ -1181,7 +1211,7 @@
     "bytesNested": "{{name}}: unpacking the archives inside · {{done}} written"
   },
   "summary": {
-    "nothing": "nothing to install",
+    "nothing": "Nothing can be installed",
     "cars_one": "{{count}} car",
     "cars_other": "{{count}} cars",
     "conflicts_one": "{{count}} conflict",
@@ -1244,7 +1274,7 @@
     "handling": {
       "raiseAdvised": "Car limit: chandlingobject in the gameconfig is {{current}}. With the installed and new cars ({{items}} handling entries) the advised value is {{needed}}; the current one covers the measured need but leaves no margin.",
       "raiseNeeded": "The car limit may be exceeded: chandlingobject is {{current}} and should be at least {{needed}} ({{items}} handling entries). Unless it is raised, the game may crash while story mode loads.",
-      "noGameconfig": "The game has no gameconfig mod. Add-on cars make the game close on the loading screen without one. Download the LML gameconfig package and drop the zip here.",
+      "noGameconfig": "There is no gameconfig mod in the game. Without it, add-on cars close the game on the loading screen. GTAForge can download and install it for you.",
       "unknownBuild": "No measured limits for this game build; the limit advisor gives no advice."
     },
     "archives": {
@@ -1487,7 +1517,7 @@
       "otherVersion": "other version"
     },
     "openButton": "Open a mod pack…",
-    "exportButton": "Make a mod pack",
+    "exportButton": "Make a pack",
     "exportTitle": "Make a mod pack",
     "exportHint": "No mod files go into the pack, only a list: name, version, archive name, fingerprint, install choices, model names and download link. When your friend opens the pack, they see the missing mods and their download links; once they download and drop them, GTAForge knows them and installs them with the same settings.",
     "name": "Pack name",

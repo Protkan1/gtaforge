@@ -20,7 +20,6 @@
     "buildChangedAck": "Anladım"
   },
   "common": {
-    "comingIn": "{{milestone}} ile gelecek",
     "yes": "Evet",
     "no": "Hayır",
     "unknown": "Bilinmiyor",
@@ -152,7 +151,7 @@
       "title": "Bu dosyalar mod değil, modların çalışması için gerekenler. Önce bunlar kurulur.",
       "done": "Kuruldu: {{names}}",
       "lmlFirst": "Önce LML gerekli: bu modları oyuna LML yükler ve oyunda LML yok. LML zip'ini resmî sayfadan indirip buraya, modlarla birlikte bırak.",
-      "bareGameconfig": "Bu tek dosya (gameconfig.xml) LML için yetmez, LML paketini indir. İndirdiğin zip'i açmadan buraya bırak.",
+      "bareGameconfig": "Bu tek dosya (gameconfig.xml) LML için yetmez, LML paketi gerekir. GTAForge doğrusunu senin için indirip kurabilir.",
       "state": {
         "new": "Kurulacak",
         "alreadyInstalled": "Zaten kurulu",
@@ -174,7 +173,8 @@
         "buildMismatch": "Bu dosya oyunun {{a}} sürümü için; sendeki oyun {{b}}. Çalışmayabilir, oyuna uygun sürümü indir.",
         "gameconfigManaged": "GTAForge kendi gameconfig'ini kullanıyor.",
         "gameconfigOther": "Oyunda başka bir gameconfig modu var: {{a}}. İkisi birlikte çalışmaz; önce onu kaldır."
-      }
+      },
+      "allInstalled": "Hepsi zaten kurulu, bir şey yapman gerekmiyor."
     }
   },
   "installed": {
@@ -327,7 +327,26 @@
   },
   "packs": {
     "title": "Mod Paketleri",
-    "description": ".gfpack paketleri oluştur, paylaş ve tek tıkla kur."
+    "description": "Kurulu modlarının listesini tek bir .gfpack dosyasında topla ve arkadaşınla paylaş. Pakette mod dosyası yoktur, sadece liste vardır.",
+    "mine": "Paketlerim",
+    "dropHint": "ya da bir .gfpack dosyasını bu sayfaya bırak",
+    "onlyPacks": "Buraya tek seferde bir mod paketi (.gfpack) bırakabilirsin. Mod dosyalarını Kurulum sayfasına bırak.",
+    "working": "Kurulum sayfasında bir işlem sürüyor. Bitince paket açabilirsin.",
+    "mods_one": "{{count}} mod",
+    "mods_other": "{{count}} mod",
+    "created": "Oluşturuldu: {{date}}",
+    "opened": "Açıldı: {{date}}",
+    "complete": "Hepsi kurulu",
+    "counts": "{{installed}} kurulu, {{missing}} eksik",
+    "file": {
+      "missing": "Dosya bulunamadı: taşınmış ya da silinmiş. Yeni yerini biliyorsan “Mod paketi aç…” ile seç.",
+      "broken": "Dosya okunamıyor: bozulmuş ya da GTAForge paketi değil."
+    },
+    "open": "Aç / Kur",
+    "reveal": "Klasörde göster",
+    "forget": "Listeden kaldır",
+    "forgetHint": "“Listeden kaldır” sadece bu listeden siler; .gfpack dosyan ve kurulu modların yerinde kalır.",
+    "empty": "Henüz paketin yok. “Paket oluştur” ile kurulu modlarından bir liste hazırlayıp arkadaşına gönder; sana gelen paketi de “Mod paketi aç…” ile aç. Oluşturduğun ve açtığın paketler burada görünür."
   },
   "doctor": {
     "title": "Doctor / Ön Koşullar",
@@ -506,7 +525,8 @@
       "versionUnknown": "Hangi sürüm olduğu anlaşılamadı; bu oyun sürümüyle denenmiş dosya değil.",
       "testedByGtaforge": "Bu sürümde test edildi (GTAForge).",
       "scriptHookVLoader": "Bu, Script Hook V'nin kendi ASI yükleyicisi; .asi modları için yeterli.",
-      "otherLoader": "dinput8.dll tanınan bir ASI yükleyici değil; .asi modları yüklenmeyebilir."
+      "otherLoader": "dinput8.dll tanınan bir ASI yükleyici değil; .asi modları yüklenmeyebilir.",
+      "noReleaseForBuild": "Bu oyun sürümü için bilinen bir gameconfig yok; GTAForge yanlış sürümü kurmaz."
     },
     "purpose": {
       "nibshdotnet": "JulioNIB'in script modlarını (.ndll) çalıştırır; ScriptHookVDotNet'in yanında çalışır. JulioNIB modları ara sıra ilk açılışta oyunu kapatabilir; tekrar açınca düzelir.",
@@ -518,7 +538,7 @@
       "shvdn": ".NET ile yazılmış script modlarını çalıştırır.",
       "openiv": "OpenIV'nin mods klasörü yöntemi için OpenIV.asi'yi sağlar (ileride).",
       "menyoo": "Hikâye modunda araç spawn etmek için trainer (testlerde kullanılır; GTAForge için gerekmez).",
-      "gameconfig-lml": "LML üzerinden oyunun havuz sınırlarını büyütür; update.rpf'ye dokunmaz.",
+      "gameconfig-lml": "Araç modları için gerekir: oyunun sınırlarını büyütür. GTAForge onu GitHub'daki resmî sayfasından indirip kurabilir.",
       "ragepluginhook": "LSPDFR ve RAGE Plugin Hook eklentileri için gerekir. LSPDFR indirmesinin içinde gelir; LSPDFR arşivini Kurulum ekranına bırakman yeterli.",
       "lspdfr": "Hikâye modunda polislik modu. Callout paketleri bunu ister. Resmî sayfadan indirip arşivi Kurulum ekranına bırakırsan GTAForge kurar.",
       "els": "Polis araçlarının siren ışıkları (ELS uyumlu araçlar için). Resmî sayfadan indirip arşivi Kurulum ekranına bırakırsan GTAForge kurar.",
@@ -562,7 +582,13 @@
     "battleyeNote": "Not: BattlEye açıkken çalışmaz; Rockstar Games Launcher'da kapatman gerekir.",
     "elsNote": "ELS bu oyun sürümünde (3889) ışıkları yakamıyor: ayarlar okunuyor, tuşlar tıklıyor ama ışık yanmıyor. ELS'li araçlar yine kurulur ve ışıksız sürülebilir; ELS'li olmayan polis araçları oyunun kendi siren ve ışıklarıyla çalışır.",
     "dropHint": "Resmî sayfadan indirdiğin zip'i açmadan Kurulum ekranına bırak; GTAForge doğru yere kurar.",
-    "toInstall": "Kurulum'u aç"
+    "toInstall": "Kurulum'u aç",
+    "gameconfig": {
+      "install": "İndir ve kur",
+      "working": "gameconfig indiriliyor…",
+      "done": "gameconfig kuruldu.",
+      "fallback": "İstersen LML paketini resmî sayfadan kendin indir ve zip'i açmadan Kurulum sayfasına bırak."
+    }
   },
   "system": {
     "title": "RPF kütüphanesi ve oyun",
@@ -729,7 +755,11 @@
     "E_NO_SPACE": "Diskte yeterli yer yok; hiçbir şey değişmedi ({{message}}).",
     "E_INTAKE_MISSING_PART": "Çok parçalı arşivin bir parçası eksik ya da bozuk: {{message}}. Bütün parçaları aynı klasöre koy.",
     "E_INTAKE_NEEDS_CONFIRM": "Bu mod 2 GB’tan büyük ve açılması onaylanmadı. Yeniden bırakıp onayla.",
-    "E_MOD_UPDATED_BY": "Bu modun dosyalarını başka bir kurulu mod güncelledi. Önce o güncellemeyi kaldır."
+    "E_MOD_UPDATED_BY": "Bu modun dosyalarını başka bir kurulu mod güncelledi. Önce o güncellemeyi kaldır.",
+    "E_GAMECONFIG_NO_RELEASE": "Oyununun sürümü ({{message}}) için bilinen bir gameconfig yok. Yanlış sürüm oyunu bozabileceği için kurulmadı.",
+    "E_PACK_MISSING": "Paket dosyası bulunamadı: taşınmış ya da silinmiş.",
+    "E_PACK_INVALID": "Bu dosya bir GTAForge mod paketi değil ya da bozulmuş.",
+    "E_BAD_LINK": "Bu link açılamıyor; sadece web adresleri açılır."
   },
   "report": {
     "oivPreset": "ReShade görünümü (ön ayar):",
@@ -1181,7 +1211,7 @@
     "bytesNested": "{{name}}: içindeki arşivler açılıyor · {{done}} yazıldı"
   },
   "summary": {
-    "nothing": "kurulabilecek bir şey yok",
+    "nothing": "Kurulabilecek bir şey yok",
     "cars_one": "{{count}} araç",
     "cars_other": "{{count}} araç",
     "conflicts_one": "{{count}} çakışma",
@@ -1244,7 +1274,7 @@
     "handling": {
       "raiseAdvised": "Araç sınırı: gameconfig’teki chandlingobject {{current}}. Kurulu ve yeni araçlarla ({{items}} handling kaydı) önerilen değer {{needed}}; şimdiki değer ölçülen ihtiyacı karşılıyor ama güvenlik payı yok.",
       "raiseNeeded": "Araç sınırı aşılabilir: chandlingobject {{current}}, en az {{needed}} olmalı ({{items}} handling kaydı). Bu değer yükseltilmezse oyun hikâye modu yüklenirken çökebilir.",
-      "noGameconfig": "Oyunda gameconfig modu yok. Add-on araçlar onsuz oyunu yükleme ekranında kapatır. LML gameconfig paketini indirip zip'i buraya bırak.",
+      "noGameconfig": "Oyunda gameconfig modu yok. Add-on araçlar onsuz oyunu yükleme ekranında kapatır. GTAForge senin için indirip kurabilir.",
       "unknownBuild": "Bu oyun sürümü için ölçülmüş sınır değerleri yok; limit danışmanı öneri vermiyor."
     },
     "archives": {
@@ -1487,7 +1517,7 @@
       "otherVersion": "farklı sürüm"
     },
     "openButton": "Mod paketi aç…",
-    "exportButton": "Mod paketi oluştur",
+    "exportButton": "Paket oluştur",
     "exportTitle": "Mod paketi oluştur",
     "exportHint": "Pakete mod dosyaları girmez; sadece liste: ad, sürüm, arşiv adı, parmak izi, kurulum seçimleri, model adları ve indirme linki. Arkadaşın paketi açınca eksik modların listesini ve indirme linklerini görür; indirip bırakınca GTAForge onları tanır ve aynı ayarlarla kurar.",
     "name": "Paket adı",

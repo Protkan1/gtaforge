@@ -28,6 +28,8 @@ const api = vi.hoisted(() => ({
   modsReplaced: vi.fn(),
   depsInstallDropped: vi.fn(),
   depsOpenPage: vi.fn(),
+  depsDownload: vi.fn(),
+  depsConfirmInstall: vi.fn(),
   modsReplaceWinner: vi.fn(),
   modsPickFiles: vi.fn(),
   modsPickFolder: vi.fn(),
@@ -1704,7 +1706,7 @@ describe("install screen", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Klasör seç/ }));
     expect(await screen.findByRole("button", { name: "Kurulacak bir şey yok" })).toBeDisabled();
     // Nothing recognised: no "0 araç" (owner, Lara).
-    expect(screen.getByTestId("summary-bar")).toHaveTextContent("kurulabilecek bir şey yok");
+    expect(screen.getByTestId("summary-bar")).toHaveTextContent("Kurulabilecek bir şey yok");
     expect(screen.getByTestId("summary-bar")).not.toHaveTextContent("0 araç");
     const row = screen.getByTestId("mod-report");
     fireEvent.click(within(row).getByRole("button", { expanded: false, name: /My Tool/ }));
@@ -1802,6 +1804,8 @@ describe("dependency downloads in the drop (release-blockers 34, 35, 43)", () =>
     renderAt("/");
     const row = await screen.findByTestId("dep-lml");
     expect(row).toHaveTextContent("Zaten kurulu");
+    expect(screen.getByText("Hepsi zaten kurulu, bir şey yapman gerekmiyor.")).toBeInTheDocument();
+    expect(screen.queryByText(/Önce bunlar kurulur/)).toBeNull();
     expect(within(row).getByRole("checkbox")).toBeDisabled();
     expect(screen.queryByRole("button", { name: /bağımlılığı kur/ })).toBeNull();
   });
@@ -1836,8 +1840,14 @@ describe("dependency downloads in the drop (release-blockers 34, 35, 43)", () =>
     fireEvent.click(within(first).getByRole("button"));
     expect(api.depsOpenPage).toHaveBeenCalledWith("lml");
     const bare = screen.getByTestId("bare-gameconfig");
-    expect(bare).toHaveTextContent("LML için yetmez, LML paketini indir");
-    fireEvent.click(within(bare).getByRole("button"));
+    expect(bare).toHaveTextContent("LML için yetmez, LML paketi gerekir");
+    // The download is refused: the way by hand and its page.
+    api.depsDownload.mockRejectedValue({ code: "E_GAMECONFIG_NO_RELEASE", message: "3900" });
+    fireEvent.click(within(bare).getByRole("button", { name: "İndir ve kur" }));
+    expect(await within(bare).findByRole("alert")).toHaveTextContent("(3900)");
+    expect(bare).toHaveTextContent("zip'i açmadan Kurulum sayfasına bırak");
+    expect(api.depsConfirmInstall).not.toHaveBeenCalled();
+    fireEvent.click(within(bare).getByRole("button", { name: "Resmî sayfayı aç" }));
     expect(api.depsOpenPage).toHaveBeenLastCalledWith("gameconfig-lml");
   });
 
@@ -1850,6 +1860,17 @@ describe("dependency downloads in the drop (release-blockers 34, 35, 43)", () =>
     expect(await screen.findByTestId("limit-notes")).toHaveTextContent(
       "Oyunda gameconfig modu yok",
     );
+    // One click: downloaded, installed, and the report is made again.
+    api.depsDownload.mockResolvedValue({ depId: "gameconfig-lml" });
+    api.depsConfirmInstall.mockResolvedValue({ txId: "t", launchedInstaller: false });
+    api.modsCurrent.mockResolvedValue({ ...cars, limitsManaged: true });
+    expect(api.depsDownload).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "İndir ve kur" }));
+    await waitFor(() => {
+      expect(screen.queryByText(/Oyunda gameconfig modu yok/)).toBeNull();
+    });
+    expect(api.depsDownload).toHaveBeenCalledWith("gameconfig-lml");
+    expect(api.depsConfirmInstall).toHaveBeenCalledWith("gameconfig-lml");
     cleanup();
     useInstallSession.getState().reset();
     api.modsCurrent.mockResolvedValue({ ...cars, deps: [{ ...lml, depId: "gameconfig-lml" }] });

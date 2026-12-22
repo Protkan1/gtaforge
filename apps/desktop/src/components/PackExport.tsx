@@ -1,11 +1,11 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Package, Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { NoteBox } from "@/components/ui/note";
-import { api } from "@/lib/api";
+import { api, QK } from "@/lib/api";
 import { useErrorText } from "@/lib/useErrorText";
 
 /**
@@ -16,6 +16,7 @@ import { useErrorText } from "@/lib/useErrorText";
 export function PackExportButton() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const qc = useQueryClient();
   const [saved, setSaved] = useState<string | null>(null);
   return (
     <>
@@ -37,6 +38,7 @@ export function PackExportButton() {
           }}
           onSaved={(path) => {
             setSaved(path);
+            void qc.invalidateQueries({ queryKey: QK.packs });
             setOpen(false);
           }}
         />
