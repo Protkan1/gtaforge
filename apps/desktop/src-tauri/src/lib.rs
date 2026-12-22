@@ -299,7 +299,10 @@ pub fn run() {
             commands::deps_uninstall,
             commands::first_run_check,
             commands::dismiss_deps_prompt,
+            app_update::app_update_settings,
+            app_update::app_update_set_auto,
             app_update::app_update_check,
+            app_update::app_update_download,
             app_update::app_update_install,
         ])
         .build(tauri::generate_context!());

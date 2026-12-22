@@ -291,6 +291,10 @@ pub mod keys {
     pub const STORE_DIR: &str = "store_dir";
     /// A store move in progress (`backup_location::MoveRecord` as JSON).
     pub const STORE_MOVE: &str = "store_move";
+    /// "0": GTAForge does not look for its own updates by itself.
+    pub const APP_UPDATE_AUTO: &str = "app_update_auto";
+    /// When the update server last answered (Unix seconds).
+    pub const APP_UPDATE_CHECKED: &str = "app_update_checked";
 }
 
 #[cfg(test)]

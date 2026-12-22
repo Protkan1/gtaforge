@@ -395,7 +395,7 @@
       },
       "gameRunning": {
         "no": "The game is not running.",
-        "yes": "The game is running ({{processes}}). Close it before installing."
+        "yes": "The game is open. Close it before installing."
       },
       "disk": {
         "ok": "Enough free disk space ({{freeGb}} GB free).",
@@ -765,7 +765,7 @@
     "E_GAME_NOT_FOUND": "No GTA V found in this folder (GTA5.exe missing).",
     "E_GAME_NOT_LEGACY": "This is GTA V Enhanced. Only Legacy is supported for now.",
     "E_GAME_VERSION": "Could not read GTA5.exe version information.",
-    "E_GAME_RUNNING": "The game is running ({{message}}). Close it first.",
+    "E_GAME_RUNNING": "The game is open. Close it first.",
     "E_HASH_MISMATCH": "The file does not match the official release (hash differs). It was not installed, for your safety.",
     "E_NO_HASH": "No verified hash is known for this file, so GTAForge will not install it. You can install it manually following the official page.",
     "E_NO_DIRECT_DOWNLOAD": "This source does not allow automatic downloads. Opening the official page.",
@@ -860,7 +860,8 @@
     "E_IMAGE": "The picture could not be read; choose another one.",
     "E_INTAKE_DAMAGED": "The archive is damaged or incomplete: {{message}}. Download it again and retry.",
     "E_INTAKE_UNREADABLE": "GTAForge cannot open this kind of archive: {{message}}. Unpack it yourself and drop the folder here.",
-    "E_APP_UPDATE": "GTAForge could not be updated. Check your connection and try again.",
+    "E_APP_UPDATE": "GTAForge could not be updated. Try again a little later.",
+    "E_APP_UPDATE_OFFLINE": "The internet could not be reached. Check your connection and try again.",
     "E_APP_UPDATE_BUSY": "Something is still running. Try again when it is done.",
     "E_GAMECONFIG_IN_THE_WAY": "Another gameconfig is now where the old one was: {{message}}. Remove it on the Dependencies screen first.",
     "E_LAUNCH_CHECK": "The \"game does not start\" check is running. Finish it or give up first, on the Doctor page.",
@@ -1704,9 +1705,31 @@
     "finish": "Start installing mods"
   },
   "appUpdate": {
-    "found": "GTAForge {{version}} is out. The app closes and opens again during the update.",
-    "installing": "Downloading GTAForge {{version}}…",
-    "install": "Update",
-    "later": "Later"
+    "title": "GTAForge {{version}} is ready",
+    "news": "What is new",
+    "hint": "GTAForge closes, updates and opens again. Your mods and settings are kept.",
+    "install": "Update and restart",
+    "installing": "Starting the update…",
+    "later": "Later",
+    "mark": "A new version is ready",
+    "card": "Updates",
+    "cardHint": "When on, GTAForge looks for a new version at every start and downloads it in the background; it never installs before you press the button. When off, it does not go online for updates by itself.",
+    "auto": "Automatic updates",
+    "installed": "Installed version",
+    "lastCheck": "Last check",
+    "never": "Not checked yet",
+    "check": "Check for updates",
+    "download": "Download",
+    "show": "Update…",
+    "unsupported": "This development build cannot update itself.",
+    "phase": {
+      "checking": "Checking…",
+      "upToDate": "You are up to date.",
+      "offline": "The internet could not be reached. Check your connection and try again.",
+      "failed": "The update could not be fetched. Try again a little later.",
+      "found": "New version: {{version}}",
+      "downloading": "New version: {{version}}, downloading…",
+      "ready": "New version: {{version}}, ready to install."
+    }
   }
 }

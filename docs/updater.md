@@ -7,14 +7,17 @@ development builds hold no updater code.
 
 | Rule | How |
 |---|---|
-| Check at every start | One request for `latest.json`, 10 s limit |
-| Install only when the user agrees | Banner "GTAForge X çıktı" with "Güncelle" and "Sonra" ("Sonra" lasts until the next start) |
-| No internet: say nothing | Any error of the check is only written to the log |
-| Not while the game runs | Same check as every install (`E_GAME_RUNNING`), before the download and again before the installer starts |
-| Not during an install or any other work | Every command holds `AppState::work` for reading; the update needs it for writing and does not wait (`E_APP_UPDATE_BUSY`). While it holds it, no new work starts. The banner is hidden during an analysis or install |
+| Check at every start (0.1.5: only while "Otomatik güncelleme" is on, the default) | One request for `latest.json`, 10 s limit. Switched off, the backend refuses the automatic question, so nothing goes online by itself |
+| Download in the background | The installer is kept whole in memory, its signature is checked, then it is written to `cache/app-update` in the app data (temp file, rename). A cut-off download leaves nothing. A kept file is checked again every time it is read; it goes once the app is up to date |
+| Install only when the user agrees | A window with the version, what is new, "Güncelle ve yeniden başlat" and "Sonra". "Sonra" lasts until the next start; a dot on "Ayarlar" and a button there remain |
+| Never in the way | The window waits while mods are analysed, reviewed or installed, during any other change, the first-run guide, the "Oyun açılmıyor" helper, or while any window or menu is open |
+| No answer: say nothing at the start | It is only written to the log. The button "Güncellemeleri denetle" in the settings says "Güncelsin", "Yeni sürüm var", "İnternete ulaşılamadı" or "Güncelleme alınamadı" |
+| Not while the game runs | Same check as every install (`E_GAME_RUNNING`), before the installer starts |
+| Not during an install or any other work | Every command holds `AppState::work` for reading; the update needs it for writing and does not wait (`E_APP_UPDATE_BUSY`). While it holds it, no new work starts. |
 | Only our own releases | The plugin checks the signature of the installer with the public key in the app; `requireSignedVersion` also binds the version number, so an old release cannot be passed off as new |
 
-Code: `apps/desktop/src-tauri/src/app_update.rs`, `AppUpdateBanner.tsx`.
+Code: `apps/desktop/src-tauri/src/app_update.rs`, `store/appUpdate.ts`,
+`AppUpdateDialog.tsx`, `AppUpdateCard.tsx`.
 Library: `tauri-plugin-updater` (MIT OR Apache-2.0), optional, behind the
 cargo feature `updater`. Address and public key: `tauri.release.conf.json`.
 Builds without them answer "nothing new" without going online.
@@ -45,7 +48,9 @@ made and kept by the owner only: never in the repo, a chat, a log or an issue.
    npm packages and build scripts never see it.
 3. `apps/desktop/scripts/release-manifest.mjs` checks the signature with the
    public key in the app (key, file, version) and writes `latest.json`. A
-   wrong key stops the build here.
+   wrong key stops the build here, and so does a version without short news
+   in both languages in `data/whats-new.json`. The news are not signed: the
+   app shows at most 6 lines of 200 characters, as plain text.
 4. The tag's **draft** release gets the installer and `latest.json`. Nobody
    is offered it yet.
 5. When the owner **publishes** the release, `update-channel.yml` copies its
@@ -81,6 +86,11 @@ releases are pre-releases.
   old mod with the new version.
 
 ## Test plan: 0.1.3 → 0.1.4 (owner's PC first)
+
+**Passed on the owner's PC, 2026-12-22:** steps 0 to 6. Restarting the app was
+enough, signing out of Windows was not needed. Refused while the game ran;
+all 100 mods kept, the disabled one stayed disabled. Step 7 waits for the
+owner's word.
 
 The published v0.1.3-test does **not** know the test channel (it was written
 after it), so it only reads `latest.json`, like everybody else. The owner's PC

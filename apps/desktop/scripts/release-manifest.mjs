@@ -45,9 +45,26 @@ export function checkSignature(file, signature, pubkey, version) {
 }
 
 /** Only NSIS copies update themselves: an MSI copy would get a second app. */
-export function manifest(installer, tag, version, signature) {
+export function manifest(installer, tag, version, signature, news) {
   const url = `https://github.com/Protkan1/gtaforge/releases/download/${tag}/${installer}`;
-  return { version, platforms: { "windows-x86_64-nsis": { url, signature: signature.trim() } } };
+  return {
+    version,
+    news,
+    platforms: { "windows-x86_64-nsis": { url, signature: signature.trim() } },
+  };
+}
+
+/** The update window's lines (`data/whats-new.json`); a release needs them. */
+export function newsOf(all, version) {
+  const news = all[version];
+  for (const lang of ["tr", "en"]) {
+    const lines = news?.[lang];
+    // The app shows at most 6 lines of 200 characters (`app_update.rs`).
+    if (!lines?.length || lines.length > 6 || lines.some((l) => l.length > 200)) {
+      throw new Error(`data/whats-new.json: ${version} needs 1 to 6 short lines in ${lang}`);
+    }
+  }
+  return news;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -61,9 +78,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const signature = readFileSync(`${installer}.sig`, "utf8");
   checkSignature(readFileSync(installer), signature, pubkey, version);
+  const whatsNew = new URL("../../../data/whats-new.json", import.meta.url);
+  const news = newsOf(JSON.parse(readFileSync(whatsNew, "utf8")), version);
   writeFileSync(
     out,
-    `${JSON.stringify(manifest(basename(installer), tag, version, signature), null, 2)}\n`,
+    `${JSON.stringify(manifest(basename(installer), tag, version, signature, news), null, 2)}\n`,
   );
   console.log(`signature ok: ${basename(installer)}, version ${version}`);
 }

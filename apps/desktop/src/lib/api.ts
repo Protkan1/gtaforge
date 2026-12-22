@@ -50,7 +50,21 @@ export interface SystemInfo {
 /** A newer version of GTAForge itself (docs/updater.md). */
 export interface AppUpdate {
   version: string;
-  notes: string | null;
+  /** What is new, short lines in both languages; may be empty. */
+  news: Record<"tr" | "en", string[]>;
+}
+
+/** The answer to "is there a newer GTAForge?" (docs/updater.md). */
+export type AppUpdateAnswer =
+  { kind: "off" | "upToDate" | "offline" | "failed" } | { kind: "found"; update: AppUpdate };
+
+export interface AppUpdateSettings {
+  version: string;
+  /** This build can update itself (release builds only). */
+  supported: boolean;
+  auto: boolean;
+  /** When the server last answered, seconds since 1970. */
+  checkedAt: number | null;
 }
 
 /** Facts for "Sorun raporunu kopyala": no path, no user name. */
@@ -1047,7 +1061,10 @@ export const api = {
   packsForget: (path: string) => call<null>("packs_forget", { path }),
   modsPickFolder: () => call<string[]>("mods_pick_folder"),
   /** A newer GTAForge, or null (also offline and while switched off). */
-  appUpdateCheck: () => call<AppUpdate | null>("app_update_check"),
+  appUpdateSettings: () => call<AppUpdateSettings>("app_update_settings"),
+  appUpdateSetAuto: (on: boolean) => call<AppUpdateSettings>("app_update_set_auto", { on }),
+  appUpdateCheck: (byUser: boolean) => call<AppUpdateAnswer>("app_update_check", { byUser }),
+  appUpdateDownload: (version: string) => call<null>("app_update_download", { version }),
   appUpdateInstall: (version: string) => call<null>("app_update_install", { version }),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),
   backupInfo: (which: FolderWhich = "backups") => call<BackupInfo>("backup_info", { which }),
@@ -1154,6 +1171,7 @@ export interface BackupCleanup {
 
 export const QK = {
   limitsSetting: ["limits-setting"] as const,
+  appUpdate: ["app-update"] as const,
   systemInfo: ["systemInfo"] as const,
   games: ["games"] as const,
   doctor: ["doctor"] as const,

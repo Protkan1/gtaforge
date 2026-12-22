@@ -4,12 +4,13 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { cn } from "@/lib/utils";
-import { AppUpdateBanner } from "./AppUpdateBanner";
+import { AppUpdateDialog } from "./AppUpdateDialog";
 import { LaunchCheckBanner } from "@/components/LaunchCheckBanner";
 import { BuildChangeBanner } from "./BuildChangeBanner";
 import { FirstRunRedirect } from "./FirstRunRedirect";
 import { NAV_ITEMS } from "./nav";
 import { listenSession, useInstallSession } from "@/store/installSession";
+import { useAppUpdate } from "@/store/appUpdate";
 import { useSettings } from "@/store/settings";
 import { SafetyBanner } from "./SafetyBanner";
 import { ReShadeAutoFix } from "./ReShadeAutoFix";
@@ -35,6 +36,21 @@ function BackgroundWork() {
         ? t("install.backgroundInstall")
         : t("install.backgroundAnalysis", { done: finished, total: items.length })}
     </NavLink>
+  );
+}
+
+/** The mark that stays after "Sonra", or while an update waits. */
+function UpdateMark() {
+  const { t } = useTranslation();
+  const waits = useAppUpdate((s) => s.phase === "ready" || s.phase === "found");
+  if (!waits) return null;
+  return (
+    <span
+      role="img"
+      aria-label={t("appUpdate.mark")}
+      title={t("appUpdate.mark")}
+      className="ml-auto size-2 rounded-full bg-primary"
+    />
   );
 }
 
@@ -70,6 +86,7 @@ export function Layout() {
               >
                 <Icon className="size-4" aria-hidden />
                 {t(key)}
+                {to === "/settings" && <UpdateMark />}
               </NavLink>
             ))}
           </nav>
@@ -77,7 +94,6 @@ export function Layout() {
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
           <SafetyBanner />
-          <AppUpdateBanner />
           <BuildChangeBanner />
           <LaunchCheckBanner />
           <FirstRunRedirect />
@@ -87,6 +103,7 @@ export function Layout() {
         </div>
       </div>
       <ReShadeAutoFix />
+      <AppUpdateDialog />
       <Toaster />
     </MotionConfig>
   );

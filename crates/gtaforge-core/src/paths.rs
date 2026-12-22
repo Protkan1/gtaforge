@@ -53,6 +53,11 @@ impl AppPaths {
         self.root.join("cache").join("gameconfig")
     }
 
+    /// A downloaded new version of GTAForge, until it is installed.
+    pub fn app_updates(&self) -> PathBuf {
+        self.root.join("cache").join("app-update")
+    }
+
     /// Install registry database (M1+).
     pub fn database(&self) -> PathBuf {
         self.root.join("gtaforge.sqlite")

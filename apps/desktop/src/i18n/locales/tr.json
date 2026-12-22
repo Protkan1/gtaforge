@@ -395,7 +395,7 @@
       },
       "gameRunning": {
         "no": "Oyun çalışmıyor.",
-        "yes": "Oyun çalışıyor ({{processes}}). Kurulumdan önce oyunu kapat."
+        "yes": "Oyun açık. Kurulumdan önce oyunu kapat."
       },
       "disk": {
         "ok": "Yeterli disk alanı var ({{freeGb}} GB boş).",
@@ -765,7 +765,7 @@
     "E_GAME_NOT_FOUND": "Bu klasörde GTA V bulunamadı (GTA5.exe yok).",
     "E_GAME_NOT_LEGACY": "Bu GTA V Enhanced. Şimdilik sadece Legacy destekleniyor.",
     "E_GAME_VERSION": "GTA5.exe sürüm bilgisi okunamadı.",
-    "E_GAME_RUNNING": "Oyun çalışıyor ({{message}}). Önce oyunu kapat.",
+    "E_GAME_RUNNING": "Oyun açık. Önce oyunu kapat.",
     "E_HASH_MISMATCH": "Dosya resmî sürümle eşleşmiyor (hash farklı). Güvenlik için kurulmadı.",
     "E_NO_HASH": "Bu dosyanın doğrulanmış hash'i bilinmiyor; GTAForge kurmuyor. Resmî sayfadaki talimatlarla elle kurabilirsin.",
     "E_NO_DIRECT_DOWNLOAD": "Bu kaynak otomatik indirmeye izin vermiyor. Resmî sayfayı açıyorum.",
@@ -860,7 +860,8 @@
     "E_IMAGE": "Resim okunamadı; başka bir resim seç.",
     "E_INTAKE_DAMAGED": "Arşiv bozuk ya da eksik inmiş: {{message}}. Yeniden indirip dene.",
     "E_INTAKE_UNREADABLE": "GTAForge bu arşiv türünü açamıyor: {{message}}. Bu arşivi kendin açıp klasörü buraya bırak.",
-    "E_APP_UPDATE": "GTAForge güncellenemedi. İnternetini kontrol edip tekrar dene.",
+    "E_APP_UPDATE": "GTAForge güncellenemedi. Biraz sonra tekrar dene.",
+    "E_APP_UPDATE_OFFLINE": "İnternete ulaşılamadı. Bağlantını kontrol edip yeniden dene.",
     "E_APP_UPDATE_BUSY": "Şu anda bir işlem sürüyor. Bitince tekrar dene.",
     "E_GAMECONFIG_IN_THE_WAY": "Kenara alınanın yerinde şimdi başka bir gameconfig var: {{message}}. Önce onu Bağımlılıklar ekranından kaldır.",
     "E_LAUNCH_CHECK": "\"Oyun açılmıyor\" denemesi sürüyor. Önce onu bitir ya da vazgeç; Doctor ekranında.",
@@ -1704,9 +1705,31 @@
     "finish": "Mod kurmaya başla"
   },
   "appUpdate": {
-    "found": "GTAForge {{version}} çıktı. Güncelleme sırasında uygulama kapanıp yeniden açılır.",
-    "installing": "GTAForge {{version}} indiriliyor…",
-    "install": "Güncelle",
-    "later": "Sonra"
+    "title": "GTAForge {{version}} hazır",
+    "news": "Yenilikler",
+    "hint": "GTAForge kapanır, güncellenir ve yeniden açılır. Modların ve ayarların korunur.",
+    "install": "Güncelle ve yeniden başlat",
+    "installing": "Güncelleme başlıyor…",
+    "later": "Sonra",
+    "mark": "Yeni sürüm hazır",
+    "card": "Güncellemeler",
+    "cardHint": "Açıkken GTAForge her açılışta yeni sürüme bakar ve arka planda indirir; sen düğmeye basmadan kurmaz. Kapalıyken güncelleme için kendiliğinden internete çıkmaz.",
+    "auto": "Otomatik güncelleme",
+    "installed": "Kurulu sürüm",
+    "lastCheck": "Son denetleme",
+    "never": "Henüz denetlenmedi",
+    "check": "Güncellemeleri denetle",
+    "download": "İndir",
+    "show": "Güncelle…",
+    "unsupported": "Bu geliştirme derlemesi kendini güncelleyemez.",
+    "phase": {
+      "checking": "Denetleniyor…",
+      "upToDate": "Güncelsin.",
+      "offline": "İnternete ulaşılamadı. Bağlantını kontrol edip yeniden dene.",
+      "failed": "Güncelleme alınamadı. Biraz sonra yeniden dene.",
+      "found": "Yeni sürüm var: {{version}}",
+      "downloading": "Yeni sürüm var: {{version}}, indiriliyor…",
+      "ready": "Yeni sürüm var: {{version}}, kurulmaya hazır."
+    }
   }
 }
