@@ -70,7 +70,7 @@ build that only some people should get.
 
 ## Checks
 
-- `app_update::tests::a_signed_build_is_accepted` (ignored, needs a signed
+- `tests/signed_update.rs` in `src-tauri` (ignored, needs a signed
   build from CI in `GTAFORGE_SIGNED_BUILD`): the updater library accepts the
   build and refuses it under another version number.
 - Open: a real update from 0.1.3 to the next version, also offline, with the

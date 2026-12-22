@@ -22,6 +22,18 @@ fn main() {
                 .windows_attributes(tauri_build::WindowsAttributes::new().window_icon_path(icon));
         }
     }
+    // A test that starts a Tauri app (tests/signed_update.rs) needs the same
+    // Common Controls 6 manifest as the app, or Windows does not load it.
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")
+        && std::env::var_os("CARGO_FEATURE_UPDATER").is_some()
+    {
+        println!("cargo:rustc-link-arg-tests=/MANIFEST:EMBED");
+        println!(
+            "cargo:rustc-link-arg-tests=/MANIFESTDEPENDENCY:type='win32' \
+             name='Microsoft.Windows.Common-Controls' version='6.0.0.0' \
+             processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"
+        );
+    }
     println!("cargo:rerun-if-changed=icons/icon.ico");
     tauri_build::try_build(attrs).expect("tauri build script failed");
 }
