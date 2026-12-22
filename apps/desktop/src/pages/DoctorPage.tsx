@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { BackupLocationCard } from "@/components/BackupLocationCard";
 import { ChecksPanel } from "@/components/ChecksPanel";
 import { DependenciesPanel } from "@/components/DependenciesPanel";
@@ -32,7 +32,11 @@ export function DoctorPage() {
 
   return (
     <>
-      <PageHeader title={t("doctor.title")} description={t("doctor.description")} />
+      <PageHeader title={t("doctor.title")} description={t("doctor.description")}>
+        <Button asChild size="sm" variant="secondary">
+          <Link to="/setup">{t("setup.reopen")}</Link>
+        </Button>
+      </PageHeader>
 
       <div role="tablist" aria-label={t("doctor.title")} className="mb-4 flex gap-1 border-b">
         {(["checks", "deps", "disk"] as const).map((id) => (

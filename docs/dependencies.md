@@ -32,7 +32,8 @@ The sources and terms behind that file are in `docs/licenses.md`.
    normal, interactive mode, and only after their hash matches. The user runs
    the setup.
 8. **First run:** if a required dependency is missing or incompatible, the app
-   opens Doctor → Dependencies once. The user can dismiss the prompt.
+   opens the first-run guide (`/setup`) once. The user can skip it and open
+   it again from the Doctor.
 
 9. **Dropping the official zip on the Install screen** (`dropInstall`, owner
    2026-12-21 / 2026-12-22): Script Hook V, LML and the gameconfig package

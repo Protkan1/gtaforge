@@ -53,6 +53,7 @@ macro_rules! from_coded {
     )*};
 }
 from_coded!(
+    gtaforge_core::backup_cleanup::CleanupError,
     gtaforge_core::backup_location::MoveError,
     gtaforge_core::game::GameError,
     gtaforge_core::journal::JournalError,
@@ -969,6 +970,35 @@ pub async fn backup_pick_folder(
             .into_path()
             .map_err(|e| CommandError::new("E_IO", e))?;
         plan_backup_move(state, which.unwrap_or_default(), &path).map(Some)
+    })
+    .await
+}
+
+/// What "Eski yedekleri temizle" would delete; changes nothing.
+#[tauri::command]
+pub async fn backup_cleanup_plan(
+    app: AppHandle,
+) -> CmdResult<gtaforge_core::backup_cleanup::Cleanup> {
+    blocking(app, |_, state| {
+        let db = lock(&state.db);
+        let dir = backups(&db, state);
+        Ok(gtaforge_core::backup_cleanup::plan(&db, &dir)?)
+    })
+    .await
+}
+
+/// Deletes the old backups the user was shown and confirmed. The database
+/// stays locked, so no installation can start meanwhile.
+#[tauri::command]
+pub async fn backup_cleanup_run(
+    app: AppHandle,
+    files: u64,
+    bytes: u64,
+) -> CmdResult<gtaforge_core::backup_cleanup::Cleanup> {
+    blocking(app, move |_, state| {
+        let db = lock(&state.db);
+        let dir = backups(&db, state);
+        Ok(gtaforge_core::backup_cleanup::run(&db, &dir, files, bytes)?)
     })
     .await
 }

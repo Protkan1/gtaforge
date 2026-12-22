@@ -993,6 +993,9 @@ export const api = {
     call<BackupMovePlan>("backup_plan_move", { folder, which }),
   backupMove: (folder: string, which: FolderWhich = "backups") =>
     call<BackupInfo>("backup_move", { folder, which }),
+  backupCleanupPlan: () => call<BackupCleanup>("backup_cleanup_plan"),
+  backupCleanupRun: (files: number, bytes: number) =>
+    call<BackupCleanup>("backup_cleanup_run", { files, bytes }),
   onBackupProgress: (handler: (p: BackupProgress) => void): Promise<UnlistenFn> =>
     inTauri()
       ? listen<BackupProgress>("backups://progress", (ev) => {
@@ -1075,6 +1078,14 @@ export interface SoundAssignment {
   partIndex: number;
   model: string;
   sound: string | null;
+}
+
+/** "Eski yedekleri temizle": what goes (or went) and what stays. */
+export interface BackupCleanup {
+  files: number;
+  bytes: number;
+  keptFiles: number;
+  keptBytes: number;
 }
 
 export const QK = {

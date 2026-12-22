@@ -108,6 +108,15 @@ fn analyse(e: &Env, folder: &str) -> BatchMod {
     }
 }
 
+/// "Eski yedekleri temizle" as the user would run it; how many files went.
+fn clean_backups(db: &Db, backups: &Path) -> u64 {
+    use gtaforge_core::backup_cleanup as bc;
+    let p = bc::plan(db, backups).expect("clean-up plan");
+    bc::run(db, backups, p.files, p.bytes)
+        .expect("clean-up")
+        .files
+}
+
 fn pack_models(game: &Path, folder: &str) -> Vec<String> {
     let mut a =
         Archive::open(std::fs::File::open(game.join(folder).join("dlc.rpf")).expect("open"))
@@ -768,6 +777,11 @@ fn gameconfig_is_managed_with_car_installs_and_gives_mods_back() {
         .is_none()
     );
 
+    // Old backups are cleaned first (38): old versions of the car pack and
+    // of GTAForge's gameconfig go, the disabled mods' files stay.
+    assert!(clean_backups(&e.db, &e.backups) > 0);
+    assert_eq!(clean_backups(&e.db, &e.backups), 0);
+
     // Removing it brings both disabled mods back with their own files.
     put(
         &e.game,
@@ -811,6 +825,9 @@ fn gameconfig_is_managed_with_car_installs_and_gives_mods_back() {
     assert_eq!(mod_install::installed(&e.db).expect("list").len(), 1);
     assert!(!gameconfig::remove(&e.db, &journal, &e.game, &e.work).expect("again"));
 
+    // Car A can still be removed after a clean-up, and leaves nothing.
+    clean_backups(&e.db, &e.backups);
+
     // Management on again with a car installed: installed without a new car
     // (Settings -> Advanced, E4).
     gameconfig::set_managed(&e.db, true).expect("on");
@@ -831,6 +848,37 @@ fn gameconfig_is_managed_with_car_installs_and_gives_mods_back() {
         ["lml/gameconfig".to_string(), "lml/gc_other".to_string()]
     );
     u.discard();
+}
+
+/// Release blocker 38: after a clean-up every installed car can still be
+/// removed, one by one, and the pack rebuilt for the rest.
+#[test]
+fn cars_are_removed_cleanly_after_the_old_backups_are_gone() {
+    let e = env();
+    let journal = Journal::new(&e.db, &e.backups);
+    let mut ids = Vec::new();
+    for m in ["cara", "carb", "carc"] {
+        put(&e.downloads, &format!("{m}/{m}/dlc.rpf"), &dlc_rpf(m));
+        let batch = vec![analyse(&e, m)];
+        ids.push(batch[0].analysis.mod_id.clone());
+        let p = mod_install::prepare_install(&e.db, &e.game, &e.work, &batch, &[], 10).expect("p");
+        mod_install::commit_install(&e.db, &journal, &e.game, p).expect("install");
+    }
+    let mut cleaned = 0;
+    for id in ids {
+        cleaned += clean_backups(&e.db, &e.backups);
+        let p = mod_install::prepare_uninstall(&e.db, &e.game, &e.work, &id).expect("plan");
+        mod_install::commit_uninstall(&e.db, &journal, &e.game, p).expect("remove");
+    }
+    assert!(cleaned > 0, "old pack versions went");
+    assert!(mod_install::installed(&e.db).expect("list").is_empty());
+    assert!(
+        std::fs::read_dir(e.game.join("lml"))
+            .expect("lml")
+            .flatten()
+            .all(|d| !d.path().is_dir()),
+        "nothing left behind"
+    );
 }
 
 /// A32 fault injection: a car install that fails after the community

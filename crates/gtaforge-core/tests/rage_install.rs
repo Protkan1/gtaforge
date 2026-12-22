@@ -89,6 +89,15 @@ fn callouts(e: &Env) {
     put(&e.downloads, "Calls/README.txt", b"hi");
 }
 
+/// "Eski yedekleri temizle" as the user would run it; how many files went.
+fn clean_backups(db: &Db, backups: &Path) -> u64 {
+    use gtaforge_core::backup_cleanup as bc;
+    let p = bc::plan(db, backups).expect("clean-up plan");
+    bc::run(db, backups, p.files, p.bytes)
+        .expect("clean-up")
+        .files
+}
+
 #[test]
 fn lspdfr_and_a_callout_pack_install_and_the_users_xinput_comes_back() {
     let e = env();
@@ -142,6 +151,8 @@ fn lspdfr_and_a_callout_pack_install_and_the_users_xinput_comes_back() {
         b"rph xinput"
     );
 
+    // Old backups are cleaned first: what removal needs must stay (38).
+    clean_backups(&e.db, &e.backups);
     // As the app does: the backup folder is given, the user's file is in it.
     let ids: Vec<String> = mod_install::installed(&e.db)
         .expect("list")

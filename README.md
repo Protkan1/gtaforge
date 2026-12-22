@@ -20,12 +20,26 @@ orijinal dosyalarına dokunulmaz.
 2. Çalıştır. Kurulum dosyası henüz imzalı olmadığı için Windows
    "Windows kişisel bilgisayarınızı korudu" diyebilir:
    **Ek bilgi → Yine de çalıştır**.
-3. GTAForge'u aç; oyunu kendisi bulur. **Bağımlılıklar** sayfasından
-   eksikleri gör. Script Hook V ve LML'yi resmî sayfalarından indirip
-   zip'leri açmadan **Kurulum** sayfasına bırak; gameconfig'i ise
-   Bağımlılıklar sayfasındaki **İndir** düğmesiyle GTAForge kurar. Mod arşivlerini de
-   Kurulum sayfasına bırakabilirsin. Araç modları için LML ve gameconfig
-   gereklidir.
+3. GTAForge'u aç ve aşağıdaki ilk kurulumu yap.
+
+### İlk kurulum
+
+GTAForge ilk açılışta bu adımları sırayla gösterir; sonradan **Doctor →
+İlk kurulum adımları** ile yeniden açabilirsin.
+
+1. **Oyun:** GTA V Legacy klasörünü kendisi bulur; bulamazsa klasörü seç.
+2. **Kontrol:** Doctor eksik Windows bileşenlerini (Visual C++, .NET
+   Framework 4.8) ve sorunlu dosyaları söyler.
+3. **LML:** resmî sayfasından indir, zip'i açmadan pencereye bırak.
+4. **gameconfig:** **İndir** düğmesine bas. Bu olmadan add-on araçlar oyunu
+   yükleme ekranında kapatır.
+5. **ASI yükleyici, Heap Adjuster, Packfile Limit Adjuster:** ekrandaki
+   düğmelerle kur.
+6. **Script modları için:** Script Hook V zip'ini de aynı şekilde bırak;
+   ScriptHookVDotNet'i Doctor'daki bağımlılıklar listesinden indir.
+
+Sonra mod arşivlerini **Kurulum** sayfasına bırak. Dosyaları oyun klasörüne
+elle kopyalama; GTAForge doğru yere koyar ve geri alabilir.
 
 Şu an erken test aşamasındadır; bilinen sorunlar:
 [`data/known-issues.json`](data/known-issues.json) ve
@@ -55,12 +69,27 @@ Every change can be undone; original game files are never modified.
    [Releases](https://github.com/Protkan1/gtaforge/releases).
 2. Run it. The installer is not signed yet, so Windows may show "Windows
    protected your PC": **More info → Run anyway**.
-3. Open GTAForge; it finds the game itself. The **Dependencies** page
-   shows what is missing. Download Script Hook V and LML from their
-   official pages and drop the zips, unopened, on the **Install** page;
-   GTAForge installs the gameconfig with the **Download** button on the
-   Dependencies page. Mod archives go to the Install page too. Car mods need
-   LML and the gameconfig.
+3. Open GTAForge and do the first-time setup below.
+
+### First-time setup
+
+GTAForge shows these steps on its first start; open them again with
+**Doctor → First-time setup steps**.
+
+1. **Game:** it finds the GTA V Legacy folder itself; if not, choose it.
+2. **Check:** the Doctor names missing Windows components (Visual C++, .NET
+   Framework 4.8) and problem files.
+3. **LML:** download it from its official page and drop the zip, unopened,
+   on the window.
+4. **gameconfig:** press **Download**. Without it, add-on cars close the
+   game on the loading screen.
+5. **ASI loader, Heap Adjuster, Packfile Limit Adjuster:** install them with
+   the buttons on the screen.
+6. **For script mods:** drop the Script Hook V zip the same way, and
+   download ScriptHookVDotNet from the Doctor's dependency list.
+
+Then drop mod archives on the **Install** page. Do not copy files into the
+game folder by hand; GTAForge puts them in the right place and can undo it.
 
 This is an early test build; known issues:
 [`data/known-issues.json`](data/known-issues.json) and

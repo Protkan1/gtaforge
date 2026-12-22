@@ -2856,7 +2856,7 @@ describe("map packs (M4)", () => {
     expect(screen.getByText(/sabit bağlantı \(hard link\)/)).toBeInTheDocument();
     // Store first (largest real use), the lml folder apart, not in the total.
     const rows = screen.getAllByTestId(/^usage-(mods|folder)/);
-    expect(rows[0]).toHaveTextContent("Mod mağazası");
+    expect(rows[0]).toHaveTextContent("Mod deposu");
     expect(screen.getByTestId("usage-lml")).toHaveTextContent("Oyunun lml klasörü");
     fireEvent.click(within(screen.getByTestId("usage-mods")).getByRole("button"));
     fireEvent.click(within(screen.getByTestId("usage-group:vehicle")).getByRole("button"));
@@ -4776,7 +4776,7 @@ describe("large mods (M4.5a)", () => {
     renderAt("/");
     fireEvent.click(await screen.findByRole("button", { name: /Arşiv seç/ }));
     expect(await screen.findByTestId("large-same-disk")).toHaveTextContent("D:\\GTAForge Mods");
-    expect(screen.getByRole("link", { name: "Mağaza ayarlarına git" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Depo ayarlarına git" })).toHaveAttribute(
       "href",
       "/settings#store-location",
     );

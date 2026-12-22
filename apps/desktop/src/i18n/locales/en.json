@@ -645,7 +645,7 @@
   },
   "store": {
     "title": "Mod store location",
-    "hint": "GTAForge keeps a full copy of every mod here; disabling, enabling and rebuilding packs use it. On the game's disk, large files are linked (hard link) instead of copied and take no extra space.",
+    "hint": "Copies of your installed mods, so you can switch a mod off and on even after deleting its zip. On the game's disk, large files do not take space twice.",
     "where": "Folder",
     "default": "(default)",
     "size": "Size",
@@ -759,7 +759,8 @@
     "E_GAMECONFIG_NO_RELEASE": "No gameconfig is known for your game version ({{message}}). The wrong one can break the game, so nothing was installed.",
     "E_PACK_MISSING": "The pack file was not found: it was moved or deleted.",
     "E_PACK_INVALID": "This file is not a GTAForge mod pack, or it is damaged.",
-    "E_BAD_LINK": "This link cannot be opened; only web addresses are."
+    "E_BAD_LINK": "This link cannot be opened; only web addresses are.",
+    "E_CLEANUP_CHANGED": "The backups changed in the meantime; nothing was deleted. Try again."
   },
   "report": {
     "oivPreset": "ReShade look (preset):",
@@ -1397,7 +1398,7 @@
     "scannedAt": "Last scan: {{date}}",
     "real": "Real disk usage",
     "apparent": "Apparent size",
-    "explain": "When the store and the game are on the same disk, GTAForge does not copy files but hard-links them: the file is on the disk once but shows in both folders. \"Apparent size\" is the total Explorer shows and counts these files twice; \"Real disk usage\" counts each file once.",
+    "explain": "When the store and the game are on the same disk, GTAForge does not copy files but hard-links them: the file is on the disk once but shows in both folders. \"Apparent size\" is the total Explorer shows and counts these files twice; \"Real disk usage\" counts each file once. The mod store keeps copies of your installed mods, so you can switch a mod off and on even after deleting its zip.",
     "lmlNote": "The game's lml folder holds most mod files; it overlaps the mods, so it is not added to the total.",
     "back": "Back",
     "openInGarage": "Open in Garage",
@@ -1539,5 +1540,55 @@
     "summary": "{{name}} pack · {{count}} mods to install",
     "doneTitle": "{{name}} pack installed · {{installed}}/{{total}} mods",
     "partOf": "These mods are part of the {{name}} pack"
+  },
+  "cleanup": {
+    "button": "Clean up old backups…",
+    "checking": "Calculating…",
+    "nothing": "There are no old backups to delete.",
+    "title": "Delete old backups?",
+    "frees": "{{count}} files will be deleted, which frees {{size}}.",
+    "goes": "Deleted:",
+    "goesRemoved": "Old files of mods you removed",
+    "goesPacks": "Older versions of GTAForge's car packs",
+    "stays": "Kept: {{count}} files ({{size}}). What is needed to undo your installed mods and dependencies, and your own files, is not deleted.",
+    "final": "This cannot be undone. The game folder and your installed mods are not touched.",
+    "confirm": "Delete {{size}}",
+    "working": "Deleting…",
+    "done": "{{count}} old backups deleted, {{size}} freed."
+  },
+  "setup": {
+    "title": "First-time setup",
+    "description": "Let's get what mods need in place, one step at a time. You can leave at any time and come back from the Doctor page.",
+    "skip": "Skip for now",
+    "reopen": "First-time setup steps",
+    "step": {
+      "game": "Find the game",
+      "checks": "Check",
+      "deps": "What is missing",
+      "done": "Ready"
+    },
+    "text": {
+      "game": "GTAForge looks for the GTA V Legacy folder itself. If the right one is not selected, search again or choose the folder yourself.",
+      "checks": "Your game folder and Windows are being checked. The buttons on red and yellow lines help you fix the problem.",
+      "deps": "Mods need these to work. Install them one after the other; each one leaves the list by itself once installed.",
+      "done": "You can now drop mod archives on the Install page. Script mods also need Script Hook V and ScriptHookVDotNet; the install report says so when they are missing. Do not join GTA Online with a modded game."
+    },
+    "progress": "{{done}} of {{total}} ready. Next:",
+    "howTitle": "How to install it",
+    "how": {
+      "lml": "Download the LML zip with “Open official page” and drop it on this window without unpacking it. GTAForge recognises and installs it.",
+      "gameconfig-lml": "Press “Download”; GTAForge downloads the right version, checks it and installs it. If that fails, download the LML package from the official page and drop the zip on this window without unpacking it.",
+      "asi-loader": "Press “Download”. If you also install Script Hook V, dropping its zip on this window is enough; it brings a loader that does the same job.",
+      "heap-adjuster": "Download the file with “Open official page”, then choose the file you downloaded. GTAForge checks and installs it.",
+      "packfile-limit-adjuster": "Download the file with “Open official page”, then choose the file you downloaded. GTAForge checks and installs it."
+    },
+    "later": "I will do this later",
+    "left": "Left for later: {{names}}. Without them some mods can close the game.",
+    "complete": "Everything required is installed.",
+    "install": "Install",
+    "unknownFile": "This file is not one of the required tools. Make sure you downloaded the right one.",
+    "back": "Back",
+    "next": "Continue",
+    "finish": "Start installing mods"
   }
 }

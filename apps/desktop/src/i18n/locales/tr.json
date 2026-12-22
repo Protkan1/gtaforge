@@ -74,12 +74,12 @@
       "text_one": "Bu mod açılınca 2 GB’tan büyük olacak. Açmadan önce onayın gerekiyor.",
       "text_other": "Bu modlar açılınca 2 GB’tan büyük olacak. Açmadan önce onayın gerekiyor.",
       "parts": "{{count}} parça",
-      "storeFree": "Mağaza diskinde boş",
+      "storeFree": "Depo diskinde boş",
       "needed": "Gereken (pay dahil)",
-      "storeDir": "Mağaza",
-      "noSpace": "Mağaza diskinde yeterli yer yok. Yer aç ya da mağazayı başka bir diske taşı.",
-      "sameDisk": "Mağaza oyunla farklı bir diskte. Oyunun diskine taşırsan büyük dosyalar oyuna kopyalanmaz, bağlanır ve iki kat yer kaplamaz. Öneri: {{path}}",
-      "moveStore": "Mağaza ayarlarına git",
+      "storeDir": "Depo",
+      "noSpace": "Depo diskinde yeterli yer yok. Yer aç ya da depoyu başka bir diske taşı.",
+      "sameDisk": "Depo oyunla farklı bir diskte. Oyunun diskine taşırsan büyük dosyalar oyuna kopyalanmaz, bağlanır ve iki kat yer kaplamaz. Öneri: {{path}}",
+      "moveStore": "Depo ayarlarına git",
       "confirm": "Aç ve analiz et",
       "failed": "Okunamadı: {{name}}",
       "split": "dış arşiv {{outer}} + içindeki {{count}} paket {{nested}}",
@@ -443,11 +443,11 @@
         "unknown": "Yedek diskindeki boş alan okunamadı."
       },
       "store": {
-        "ok": "Mağaza diskinde yeterli yer var ({{freeGb}} GB boş; mağaza {{size}}).",
-        "tight": "Mağaza diskinde yer az ({{freeGb}} GB boş). Mağazayı başka bir diske taşıyabilirsin.",
-        "low": "Mağaza diskinde yer çok az ({{freeGb}} GB boş). Büyük modlar açılamaz; mağazayı başka bir diske taşı.",
-        "suggest": "Mağaza varsayılan konumda ve o diskte yer az ({{freeGb}} GB boş). Önerilen: {{suggestion}}",
-        "unknown": "Mağaza diskindeki boş alan okunamadı."
+        "ok": "Depo diskinde yeterli yer var ({{freeGb}} GB boş; depo {{size}}).",
+        "tight": "Depo diskinde yer az ({{freeGb}} GB boş). Depoyu başka bir diske taşıyabilirsin.",
+        "low": "Depo diskinde yer çok az ({{freeGb}} GB boş). Büyük modlar açılamaz; depoyu başka bir diske taşı.",
+        "suggest": "Depo varsayılan konumda ve o diskte yer az ({{freeGb}} GB boş). Önerilen: {{suggestion}}",
+        "unknown": "Depo diskindeki boş alan okunamadı."
       },
       "enhancedAsiLoader": {
         "found": "Legacy oyun klasöründe Enhanced sürümün ASI yükleyicisi var: {{files}}. Legacy'de gerekmez ve oyunun açılışta kapanmasına yol açabilir. Kenara alırsan dosya silinmez, yedeklerde durur.",
@@ -478,7 +478,7 @@
       "cleanEmptyFolders": "Temizle",
       "removeOrphanFolders": "Kaldır",
       "changeBackupLocation": "Yedek konumunu değiştir",
-      "changeStoreLocation": "Mağaza konumunu değiştir",
+      "changeStoreLocation": "Depo konumunu değiştir",
       "putEnhancedLoaderAside": "Kenara al",
       "restoreEnhancedLoader": "Geri koy"
     },
@@ -644,8 +644,8 @@
     "progress": "{{done}} / {{total}} dosya kopyalandı"
   },
   "store": {
-    "title": "Mağaza konumu",
-    "hint": "GTAForge her modun tam bir kopyasını burada saklar; devre dışı bırakma, yeniden etkinleştirme ve paketlerin yeniden kurulması bunlarla çalışır. Oyunla aynı diskteyse büyük dosyalar kopyalanmaz, bağlanır (hard link) ve iki kat yer kaplamaz.",
+    "title": "Mod deposu konumu",
+    "hint": "Kurulu modların kopyaları; zip'i silsen bile modu açıp kapatabilmen için. Oyunla aynı diskteyse büyük dosyalar iki kez yer kaplamaz.",
     "where": "Klasör",
     "default": "(varsayılan)",
     "size": "Boyut",
@@ -654,10 +654,10 @@
     "suggestion": "Bu diskte yer az. Daha çok boş yeri olan bir disk var: {{path}}",
     "useSuggestion": "Oraya taşı",
     "change": "Konumu değiştir…",
-    "pickTitle": "Mağaza için klasör seç",
+    "pickTitle": "Depo için klasör seç",
     "interrupted": "Yarım kalmış bir taşıma var; uygulama yeniden açılınca tamamlanır veya geri alınır.",
-    "moved": "Mağaza taşındı: {{path}}",
-    "confirmTitle": "Mağaza taşınsın mı?",
+    "moved": "Depo taşındı: {{path}}",
+    "confirmTitle": "Depo taşınsın mı?",
     "confirmText": "{{count}} dosya ({{size}}) yeni klasöre taşınacak.",
     "from": "Şu an",
     "to": "Yeni",
@@ -743,14 +743,14 @@
     "E_BACKUP_BUSY": "Şu an bir kurulum veya kaldırma sürüyor; bitince tekrar dene.",
     "E_BACKUP_COPY": "Kopyalama başarısız oldu, hiçbir şey değişmedi; yedekler eski yerinde ({{message}}).",
     "E_STORE_NO_FOLDER": "Klasör bulunamadı ({{message}}).",
-    "E_STORE_SAME": "Mağaza zaten bu klasörde.",
-    "E_STORE_NESTED": "Yeni klasör eski mağaza klasörünün içinde olamaz, onu da içeremez.",
-    "E_STORE_IN_GAME": "Mağaza oyun klasörüne konamaz.",
+    "E_STORE_SAME": "Depo zaten bu klasörde.",
+    "E_STORE_NESTED": "Yeni klasör eski depo klasörünün içinde olamaz, onu da içeremez.",
+    "E_STORE_IN_GAME": "Depo oyun klasörüne konamaz.",
     "E_STORE_NOT_EMPTY": "Hedefte boş olmayan bir “GTAForge Mods” klasörü var ({{message}}).",
     "E_STORE_NO_SPACE": "Seçilen diskte yeterli yer yok ({{message}}).",
-    "E_STORE_MOVING": "Mağaza taşınıyor; kurma, kaldırma ve analiz taşıma bitince yapılabilir.",
+    "E_STORE_MOVING": "Depo taşınıyor; kurma, kaldırma ve analiz taşıma bitince yapılabilir.",
     "E_STORE_BUSY": "Açık bir rapor, süren bir analiz ya da kurulum var. Önce raporu kur ya da kapat, sonra tekrar dene.",
-    "E_STORE_COPY": "Kopyalama başarısız oldu, hiçbir şey değişmedi; mağaza eski yerinde ({{message}}).",
+    "E_STORE_COPY": "Kopyalama başarısız oldu, hiçbir şey değişmedi; depo eski yerinde ({{message}}).",
     "E_STORE_MODIFIED": "GTAForge’un sakladığı kopya değişmiş: {{message}}. Bu dosya oyundakiyle bağlantılıydı (hard link), oyundaki dosya düzenlenmiş olabilir. Hiçbir şey değişmedi; modu kaldırıp yeniden ekle.",
     "E_NO_SPACE": "Diskte yeterli yer yok; hiçbir şey değişmedi ({{message}}).",
     "E_INTAKE_MISSING_PART": "Çok parçalı arşivin bir parçası eksik ya da bozuk: {{message}}. Bütün parçaları aynı klasöre koy.",
@@ -759,7 +759,8 @@
     "E_GAMECONFIG_NO_RELEASE": "Oyununun sürümü ({{message}}) için bilinen bir gameconfig yok. Yanlış sürüm oyunu bozabileceği için kurulmadı.",
     "E_PACK_MISSING": "Paket dosyası bulunamadı: taşınmış ya da silinmiş.",
     "E_PACK_INVALID": "Bu dosya bir GTAForge mod paketi değil ya da bozulmuş.",
-    "E_BAD_LINK": "Bu link açılamıyor; sadece web adresleri açılır."
+    "E_BAD_LINK": "Bu link açılamıyor; sadece web adresleri açılır.",
+    "E_CLEANUP_CHANGED": "Yedekler bu arada değişti, hiçbir şey silinmedi. Tekrar dene."
   },
   "report": {
     "oivPreset": "ReShade görünümü (ön ayar):",
@@ -1397,7 +1398,7 @@
     "scannedAt": "Son tarama: {{date}}",
     "real": "Gerçek disk kullanımı",
     "apparent": "Görünen boyut",
-    "explain": "Mağaza ile oyun aynı diskteyse GTAForge dosyaları kopyalamaz, sabit bağlantı (hard link) kurar: dosya diskte bir kez durur ama iki klasörde de görünür. \"Görünen boyut\" Gezgin'in gösterdiği toplamdır ve bu dosyaları iki kez sayar; \"Gerçek disk kullanımı\" her dosyayı bir kez sayar.",
+    "explain": "Depo ile oyun aynı diskteyse GTAForge dosyaları kopyalamaz, sabit bağlantı (hard link) kurar: dosya diskte bir kez durur ama iki klasörde de görünür. \"Görünen boyut\" Gezgin'in gösterdiği toplamdır ve bu dosyaları iki kez sayar; \"Gerçek disk kullanımı\" her dosyayı bir kez sayar. Mod deposu, kurulu modların kopyalarını tutar; zip'i silsen bile modu açıp kapatabilmen için.",
     "lmlNote": "Oyunun lml klasörü mod dosyalarının çoğunu tutar; modlarla çakıştığı için toplama eklenmez.",
     "back": "Geri",
     "openInGarage": "Garaj'da aç",
@@ -1405,7 +1406,7 @@
     "linked": "{{size}} sabit bağlantı",
     "node": {
       "mods": "Kurulu modlar",
-      "store": "Mod mağazası",
+      "store": "Mod deposu",
       "backups": "Yedekler",
       "lml": "Oyunun lml klasörü"
     },
@@ -1539,5 +1540,55 @@
     "summary": "{{name}} paketi · {{count}} mod kurulacak",
     "doneTitle": "{{name}} paketi kuruldu · {{installed}}/{{total}} mod",
     "partOf": "Bu modlar {{name}} paketinin parçası"
+  },
+  "cleanup": {
+    "button": "Eski yedekleri temizle…",
+    "checking": "Hesaplanıyor…",
+    "nothing": "Silinecek eski yedek yok.",
+    "title": "Eski yedekler silinsin mi?",
+    "frees": "{{count}} dosya silinecek, {{size}} yer açılacak.",
+    "goes": "Silinecekler:",
+    "goesRemoved": "Kaldırdığın modların eski dosyaları",
+    "goesPacks": "GTAForge araç paketlerinin eski sürümleri",
+    "stays": "Kalacaklar: {{count}} dosya ({{size}}). Kurulu modlarını ve bağımlılıkları geri almak için gerekenler ile senin kendi dosyaların silinmez.",
+    "final": "Bu işlem geri alınamaz. Oyun klasörüne ve kurulu modlarına dokunulmaz.",
+    "confirm": "{{size}} sil",
+    "working": "Siliniyor…",
+    "done": "{{count}} eski yedek silindi, {{size}} yer açıldı."
+  },
+  "setup": {
+    "title": "İlk kurulum",
+    "description": "Mod kurmadan önce gerekenleri sırayla tamamlayalım. İstediğin zaman çıkıp Doctor sayfasından geri dönebilirsin.",
+    "skip": "Şimdilik atla",
+    "reopen": "İlk kurulum adımları",
+    "step": {
+      "game": "Oyunu bul",
+      "checks": "Kontrol",
+      "deps": "Eksikler",
+      "done": "Hazır"
+    },
+    "text": {
+      "game": "GTAForge, GTA V Legacy klasörünü kendisi arar. Doğru klasör seçili değilse “Oyunu bul” ile ara ya da klasörü kendin seç.",
+      "checks": "Oyun klasörün ve Windows kontrol ediliyor. Kırmızı ve sarı satırlardaki düğmeler sorunu çözmene yardım eder.",
+      "deps": "Modların çalışması için bunlar gerekli. Her birini sırayla kur; kurulan otomatik olarak listeden çıkar.",
+      "done": "Artık mod arşivlerini Kurulum sayfasına bırakabilirsin. Script modları için ayrıca Script Hook V ve ScriptHookVDotNet gerekir; Kurulum raporu eksikse söyler. Modlu oyunla GTA Online'a girme."
+    },
+    "progress": "{{total}} gereklinin {{done}} tanesi hazır. Sıradaki:",
+    "howTitle": "Nasıl kurulur?",
+    "how": {
+      "lml": "“Resmî sayfayı aç” ile LML zip'ini indir ve zip'i açmadan bu pencereye bırak. GTAForge dosyayı tanıyıp kurar.",
+      "gameconfig-lml": "“İndir” düğmesine bas; GTAForge doğru sürümü indirip kontrol eder ve kurar. Olmazsa LML paketini resmî sayfadan indirip zip'i açmadan bu pencereye bırak.",
+      "asi-loader": "“İndir” düğmesine bas. Script Hook V de kuracaksan onun zip'ini bu pencereye bırakman da yeterli; aynı işi gören yükleyici içinden gelir.",
+      "heap-adjuster": "“Resmî sayfayı aç” ile dosyayı indir, sonra “İndirdiğim dosyayı seç…” ile göster. GTAForge dosyayı kontrol edip kurar.",
+      "packfile-limit-adjuster": "“Resmî sayfayı aç” ile dosyayı indir, sonra “İndirdiğim dosyayı seç…” ile göster. GTAForge dosyayı kontrol edip kurar."
+    },
+    "later": "Bunu sonra kuracağım",
+    "left": "Sonraya bıraktıkların: {{names}}. Bunlar olmadan bazı modlar oyunu kapatabilir.",
+    "complete": "Gerekli her şey kurulu.",
+    "install": "Kur",
+    "unknownFile": "Bu dosya gerekli araçlardan biri değil. Doğru dosyayı indirdiğinden emin ol.",
+    "back": "Geri",
+    "next": "Devam",
+    "finish": "Mod kurmaya başla"
   }
 }

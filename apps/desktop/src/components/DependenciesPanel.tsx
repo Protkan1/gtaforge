@@ -28,6 +28,7 @@ const STATE_VARIANT: Record<DepState, NonNullable<BadgeProps["variant"]>> = {
 
 function DependencyRow({
   dep,
+  guided,
   busy,
   progress,
   onDownload,
@@ -37,6 +38,7 @@ function DependencyRow({
   onOpenFolder,
 }: {
   dep: DepStatus;
+  guided: boolean;
   busy: boolean;
   progress: DownloadProgress | undefined;
   onDownload: () => void;
@@ -125,7 +127,7 @@ function DependencyRow({
           </ol>
         </div>
       )}
-      {dep.dropInstall && !present && !dep.manualGuide && (
+      {dep.dropInstall && !present && !dep.manualGuide && !guided && (
         <p className="text-xs" data-testid={`drop-${dep.id}`}>
           {t("deps.dropHint")}
         </p>
@@ -141,7 +143,7 @@ function DependencyRow({
           <ExternalLink aria-hidden />
           {t("deps.actions.openPage")}
         </Button>
-        {dep.dropInstall && !present && (
+        {dep.dropInstall && !present && !guided && (
           <Button asChild size="sm" variant="secondary">
             <Link to="/">{t("deps.toInstall")}</Link>
           </Button>
@@ -169,7 +171,9 @@ function DependencyRow({
   );
 }
 
-export function DependenciesPanel() {
+/** `only`: one dependency, as a step of the first-run guide (which takes
+ * dropped files itself, so the link to the Install page goes). */
+export function DependenciesPanel({ only }: { only?: string }) {
   const { t } = useTranslation();
   const errorText = useErrorText();
   const qc = useQueryClient();
@@ -189,6 +193,7 @@ export function DependenciesPanel() {
     };
   }, []);
 
+  const shown = deps.data?.filter((d) => only === undefined || d.id === only);
   const nameOf = (id: string) => deps.data?.find((d) => d.id === id)?.name ?? id;
   const refresh = () => {
     for (const key of [QK.deps, QK.doctor, QK.firstRun])
@@ -256,17 +261,20 @@ export function DependenciesPanel() {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{t("doctor.tabs.deps")}</CardTitle>
-        <CardDescription>{t("deps.description")}</CardDescription>
-      </CardHeader>
+      {only === undefined && (
+        <CardHeader>
+          <CardTitle>{t("doctor.tabs.deps")}</CardTitle>
+          <CardDescription>{t("deps.description")}</CardDescription>
+        </CardHeader>
+      )}
       <CardContent>
         {noGame ? (
           <p className="text-sm text-muted-foreground">{t("deps.noGame")}</p>
         ) : (
           <ul className="divide-y divide-border/60">
-            {deps.data?.map((d) => (
+            {shown?.map((d) => (
               <DependencyRow
+                guided={only !== undefined}
                 key={d.id}
                 dep={d}
                 busy={busy}

@@ -108,6 +108,10 @@ fn verified_zip_installs_and_uninstall_restores_the_users_file() {
         "2.0"
     );
 
+    // A clean-up of old backups keeps what the undo needs (38).
+    let c = gtaforge_core::backup_cleanup::plan(&e.db, &e.p("backups")).expect("plan");
+    assert_eq!((c.files, c.kept_files), (0, 1));
+
     install::uninstall(&j, &e.db, "loader", false).expect("uninstall");
     assert_eq!(
         std::fs::read(e.game().join("dinput8.dll")).expect("read"),

@@ -50,6 +50,8 @@ const api = vi.hoisted(() => ({
   backupPickFolder: vi.fn(),
   backupPlanMove: vi.fn(),
   backupMove: vi.fn(),
+  backupCleanupPlan: vi.fn(),
+  backupCleanupRun: vi.fn(),
   onBackupProgress: vi.fn<(h: unknown) => Promise<() => void>>(() =>
     Promise.resolve(() => undefined),
   ),
@@ -122,6 +124,39 @@ describe("game checks while loading", () => {
       expect(screen.queryByTestId("checks-loading")).not.toBeInTheDocument();
     });
     expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+});
+
+describe("old backups (release blocker 38)", () => {
+  const p = { files: 5300, bytes: 39 * GB, keptFiles: 46, keptBytes: 35 * 1024 * 1024 };
+
+  it("says what goes, how much and that it is final before anything is deleted", async () => {
+    api.backupCleanupPlan.mockResolvedValue(p);
+    api.backupCleanupRun.mockResolvedValue(p);
+    renderAt("/doctor");
+    await screen.findByTestId("backups-path");
+    fireEvent.click(await screen.findByRole("button", { name: "Eski yedekleri temizle…" }));
+    const text = await screen.findByTestId("cleanup-dialog");
+    expect(text).toHaveTextContent("5300 dosya silinecek, 39 GB yer açılacak");
+    expect(text).toHaveTextContent("Kalacaklar: 46 dosya (35 MB)");
+    expect(text).toHaveTextContent("geri alınamaz");
+    fireEvent.click(screen.getByRole("button", { name: "Vazgeç" }));
+    expect(screen.queryByTestId("cleanup-dialog")).toBeNull();
+    expect(api.backupCleanupRun).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Eski yedekleri temizle…" }));
+    fireEvent.click(await screen.findByRole("button", { name: "39 GB sil" }));
+    expect(await screen.findByText("5300 eski yedek silindi, 39 GB yer açıldı.")).toBeVisible();
+    expect(api.backupCleanupRun).toHaveBeenCalledWith(5300, 39 * GB);
+  });
+
+  it("asks nothing when there is nothing to delete", async () => {
+    api.backupCleanupPlan.mockResolvedValue({ ...p, files: 0, bytes: 0 });
+    renderAt("/settings");
+    await screen.findByTestId("backups-path");
+    fireEvent.click(screen.getByRole("button", { name: "Eski yedekleri temizle…" }));
+    expect(await screen.findByText("Silinecek eski yedek yok.")).toBeInTheDocument();
+    expect(screen.queryByTestId("cleanup-dialog")).toBeNull();
   });
 });
 
@@ -238,11 +273,11 @@ describe("store location", () => {
     renderAt("/settings");
     expect(await screen.findByTestId("store-path")).toHaveTextContent(storeInfo.path);
     const card = within(screen.getByTestId("store-card"));
-    expect(card.getByText("Mağaza konumu")).toBeInTheDocument();
+    expect(card.getByText("Mod deposu konumu")).toBeInTheDocument();
     expect(card.getByText("5.0 GB (40 dosya)")).toBeInTheDocument();
     fireEvent.click(card.getByRole("button", { name: "Konumu değiştir…" }));
     await waitFor(() => {
-      expect(api.backupPickFolder).toHaveBeenCalledWith("Mağaza için klasör seç", "store");
+      expect(api.backupPickFolder).toHaveBeenCalledWith("Depo için klasör seç", "store");
     });
     expect(await screen.findByTestId("store-move-dialog")).toBeInTheDocument();
     const dialog = screen.getByRole("dialog");
@@ -251,7 +286,7 @@ describe("store location", () => {
     await waitFor(() => {
       expect(api.backupMove).toHaveBeenCalledWith(storePlan.to, "store");
     });
-    expect(await screen.findByText(`Mağaza taşındı: ${storePlan.to}`)).toBeInTheDocument();
+    expect(await screen.findByText(`Depo taşındı: ${storePlan.to}`)).toBeInTheDocument();
     expect(screen.getByTestId("store-path")).toHaveTextContent(storePlan.to);
     expect(screen.getByTestId("backups-path")).toHaveTextContent(defaultInfo.path);
   });
@@ -270,7 +305,7 @@ describe("store location", () => {
       ],
     });
     renderAt("/doctor");
-    expect(await screen.findByText(/Mağaza diskinde yer az \(9 GB boş\)/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Mağaza konumunu değiştir" })).toBeInTheDocument();
+    expect(await screen.findByText(/Depo diskinde yer az \(9 GB boş\)/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Depo konumunu değiştir" })).toBeInTheDocument();
   });
 });

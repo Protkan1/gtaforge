@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, FolderInput, HardDrive } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { BackupCleanup } from "@/components/BackupCleanup";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
@@ -141,6 +142,7 @@ export function BackupLocationCard({ which = "backups" }: { which?: FolderWhich 
           <FolderInput aria-hidden />
           {t(`${ns}.change`)}
         </Button>
+        {which === "backups" && <BackupCleanup disabled={!i || i.moving || move.isPending} />}
         {i?.moving && !move.isPending && (
           <p className="text-warning" role="status">
             {t(`${ns}.interrupted`)}

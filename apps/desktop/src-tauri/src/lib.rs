@@ -253,6 +253,8 @@ pub fn run() {
             commands::reshade_auto_setting,
             commands::reshade_set_auto,
             commands::backup_info,
+            commands::backup_cleanup_plan,
+            commands::backup_cleanup_run,
             commands::backup_pick_folder,
             commands::backup_plan_move,
             commands::backup_move,

@@ -70,6 +70,8 @@ const api = vi.hoisted(() => ({
   depsPickFile: vi.fn(),
   depsUninstall: vi.fn(),
   dismissDepsPrompt: vi.fn(),
+  modsAnalyze: vi.fn(),
+  depsInstallDropped: vi.fn(),
   doctorRun: vi.fn(),
   doctorOrphans: vi.fn(),
   doctorCleanOrphans: vi.fn(),
@@ -100,6 +102,14 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return { ...actual, api };
 });
+
+const drop = vi.hoisted(() => ({ on: vi.fn<(paths: string[]) => void>() }));
+vi.mock("@/lib/useFileDrop", () => ({
+  useFileDrop: (on: (p: string[]) => void) => {
+    drop.on = vi.fn(on);
+    return { dragging: false, drops: 0 };
+  },
+}));
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -292,7 +302,7 @@ describe("RAGE Plugin Hook, LSPDFR, ELS (A120, A124)", () => {
 });
 
 describe("first run", () => {
-  it("redirects to the dependencies tab when required ones are missing", async () => {
+  it("opens the guide when required dependencies are missing", async () => {
     api.firstRunCheck.mockResolvedValue({
       hasGame: true,
       missingRequired: ["lml"],
@@ -300,13 +310,87 @@ describe("first run", () => {
     });
     const router = renderAt("/");
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/doctor");
+      expect(router.state.location.pathname).toBe("/setup");
     });
-    expect(router.state.location.search).toBe("?tab=deps");
-    expect(
-      await screen.findByRole("tab", { name: "Gerekli Bağımlılıklar", selected: true }),
-    ).toBeInTheDocument();
-    expect(await screen.findByText(/zorunlu bağımlılıklar eksik/)).toBeInTheDocument();
+    expect(await screen.findByTestId("setup-game")).toBeInTheDocument();
+    // "Skip" does not ask again.
+    api.dismissDepsPrompt.mockResolvedValue(null);
+    fireEvent.click(screen.getByRole("button", { name: "Şimdilik atla" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/");
+    });
+    expect(api.dismissDepsPrompt).toHaveBeenCalled();
+  });
+
+  it("without a game, the guide waits at the first step", async () => {
+    api.systemInfo.mockResolvedValue({ game: null, buildChange: null });
+    renderAt("/setup");
+    await screen.findByTestId("setup-game");
+    expect(screen.getByRole("button", { name: "Devam" })).toBeDisabled();
+    expect(api.depsStatus).not.toHaveBeenCalled();
+  });
+
+  it("goes through the missing dependencies one by one, and takes the dropped zip", async () => {
+    const dep = (id: string, state: DepStatus["state"], more: Partial<DepStatus> = {}) => ({
+      ...base,
+      id,
+      name: id.toUpperCase(),
+      requirement: "required" as const,
+      state,
+      ...more,
+    });
+    const lml = dep("lml", "missing", { dropInstall: true });
+    const gc = dep("gameconfig-lml", "missing", { canDownload: true });
+    api.depsStatus.mockResolvedValue([lml, gc, dep("heap-adjuster", "installed")]);
+    renderAt("/setup");
+    await screen.findByText("C:\\Games\\GTAV");
+    fireEvent.click(screen.getByRole("button", { name: "Devam" }));
+    await screen.findByTestId("setup-checks");
+    fireEvent.click(screen.getByRole("button", { name: "Devam" }));
+
+    expect(await screen.findByTestId("setup-progress")).toHaveTextContent("3 gereklinin 1 tanesi");
+    expect(await screen.findByText("LML")).toBeInTheDocument();
+    expect(screen.queryByText("GAMECONFIG-LML")).toBeNull();
+    expect(screen.getByTestId("setup-how")).toHaveTextContent("zip'i açmadan bu pencereye bırak");
+
+    // The dropped zip is recognised, shown and installed on a click.
+    const dropped = {
+      mods: [],
+      deps: [
+        {
+          depId: "lml",
+          name: "LML",
+          version: "0.4",
+          known: true,
+          state: "new",
+          canInstall: true,
+          items: [],
+          options: [],
+          leftOut: [],
+          notes: [],
+        },
+      ],
+    };
+    api.modsAnalyze.mockResolvedValue(dropped);
+    api.depsInstallDropped.mockResolvedValue([]);
+    act(() => {
+      drop.on(["x:/lml.zip"]);
+    });
+    const box = await screen.findByTestId("setup-dropped");
+    expect(api.depsInstallDropped).not.toHaveBeenCalled();
+    api.depsStatus.mockResolvedValue([{ ...lml, state: "installed" }, gc]);
+    fireEvent.click(within(box).getByRole("button", { name: "Kur" }));
+    expect(await screen.findByText("GAMECONFIG-LML")).toBeInTheDocument();
+    expect(api.depsInstallDropped).toHaveBeenCalledWith([
+      { id: "lml", choices: { args: true, trainer: false } },
+    ]);
+    expect(screen.getByRole("button", { name: "İndir" })).toBeInTheDocument();
+
+    // Left for later: said so, and the guide can still end.
+    fireEvent.click(screen.getByRole("button", { name: "Bunu sonra kuracağım" }));
+    expect(await screen.findByText(/Sonraya bıraktıkların: GAMECONFIG-LML/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Devam" }));
+    expect(await screen.findByTestId("setup-done")).toHaveTextContent("GTA Online'a girme");
   });
 
   it("stays put when nothing is missing", async () => {

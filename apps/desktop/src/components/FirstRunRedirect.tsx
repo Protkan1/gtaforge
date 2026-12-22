@@ -4,8 +4,8 @@ import { useNavigate } from "react-router";
 import { api, QK } from "@/lib/api";
 
 /**
- * On startup: if a required dependency is missing (and the user has not
- * dismissed the prompt), open Doctor → Dependencies once.
+ * On startup: without a game, or when a required dependency is missing (and
+ * the user has not dismissed the prompt), open the first-run guide once.
  */
 export function FirstRunRedirect() {
   const navigate = useNavigate();
@@ -15,11 +15,7 @@ export function FirstRunRedirect() {
   useEffect(() => {
     if (done.current || !firstRun.data) return;
     done.current = true;
-    if (firstRun.data.showDependencies) {
-      void navigate("/doctor?tab=deps");
-    } else if (!firstRun.data.hasGame) {
-      void navigate("/doctor");
-    }
+    if (firstRun.data.showDependencies || !firstRun.data.hasGame) void navigate("/setup");
   }, [firstRun.data, navigate]);
 
   return null;

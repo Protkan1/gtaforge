@@ -551,6 +551,8 @@ fn the_package_s_reshade_build_replaces_the_user_s_only_when_chosen() {
     assert_eq!(ini(&e, "DisabledAddons", "ADDON"), "Generic Depth");
     assert_eq!(ini(&e, "PresetPath", "GENERAL"), ".\\FakeVis.ini");
 
+    // Old backups are cleaned first: what removal needs must stay (38).
+    clean_backups(&e.db, &e.backups);
     let id = mod_install::installed(&e.db)
         .expect("list")
         .into_iter()
@@ -592,7 +594,17 @@ fn install_plain(e: &Env) -> String {
         .id
 }
 
+/// "Eski yedekleri temizle" as the user would run it; how many files went.
+fn clean_backups(db: &Db, backups: &Path) -> u64 {
+    use gtaforge_core::backup_cleanup as bc;
+    let p = bc::plan(db, backups).expect("clean-up plan");
+    bc::run(db, backups, p.files, p.bytes)
+        .expect("clean-up")
+        .files
+}
+
 fn switch(e: &Env, id: &str, on: bool) {
+    clean_backups(&e.db, &e.backups);
     let journal = Journal::new(&e.db, &e.backups);
     let p = mod_install::prepare_reshade_build(&e.db, &e.game, &e.work, &e.backups, id, on)
         .expect("prepare switch")
@@ -602,6 +614,7 @@ fn switch(e: &Env, id: &str, on: bool) {
 }
 
 fn uninstall(e: &Env, id: &str) {
+    clean_backups(&e.db, &e.backups);
     let journal = Journal::new(&e.db, &e.backups);
     let u = mod_install::prepare_uninstall_many(
         &e.db,
