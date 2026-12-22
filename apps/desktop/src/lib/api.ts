@@ -36,6 +36,12 @@ export interface SystemInfo {
   buildChange: { from: number; to: number } | null;
 }
 
+/** A newer version of GTAForge itself (docs/updater.md). */
+export interface AppUpdate {
+  version: string;
+  notes: string | null;
+}
+
 export type Severity = "ok" | "info" | "warning" | "error";
 export type Fix =
   | "closeGame"
@@ -983,6 +989,9 @@ export const api = {
   packsList: () => call<ListedPack[]>("packs_list"),
   packsForget: (path: string) => call<null>("packs_forget", { path }),
   modsPickFolder: () => call<string[]>("mods_pick_folder"),
+  /** A newer GTAForge, or null (also offline and while switched off). */
+  appUpdateCheck: () => call<AppUpdate | null>("app_update_check"),
+  appUpdateInstall: (version: string) => call<null>("app_update_install", { version }),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),
   backupInfo: (which: FolderWhich = "backups") => call<BackupInfo>("backup_info", { which }),
   backupPickFolder: (title: string, which: FolderWhich = "backups") =>

@@ -2,6 +2,7 @@
 //! to the frontend through commands and events. Everything testable lives in
 //! core.
 
+mod app_update;
 mod commands;
 mod dropped;
 #[cfg(test)]
@@ -39,6 +40,9 @@ pub struct AppState {
     /// Set while `mods_analyze` runs; a second call is refused (the mod
     /// store is shared, two runs would trip over each other's files).
     pub analysing: std::sync::atomic::AtomicBool,
+    /// Held for reading by every running command, for writing while an update
+    /// of the app is installed (`app_update`).
+    pub work: std::sync::RwLock<()>,
     /// The game's settings folder (Documents\Rockstar Games\GTA V), A94;
     /// `None` when Documents is not known (and in tests).
     pub settings_dir: Option<std::path::PathBuf>,
@@ -67,6 +71,7 @@ impl AppState {
             dropped: Mutex::default(),
             cancel: std::sync::atomic::AtomicBool::new(false),
             analysing: std::sync::atomic::AtomicBool::new(false),
+            work: std::sync::RwLock::default(),
             settings_dir: None,
             _log_guard: None,
         }
@@ -154,6 +159,7 @@ fn setup_state(app: &tauri::App) -> Result<AppState, Box<dyn std::error::Error>>
         dropped: Mutex::default(),
         cancel: std::sync::atomic::AtomicBool::new(false),
         analysing: std::sync::atomic::AtomicBool::new(false),
+        work: std::sync::RwLock::default(),
         settings_dir: app
             .path()
             .document_dir()
@@ -189,6 +195,8 @@ pub fn run() {
         .setup(|app| {
             let state = setup_state(app)?;
             app.manage(state);
+            #[cfg(feature = "updater")]
+            app_update::on::register(app.handle())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -271,6 +279,8 @@ pub fn run() {
             commands::deps_uninstall,
             commands::first_run_check,
             commands::dismiss_deps_prompt,
+            app_update::app_update_check,
+            app_update::app_update_install,
         ])
         .run(tauri::generate_context!());
 

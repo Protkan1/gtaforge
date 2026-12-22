@@ -98,6 +98,10 @@ where
 {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
+        let _work = state
+            .work
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         f(&app, &state)
     })
     .await

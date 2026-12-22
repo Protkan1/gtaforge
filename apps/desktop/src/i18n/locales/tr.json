@@ -769,7 +769,9 @@
     "E_NO_SETTINGS": "Oyunun ayar dosyası için Belgeler klasörü bulunamadı.",
     "E_IMAGE": "Resim okunamadı; başka bir resim seç.",
     "E_INTAKE_DAMAGED": "Arşiv bozuk ya da eksik inmiş: {{message}}. Yeniden indirip dene.",
-    "E_INTAKE_UNREADABLE": "GTAForge bu arşiv türünü açamıyor: {{message}}. Bu arşivi kendin açıp klasörü buraya bırak."
+    "E_INTAKE_UNREADABLE": "GTAForge bu arşiv türünü açamıyor: {{message}}. Bu arşivi kendin açıp klasörü buraya bırak.",
+    "E_APP_UPDATE": "GTAForge güncellenemedi. İnternetini kontrol edip tekrar dene.",
+    "E_APP_UPDATE_BUSY": "Şu anda bir işlem sürüyor. Bitince tekrar dene."
   },
   "report": {
     "oivPreset": "ReShade görünümü (ön ayar):",
@@ -1605,5 +1607,11 @@
     "back": "Geri",
     "next": "Devam",
     "finish": "Mod kurmaya başla"
+  },
+  "appUpdate": {
+    "found": "GTAForge {{version}} çıktı. Güncelleme sırasında uygulama kapanıp yeniden açılır.",
+    "installing": "GTAForge {{version}} indiriliyor…",
+    "install": "Güncelle",
+    "later": "Sonra"
   }
 }

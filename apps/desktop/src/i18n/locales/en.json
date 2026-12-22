@@ -769,7 +769,9 @@
     "E_NO_SETTINGS": "The Documents folder with the game's settings file was not found.",
     "E_IMAGE": "The picture could not be read; choose another one.",
     "E_INTAKE_DAMAGED": "The archive is damaged or incomplete: {{message}}. Download it again and retry.",
-    "E_INTAKE_UNREADABLE": "GTAForge cannot open this kind of archive: {{message}}. Unpack it yourself and drop the folder here."
+    "E_INTAKE_UNREADABLE": "GTAForge cannot open this kind of archive: {{message}}. Unpack it yourself and drop the folder here.",
+    "E_APP_UPDATE": "GTAForge could not be updated. Check your connection and try again.",
+    "E_APP_UPDATE_BUSY": "Something is still running. Try again when it is done."
   },
   "report": {
     "oivPreset": "ReShade look (preset):",
@@ -1605,5 +1607,11 @@
     "back": "Back",
     "next": "Continue",
     "finish": "Start installing mods"
+  },
+  "appUpdate": {
+    "found": "GTAForge {{version}} is out. The app closes and opens again during the update.",
+    "installing": "Downloading GTAForge {{version}}…",
+    "install": "Update",
+    "later": "Later"
   }
 }
