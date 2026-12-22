@@ -3783,51 +3783,53 @@ pub fn store_of(db: &Db, mod_id: &str) -> Result<Option<(String, PathBuf)>, Inst
         .ok())
 }
 
-/// What an installed OIV package's steps left out, read again from the
-/// mod's stored copy (owner, 2026-12-20: GTA 5 Redux showed "installed"
-/// with 48 files left out). Empty when nothing was, or the mod has no
-/// package or stored copy.
-pub fn oiv_left_out(db: &Db, mod_id: &str) -> Result<Vec<crate::oiv::Skipped>, InstallError> {
-    let Some(part) = load_parts(db, mod_id)?
+/// The installed part of a mod's package (`.oiv`).
+#[derive(Debug, Clone)]
+pub struct OivInstalled {
+    title: String,
+    files: Vec<String>,
+}
+
+pub fn oiv_installed(db: &Db, mod_id: &str) -> Result<Option<OivInstalled>, InstallError> {
+    let part = load_parts(db, mod_id)?
         .into_iter()
-        .find(|p| p.kind == "oivPackage")
-    else {
-        return Ok(Vec::new());
-    };
-    let Some((name, store)) = store_of(db, mod_id)? else {
-        return Ok(Vec::new());
-    };
-    if !store.is_dir() {
-        return Ok(Vec::new());
+        .find(|p| p.kind == "oivPackage");
+    Ok(part.map(|p| OivInstalled {
+        title: p.title,
+        files: p.files,
+    }))
+}
+
+impl OivInstalled {
+    /// What the package left out at install, with the reasons: read from the
+    /// mod's stored copy (slow, so without the database).
+    pub fn left_out(&self, tree: &ModTree) -> Vec<crate::oiv::Skipped> {
+        let pkgs: Vec<crate::oiv::Package> = tree
+            .oiv_dirs()
+            .iter()
+            .filter_map(|d| crate::oiv::read(tree, d))
+            .collect();
+        let Some(pkg) = pkgs
+            .iter()
+            .find(|p| p.title == self.title)
+            .or_else(|| pkgs.first())
+        else {
+            return Vec::new();
+        };
+        let mut out = pkg.skipped.clone();
+        // A movie the user ticked in is among the part's files.
+        let name_of = |p: &str| p.rsplit('/').next().unwrap_or(p).to_ascii_lowercase();
+        let taken: BTreeSet<String> = self.files.iter().map(|f| name_of(f)).collect();
+        for m in &pkg.movies {
+            if !taken.contains(&name_of(&m.shown)) {
+                out.push(crate::oiv::Skipped {
+                    code: "oiv_movie_left_out".into(),
+                    what: m.shown.clone(),
+                });
+            }
+        }
+        out
     }
-    let tree = ModTree::from_dir(mod_id, &name, &store)?;
-    let pkgs: Vec<crate::oiv::Package> = tree
-        .oiv_dirs()
-        .iter()
-        .filter_map(|d| crate::oiv::read(&tree, d))
-        .collect();
-    let Some(pkg) = pkgs
-        .iter()
-        .find(|p| p.title == part.title)
-        .or_else(|| pkgs.first())
-    else {
-        return Ok(Vec::new());
-    };
-    let mut out = pkg.skipped.clone();
-    // A movie the user ticked in is among the part's files.
-    let name_of = |p: &str| p.rsplit('/').next().unwrap_or(p).to_ascii_lowercase();
-    let taken: BTreeSet<String> = part.files.iter().map(|f| name_of(f)).collect();
-    for m in pkg
-        .movies
-        .iter()
-        .filter(|m| !taken.contains(&name_of(&m.shown)))
-    {
-        out.push(crate::oiv::Skipped {
-            code: "oiv_movie_left_out".into(),
-            what: m.shown.clone(),
-        });
-    }
-    Ok(out)
 }
 
 /// Names and ids of everything installed, for conflict checks.

@@ -921,6 +921,9 @@ export interface InstalledMod {
   settings?: ModSetting[];
 }
 
+/** What comes after the Garage list, by mod id: read from the stored mods. */
+export type InstalledChecks = Pick<InstalledMod, "risk" | "location" | "settings" | "leftOut">;
+
 /** A place in the game and where GTAForge learnt it. */
 export interface ModLocation {
   x: number;
@@ -1011,6 +1014,7 @@ export const api = {
   modsInstall: (exclude: string[] = [], reinstall: string[] = []) =>
     call<ModsInstallOutcome>("mods_install", { exclude, reinstall }),
   modsInstalled: () => call<InstalledMod[]>("mods_installed"),
+  modsInstalledChecks: () => call<Record<string, InstalledChecks>>("mods_installed_checks"),
   soundsList: () => call<CarSoundsView>("sounds_list"),
   soundsSet: (list: SoundAssignment[]) => call<string>("sounds_set", { list }),
   soundsUndo: (tx: string) => call<null>("sounds_undo", { tx }),
@@ -1180,6 +1184,8 @@ export const QK = {
   deps: ["deps"] as const,
   firstRun: ["firstRun"] as const,
   installed: ["installed"] as const,
+  /** Under `installed`: refreshed with the Garage list. */
+  installedChecks: ["installed", "checks"] as const,
   /** Under `installed`: refreshed with the Garage list (M5a). */
   replaced: ["installed", "replaced"] as const,
   /** Under `installed`: an OIV mod's file groups (M4.5b). */

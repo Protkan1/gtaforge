@@ -2371,154 +2371,206 @@ fn install_mods(
 
 #[tauri::command]
 pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
-    let asked = std::time::Instant::now();
-    blocking(app, move |_, state| {
-        let started = asked.elapsed();
-        let t = std::time::Instant::now();
-        let thumbs = state.paths.thumbs();
-        backfill(state, &thumbs);
-        refresh_package_names(state);
-        let t_backfill = t.elapsed();
-        let list = mod_install::installed(&lock(&state.db))?;
-        let disabled = mod_install::disabled(&lock(&state.db))?;
-        let t_list = t.elapsed();
-        let risks = installed_risks(state);
-        let t_risks = t.elapsed();
-        let links = mod_install::update_links(&lock(&state.db)).unwrap_or_default();
-        let root = crate::commands::game_now(state)
-            .as_ref()
-            .map(|g| g.root.clone());
-        let clashes = root
-            .as_deref()
-            .map(gtaforge_core::script_needs::installed_key_conflicts)
-            .unwrap_or_default();
-        let clash_of = |m: &InstalledMod| -> Option<(String, String)> {
-            let has = |f: &str| {
-                m.parts
-                    .iter()
-                    .any(|p| p.files.iter().any(|x| x.eq_ignore_ascii_case(f)))
-            };
-            clashes.iter().find_map(|(id, key)| {
-                let files: &[&str] = if *id == "conflict:key-ragecoop-menyoo" {
-                    &["scripts/RageCoop/RageCoop.Client.dll", "Menyoo.asi"]
-                } else {
-                    &["ELSV2.asi", "scripts/MapEditor.dll"]
-                };
-                files
-                    .iter()
-                    .any(|f| has(f))
-                    .then(|| ((*id).to_string(), key.clone()))
-            })
+    blocking(app, |_, state| installed_views(state)).await
+}
+
+/// The work of [`mods_installed`]: only what the database, the pictures and
+/// small game files say. Reading the stored mods took most of the 2.8 s of a
+/// first opening with 100 mods (2026-12-22): [`mods_installed_checks`].
+fn installed_views(state: &AppState) -> CmdResult<Vec<InstalledView>> {
+    let t = std::time::Instant::now();
+    let thumbs = state.paths.thumbs();
+    backfill(state, &thumbs);
+    refresh_package_names(state);
+    let list = mod_install::installed(&lock(&state.db))?;
+    let disabled = mod_install::disabled(&lock(&state.db))?;
+    let links = mod_install::update_links(&lock(&state.db)).unwrap_or_default();
+    let root = crate::commands::game_now(state)
+        .as_ref()
+        .map(|g| g.root.clone());
+    let clashes = root
+        .as_deref()
+        .map(gtaforge_core::script_needs::installed_key_conflicts)
+        .unwrap_or_default();
+    let clash_of = |m: &InstalledMod| -> Option<(String, String)> {
+        let has = |f: &str| {
+            m.parts
+                .iter()
+                .any(|p| p.files.iter().any(|x| x.eq_ignore_ascii_case(f)))
         };
-        let out: Vec<InstalledView> = list
-            .into_iter()
-            .map(|m| {
-                let menu_key = root.as_ref().and_then(|r| {
-                    let files: Vec<String> = m
-                        .parts
-                        .iter()
-                        .filter(|p| p.kind.starts_with("script"))
-                        .flat_map(|p| p.files.clone())
-                        .collect();
-                    gtaforge_core::handlers::script::menu_key(r, &files)
-                });
-                let (location, settings) = installed_extras(state, &m.id, root.as_deref());
-                let version = library_version(state, &m);
-                let reshade_build = mod_install::reshade_build_choice(&lock(&state.db), &m.id)
+        clashes.iter().find_map(|(id, key)| {
+            let files: &[&str] = if *id == "conflict:key-ragecoop-menyoo" {
+                &["scripts/RageCoop/RageCoop.Client.dll", "Menyoo.asi"]
+            } else {
+                &["ELSV2.asi", "scripts/MapEditor.dll"]
+            };
+            files
+                .iter()
+                .any(|f| has(f))
+                .then(|| ((*id).to_string(), key.clone()))
+        })
+    };
+    let out: Vec<InstalledView> = list
+        .into_iter()
+        .map(|m| {
+            let menu_key = root.as_ref().and_then(|r| {
+                let files: Vec<String> = m
+                    .parts
+                    .iter()
+                    .filter(|p| p.kind.starts_with("script"))
+                    .flat_map(|p| p.files.clone())
+                    .collect();
+                gtaforge_core::handlers::script::menu_key(r, &files)
+            });
+            let version = library_version(state, &m);
+            let reshade_build = mod_install::reshade_build_choice(&lock(&state.db), &m.id)
+                .ok()
+                .flatten();
+            let msaa_off = mod_install::msaa_choice(&lock(&state.db), &m.id)
+                .ok()
+                .flatten();
+            let addons = mod_install::installed_addons(&lock(&state.db), &m.id).unwrap_or_default();
+            let reshade_presets = root.as_deref().and_then(|r| {
+                mod_install::reshade_presets(&lock(&state.db), r, &m.id)
                     .ok()
-                    .flatten();
-                let msaa_off = mod_install::msaa_choice(&lock(&state.db), &m.id)
-                    .ok()
-                    .flatten();
-                let addons =
-                    mod_install::installed_addons(&lock(&state.db), &m.id).unwrap_or_default();
-                let reshade_presets = root.as_deref().and_then(|r| {
-                    mod_install::reshade_presets(&lock(&state.db), r, &m.id)
-                        .ok()
-                        .flatten()
-                        .map(|(options, current)| PresetView { options, current })
-                });
-                let left_out =
-                    mod_install::oiv_left_out(&lock(&state.db), &m.id).unwrap_or_default();
-                InstalledView {
-                    key_conflict: clash_of(&m),
-                    left_out,
-                    update_of: links
-                        .iter()
-                        .find(|l| l.update == m.id)
-                        .map(|l| presentation::clean_name(&l.base_name)),
-                    updated_by: links
-                        .iter()
-                        .find(|l| l.base == m.id)
-                        .map(|l| presentation::clean_name(&l.update_name)),
-                    reshade_presets,
-                    version,
-                    reshade_build,
-                    msaa_off,
-                    addons,
-                    clean_name: presentation::clean_name(&m.name),
-                    thumbnail: presentation::thumbnail_url(&thumbs, &m.id),
-                    ped_pictures: ped_pictures(
-                        &thumbs,
-                        &m.id,
-                        m.parts.iter().flat_map(|p| p.peds.iter()),
-                    ),
-                    menu_key,
-                    disabled: false,
-                    risk: risks.get(&m.id).cloned(),
-                    location,
-                    settings,
-                    installed: m,
-                }
-            })
-            .chain(disabled.into_iter().map(|d| {
-                let (location, _) = installed_extras(state, &d.snapshot.id, None);
-                InstalledView {
-                    key_conflict: None,
-                    left_out: Vec::new(),
-                    update_of: None,
-                    updated_by: None,
-                    reshade_presets: None,
-                    reshade_build: None,
-                    msaa_off: None,
-                    addons: Vec::new(),
-                    version: library_version(state, &d.snapshot),
-                    clean_name: presentation::clean_name(&d.snapshot.name),
-                    thumbnail: presentation::thumbnail_url(&thumbs, &d.snapshot.id),
-                    ped_pictures: ped_pictures(
-                        &thumbs,
-                        &d.snapshot.id,
-                        d.snapshot.parts.iter().flat_map(|p| p.peds.iter()),
-                    ),
-                    menu_key: None,
-                    disabled: true,
-                    risk: disabled_risk(state, &d),
-                    location,
-                    settings: Vec::new(),
-                    installed: InstalledMod {
-                        size_bytes: d.stored_bytes,
-                        needed_by: Vec::new(),
-                        used_by: Vec::new(),
-                        ..d.snapshot
-                    },
-                }
-            }))
-            .collect();
-        // Developer builds only (owner, 2026-12-21).
-        if cfg!(debug_assertions) {
-            tracing::info!(
-                mods = out.len(),
-                start_ms = started.as_millis() as u64,
-                backfill_ms = t_backfill.as_millis() as u64,
-                list_ms = (t_list - t_backfill).as_millis() as u64,
-                risks_ms = (t_risks - t_list).as_millis() as u64,
-                views_ms = (t.elapsed() - t_risks).as_millis() as u64,
-                "garage list timed"
-            );
+                    .flatten()
+                    .map(|(options, current)| PresetView { options, current })
+            });
+            InstalledView {
+                key_conflict: clash_of(&m),
+                update_of: links
+                    .iter()
+                    .find(|l| l.update == m.id)
+                    .map(|l| presentation::clean_name(&l.base_name)),
+                updated_by: links
+                    .iter()
+                    .find(|l| l.base == m.id)
+                    .map(|l| presentation::clean_name(&l.update_name)),
+                reshade_presets,
+                version,
+                reshade_build,
+                msaa_off,
+                addons,
+                clean_name: presentation::clean_name(&m.name),
+                thumbnail: presentation::thumbnail_url(&thumbs, &m.id),
+                ped_pictures: ped_pictures(
+                    &thumbs,
+                    &m.id,
+                    m.parts.iter().flat_map(|p| p.peds.iter()),
+                ),
+                menu_key,
+                disabled: false,
+                installed: m,
+            }
+        })
+        .chain(disabled.into_iter().map(|d| InstalledView {
+            key_conflict: None,
+            update_of: None,
+            updated_by: None,
+            reshade_presets: None,
+            reshade_build: None,
+            msaa_off: None,
+            addons: Vec::new(),
+            version: library_version(state, &d.snapshot),
+            clean_name: presentation::clean_name(&d.snapshot.name),
+            thumbnail: presentation::thumbnail_url(&thumbs, &d.snapshot.id),
+            ped_pictures: ped_pictures(
+                &thumbs,
+                &d.snapshot.id,
+                d.snapshot.parts.iter().flat_map(|p| p.peds.iter()),
+            ),
+            menu_key: None,
+            disabled: true,
+            installed: InstalledMod {
+                size_bytes: d.stored_bytes,
+                needed_by: Vec::new(),
+                used_by: Vec::new(),
+                ..d.snapshot
+            },
+        }))
+        .collect();
+    timed("list", out.len(), t);
+    Ok(out)
+}
+
+/// Developer builds only (owner, 2026-12-21).
+fn timed(step: &str, mods: usize, since: std::time::Instant) {
+    if cfg!(debug_assertions) {
+        let ms = since.elapsed().as_millis() as u64;
+        tracing::info!(step, mods, ms, "garage timed");
+    }
+}
+
+/// What the Garage learns from the stored mods themselves; the cards are
+/// already on the screen and get it when it is ready.
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledChecks {
+    /// Why the mod looks risky on this game build (M3.5), if it does.
+    pub risk: Option<gtaforge_core::compat::Compat>,
+    /// Where it is in the game, when GTAForge knows (M4 close).
+    pub location: Option<gtaforge_core::mod_facts::Location>,
+    /// Settings the user should know about, with the game's values.
+    pub settings: Vec<SettingView>,
+    /// What the mod's package left out (owner, 2026-12-20): shown as
+    /// "partly installed" with the reasons.
+    pub left_out: Vec<gtaforge_core::oiv::Skipped>,
+}
+
+type Checks = std::collections::BTreeMap<String, InstalledChecks>;
+
+/// The checks of every installed and disabled mod, by id.
+#[tauri::command]
+pub async fn mods_installed_checks(app: AppHandle) -> CmdResult<Checks> {
+    blocking(app, |_, state| installed_checks(state)).await
+}
+
+/// The work of [`mods_installed_checks`].
+fn installed_checks(state: &AppState) -> CmdResult<Checks> {
+    let t = std::time::Instant::now();
+    let stored = mod_install::stored_mods(&lock(&state.db))?;
+    let disabled = mod_install::disabled(&lock(&state.db))?;
+    read_trees(&stored);
+    let root = crate::commands::game_now(state).map(|g| g.root);
+    let mut risks = installed_risks(state);
+    let mut out = Checks::new();
+    for (id, name, store) in &stored {
+        let off = disabled.iter().find(|d| d.snapshot.id == *id);
+        let mut c = InstalledChecks {
+            risk: match off {
+                Some(d) => disabled_risk(state, d),
+                None => risks.remove(id),
+            },
+            ..InstalledChecks::default()
+        };
+        if let Ok(tree) = stored_tree(id, name, store) {
+            (c.location, c.settings) = mod_extras(&tree, root.as_deref());
+            if off.is_some() {
+                c.settings.clear();
+            } else if let Ok(Some(p)) = mod_install::oiv_installed(&lock(&state.db), id) {
+                c.left_out = p.left_out(&tree);
+            }
         }
-        Ok(out)
-    })
-    .await
+        out.insert(id.clone(), c);
+    }
+    timed("checks", out.len(), t);
+    Ok(out)
+}
+
+/// Fills [`stored_tree`]'s memory, four mods at a time: opening thousands of
+/// small files one after another is what takes long after a start.
+fn read_trees(mods: &[(String, String, PathBuf)]) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| {
+                while let Some((id, name, store)) = mods.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    let _ = stored_tree(id, name, store);
+                }
+            });
+        }
+    });
 }
 
 /// Mods installed before names, sizes and thumbnails were recorded get
@@ -2614,12 +2666,6 @@ pub struct InstalledView {
     pub key_conflict: Option<(String, String)>,
     /// Disabled for a while (M3.5): out of the game, stored copy kept.
     pub disabled: bool,
-    /// Why the mod looks risky on this game build (M3.5), if it does.
-    pub risk: Option<gtaforge_core::compat::Compat>,
-    /// Where it is in the game, when GTAForge knows (M4 close).
-    pub location: Option<gtaforge_core::mod_facts::Location>,
-    /// Settings the user should know about, with the game's values.
-    pub settings: Vec<SettingView>,
     /// A library mod's version (shown instead of its archive name).
     pub version: Option<String>,
     /// A92: the package's own ReShade build is in use (`true`) or can be
@@ -2632,9 +2678,6 @@ pub struct InstalledView {
     pub addons: Vec<gtaforge_core::oiv::Addon>,
     /// A135: the package's ReShade presets and the one in use.
     pub reshade_presets: Option<PresetView>,
-    /// What the mod's package left out (owner, 2026-12-20): shown as
-    /// "partly installed" with the reasons.
-    pub left_out: Vec<gtaforge_core::oiv::Skipped>,
     /// A137: the installed mod whose file this one updated.
     pub update_of: Option<String>,
     /// A137: the installed mod that updated this one's file; it goes first.
@@ -2665,29 +2708,6 @@ pub(crate) fn library_version(state: &AppState, m: &InstalledMod) -> Option<Stri
         .flatten()?;
     let tree = stored_tree(&m.id, &name, &store).ok()?;
     presentation::library_version(&tree, target, &gtaforge_core::game::PeVersionReader)
-}
-
-/// Location and settings of an installed or disabled mod, from its stored
-/// copy.
-fn installed_extras(
-    state: &AppState,
-    id: &str,
-    root: Option<&Path>,
-) -> (Option<gtaforge_core::mod_facts::Location>, Vec<SettingView>) {
-    let store = mod_install::store_of(&lock(&state.db), id).ok().flatten();
-    let Some((name, store)) = store.or_else(|| {
-        mod_install::disabled(&lock(&state.db))
-            .ok()?
-            .into_iter()
-            .find(|d| d.snapshot.id == id)
-            .map(|d| (d.snapshot.name, PathBuf::from(d.store_dir)))
-    }) else {
-        return (None, Vec::new());
-    };
-    let Ok(tree) = stored_tree(id, &name, &store) else {
-        return (None, Vec::new());
-    };
-    mod_extras(&tree, root)
 }
 
 /// Sets a mod setting the owner's data lists (`data/mod-facts.json`) to
@@ -4455,4 +4475,39 @@ pub async fn sounds_undo(app: AppHandle, tx: String) -> CmdResult<()> {
         Ok(())
     })
     .await
+}
+
+/// Times the Garage's data on a copy of an app folder (never the real one):
+/// `GTAFORGE_GARAGE_COPY` holds `gtaforge.sqlite`, `thumbs` and the stored
+/// mods and game files its database points at.
+#[cfg(test)]
+mod garage_timing {
+    use super::*;
+
+    #[test]
+    #[ignore = "needs a copy of an app folder via GTAFORGE_GARAGE_COPY"]
+    fn garage_timing() {
+        let dir = PathBuf::from(std::env::var("GTAFORGE_GARAGE_COPY").expect("folder"));
+        let state = AppState::for_run(&dir, None);
+        let root = lock(&state.db)
+            .get_meta(gtaforge_core::db::keys::SELECTED_GAME)
+            .expect("meta")
+            .expect("game");
+        assert!(Path::new(&root).starts_with(&dir), "not a copy");
+        let game = gtaforge_core::game::inspect(
+            Path::new(&root),
+            &gtaforge_core::game::PeVersionReader,
+            gtaforge_core::game::InstallSource::Manual,
+        );
+        *lock(&state.game) = Some(game.expect("game"));
+        for run in 1..=2 {
+            let t = std::time::Instant::now();
+            let mods = installed_views(&state).expect("views").len();
+            let list = t.elapsed().as_millis();
+            let t = std::time::Instant::now();
+            installed_checks(&state).expect("checks");
+            let checks = t.elapsed().as_millis();
+            println!("run {run}: {mods} mods, list {list} ms, checks {checks} ms");
+        }
+    }
 }

@@ -5,14 +5,16 @@
       "Doctor fazla ya da bozuk gameconfig'i bulup tek düğmeyle düzeltiyor.",
       "\"Oyun açılmıyor\" yardımcısı, soruna yol açan aracı birlikte buluyor.",
       "Sorun raporu tek düğmeyle kopyalanıyor; içinde kişisel bilgi yok.",
-      "GTAForge güncellemeleri arka planda iniyor; kurmak için sana soruyor."
+      "GTAForge güncellemeleri arka planda iniyor; kurmak için sana soruyor.",
+      "Garaj çok modla da hemen açılıyor."
     ],
     "en": [
       "The game is looked for in more places; a missing disk is named.",
       "Doctor finds extra or broken gameconfigs and fixes them with one button.",
       "The \"game does not start\" helper finds the tool behind the problem with you.",
       "A problem report is copied with one button; it holds nothing personal.",
-      "GTAForge updates download in the background and ask before installing."
+      "GTAForge updates download in the background and ask before installing.",
+      "The Garage opens at once, also with many mods."
     ]
   }
 }

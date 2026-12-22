@@ -234,6 +234,7 @@ pub fn run() {
             mods::mods_forget_disabled,
             mods::mods_install,
             mods::mods_installed,
+            mods::mods_installed_checks,
             packs::pack_preview,
             packs::pack_set_link,
             packs::pack_export,

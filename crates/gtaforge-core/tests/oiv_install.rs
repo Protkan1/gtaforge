@@ -2313,7 +2313,12 @@ fn the_preset_is_changed_in_the_garage() {
     let preset = || gtaforge_core::reshade::preset_path(&read(&e, "ReShade.ini"));
     assert_eq!(preset().as_deref(), Some(".\\Looks A.ini"));
     // The Garage says what the package left out.
-    let left = mod_install::oiv_left_out(&e.db, &id).expect("left out");
+    let part = mod_install::oiv_installed(&e.db, &id).expect("part");
+    let (name, store) = mod_install::store_of(&e.db, &id)
+        .expect("store")
+        .expect("stored");
+    let tree = ModTree::from_dir(&id, &name, &store).expect("tree");
+    let left = part.expect("package").left_out(&tree);
     assert!(
         left.iter().any(|l| l.code == "oiv_skip_gameconfig"),
         "{left:?}"

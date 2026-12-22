@@ -97,6 +97,7 @@ Each must be settled (V / D / X) or its limit explained to the user.
 | 54 | **"Sorun raporunu kopyala"** (owner, 2026-12-22). **Built 2026-12-22 (0.1.5):** game version, store, disk (by its bus, since Windows calls a USB disk "fixed"), dependencies and mods go to the clipboard and are shown; no path, user name or address; nothing is sent. Tried in the running app with a fake game, 2026-12-22. | owner | built |
 | 55 | **The process stayed open after its window was closed** (Claude's test copy, 2026-12-22): seen twice while the new screens were tried. The window was gone, the main thread waited idle in its message loop. Not seen again in 50 plain closes and 42 closes with a drive attached or removed, in 0.1.4 and in 0.1.5, so the cause and the first version with it are not known. It matters because a leftover process may keep an update from replacing the exe. | Claude | open: find a way to reproduce it, then the cause |
 | 56 | **Update window** (owner, 2026-12-22). **Built 2026-12-22 (0.1.5):** `docs/updater.md`; tried with a made-up update (test key, local server): cut-off, damaged, offline, game open, "Sonra", switched off, real install and restart. | `docs/updater.md` | built; closes with the first real update from 0.1.5 |
+| 57 | **Garage slow on the first opening** (owner, 2026-12-22, 100 mods, installed version). Measured on a copy of the data with a cold disk, optimised build: the cards came after 3.3 to 3.7 s. The time went into reading the stored mods for the checks (risk, place, settings, left-out files), not into drawing (under 0.1 s) or pictures (under 0.04 s). **Built 2026-12-22 (0.1.5):** the list comes first and the checks follow ("Modlar denetleniyor…"); the stored mods are read once, four at a time. Now the page shows after under 0.1 s, the cards after 0.22 to 0.25 s, the checks after 1.2 to 1.3 s. | owner | built; closes when the owner sees it in 0.1.5 |
 
 ## Left for 0.9.0-beta (2026-12-22)
 
@@ -107,6 +108,6 @@ Each must be settled (V / D / X) or its limit explained to the user.
 | 49 | Windows signature: apply to SignPath | owner, then Claude | no, recommended | medium, waiting time |
 | 17, 23 | Ped replace by game model name; hear the RB26 sound | owner (game test) | no | easy |
 
-Built, reach the users with 0.1.5 (not released yet): 51 to 54, 56.
+Built, reach the users with 0.1.5 (not released yet): 51 to 54, 56, 57.
 
 Built, reach the users with 0.1.4: 47 (uninstall text), 48 (licence texts).

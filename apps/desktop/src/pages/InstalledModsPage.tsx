@@ -8,6 +8,7 @@ import {
   Info,
   LayoutGrid,
   List,
+  Loader2,
   Power,
   PowerOff,
   Search,
@@ -410,6 +411,23 @@ function VirtualRows({
   );
 }
 
+/** Empty places for the cards until the list is there. */
+function GarageLoading() {
+  const { t } = useTranslation();
+  return (
+    <div role="status" aria-label={t("installed.loading")}>
+      <div
+        aria-hidden
+        className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-4 opacity-60"
+      >
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="h-56 rounded-lg bg-card" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function InstalledModsPage() {
   const { t } = useTranslation();
   const errorText = useErrorText();
@@ -423,6 +441,17 @@ export function InstalledModsPage() {
   const off = useMotionOff();
   const qc = useQueryClient();
   const list = useQuery({ queryKey: QK.installed, queryFn: api.modsInstalled, retry: false });
+  // Read from the stored mods, which takes longer: the cards do not wait.
+  const checks = useQuery({
+    queryKey: QK.installedChecks,
+    queryFn: api.modsInstalledChecks,
+    enabled: list.isSuccess,
+    retry: false,
+  });
+  const all = useMemo(
+    () => (list.data ?? []).map((m) => ({ ...m, ...checks.data?.[m.id] })),
+    [list.data, checks.data],
+  );
   const openFolder = useMutation({ mutationFn: () => api.openGameFolder() });
   // A120, A125: GTAForge never starts RAGEPluginHook.exe; it opens the
   // folder and says which file to start.
@@ -451,7 +480,7 @@ export function InstalledModsPage() {
   // `?mod=<id>` (from the disk usage view) opens that mod's card.
   const [params, setParams] = useSearchParams();
   const wanted = params.get("mod");
-  const details = picked ?? list.data?.find((x) => x.id === wanted) ?? null;
+  const details = all.find((x) => x.id === (picked?.id ?? wanted)) ?? picked;
   const setDetails = (m: InstalledMod | null) => {
     setPicked(m);
     if (wanted !== null) setParams({}, { replace: true });
@@ -650,7 +679,6 @@ export function InstalledModsPage() {
   };
   const error = list.error ?? remove.error;
   const thumbOf = (m: InstalledMod) => images[m.id] ?? m.thumbnail;
-  const all = useMemo(() => list.data ?? [], [list.data]);
   const shown = useMemo(
     () =>
       garageView(all, {
@@ -1069,6 +1097,7 @@ export function InstalledModsPage() {
           {errorText(error)}
         </p>
       )}
+      {list.isPending && <GarageLoading />}
       {list.data?.length === 0 && <EmptyGarage />}
       {all.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="garage-toolbar">
@@ -1139,6 +1168,12 @@ export function InstalledModsPage() {
               ? t("installed.count", { count: all.length })
               : t("installed.countOf", { count: shown.length, total: all.length })}
           </span>
+          {checks.isLoading && (
+            <span role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              {t("installed.checking")}
+            </span>
+          )}
         </div>
       )}
       {all.length > 0 && shown.length === 0 && (

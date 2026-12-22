@@ -178,6 +178,8 @@
     }
   },
   "installed": {
+    "loading": "Loading the garage…",
+    "checking": "Checking the mods…",
     "preset": "ReShade preset:",
     "presetNone": "Not the mod's preset (earlier one)",
     "presetMsg": "ReShade preset changed; it shows in the game at once.",

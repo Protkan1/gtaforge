@@ -178,6 +178,8 @@
     }
   },
   "installed": {
+    "loading": "Garaj yükleniyor…",
+    "checking": "Modlar denetleniyor…",
     "preset": "ReShade ön ayarı:",
     "presetNone": "Modun ön ayarı değil (eski ayar)",
     "presetMsg": "ReShade ön ayarı değiştirildi; oyunda hemen görünür.",

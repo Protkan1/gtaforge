@@ -23,6 +23,7 @@ const api = vi.hoisted(() => ({
   modsPrecheck: vi.fn(),
   modsInstall: vi.fn(),
   modsInstalled: vi.fn(),
+  modsInstalledChecks: vi.fn(() => Promise.resolve({})),
   openGameFolder: vi.fn(),
   modsUninstall: vi.fn(),
   modsReplaced: vi.fn(),
@@ -3817,19 +3818,33 @@ describe("installed screen", () => {
         },
       ],
       updateOf: "GTA 5 Redux",
-      leftOut: [
-        { code: "oiv_skip_audio", what: "a.awc" },
-        { code: "oiv_skip_audio", what: "b.awc" },
-        { code: "oiv_skip_same_name", what: "benson.ytd (2)" },
-        { code: "oiv_skip_gameconfig", what: "gameconfig.xml" },
-      ],
       reshadePresets: { options: ["Redux Original.ini", "Vivid.ini"], current: "" },
     };
     api.modsInstalled.mockResolvedValue([redux]);
+    let answer: (v: object) => void = () => undefined;
+    api.modsInstalledChecks.mockReturnValueOnce(new Promise((r) => (answer = r)));
     api.modsReshadePreset.mockResolvedValue(null);
     renderAt("/installed");
+    // The card does not wait for what is read from the stored mods.
     const [card] = await screen.findAllByTestId("installed-mod");
     if (!card) throw new Error("card");
+    expect(within(card).queryByTestId("left-out")).toBeNull();
+    expect(screen.getByText("Modlar denetleniyor…")).toBeInTheDocument();
+    answer({
+      redux: {
+        risk: null,
+        location: null,
+        settings: [],
+        leftOut: [
+          { code: "oiv_skip_audio", what: "a.awc" },
+          { code: "oiv_skip_audio", what: "b.awc" },
+          { code: "oiv_skip_same_name", what: "benson.ytd (2)" },
+          { code: "oiv_skip_gameconfig", what: "gameconfig.xml" },
+        ],
+      },
+    });
+    await within(card).findByTestId("left-out");
+    expect(screen.queryByText("Modlar denetleniyor…")).toBeNull();
     expect(within(card).getByTestId("update-of")).toHaveTextContent("GTA 5 Redux için güncelleme");
     expect(within(card).getByTestId("left-out")).toHaveTextContent(
       "Kısmen kuruldu: 4 dosya kurulamadı (2 ses dosyası (desteklenmiyor), 1 aynı adlı dosya, 1 bilerek atlandı)",
