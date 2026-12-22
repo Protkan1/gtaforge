@@ -533,7 +533,8 @@
       "ragepluginhook": "Needed by LSPDFR and RAGE Plugin Hook plugins. It comes inside the LSPDFR download; drop the LSPDFR archive into the Install screen.",
       "lspdfr": "Story mode police mod. Callout packs need it. Download it from the official page and drop the archive into the Install screen; GTAForge installs it.",
       "els": "Siren lights of police cars (for ELS cars). Download it from the official page and drop the archive into the Install screen; GTAForge installs it.",
-      "elsv2": "ELS rewritten (Beta): also runs older ELS cars. Needs ScriptHookVDotNet 3. Cannot run with the old ELS; if you install ELS V2, turn the old ELS off in the Garage. Download it from the official page and drop the archive into the Install screen; GTAForge installs it."
+      "elsv2": "ELS rewritten (Beta): also runs older ELS cars. Needs ScriptHookVDotNet 3. Cannot run with the old ELS; if you install ELS V2, turn the old ELS off in the Garage. Download it from the official page and drop the archive into the Install screen; GTAForge installs it.",
+      "nativeui": "Library some script mods need for their in-game menu (e.g. Map Editor)."
     },
     "actions": {
       "download": "Download",
@@ -749,7 +750,24 @@
     "E_PACK_MISSING": "The pack file was not found: it was moved or deleted.",
     "E_PACK_INVALID": "This file is not a GTAForge mod pack, or it is damaged.",
     "E_BAD_LINK": "This link cannot be opened; only web addresses are.",
-    "E_CLEANUP_CHANGED": "The backups changed in the meantime; nothing was deleted. Try again."
+    "E_CLEANUP_CHANGED": "The backups changed in the meantime; nothing was deleted. Try again.",
+    "E_JOURNAL": "The change could not be made: {{message}}",
+    "E_VERIFY": "The written file could not be verified; the change was undone ({{message}}).",
+    "E_TX_STATE": "This operation can no longer be undone; refresh the list.",
+    "E_INTERNAL": "Something went wrong inside GTAForge: {{message}}",
+    "E_POLICY_PATH": "Invalid file path; nothing was written ({{message}}).",
+    "E_OTHER_GAMECONFIG": "The game already has a working gameconfig; a second one is not installed.",
+    "E_UNKNOWN_DEP": "Unknown dependency ({{message}}).",
+    "E_NOTHING_PENDING": "No install is waiting for confirmation; choose the file again.",
+    "E_LAUNCH": "The installer could not be started: {{message}}",
+    "E_NO_RESHADE": "No ReShade file to move was found.",
+    "E_RESHADE_MOVE": "ReShade could not be moved: {{message}}",
+    "E_ANALYSIS_BUSY": "Another analysis is running; try again when it is done.",
+    "E_BAD_ID": "This mod is no longer in the report; refresh the report.",
+    "E_NO_SETTING": "This setting was not found in the mod's files.",
+    "E_SETTING": "The setting could not be changed: {{message}}",
+    "E_NO_SETTINGS": "The Documents folder with the game's settings file was not found.",
+    "E_IMAGE": "The picture could not be read; choose another one."
   },
   "report": {
     "oivPreset": "ReShade look (preset):",
@@ -927,7 +945,12 @@
       "oiv_skip_mount": "The new patch mount added to the game's encrypted extratitleupdatedata.meta is not made (game files are not touched): {{a1}}",
       "oiv_skip_needs_mount": "{{a0}} file(s) not installed: only that mount, which is not made, would load them (that DLC's cars keep their old colours): {{a1}}",
       "replace_new_web_page": "The mod's own web site ({{a0}}) does not open in the game: a new web page cannot be added, it stays blank. The mod works in part (what the site does, e.g. buying, is not available); the link in the Eyefind list shows.",
-      "ped_names_missing": "No ped with both a name and a model was found in the pack: {{a0}}"
+      "ped_names_missing": "No ped with both a name and a model was found in the pack: {{a0}}",
+      "oiv_skip_xml": "The package wants to edit inside {{a0}} game file(s); GTAForge does not do that: {{a1}}",
+      "oiv_skip_text": "The package wants to edit inside {{a0}} text file(s); GTAForge does not do that: {{a1}}",
+      "oiv_skip_step": "The package has {{a0}} step(s) GTAForge does not know: {{a1}}",
+      "oiv_skip_game_archive": "The package wants to replace {{a0}} whole game archive(s); GTAForge does not do that: {{a1}}",
+      "oiv_skip_pack_build": "{{a0}} DLC pack(s) would have to be built while installing; GTAForge cannot do that: {{a1}}"
     },
     "blocker": {
       "pack_encrypted": "Pack is encrypted and cannot be installed: {{a0}}",
@@ -1030,7 +1053,8 @@
       "update_of": "Updates a file of an installed mod ({{a0}}): {{a1}}. The old build is backed up and comes back when this mod goes.",
       "ragecoop_server_guide": "GTAForge does not install or run the server. How to open the server: download the server zip from the official RAGECOOP-V page, extract it to a folder outside the game folder and run RageCoop.Server.exe; if Windows Firewall asks, allow private networks. Everyone joins the same Radmin VPN network; in the game’s RAGECOOP menu, enter the Radmin IP of the person hosting as the server address. If the server closes at once without an error, Microsoft’s .NET 6 Runtime may be needed.",
       "compat_patch_methods_advised": "{{a0}} calls methods the game's SHVDN nightly moved: without the compatibility patch it stops right after starting. Choose “Yes, apply the patch” below.",
-      "ped_pack_spawn_name": "The ped pack is installed unchanged as its own pack. Spawn name: {{a0}}"
+      "ped_pack_spawn_name": "The ped pack is installed unchanged as its own pack. Spawn name: {{a0}}",
+      "part_off": "This part is switched off; it is not installed."
     },
     "confidence": {
       "high": "Recognised as {{kind}}",

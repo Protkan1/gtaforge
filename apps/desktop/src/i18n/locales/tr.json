@@ -533,7 +533,8 @@
       "ragepluginhook": "LSPDFR ve RAGE Plugin Hook eklentileri için gerekir. LSPDFR indirmesinin içinde gelir; LSPDFR arşivini Kurulum ekranına bırakman yeterli.",
       "lspdfr": "Hikâye modunda polislik modu. Callout paketleri bunu ister. Resmî sayfadan indirip arşivi Kurulum ekranına bırakırsan GTAForge kurar.",
       "els": "Polis araçlarının siren ışıkları (ELS uyumlu araçlar için). Resmî sayfadan indirip arşivi Kurulum ekranına bırakırsan GTAForge kurar.",
-      "elsv2": "ELS'in yeniden yazılmış hâli (Beta): eski ELS'li araçları da çalıştırır. ScriptHookVDotNet 3 ister. Eski ELS ile birlikte çalışmaz; ELS V2'yi kurarsan eski ELS'i Garaj'dan devre dışı bırak. Resmî sayfadan indirip arşivi Kurulum ekranına bırakırsan GTAForge kurar."
+      "elsv2": "ELS'in yeniden yazılmış hâli (Beta): eski ELS'li araçları da çalıştırır. ScriptHookVDotNet 3 ister. Eski ELS ile birlikte çalışmaz; ELS V2'yi kurarsan eski ELS'i Garaj'dan devre dışı bırak. Resmî sayfadan indirip arşivi Kurulum ekranına bırakırsan GTAForge kurar.",
+      "nativeui": "Bazı script modlarının oyun içi menüsü için gereken kütüphane (ör. Map Editor)."
     },
     "actions": {
       "download": "İndir",
@@ -749,7 +750,24 @@
     "E_PACK_MISSING": "Paket dosyası bulunamadı: taşınmış ya da silinmiş.",
     "E_PACK_INVALID": "Bu dosya bir GTAForge mod paketi değil ya da bozulmuş.",
     "E_BAD_LINK": "Bu link açılamıyor; sadece web adresleri açılır.",
-    "E_CLEANUP_CHANGED": "Yedekler bu arada değişti, hiçbir şey silinmedi. Tekrar dene."
+    "E_CLEANUP_CHANGED": "Yedekler bu arada değişti, hiçbir şey silinmedi. Tekrar dene.",
+    "E_JOURNAL": "Değişiklik uygulanamadı: {{message}}",
+    "E_VERIFY": "Yazılan dosya doğrulanamadı; değişiklik geri alındı ({{message}}).",
+    "E_TX_STATE": "Bu işlem artık geri alınamaz; listeyi yenile.",
+    "E_INTERNAL": "GTAForge içinde bir hata oldu: {{message}}",
+    "E_POLICY_PATH": "Geçersiz dosya yolu; yazılmadı ({{message}}).",
+    "E_OTHER_GAMECONFIG": "Oyunda çalışan bir gameconfig zaten var; ikincisi kurulmaz.",
+    "E_UNKNOWN_DEP": "Bu bağımlılık tanınmıyor ({{message}}).",
+    "E_NOTHING_PENDING": "Onay bekleyen bir kurulum yok; dosyayı yeniden seç.",
+    "E_LAUNCH": "Kurulum programı başlatılamadı: {{message}}",
+    "E_NO_RESHADE": "Taşınacak bir ReShade dosyası bulunamadı.",
+    "E_RESHADE_MOVE": "ReShade taşınamadı: {{message}}",
+    "E_ANALYSIS_BUSY": "Başka bir inceleme sürüyor; bitince tekrar dene.",
+    "E_BAD_ID": "Bu mod artık raporda yok; raporu yenile.",
+    "E_NO_SETTING": "Bu ayar modun dosyalarında bulunamadı.",
+    "E_SETTING": "Ayar değiştirilemedi: {{message}}",
+    "E_NO_SETTINGS": "Oyunun ayar dosyası için Belgeler klasörü bulunamadı.",
+    "E_IMAGE": "Resim okunamadı; başka bir resim seç."
   },
   "report": {
     "oivPreset": "ReShade görünümü (ön ayar):",
@@ -927,7 +945,12 @@
       "oiv_skip_mount": "Oyunun şifreli extratitleupdatedata.meta dosyasına eklenen yeni yama bağlantısı yapılmaz (oyun dosyasına dokunulmaz): {{a1}}",
       "oiv_skip_needs_mount": "{{a0}} dosya kurulmaz: yalnızca yapılmayan o yama bağlantısıyla okunurdu (bu DLC'nin araçları eski renkleriyle kalır): {{a1}}",
       "replace_new_web_page": "Modun kendi web sitesi ({{a0}}) oyunda açılmaz: oyuna yeni bir web sayfası eklenemiyor, sayfa bembeyaz kalır. Mod kısmen çalışır (sitedeki işlemler, ör. satın alma, yapılamaz); Eyefind listesindeki bağlantı görünür.",
-      "ped_names_missing": "Ped paketinde adı ve modeli eşleşen karakter bulunamadı: {{a0}}"
+      "ped_names_missing": "Ped paketinde adı ve modeli eşleşen karakter bulunamadı: {{a0}}",
+      "oiv_skip_xml": "Paket {{a0}} oyun dosyasının içini değiştirmek istiyor; GTAForge bunu yapmaz: {{a1}}",
+      "oiv_skip_text": "Paket {{a0}} metin dosyasının içini değiştirmek istiyor; GTAForge bunu yapmaz: {{a1}}",
+      "oiv_skip_step": "Pakette GTAForge'un tanımadığı {{a0}} adım var: {{a1}}",
+      "oiv_skip_game_archive": "Paket {{a0}} oyun arşivini tümüyle değiştirmek istiyor; GTAForge bunu yapmaz: {{a1}}",
+      "oiv_skip_pack_build": "{{a0}} DLC paketi kurulum sırasında oluşturulmak isteniyor; GTAForge bunu yapamıyor: {{a1}}"
     },
     "blocker": {
       "pack_encrypted": "Paket şifreli, kurulamaz: {{a0}}",
@@ -1030,7 +1053,8 @@
       "update_of": "Kurulu bir modun dosyasını güncelliyor ({{a0}}): {{a1}}. Eski sürüm yedeklenir; bu mod kaldırılınca geri gelir.",
       "ragecoop_server_guide": "Sunucuyu GTAForge kurmaz ve çalıştırmaz. Sunucuyu nasıl açarım: resmî RAGECOOP-V sayfasından sunucu zip’ini indir, oyun klasörünün dışında bir klasöre aç ve RageCoop.Server.exe’yi çalıştır; Windows Güvenlik Duvarı sorarsa özel ağlara izin ver. Herkes aynı Radmin VPN ağına girsin; oyunda RAGECOOP menüsünde sunucu adresi olarak sunucuyu açan kişinin Radmin IP’sini yazın. Sunucu hiçbir hata göstermeden hemen kapanıyorsa Microsoft’un .NET 6 Runtime’ı gerekebilir.",
       "compat_patch_methods_advised": "{{a0}}, oyundaki SHVDN nightly'de taşınmış yöntemleri çağırıyor: uyumluluk yaması olmadan açılır açılmaz durur. Aşağıdan “Evet, yamayı uygula”yı seç.",
-      "ped_pack_spawn_name": "Ped paketi olduğu gibi, kendi paketi olarak kurulur. Spawn adı: {{a0}}"
+      "ped_pack_spawn_name": "Ped paketi olduğu gibi, kendi paketi olarak kurulur. Spawn adı: {{a0}}",
+      "part_off": "Bu parça kapalı; kurulmaz."
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",

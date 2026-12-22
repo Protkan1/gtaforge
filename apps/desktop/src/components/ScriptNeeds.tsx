@@ -27,7 +27,13 @@ const prefix = (n: ScriptNeed) =>
  * rest in one line. Never blocks the install.
  */
 export function ScriptNeeds({ needs }: { needs: ScriptNeed[] }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // An own wording that does not exist (NIBSHDotNet "incompatible") falls
+  // back to the general one.
+  const textKey = (n: ScriptNeed) => {
+    const own = `needs.state.${prefix(n)}${n.state}`;
+    return i18n.exists(own) ? own : `needs.state.${n.state}`;
+  };
   if (needs.length === 0) return null;
   // A key two mods share is no need: its own box (owner, 2026-12-20).
   const keys = needs.filter((n) => n.id.startsWith("conflict:key-"));
@@ -51,7 +57,7 @@ export function ScriptNeeds({ needs }: { needs: ScriptNeed[] }) {
           <ul className="mt-1 list-disc space-y-0.5 pl-5">
             {problems.map((n) => (
               <li key={n.id}>
-                {t(`needs.state.${prefix(n)}${n.state}`, {
+                {t(textKey(n), {
                   name: n.name,
                   needed: n.needed ?? "",
                   present: n.present ?? "",
