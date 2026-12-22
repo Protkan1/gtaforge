@@ -556,6 +556,26 @@
         "cars": "Son kurduğun araçları Garaj'dan kapatıp dene. Doctor'daki gameconfig ve limit uyarılarına da bak.",
         "lml": "LML ile yüklenen harita, karakter ya da gameconfig de sebep olabilir. Önce Doctor'daki gameconfig uyarılarına bak, sonra bu modları Garaj'dan tek tek kapatıp dene."
       }
+    },
+    "report": {
+      "button": "Sorun raporunu kopyala",
+      "title": "Sorun raporu",
+      "copied": "Rapor panoya kopyalandı. Yardım istediğin kişiye yapıştırabilirsin. Kullanıcı adın ve dosya yolların içinde yok; GTAForge raporu hiçbir yere göndermez.",
+      "notCopied": "Panoya kopyalanamadı. Aşağıdaki metni seçip kendin kopyala.",
+      "copyAgain": "Yeniden kopyala",
+      "close": "Tamam",
+      "build": "Oyun sürümü",
+      "store": "Mağaza",
+      "disk": "Oyunun diski",
+      "unknown": "bilinmiyor",
+      "place": {
+        "internal": "dahili",
+        "external": "harici",
+        "unknown": "bilinmiyor"
+      },
+      "deps": "Bağımlılıklar",
+      "mods": "Açık modlar ({{count}})",
+      "modsOff": "Kapalı modlar ({{count}})"
     }
   },
   "deps": {

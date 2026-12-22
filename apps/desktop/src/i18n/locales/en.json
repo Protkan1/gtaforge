@@ -556,6 +556,26 @@
         "cars": "Turn off the cars you installed last in the Garage and try again. Also look at the gameconfig and limit warnings in Doctor.",
         "lml": "A map, a character or the gameconfig loaded by LML can be the cause too. Look at the gameconfig warnings in Doctor first, then turn these mods off one by one in the Garage."
       }
+    },
+    "report": {
+      "button": "Copy problem report",
+      "title": "Problem report",
+      "copied": "The report is on the clipboard. Paste it to the person who helps you. Your user name and file paths are not in it; GTAForge does not send it anywhere.",
+      "notCopied": "It could not be copied. Select the text below and copy it yourself.",
+      "copyAgain": "Copy again",
+      "close": "OK",
+      "build": "Game version",
+      "store": "Store",
+      "disk": "The game's disk",
+      "unknown": "unknown",
+      "place": {
+        "internal": "internal",
+        "external": "external",
+        "unknown": "unknown"
+      },
+      "deps": "Dependencies",
+      "mods": "Active mods ({{count}})",
+      "modsOff": "Disabled mods ({{count}})"
     }
   },
   "deps": {

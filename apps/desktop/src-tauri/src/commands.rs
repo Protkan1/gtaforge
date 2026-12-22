@@ -440,6 +440,41 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
     .await
 }
 
+/// Facts for "Sorun raporunu kopyala"; the page puts them into words.
+pub(crate) fn support_report_of(
+    state: &AppState,
+    env: &SearchEnv,
+) -> CmdResult<gtaforge_core::support_report::SupportReport> {
+    use gtaforge_core::support_report as report;
+    let game = current_game(state)?;
+    let deps = dep_statuses(state, &game)?;
+    let store = gtaforge_core::game::store_of(&game.root, env);
+    let disk = report::disk_place(&game.root, std::time::Duration::from_secs(4));
+    let db = lock(&state.db);
+    Ok(report::build(
+        env!("CARGO_PKG_VERSION"),
+        &game,
+        store,
+        disk,
+        &deps,
+        (
+            &gtaforge_core::mod_install::installed(&db)?,
+            &gtaforge_core::mod_install::disabled(&db)?,
+        ),
+        &gtaforge_core::mask::PathMasker::from_env(),
+    ))
+}
+
+#[tauri::command]
+pub async fn support_report(
+    app: AppHandle,
+) -> CmdResult<gtaforge_core::support_report::SupportReport> {
+    blocking(app, |_, state| {
+        support_report_of(state, &SearchEnv::system())
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn ack_build_change(app: AppHandle) -> CmdResult<()> {
     blocking(app, |_, state| {
@@ -1173,6 +1208,41 @@ mod game_disk_tests {
             assert_eq!(offline_game(&state), Some(want));
             let kept = lock(&state.db).get_meta(keys::SELECTED_GAME).expect("meta");
             assert_eq!(kept, Some(text));
+        }
+    }
+
+    #[test]
+    fn the_support_report_holds_no_path_and_no_user_name() {
+        use gtaforge_core::game::{FakeRegistry, FakeVersionReader};
+        let tmp = tempfile::tempdir().expect("tmp");
+        let root = tmp.path().join("JDoe Games");
+        std::fs::create_dir_all(root.join(".egstore")).expect("mkdir");
+        std::fs::write(root.join("dinput8.dll"), b"x").expect("dll");
+        let game = GameInstall {
+            root: root.clone(),
+            edition: GameEdition::Legacy,
+            sources: vec![InstallSource::Manual],
+            exe_version: None,
+            build: Some(3889),
+        };
+        let state = AppState::for_test(tmp.path(), Some(game));
+        let env = SearchEnv {
+            registry: std::sync::Arc::new(FakeRegistry::default()),
+            versions: std::sync::Arc::new(FakeVersionReader::default()),
+            program_data: None,
+            disks: std::sync::Arc::new(Vec::new),
+            limit: std::time::Duration::from_secs(1),
+        };
+        let r = support_report_of(&state, &env).expect("report");
+        assert_eq!((r.build, r.store), (Some(3889), Some(InstallSource::Epic)));
+        assert!(r.deps.iter().any(|d| d.name.contains("ASI Loader")));
+        let text = serde_json::to_string(&r).expect("json");
+        for bad in ["JDoe", ":\\", "Users", "dinput8"] {
+            assert!(!text.contains(bad), "{bad}: {text}");
+        }
+        if let Ok(user) = std::env::var("USERNAME") {
+            let word = |c: char| !c.is_alphanumeric();
+            assert!(!text.split(word).any(|w| w.eq_ignore_ascii_case(&user)));
         }
     }
 

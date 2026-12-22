@@ -94,6 +94,7 @@ Each must be settled (V / D / X) or its limit explained to the user.
 | 51 | **The game search missed an install** (field report, 2026-12-22: Epic, external disk; chosen by hand). Causes in the code and what changed: `docs/game-detection.md`. **Built 2026-12-22 (0.1.5):** more launcher records, known folders on every local disk, cancel and time limit, several installs with their store, "the disk is not attached". | field report | built; closes when that PC finds its game |
 | 52 | **Several or broken gameconfigs** (field report, 2026-12-22: a version was chosen by hand). **Built 2026-12-22 (0.1.5):** Doctor names several working gameconfigs, one without `install.xml`, and one whose file is missing or unreadable; one button moves them to the backups and installs the right one, and it can be undone. Not covered: which version a package with several versions uses in LML is not known (rule 5). | field report | built |
 | 53 | **Finding what keeps the game from starting** (owner, 2026-12-22). **Built 2026-12-22 (0.1.5):** `docs/launch-check.md`; tested in fake folders, not in the game yet. | owner | built; closes after one use in the game |
+| 54 | **"Sorun raporunu kopyala"** (owner, 2026-12-22). **Built 2026-12-22 (0.1.5):** game version, store, disk (by its bus, since Windows calls a USB disk "fixed"), dependencies and mods go to the clipboard and are shown; no path, user name or address; nothing is sent. | owner | built |
 
 ## Left for 0.9.0-beta (2026-12-22)
 

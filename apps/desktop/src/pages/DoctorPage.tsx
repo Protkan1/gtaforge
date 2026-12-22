@@ -8,6 +8,7 @@ import { DiskUsagePanel } from "@/components/DiskUsagePanel";
 import { GameCard } from "@/components/GameCard";
 import { LaunchCheckCard } from "@/components/LaunchCheckCard";
 import { PageHeader } from "@/components/PageHeader";
+import { SupportReportButton } from "@/components/SupportReportButton";
 import { SystemStatusCard } from "@/components/SystemStatusCard";
 import { Button } from "@/components/ui/button";
 import { api, QK } from "@/lib/api";
@@ -34,6 +35,7 @@ export function DoctorPage() {
   return (
     <>
       <PageHeader title={t("doctor.title")} description={t("doctor.description")}>
+        <SupportReportButton />
         <Button asChild size="sm" variant="secondary">
           <Link to="/setup">{t("setup.reopen")}</Link>
         </Button>

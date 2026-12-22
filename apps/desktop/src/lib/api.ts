@@ -53,6 +53,17 @@ export interface AppUpdate {
   notes: string | null;
 }
 
+/** Facts for "Sorun raporunu kopyala": no path, no user name. */
+export interface SupportReport {
+  appVersion: string;
+  build: number | null;
+  exeVersion: string | null;
+  store: InstallSource | null;
+  disk: "internal" | "external" | "unknown";
+  deps: { name: string; state: DepStatus["state"]; version: string | null }[];
+  mods: { name: string; enabled: boolean }[];
+}
+
 /** A group of tools the "Oyun açılmıyor" helper turned off. */
 export interface LaunchGroup {
   layer: "shvdn" | "asi" | "cars" | "lml";
@@ -996,6 +1007,7 @@ export const api = {
   modsReplaceWinner: (modId: string, part: number) =>
     call<null>("mods_replace_winner", { modId, part }),
   modsSetImage: (id: string) => call<string | null>("mods_set_image", { id }),
+  supportReport: () => call<SupportReport>("support_report"),
   launchCheckState: () => call<LaunchCheck>("launch_check_state"),
   launchCheckNext: () => call<LaunchCheck>("launch_check_next"),
   launchCheckOpened: () => call<LaunchCheck>("launch_check_opened"),

@@ -55,6 +55,7 @@ pub mod replace_install;
 pub mod reshade;
 pub mod script_check;
 pub mod script_needs;
+pub mod support_report;
 pub mod tool_family;
 pub mod vanilla;
 pub mod vehicle_pack;

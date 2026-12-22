@@ -69,6 +69,7 @@ Open items:
 | Component | Milestone | License note |
 |---|---|---|
 | `winreg` (registry) | M1 | MIT |
+| `wmi` (kind of the game's disk: internal or external) | 0.1.5 | MIT OR Apache-2.0 |
 | `keyvalues-parser` (Steam VDF) | M1 | MIT |
 | `sysinfo` (process / disk) | M1 | MIT |
 | exe version-info reader: a pure-Rust PE parser such as `pelite`, or a safe wrapper | M1 | `pelite`: MIT. Needs checking: no `unsafe` in *our* code, a safe API |

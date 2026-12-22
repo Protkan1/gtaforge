@@ -217,6 +217,7 @@ pub fn run() {
             commands::select_game,
             commands::pick_game_folder,
             commands::doctor_run,
+            commands::support_report,
             commands::ack_build_change,
             commands::deps_status,
             commands::deps_open_page,
