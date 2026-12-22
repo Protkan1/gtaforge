@@ -1,0 +1,51 @@
+name: Upgrade test
+
+# Does a new GTAForge keep the old one's mods, settings and packs? Runs on a
+# throw-away machine with made-up data (tools/upgrade-test.mjs). By hand, and
+# before every release (docs/updater.md).
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Published release to start from
+        required: true
+        default: v0.1.2-test
+      run:
+        description: CI run id whose installer is the new version
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  upgrade:
+    name: ${{ matrix.mode }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [over, uninstall, update]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      FROM: ${{ inputs.from }}
+      RUN: ${{ inputs.run }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Get both installers
+        run: |
+          gh release download "$FROM" --pattern '*-setup.exe' --dir old
+          gh run download "$RUN" --name installers --dir new
+      - name: Upgrade with made-up data
+        run: node tools/upgrade-test.mjs old/*-setup.exe new/nsis/*-setup.exe ${{ matrix.mode }}
+      - name: App log
+        if: failure()
+        run: tail -n 60 "$APPDATA"/app.gtaforge.desktop/logs/* || true
