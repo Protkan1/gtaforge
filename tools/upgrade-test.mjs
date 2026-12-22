@@ -40,10 +40,7 @@ const version = () =>
 
 /** Starts the app, runs `body(js)` in its page, closes the app. */
 async function withApp(body) {
-  const app = spawn(appExe(), [], {
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9333" },
-    stdio: "ignore",
-  });
+  const app = spawn(appExe(), [], { stdio: "ignore" });
   let page;
   for (let i = 0; i < 90 && !page; i++) {
     await sleep(1000);
@@ -54,7 +51,13 @@ async function withApp(body) {
       // not up yet
     }
   }
-  if (!page) throw new Error("the app did not open");
+  if (!page) {
+    const list = await fetch("http://127.0.0.1:9333/json").then((r) => r.text(), String);
+    console.log(`app exit code ${app.exitCode}; browser says: ${list}`);
+    const ps = "Get-CimInstance Win32_Process | ? { $_.Name -match 'gtaforge|webview' } | % { $_.Name + ' ' + $_.CommandLine }";
+    console.log(execFileSync("powershell", ["-NoProfile", "-c", ps]).toString().slice(0, 3000));
+    throw new Error("the app did not open");
+  }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((ok, no) => {
     ws.onopen = ok;
@@ -154,8 +157,23 @@ writeFileSync(join(mod, "UpgradeTest.ini"), "[Main]\nKey=F7\n");
 const pack = join(work, "co-op.gfpack");
 writeFileSync(pack, "made-up");
 
+// Opens the page to this script. The CI user is an administrator, for whom
+// WebView2 reads this from the machine's registry only, not the environment.
+execFileSync("reg", [
+  "add",
+  "HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments",
+  ...["/v", "*", "/t", "REG_SZ", "/d", "--remote-debugging-port=9333", "/f"],
+]);
+
 // --- the old version ---
 run(oldSetup, ["/S"]);
+{
+  // People install by hand and pick a language; the installer remembers it. A
+  // silent install does not write it, and /P would then ask and wait forever.
+  const key = "HKCU\\Software\\gtaforge\\GTAForge";
+  execFileSync("reg", ["query", key]);
+  execFileSync("reg", ["add", key, "/v", "Installer Language", "/t", "REG_SZ", "/d", "1055", "/f"]);
+}
 const oldVersion = version();
 await withApp(async (js) => {
   await call(js, "select_game", { root: game });
