@@ -1,7 +1,7 @@
-//! RAR archives are read by the UnRAR library (C++), the only native code
-//! that parses untrusted mod archives. It runs in a child process: if it
-//! crashes on a damaged or hostile archive, only that child dies and the
-//! import fails with "could not be read" instead of the app closing.
+//! RAR archives are read in a child process ([`super::rar`]): if the reader
+//! stops on a damaged or hostile archive, or uses too much memory, only that
+//! child dies and the import fails with "could not be read" instead of the
+//! app closing.
 //!
 //! The app registers its own executable once ([`use_rar_worker`], with an
 //! argument its `main` checks first) and calls [`worker_main`] there. If no
@@ -25,7 +25,6 @@ use serde_json::{Value, json};
 
 use super::{
     ArchiveError, Budget, IntakeError, Limits, Path, PathBuf, Phase, Source, SourceKind, multipart,
-    rar_listing_here, unpack_rar_here,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -39,7 +38,7 @@ pub fn use_rar_worker(program: PathBuf, args: Vec<OsString>) {
 
 pub(super) fn listing(src: &Source) -> Result<(u64, usize), IntakeError> {
     let Some(worker) = WORKER.get() else {
-        return rar_listing_here(src);
+        return super::rar::listing_here(src);
     };
     let req = json!({"op": "list", "path": src.path, "name": src.name, "set": src.set.is_some()});
     let ok = run(worker, &req, src, &AtomicBool::new(false), &|_| {})?;
@@ -51,7 +50,7 @@ pub(super) fn listing(src: &Source) -> Result<(u64, usize), IntakeError> {
 
 pub(super) fn unpack(src: &Source, dest: &Path, budget: &mut Budget) -> Result<(), IntakeError> {
     let Some(worker) = WORKER.get() else {
-        return unpack_rar_here(src, dest, budget);
+        return super::rar::unpack_here(src, dest, budget);
     };
     let l = budget.limits;
     let req = json!({
@@ -64,7 +63,6 @@ pub(super) fn unpack(src: &Source, dest: &Path, budget: &mut Budget) -> Result<(
         "max_file_bytes": l.max_file_bytes,
         "max_total_bytes": l.max_total_bytes,
         "max_ratio": l.max_ratio,
-        "rar_stream_above": budget.rar_stream_above,
         "total": budget.total,
         "written": budget.written,
         "entries": budget.entries,
@@ -174,6 +172,10 @@ fn encode(e: &IntakeError) -> Value {
         IntakeError::Unsupported(m) => json!({"kind": "unsupported", "msg": m}),
         IntakeError::Encrypted(m) => json!({"kind": "encrypted", "msg": m}),
         IntakeError::MissingPart(m) => json!({"kind": "missing", "msg": m}),
+        IntakeError::Damaged(m) => json!({"kind": "damaged", "msg": m}),
+        IntakeError::Unreadable { name, why } => {
+            json!({"kind": "unreadable", "msg": name, "why": why})
+        }
         IntakeError::Cancelled => json!({"kind": "cancelled", "msg": ""}),
         IntakeError::Empty(m) => json!({"kind": "empty", "msg": m}),
         IntakeError::TooDeep(n) => json!({"kind": "deep", "msg": n.to_string()}),
@@ -201,6 +203,15 @@ fn decode(v: &Value) -> IntakeError {
         "unsupported" => IntakeError::Unsupported(msg),
         "encrypted" => IntakeError::Encrypted(msg),
         "missing" => IntakeError::MissingPart(msg),
+        "damaged" => IntakeError::Damaged(msg),
+        "unreadable" => IntakeError::Unreadable {
+            name: msg,
+            why: v
+                .get("why")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string(),
+        },
         "cancelled" => IntakeError::Cancelled,
         "empty" => IntakeError::Empty(msg),
         "deep" => IntakeError::TooDeep(msg.parse().unwrap_or(0)),
@@ -248,7 +259,7 @@ fn serve(req: &Value) -> Result<Value, IntakeError> {
     };
     match s("op").as_str() {
         "list" => {
-            let (sum, count) = rar_listing_here(&src)?;
+            let (sum, count) = super::rar::listing_here(&src)?;
             Ok(json!({"sum": sum, "n": count}))
         }
         "unpack" => {
@@ -268,14 +279,13 @@ fn serve(req: &Value) -> Result<Value, IntakeError> {
                     max_total_bytes: n("max_total_bytes"),
                     max_ratio: n("max_ratio"),
                 },
-                rar_stream_above: n("rar_stream_above"),
                 entries: usize::try_from(n("entries")).unwrap_or(usize::MAX),
                 total: n("total"),
                 written: n("written"),
                 cancel: &cancel,
                 progress: &progress,
             };
-            unpack_rar_here(&src, Path::new(&s("dest")), &mut budget)?;
+            super::rar::unpack_here(&src, Path::new(&s("dest")), &mut budget)?;
             Ok(json!({"total": budget.total, "written": budget.written, "entries": budget.entries}))
         }
         other => Err(ArchiveError::Invalid(format!("RAR worker: unknown op {other:?}")).into()),

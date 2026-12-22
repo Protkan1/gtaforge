@@ -861,7 +861,7 @@ pub(crate) fn precheck(state: &AppState, paths: Vec<String>) -> Precheck {
                 nested_exact: true,
                 needs_confirm: false,
                 code: Some(err.code().to_string()),
-                message: Some(err.to_string()),
+                message: Some(err.detail()),
             },
         })
         .collect();
@@ -1112,7 +1112,7 @@ fn unpack_checked(
     on_bytes: &(dyn Fn(Bytes) + Sync),
 ) -> Result<intake::Imported, (String, String)> {
     use gtaforge_core::doctor::{DiskProbe, SystemProbes};
-    let coded = |e: intake::IntakeError| (e.code().to_string(), e.to_string());
+    let coded = |e: intake::IntakeError| (e.code().to_string(), e.detail());
     let est = intake::estimate(Path::new(p)).map_err(coded)?;
     if est.needs_confirmation() && !confirmed.contains(&p.to_lowercase()) {
         return Err((

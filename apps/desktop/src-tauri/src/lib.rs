@@ -179,7 +179,7 @@ pub fn rar_worker_from_args() -> Option<i32> {
 
 pub fn run() {
     // RAR archives are read in a child process (this executable with the
-    // worker flag), so a crash in the UnRAR library cannot close the app.
+    // worker flag), so a crash while reading one cannot close the app.
     if let Ok(exe) = std::env::current_exe() {
         gtaforge_core::intake::use_rar_worker(exe, vec![RAR_WORKER_FLAG.into()]);
     }

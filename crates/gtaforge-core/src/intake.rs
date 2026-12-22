@@ -8,7 +8,8 @@
 //! - entry count, per-file size, total size and the compression ratio are
 //!   limited, counted on the bytes really written;
 //! - archives inside archives are unpacked too, up to a depth limit;
-//! - encrypted (password) archives are refused;
+//! - encrypted (password), damaged and cut-off archives are refused as a
+//!   whole, never unpacked in part;
 //! - nothing is ever executed.
 //!
 //! Multi-part sets (`.part1.rar`, `.r00`, `.7z.001`, `.zip.001`) are read
@@ -29,6 +30,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use crate::deps::archive::{ArchiveError, Limits};
 use crate::multipart::{self, PartsReader, Set};
 
+mod rar;
 mod rar_worker;
 pub use rar_worker::{use_rar_worker, worker_main as rar_worker_main};
 
@@ -37,9 +39,6 @@ pub use rar_worker::{use_rar_worker, worker_main as rar_worker_main};
 pub const CONFIRM_ABOVE: u64 = 2 << 30;
 /// Free space kept on the store's disk on top of the estimate (A44).
 pub const SPACE_MARGIN: u64 = 1 << 30;
-/// RAR entries larger than this are written by the RAR library straight to
-/// disk instead of through memory.
-const RAR_STREAM_ABOVE: u64 = 64 << 20;
 
 /// What a dropped item is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -57,9 +56,6 @@ pub struct IntakeLimits {
     pub archive: Limits,
     /// How many archive levels below the dropped item are unpacked.
     pub max_depth: u32,
-    /// RAR entries larger than this are written by the RAR library straight
-    /// to disk instead of through memory.
-    pub rar_stream_above: u64,
 }
 
 impl Default for IntakeLimits {
@@ -67,7 +63,6 @@ impl Default for IntakeLimits {
         Self {
             archive: Limits::default(),
             max_depth: 3,
-            rar_stream_above: RAR_STREAM_ABOVE,
         }
     }
 }
@@ -111,6 +106,12 @@ pub enum IntakeError {
     Encrypted(String),
     #[error("a part of the multi-part archive is missing or damaged: {0}")]
     MissingPart(String),
+    /// Checksum error, or the file stops before its end (one archive file).
+    #[error("archive is damaged or incomplete: {0}")]
+    Damaged(String),
+    /// A valid archive of a kind GTAForge does not read: the user unpacks it.
+    #[error("GTAForge cannot read this archive: {name} ({why})")]
+    Unreadable { name: String, why: String },
     #[error("cancelled")]
     Cancelled,
     #[error("no files found in {0}")]
@@ -128,10 +129,26 @@ impl IntakeError {
             IntakeError::Unsupported(_) => "E_INTAKE_UNSUPPORTED",
             IntakeError::Encrypted(_) => "E_INTAKE_ENCRYPTED",
             IntakeError::MissingPart(_) => "E_INTAKE_MISSING_PART",
+            IntakeError::Damaged(_) => "E_INTAKE_DAMAGED",
+            IntakeError::Unreadable { .. } => "E_INTAKE_UNREADABLE",
             IntakeError::TooDeep(_) => "E_INTAKE_TOO_DEEP",
             IntakeError::Empty(_) => "E_INTAKE_EMPTY",
             IntakeError::Cancelled => "E_CANCELLED",
             IntakeError::Io(_) => "E_IO",
+        }
+    }
+
+    /// What the translated message fills in: the file's name where the
+    /// message names one, else the English text.
+    pub fn detail(&self) -> String {
+        match self {
+            IntakeError::Unsupported(n)
+            | IntakeError::Encrypted(n)
+            | IntakeError::MissingPart(n)
+            | IntakeError::Damaged(n)
+            | IntakeError::Unreadable { name: n, .. }
+            | IntakeError::Empty(n) => n.clone(),
+            other => other.to_string(),
         }
     }
 
@@ -427,33 +444,6 @@ fn listing(src: &Source) -> Result<(u64, usize), IntakeError> {
     })
 }
 
-/// RAR listing in this process (the UnRAR library); see [`rar_worker`].
-fn rar_listing_here(src: &Source) -> Result<(u64, usize), IntakeError> {
-    let invalid = |e: unrar::error::UnrarError| -> IntakeError {
-        if src.set.is_some() {
-            src.missing()
-        } else {
-            ArchiveError::Invalid(e.to_string()).into()
-        }
-    };
-    let mut open = unrar::Archive::new(&src.path)
-        .open_for_listing()
-        .map_err(invalid)?;
-    if open.has_encrypted_headers() {
-        return Err(IntakeError::Encrypted(src.name.clone()));
-    }
-    let (mut sum, mut n) = (0u64, 0usize);
-    while let Some(h) = open.read_header().map_err(invalid)? {
-        let e = h.entry();
-        if !e.is_directory() {
-            sum = sum.saturating_add(e.unpacked_size);
-            n += 1;
-        }
-        open = h.skip().map_err(invalid)?;
-    }
-    Ok((sum, n))
-}
-
 /// Archives inside an archive, as [`estimate`] sees them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Nested {
@@ -667,7 +657,9 @@ pub fn import_with_progress(
             _ => break,
         }
     }
-    if let Err(IntakeError::Cancelled) = &r
+    // Nothing half unpacked stays, whatever the reason. Once the id is known
+    // `import_inner` has replaced this folder, so it is only this import's.
+    if r.is_err()
         && let Some(id) = id.get()
     {
         let _ = fs::remove_dir_all(staging.join(id));
@@ -722,7 +714,6 @@ fn import_inner(
 /// Running totals for one import, shared by all nested archives.
 struct Budget<'c> {
     limits: Limits,
-    rar_stream_above: u64,
     entries: usize,
     total: u64,
     /// Every byte written so far, never lowered (progress only; `total`
@@ -740,7 +731,6 @@ impl<'c> Budget<'c> {
     ) -> Self {
         Self {
             limits: limits.archive,
-            rar_stream_above: limits.rar_stream_above,
             entries: 0,
             total: 0,
             written: 0,
@@ -997,96 +987,6 @@ fn unpack_7z<R: Read + Seek>(
     result.map_err(|e| sevenz_error(&e, name))
 }
 
-/// RAR, one file or a multi-volume set (the RAR library opens the next
-/// volume itself and fails when it is missing).
-fn unpack_rar_here(src: &Source, dest: &Path, budget: &mut Budget) -> Result<(), IntakeError> {
-    let name = src.name.as_str();
-    let invalid = |e: unrar::error::UnrarError| -> IntakeError {
-        if src.set.is_some() {
-            src.missing()
-        } else {
-            ArchiveError::Invalid(e.to_string()).into()
-        }
-    };
-    let mut open = unrar::Archive::new(&src.path)
-        .open_for_processing()
-        .map_err(invalid)?;
-    if open.has_encrypted_headers() {
-        return Err(IntakeError::Encrypted(name.to_string()));
-    }
-    loop {
-        budget.check()?;
-        let Some(header) = open.read_header().map_err(invalid)? else {
-            break;
-        };
-        let entry = header.entry();
-        let raw = entry
-            .filename
-            .to_str()
-            .ok_or_else(|| ArchiveError::UnsafeName("<non-UTF-8 entry name>".into()))?
-            .to_string();
-        if entry.is_encrypted() {
-            return Err(IntakeError::Encrypted(name.to_string()));
-        }
-        if entry.file_attr & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-            return Err(ArchiveError::Symlink(raw).into());
-        }
-        let (target, _) = target_for(dest, &raw)?;
-        if entry.is_directory() {
-            fs::create_dir_all(&target)?;
-            open = header.skip().map_err(invalid)?;
-            continue;
-        }
-        budget.add_entry()?;
-        let size = entry.unpacked_size;
-        if size > budget.remaining() {
-            return Err(ArchiveError::TooLarge(format!("{raw}: {size} bytes")).into());
-        }
-        if size <= budget.rar_stream_above {
-            let (data, next) = header.read().map_err(invalid)?;
-            budget.write(&mut data.as_slice(), &target, &raw)?;
-            open = next;
-            continue;
-        }
-        // Large entry: the library writes it to disk (never whole in
-        // memory). It sets the file to its full size first, so the file's
-        // size says nothing; a watcher reports the bytes this process has
-        // written since (other workers' writes may count too: an estimate,
-        // capped at the entry's size, corrected when the entry is done).
-        if let Some(parent) = target.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        let done = AtomicBool::new(false);
-        let base = budget.written;
-        let progress = budget.progress;
-        let next = std::thread::scope(|s| {
-            s.spawn(|| {
-                let start = process_written();
-                while !done.load(Ordering::Relaxed) {
-                    if let (Some(a), Some(b)) = (start, process_written()) {
-                        progress(Phase::Unpacking, base + b.saturating_sub(a).min(size));
-                    }
-                    std::thread::sleep(std::time::Duration::from_millis(250));
-                }
-            });
-            let r = header.extract_to(&target);
-            done.store(true, Ordering::Relaxed);
-            r
-        })
-        .map_err(invalid)?;
-        let written = fs::metadata(&target)?.len();
-        if written != size || written > budget.remaining() {
-            let _ = fs::remove_file(&target);
-            return Err(ArchiveError::TooLarge(format!("{raw}: more data than declared")).into());
-        }
-        budget.total += written;
-        budget.written += written;
-        progress(Phase::Unpacking, budget.written);
-        open = next;
-    }
-    Ok(())
-}
-
 fn copy_folder(src: &Path, dest: &Path, budget: &mut Budget) -> Result<(), IntakeError> {
     fs::create_dir_all(dest)?;
     let mut items: Vec<_> = fs::read_dir(src)?.collect::<io::Result<_>>()?;
@@ -1211,18 +1111,6 @@ fn folder_id(dir: &Path) -> io::Result<String> {
         h.update(f.size.to_le_bytes());
     }
     Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
-}
-
-/// Bytes this process has written to disk so far (OS I/O counters).
-fn process_written() -> Option<u64> {
-    let pid = sysinfo::get_current_pid().ok()?;
-    let mut sys = sysinfo::System::new();
-    sys.refresh_processes_specifics(
-        sysinfo::ProcessesToUpdate::Some(&[pid]),
-        false,
-        sysinfo::ProcessRefreshKind::nothing().with_disk_usage(),
-    );
-    sys.process(pid).map(|p| p.disk_usage().total_written_bytes)
 }
 
 #[cfg(test)]

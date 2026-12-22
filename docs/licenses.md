@@ -77,7 +77,7 @@ Open items:
 | `zip` | M2 | MIT |
 | `flate2` with the `zlib-rs` backend (raw DEFLATE for RPF) | RPF-a | MIT OR Apache-2.0 / Zlib; already pulled in by `zip` |
 | `sevenz-rust2` (+ `lzma-rust2`) | M2, **in use** (`intake`) | Apache-2.0 (checked 2026-11-29) |
-| `unrar` (UnRAR library) | M2, **in use** (`intake`) | Bindings MIT OR Apache-2.0; bundled UnRAR source under the **UnRAR license**: extraction only, may not be used to build a RAR compressor, not OSI-approved. Allowed to ship; listed in THIRD_PARTY_NOTICES.md and About. Since 2026-12-05 the `unrar` bindings are a copy in `third_party/unrar/` with one memory-safety fix (`PATCHES.md`); licence files kept; the UnRAR C++ source is unchanged |
+| `rar-reader` =0.1.0 | 2026-12-22 (release-blockers 41), **in use** (`intake::rar`); replaced UnRAR, which is gone | BSD-2-Clause, no dependencies, `unsafe` forbidden. Origin checked, see "RAR reader" below |
 | `image` 0.25 (jpeg/png/webp only) + `base64` 0.23 | M2, **in use** (`presentation`, mod thumbnails) | MIT OR Apache-2.0; `zune-jpeg` MIT OR Apache-2.0 OR Zlib (checked 2026-11-29) |
 | `motion` 14 (npm) | Redesign, **in use** (UI animations) | MIT (checked 2026-11-29) |
 | `@tanstack/react-virtual` 3.14 (npm) | M2-final, **in use** (Garage list virtualisation) | MIT (checked 2026-11-30) |
@@ -86,3 +86,24 @@ Open items:
 | AES (only if roadmap step (c) is approved) | — | e.g. RustCrypto `aes`: MIT OR Apache-2.0 |
 | Heap Adjuster / Packfile Limit Adjuster | M4 | **Not bundled**: users are linked to the official download pages |
 | ScriptHookV / SHVDN | M5 | Not bundled; only detected |
+
+## RAR reader (checked 2026-12-22)
+
+- **License:** BSD-2-Clause (`LICENSE`, `NOTICE` in the crate). Compatible
+  with GPL-3.0. The notice is reproduced in `THIRD_PARTY_NOTICES.md`. The
+  crate has no dependencies and no build script.
+- **Origin:** the crate's source is identical to its public repository at the
+  commit it names (`8dcf66a`). It says it is a port of libarchive 3.8.11 and
+  that no UnRAR code was used or read. We compared it with both sources: 44
+  of its 163 messages and 264 of its 537 long identifiers are also in
+  libarchive's RAR readers (BSD-2, Tim Kientzle, Andres Mejia, Grzegorz
+  Antoniak). What it shares with UnRAR but not with libarchive is 17 common
+  words ("dictionaries", "separators", …) and one message. No sign of UnRAR
+  code. This is a comparison of names and texts, not a legal opinion.
+- **Contents checked before the switch:** 53 local RAR files read by both
+  readers; the 782 files both could unpack (2.97 GB) had the same SHA-256.
+  After it, 47 of 48 real mod archives were read through GTAForge itself;
+  one is a RAR 4 solid archive, which neither this reader nor libarchive
+  supports (the user is asked to unpack it).
+- **Version:** pinned exactly (`=0.1.0`). It is young: a new version is
+  compared with the old one on real archives before it is taken.

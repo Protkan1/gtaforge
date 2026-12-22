@@ -39,15 +39,19 @@ impl Set {
         &self.parts[0]
     }
 
-    /// RAR sets are opened by the RAR library (it finds the next volume
-    /// itself); byte-split sets are read with [`PartsReader`].
+    /// RAR sets are read volume by volume (`intake::rar`); byte-split sets are read with [`PartsReader`].
     pub fn is_rar(&self) -> bool {
         !matches!(self.scheme, Scheme::Split { .. })
     }
 
     /// The name of the part after the last one found.
     pub fn next_missing(&self) -> String {
-        part_name(&self.scheme, self.parts.len())
+        self.part_name(self.parts.len())
+    }
+
+    /// The file name of part `i` (0-based), whether it exists or not.
+    pub fn part_name(&self, i: usize) -> String {
+        part_name(&self.scheme, i)
     }
 
     /// Total size of all parts.
@@ -162,6 +166,13 @@ pub fn set_of(path: &Path) -> Option<Set> {
 /// The first part to use for a dropped file, and whether it is a set.
 pub fn first_part(path: &Path) -> PathBuf {
     set_of(path).map_or_else(|| path.to_path_buf(), |s| s.first().to_path_buf())
+}
+
+/// The name the first part of `path`'s set must have, also when that file
+/// is missing. `None` when the name does not look like a part.
+pub fn first_name(path: &Path) -> Option<String> {
+    let name = path.file_name()?.to_str()?;
+    classify(name, &|_| true).map(|(scheme, _)| part_name(&scheme, 0))
 }
 
 /// The files of a byte-split set read as one stream.

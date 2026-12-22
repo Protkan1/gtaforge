@@ -1921,10 +1921,12 @@ describe("install progress", () => {
         name: "b.7z",
         stage: "failed",
         code: "E_INTAKE_ENCRYPTED",
-        message: "x",
+        message: "b.7z",
       });
     });
-    expect(await screen.findByTestId("failed-archive")).toHaveTextContent("Arşiv şifreli.");
+    expect(await screen.findByTestId("failed-archive")).toHaveTextContent(
+      "Arşiv şifreli: b.7z. Bu arşivi kendin açıp klasörü buraya bırak.",
+    );
     // Every archive is done, the report is still being put together.
     expect(screen.getByTestId("analysis-strip")).toHaveTextContent("Rapor hazırlanıyor…");
 

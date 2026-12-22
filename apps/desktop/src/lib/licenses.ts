@@ -23,14 +23,9 @@ export const THIRD_PARTY: readonly ThirdParty[] = [
     url: "https://crates.io/crates/sevenz-rust2",
   },
   {
-    name: "unrar (Rust bindings)",
-    license: "MIT OR Apache-2.0",
-    url: "https://crates.io/crates/unrar",
-  },
-  {
-    name: "UnRAR (Alexander Roshal)",
-    license: "UnRAR license (extraction only)",
-    url: "https://www.rarlab.com",
+    name: "rar-reader (RAR, from libarchive)",
+    license: "BSD-2-Clause",
+    url: "https://crates.io/crates/rar-reader",
   },
   {
     name: "tokio, serde, tracing, thiserror",

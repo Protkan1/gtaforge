@@ -1,5 +1,5 @@
-//! A RAR worker that dies without a result (as on a crash in the UnRAR
-//! library) fails the import; the calling process lives on.
+//! A RAR worker that dies without a result (as on a crash in the RAR
+//! reader) fails the import; the calling process lives on.
 
 #![cfg(windows)]
 

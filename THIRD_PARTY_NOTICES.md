@@ -28,10 +28,9 @@ Grand Theft Auto and related marks belong to their respective owners.
 | class-variance-authority, clsx, tailwind-merge | Apache-2.0 / MIT / MIT | npm |
 | Rust crates: serde, tracing, tracing-subscriber, tracing-appender, thiserror | MIT OR Apache-2.0 | https://crates.io |
 | sevenz-rust2, lzma-rust2 (7z extraction) | Apache-2.0 | https://crates.io/crates/sevenz-rust2 |
-| unrar, unrar_sys (Rust bindings); `unrar` 0.5.8 as a copy with one bug fix (`third_party/unrar/PATCHES.md`) | MIT OR Apache-2.0 | https://crates.io/crates/unrar |
+| rar-reader 0.1.0 (RAR extraction; Rust port of libarchive's RAR readers) | BSD-2-Clause (see below) | https://crates.io/crates/rar-reader |
 | image, png, image-webp, zune-jpeg and their helpers (mod thumbnails) | MIT OR Apache-2.0 (zune-jpeg also Zlib) | https://crates.io/crates/image |
 | base64 | MIT OR Apache-2.0 | https://crates.io/crates/base64 |
-| UnRAR library by Alexander Roshal (bundled C++ source, unmodified, RAR extraction only) | UnRAR license (see below) | https://www.rarlab.com |
 
 ## Downloaded at the user's request (not bundled)
 
@@ -46,12 +45,37 @@ A complete, machine-generated list of transitive Rust and npm dependencies will
 be produced at release time (`cargo about` / `license-checker`); this is tracked
 in `docs/licenses.md`.
 
-## UnRAR license
+## rar-reader license
 
-GTAForge uses the UnRAR source code, unmodified, only to extract RAR
-archives. From the UnRAR license: "UnRAR source code may be used in any
-software to handle RAR archives without limitations free of charge, but
-cannot be used to develop RAR (WinRAR) compatible archiver and to re-create
-RAR compression algorithm, which is proprietary." All copyrights to RAR and
-UnRAR belong to Alexander Roshal. The full license text ships with the
-`unrar_sys` crate (`vendor/unrar/license.txt`).
+RAR archives are read by `rar-reader`, a Rust port of the RAR readers of
+libarchive (https://www.libarchive.org). Its PPMd code goes back to public
+domain code by Igor Pavlov and Dmitry Shkarin, and its BLAKE2 code to
+reference code by Samuel Neves (CC0). It holds no UnRAR code.
+
+```
+Copyright (c) 2003-2007 Tim Kientzle
+Copyright (c) 2011 Andres Mejia
+Copyright (c) 2018 Grzegorz Antoniak (http://antoniak.org)
+Copyright (c) 2026 Josh Lambert
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHOR(S) ``AS IS'' AND ANY EXPRESS OR
+IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
+OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
+IN NO EVENT SHALL THE AUTHOR(S) BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
+NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```

@@ -1,7 +1,6 @@
 //! RAR read in this process (no worker registered), while other threads
-//! allocate: before the fix in `third_party/unrar` (PATCHES.md) every one of
-//! these crashed the test process with an access violation within a few
-//! dozen archives.
+//! allocate. The UnRAR library used until 2026-12-22 crashed here with an
+//! access violation within a few dozen archives; its replacement must not.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -63,11 +62,7 @@ fn listing_multi_part_sets_repeatedly() {
 fn unpacking_multi_part_sets_repeatedly() {
     repeat(|d, i| {
         let st = d.join(format!("st{i}"));
-        let limits = IntakeLimits {
-            rar_stream_above: if i % 2 == 0 { 0 } else { u64::MAX },
-            ..IntakeLimits::default()
-        };
-        import(&d.join("set.part2.rar"), &st, limits).expect("import");
+        import(&d.join("set.part2.rar"), &st, IntakeLimits::default()).expect("import");
         std::fs::remove_dir_all(&st).expect("clean");
     });
 }

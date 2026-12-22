@@ -683,9 +683,9 @@
     "E_DL_HTTP": "Download failed: {{message}}",
     "E_DL_INSECURE": "Insecure (non-https) download refused.",
     "E_DL_TOO_LARGE": "The download is far larger than expected; stopped.",
-    "E_ARCHIVE_UNSAFE": "The archive contains an unsafe file path; it was not extracted.",
+    "E_ARCHIVE_UNSAFE": "The archive contains an unsafe file path or a link; it was not extracted.",
     "E_ARCHIVE_LIMITS": "The archive exceeds safety limits; it was not extracted.",
-    "E_ARCHIVE_INVALID": "The file is not a valid zip archive.",
+    "E_ARCHIVE_INVALID": "The file is not a valid archive or is damaged. Download it again and retry.",
     "E_ARCHIVE_AMBIGUOUS": "The archive contains several files with the same name; unclear which to install.",
     "E_FILE_NOT_IN_ARCHIVE": "An expected file is missing from the archive: {{message}}",
     "E_NOT_INSTALLABLE": "GTAForge cannot install this dependency; use the official page.",
@@ -706,7 +706,7 @@
     "E_MOD_NOT_INSTALLED": "The mod is not installed.",
     "E_CANCELLED": "Cancelled.",
     "E_INTAKE_UNSUPPORTED": "Unsupported file (must be zip, 7z, rar or a folder).",
-    "E_INTAKE_ENCRYPTED": "The archive is password-protected.",
+    "E_INTAKE_ENCRYPTED": "The archive is password-protected: {{message}}. Unpack it yourself and drop the folder here.",
     "E_INTAKE_TOO_DEEP": "Archives are nested too deeply.",
     "E_INTAKE_EMPTY": "The archive holds no files.",
     "E_NAME_INVALID": "This name cannot be used: start with a letter, only letters, digits and _, at most 11 characters.",
@@ -767,7 +767,9 @@
     "E_NO_SETTING": "This setting was not found in the mod's files.",
     "E_SETTING": "The setting could not be changed: {{message}}",
     "E_NO_SETTINGS": "The Documents folder with the game's settings file was not found.",
-    "E_IMAGE": "The picture could not be read; choose another one."
+    "E_IMAGE": "The picture could not be read; choose another one.",
+    "E_INTAKE_DAMAGED": "The archive is damaged or incomplete: {{message}}. Download it again and retry.",
+    "E_INTAKE_UNREADABLE": "GTAForge cannot open this kind of archive: {{message}}. Unpack it yourself and drop the folder here."
   },
   "report": {
     "oivPreset": "ReShade look (preset):",

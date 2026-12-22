@@ -247,9 +247,17 @@ fn real_rar_archives_unpack() {
             },
             ..IntakeLimits::default()
         };
-        let imp = import(Path::new(p), t.path(), limits).expect("import");
+        let imp = match import(Path::new(p), t.path(), limits) {
+            // Kinds the reader does not know: the user unpacks those.
+            Err(e @ IntakeError::Unreadable { .. }) => {
+                println!("not readable: {e}");
+                continue;
+            }
+            r => r.unwrap_or_else(|e| panic!("{p}: {e}")),
+        };
         let total: u64 = imp.files.iter().map(|f| f.size).sum();
         println!("{} files, {total} bytes", imp.files.len());
+        std::fs::remove_dir_all(t.path().join(&imp.id)).expect("clean");
         assert_eq!(imp.kind, SourceKind::Rar);
         assert!(!imp.files.is_empty());
     }
@@ -361,18 +369,15 @@ fn a_rar_set_is_read_from_any_part() {
     assert_eq!(imp.kind, SourceKind::Rar);
     assert_eq!(rels(&imp), vec!["data.bin", "readme.txt"]);
     assert_eq!(data_sha(&imp), FIXTURE_DATA_SHA);
-    // Large entries go to disk through the RAR library: same result.
-    let streamed = import(
+    // From another part: same content, same id.
+    let again = import(
         &d.join("set.part1.rar"),
         &t.path().join("st2"),
-        IntakeLimits {
-            rar_stream_above: 0,
-            ..IntakeLimits::default()
-        },
+        IntakeLimits::default(),
     )
-    .expect("streamed");
-    assert_eq!(data_sha(&streamed), FIXTURE_DATA_SHA);
-    assert_eq!(streamed.id, imp.id, "one id for the whole set");
+    .expect("again");
+    assert_eq!(data_sha(&again), FIXTURE_DATA_SHA);
+    assert_eq!(again.id, imp.id, "one id for the whole set");
 }
 
 #[test]
@@ -587,7 +592,8 @@ fn a_solid_bomb_is_refused_from_its_listing_before_writing() {
 /// Owner's machine: a real large RAR set (`GTAFORGE_BIG_RAR`, the M4.5a
 /// test archive) reports progress from the start and at least every 2 s
 /// (owner re-test 2026-12-04: the bar stood still for 30 s, because the id
-/// read had no progress and unrar sets a file to its full size first).
+/// read had no progress and the RAR library then used set a file to its
+/// full size first).
 #[test]
 #[ignore = "needs a large real archive"]
 fn real_large_rar_progress_is_steady() {

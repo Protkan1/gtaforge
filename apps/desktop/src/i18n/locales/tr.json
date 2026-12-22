@@ -683,9 +683,9 @@
     "E_DL_HTTP": "İndirme başarısız oldu: {{message}}",
     "E_DL_INSECURE": "Güvenli olmayan (https olmayan) indirme reddedildi.",
     "E_DL_TOO_LARGE": "İndirilen dosya beklenenden çok büyük; durduruldu.",
-    "E_ARCHIVE_UNSAFE": "Arşivde güvensiz bir dosya yolu var; açılmadı.",
+    "E_ARCHIVE_UNSAFE": "Arşivde güvensiz bir dosya yolu ya da bağlantı (link) var; açılmadı.",
     "E_ARCHIVE_LIMITS": "Arşiv güvenlik sınırlarını aşıyor; açılmadı.",
-    "E_ARCHIVE_INVALID": "Dosya geçerli bir zip arşivi değil.",
+    "E_ARCHIVE_INVALID": "Dosya geçerli bir arşiv değil ya da bozuk. Yeniden indirip dene.",
     "E_ARCHIVE_AMBIGUOUS": "Arşivde aynı adlı birden fazla dosya var; hangisinin kurulacağı belirsiz.",
     "E_FILE_NOT_IN_ARCHIVE": "Beklenen dosya arşivde yok: {{message}}",
     "E_NOT_INSTALLABLE": "Bu bağımlılık GTAForge tarafından kurulamıyor; resmî sayfayı kullan.",
@@ -706,7 +706,7 @@
     "E_MOD_NOT_INSTALLED": "Mod kurulu değil.",
     "E_CANCELLED": "İptal edildi.",
     "E_INTAKE_UNSUPPORTED": "Desteklenmeyen dosya (zip, 7z, rar veya klasör olmalı).",
-    "E_INTAKE_ENCRYPTED": "Arşiv şifreli.",
+    "E_INTAKE_ENCRYPTED": "Arşiv şifreli: {{message}}. Bu arşivi kendin açıp klasörü buraya bırak.",
     "E_INTAKE_TOO_DEEP": "Arşivler çok derin iç içe.",
     "E_INTAKE_EMPTY": "Arşivde dosya yok.",
     "E_NAME_INVALID": "Bu ad kullanılamaz: harfle başlamalı, sadece harf, rakam ve _ içermeli, en fazla 11 karakter olmalı.",
@@ -767,7 +767,9 @@
     "E_NO_SETTING": "Bu ayar modun dosyalarında bulunamadı.",
     "E_SETTING": "Ayar değiştirilemedi: {{message}}",
     "E_NO_SETTINGS": "Oyunun ayar dosyası için Belgeler klasörü bulunamadı.",
-    "E_IMAGE": "Resim okunamadı; başka bir resim seç."
+    "E_IMAGE": "Resim okunamadı; başka bir resim seç.",
+    "E_INTAKE_DAMAGED": "Arşiv bozuk ya da eksik inmiş: {{message}}. Yeniden indirip dene.",
+    "E_INTAKE_UNREADABLE": "GTAForge bu arşiv türünü açamıyor: {{message}}. Bu arşivi kendin açıp klasörü buraya bırak."
   },
   "report": {
     "oivPreset": "ReShade görünümü (ön ayar):",

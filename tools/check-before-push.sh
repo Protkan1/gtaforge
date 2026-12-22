@@ -14,7 +14,7 @@
 # 3. Like CI: TEMP/TMP is a short 8.3 path (CI's is C:\Users\RUNNER~1\…;
 #    a test broke on that once, a49b0bf). With --full the tests run three
 #    times (a crash that came about one run in four, 2026-12-05,
-#    third_party/unrar/PATCHES.md); by default once (owner, 2026-12-12).
+#    in the RAR library used then); by default once (owner, 2026-12-12).
 #    Any failure blocks the push.
 cd "$(git rev-parse --show-toplevel)" || exit 1
 fail() { echo "check: $*" >&2; exit 1; }
@@ -26,7 +26,7 @@ if ! git diff --quiet || ! git diff --cached --quiet; then
   git status --short --untracked-files=no >&2
   exit 1
 fi
-untracked=$(git ls-files --others --exclude-standard -- crates apps/desktop/src apps/desktop/src-tauri/src data .github tools third_party)
+untracked=$(git ls-files --others --exclude-standard -- crates apps/desktop/src apps/desktop/src-tauri/src data .github tools)
 if [ -n "$untracked" ]; then
   echo "check: untracked source files (add or ignore them):" >&2
   echo "$untracked" >&2
