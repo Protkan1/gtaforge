@@ -1534,7 +1534,7 @@ dependencies = [
 
 [[package]]
 name = "gtaforge-core"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "base64 0.23.1",
  "flate2",
@@ -1562,7 +1562,7 @@ dependencies = [
 
 [[package]]
 name = "gtaforge-desktop"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "flate2",
  "gtaforge-core",
@@ -1580,7 +1580,7 @@ dependencies = [
 
 [[package]]
 name = "gtaforge-rpf"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "flate2",
  "serde",

@@ -1,7 +1,7 @@
 # Updates of GTAForge itself (plan, 2026-12-22)
 
-Status: **prepared and switched off.** Release builds hold no updater code
-until the owner has a signing key and turns it on (before 0.9.0-beta).
+Status: **on in release builds from 0.1.3** (owner, 2026-12-22). Local and
+development builds hold no updater code.
 
 ## Behaviour
 
@@ -16,8 +16,8 @@ until the owner has a signing key and turns it on (before 0.9.0-beta).
 
 Code: `apps/desktop/src-tauri/src/app_update.rs`, `AppUpdateBanner.tsx`.
 Library: `tauri-plugin-updater` (MIT OR Apache-2.0), optional, behind the
-cargo feature `updater`. Builds without the feature answer "nothing new"
-without going online.
+cargo feature `updater`. Address and public key: `tauri.release.conf.json`.
+Builds without them answer "nothing new" without going online.
 
 ## The key
 
@@ -25,7 +25,7 @@ The private key signs every update. Whoever has it can send software to every
 user, and if it is lost, installed copies can never be updated again. It is
 made and kept by the owner only: never in the repo, a chat, a log or an issue.
 
-### Owner's steps
+### Owner's steps (done 2026-12-22)
 
 1. In your own terminal, in `apps/desktop`, with a path **outside** the repo:
    `npx tauri signer generate -w <KEY_DIR>\gtaforge.key`. Choose a strong
@@ -37,24 +37,41 @@ made and kept by the owner only: never in the repo, a chat, a log or an issue.
    `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 4. Give Claude only the content of `gtaforge.key.pub`; it is public.
 
-## Turning it on (after the owner's steps)
+## How a release reaches users
 
-1. `tauri.conf.json`: `bundle.createUpdaterArtifacts: true` and
-   `plugins.updater` with `pubkey`, `requireSignedVersion: true` and the
-   endpoint
-   `https://github.com/Protkan1/gtaforge/releases/latest/download/latest.json`.
-2. CI, installer job of a tag only: build with `--features updater` and the
-   two secrets; write `latest.json` (version, notes, installer address,
-   signature) and attach it with the installer.
-3. Test with two versions on a machine without the game, then: offline, game
-   running, install running, a changed installer (must be refused).
+1. A `v*` tag (or a manual run, for a trial) builds with
+   `--features updater --config src-tauri/tauri.release.conf.json`.
+2. A separate CI step signs the installer. Only this step gets the key, so
+   npm packages and build scripts never see it.
+3. `apps/desktop/scripts/release-manifest.mjs` checks the signature with the
+   public key in the app (key, file, version) and writes `latest.json`. A
+   wrong key stops the build here.
+4. The tag's **draft** release gets the installer and `latest.json`. Nobody
+   is offered it yet.
+5. When the owner **publishes** the release, `update-channel.yml` copies
+   `latest.json` to the branch `updates`, which holds only that file. The app
+   reads
+   `https://raw.githubusercontent.com/Protkan1/gtaforge/updates/latest.json`.
+   GitHub's `releases/latest` is not used, because it skips pre-releases and
+   the test releases are pre-releases. An older version never replaces a
+   newer one there. If the run fails: Actions → Update channel → Run
+   workflow, with the tag.
 
-## To decide then
+Every published `v*` release is offered to everybody, so do not publish a
+build that only some people should get.
 
-- `releases/latest` on GitHub skips pre-releases, and the test releases are
-  marked as such. Either the beta releases are published as normal releases,
-  or a fixed address is used.
-- Copies up to v0.1.2-test have no updater: their users download the first
-  version with it by hand, once.
+## Limits
+
+- Copies up to v0.1.2-test have no updater: their users install 0.1.3 by
+  hand, once.
+- Only NSIS copies (`-setup.exe`) update themselves; releases carry no MSI.
 - Windows may still warn about the installer until it has a code signature
   (SignPath); the updater's signature is a separate thing.
+
+## Checks
+
+- `app_update::tests::a_signed_build_is_accepted` (ignored, needs a signed
+  build from CI in `GTAFORGE_SIGNED_BUILD`): the updater library accepts the
+  build and refuses it under another version number.
+- Open: a real update from 0.1.3 to the next version, also offline, with the
+  game running and during an install.

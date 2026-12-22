@@ -36,6 +36,8 @@ fi
 # Build folder size: a warning only, never blocks (owner 2026-12-17).
 sh tools/target-size.sh || true
 cargo fmt --all --check || fail "cargo fmt --all --check failed"
+cargo clippy -p gtaforge-desktop --all-targets --features updater -- -D warnings ||
+  fail "clippy with the updater failed"
 cargo clippy --workspace --all-targets -- -D warnings || fail "clippy failed"
 
 # A TEMP folder whose 8.3 short name differs from its long name.

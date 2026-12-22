@@ -124,7 +124,7 @@ incompatible was found.**
 | SIL OFL 1.1 | Archivo font | a separate work bundled with the app, which the OFL allows; the font stays under the OFL |
 | CC-BY-4.0, BlueOak-1.0.0, MPL-2.0 | `caniuse-lite`, some build tools | development only, not shipped |
 
-The switched-off updater (`docs/updater.md`) would add three packages, all MIT
+The updater in release builds (`docs/updater.md`) adds three packages, all MIT
 or Apache-2.0/MIT: `tauri-plugin-updater`, `minisign-verify`,
 `windows-registry`.
 

@@ -25,11 +25,11 @@ tauri-plugin-updater = { version = "2.14.1", optional = true }
 tracing = "0.1.44"
 
 [features]
-# Updates of the app itself; off until the owner has a signing key
-# (docs/updater.md).
+# Updates of the app itself; on in release builds only (docs/updater.md).
 updater = ["dep:tauri-plugin-updater"]
 
 [dev-dependencies]
+tauri = { version = "2.12.7", features = ["test"] }
 # Real deflate bodies for fake RSC7 resources in tests.
 flate2 = { version = "1.1.11", default-features = false, features = ["zlib-rs"] }
 tempfile = "3.27.0"

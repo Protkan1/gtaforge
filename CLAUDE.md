@@ -199,7 +199,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 | `docs/dependencies.md` | Dependencies screen rules and states |
 | `docs/licenses.md` | License decisions; terms checked for each dependency source |
 | `docs/game-detection.md` | Edition/build/discovery details (pelite word order!) |
-| `docs/updater.md` | Updates of GTAForge itself: plan, owner's key steps; code is there but switched off |
+| `docs/updater.md` | Updates of GTAForge itself: on in release builds, signing, how a release reaches users |
 | `docs/dev-setup.md` | Toolchain, checks, apostrophe-path issue |
 | `docs/milestones/M0.md`, `M1.md` | Acceptance criteria and manual test lists |
 | `THIRD_PARTY_NOTICES.md` | What ships in the installer |

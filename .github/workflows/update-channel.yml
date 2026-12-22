@@ -1,0 +1,54 @@
+name: Update channel
+
+# The updater reads one fixed address (docs/updater.md): `latest.json` on the
+# branch `updates`. GitHub's own "latest release" skips pre-releases, and the
+# test releases are pre-releases. The file is copied there only when the owner
+# publishes a release; a draft reaches nobody.
+on:
+  release:
+    types: [published]
+  # Again by hand for a published release, if the run above failed.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release (for example v0.1.3-test)
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-channel
+
+jobs:
+  publish:
+    name: latest.json
+    if: startsWith(github.event.release.tag_name || inputs.tag, 'v')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Copy latest.json to the branch updates
+        run: |
+          set -eu
+          [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = false ]
+          mkdir new && cd new
+          gh release download "$TAG" --pattern latest.json
+          new=$(jq -er .version latest.json)
+          curl -sfIL "$(jq -er '.platforms["windows-x86_64-nsis"].url' latest.json)" > /dev/null
+          old=$(gh api "repos/$GH_REPO/contents/latest.json?ref=updates" \
+            -H "Accept: application/vnd.github.raw+json" --jq .version 2> /dev/null) || old=0.0.0
+          # Never back to an older version.
+          if [ "$(printf '%s\n%s\n' "$old" "$new" | sort -V | tail -1)" != "$new" ]; then
+            echo "channel is at $old, $new is older; nothing to do"
+            exit 0
+          fi
+          git init -q -b updates
+          git add latest.json
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -qm "$TAG"
+          git push -q --force "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO.git" updates
+          echo "channel: $old -> $new"

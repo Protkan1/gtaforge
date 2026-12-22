@@ -34,6 +34,7 @@ Grand Theft Auto and related marks belong to their respective owners.
 | sevenz-rust2, lzma-rust2 (7z extraction) | Apache-2.0 | https://crates.io/crates/sevenz-rust2 |
 | rar-reader 0.1.0 (RAR extraction; Rust port of libarchive's RAR readers) | BSD-2-Clause (see below) | https://crates.io/crates/rar-reader |
 | image, png, image-webp, zune-jpeg and their helpers (mod thumbnails) | MIT OR Apache-2.0 (zune-jpeg also Zlib) | https://crates.io/crates/image |
+| minisign-verify (signature check of updates) | MIT | https://crates.io/crates/minisign-verify |
 | base64 | MIT OR Apache-2.0 | https://crates.io/crates/base64 |
 
 ## Downloaded at the user's request (not bundled)
