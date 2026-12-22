@@ -145,7 +145,37 @@
     "doneSounds_one": "{{count}} ses kuruldu",
     "doneSounds_other": "{{count}} ses kuruldu",
     "doneEls_one": "{{count}} aracın ELS ayarları kuruldu",
-    "doneEls_other": "{{count}} aracın ELS ayarları kuruldu"
+    "doneEls_other": "{{count}} aracın ELS ayarları kuruldu",
+    "installDeps_one": "{{count}} bağımlılığı kur",
+    "installDeps_other": "{{count}} bağımlılığı kur",
+    "deps": {
+      "title": "Bu dosyalar mod değil, modların çalışması için gerekenler. Önce bunlar kurulur.",
+      "done": "Kuruldu: {{names}}",
+      "lmlFirst": "Önce LML gerekli: bu modları oyuna LML yükler ve oyunda LML yok. LML zip'ini resmî sayfadan indirip buraya, modlarla birlikte bırak.",
+      "bareGameconfig": "Bu tek dosya (gameconfig.xml) LML için yetmez, LML paketini indir. İndirdiğin zip'i açmadan buraya bırak.",
+      "state": {
+        "new": "Kurulacak",
+        "alreadyInstalled": "Zaten kurulu",
+        "update": "Güncellenecek",
+        "otherPresent": "Başka bir gameconfig var"
+      },
+      "option": {
+        "args": "BattlEye'ı kapatır; modların çalışması için gerekli. Kaldırınca BattlEye tekrar açılır.",
+        "trainer": "Script Hook V'nin kendi hile menüsü. İsteğe bağlı."
+      },
+      "leftOut": {
+        "enhancedOnly": "kurulmaz. Enhanced için, Legacy'de gerekmez.",
+        "optionalTool": "kurulmaz. LML'nin ayrı yönetim programı; GTAForge ile gerekmez.",
+        "loaderKept": "oyundaki ASI yükleyici olduğu gibi kalır.",
+        "argsKept": "oyundaki dosyan olduğu gibi kalır. BattlEye'ı kapatmak için içine -nobattleye ekle."
+      },
+      "note": {
+        "versionUnknown": "Bu sürüm GTAForge ile denenmedi.",
+        "buildMismatch": "Bu dosya oyunun {{a}} sürümü için; sendeki oyun {{b}}. Çalışmayabilir, oyuna uygun sürümü indir.",
+        "gameconfigManaged": "GTAForge kendi gameconfig'ini kullanıyor.",
+        "gameconfigOther": "Oyunda başka bir gameconfig modu var: {{a}}. İkisi birlikte çalışmaz; önce onu kaldır."
+      }
+    }
   },
   "installed": {
     "preset": "ReShade ön ayarı:",
@@ -401,7 +431,8 @@
         "unknown": "Mağaza diskindeki boş alan okunamadı."
       },
       "enhancedAsiLoader": {
-        "found": "Legacy oyun klasöründe Enhanced sürümün ASI yükleyicisi var: {{files}}. Legacy'de gerekmez; şu an iki ASI yükleyici birlikte çalışıyor. Yedekleyip kaldırmayı düşün (GTAForge bu dosyaya dokunmaz)."
+        "found": "Legacy oyun klasöründe Enhanced sürümün ASI yükleyicisi var: {{files}}. Legacy'de gerekmez ve oyunun açılışta kapanmasına yol açabilir. Kenara alırsan dosya silinmez, yedeklerde durur.",
+        "aside": "Enhanced sürümün ASI yükleyicisi kenara alındı; dosya yedeklerde duruyor."
       },
       "reshade": {
         "proxyIgnored": "ReShade yüklenmiyor: oyunun bu sürümü kök klasördeki {{files}} dosyasını okumuyor. ReShade'i ASI olarak taşı; menü tuşu Home ise End yapılır (Home Rockstar menüsünü açar).",
@@ -417,7 +448,9 @@
       "cleanEmptyFolders": "Temizle",
       "removeOrphanFolders": "Kaldır",
       "changeBackupLocation": "Yedek konumunu değiştir",
-      "changeStoreLocation": "Mağaza konumunu değiştir"
+      "changeStoreLocation": "Mağaza konumunu değiştir",
+      "putEnhancedLoaderAside": "Kenara al",
+      "restoreEnhancedLoader": "Geri koy"
     },
     "prepareConfirm": "Orijinal update/update.rpf, mods/update/update.rpf olarak kopyalanacak. Orijinal dosyaya dokunulmaz, işlem geri alınabilir. Devam edilsin mi?",
     "prepareDone": "mods/update/update.rpf hazırlandı.",
@@ -458,7 +491,8 @@
       "shvdnTooOld": "ScriptHookVDotNet 3.6.0 ve öncesi bu oyun sürümüyle çalışmaz; oyun sürümüne uygun olanını kur.",
       "shvBuildMismatch": "Kurulu Script Hook V başka bir oyun build'i için.",
       "newerRelease": "Daha yeni bir sürüm var.",
-      "managedByGtaforge": "GTAForge kendi gameconfig’ini kullanıyor ve yönetiyor (Ayarlar → Gelişmiş)."
+      "managedByGtaforge": "GTAForge kendi gameconfig’ini kullanıyor ve yönetiyor (Ayarlar → Gelişmiş).",
+      "versionUnknown": "Hangi sürüm olduğu anlaşılamadı; bu oyun sürümüyle denenmiş dosya değil."
     },
     "purpose": {
       "nibshdotnet": "JulioNIB'in script modlarını (.ndll) çalıştırır; ScriptHookVDotNet'in yanında çalışır. JulioNIB modları ara sıra ilk açılışta oyunu kapatabilir; tekrar açınca düzelir.",
@@ -499,12 +533,12 @@
       "uninstalled": "{{name}} kaldırıldı."
     },
     "guide": {
-      "title": "Elle kurulum (GTAForge bunu kendisi kurmaz)",
+      "title": "Nasıl kurulur",
       "lml": {
         "step1": "Resmî sayfadan LML'yi indir (LCPDFR hesabı gerekebilir).",
-        "step2": "Zip'i aç. ModLoader klasörünün içindekileri oyun klasörüne kopyala: vfs.dll ve version.dll, GTA5.exe ile aynı klasörde olmalı.",
-        "step3": "ModManager klasörü isteğe bağlıdır; oyun klasörüne koyman gerekmez.",
-        "step4": "Oyunu kapalı tut, GTAForge'a dön: LML \"Kurulu\" görünmeli."
+        "step2": "İndirdiğin zip'i açmadan Kurulum ekranına bırak.",
+        "step3": "Raporda LML'yi görünce kur; dosyaları doğru yere GTAForge koyar.",
+        "step4": "Bu sayfaya dön: LML \"Kurulu\" görünmeli."
       },
       "openFolder": "Oyun klasörünü aç"
     },
@@ -512,7 +546,9 @@
       "lml": "LML, lisans doğrulaması için sistem verisi gönderebilir (LML lisansına göre)."
     },
     "battleyeNote": "Not: BattlEye açıkken çalışmaz; Rockstar Games Launcher'da kapatman gerekir.",
-    "elsNote": "ELS bu oyun sürümünde (3889) ışıkları yakamıyor: ayarlar okunuyor, tuşlar tıklıyor ama ışık yanmıyor. ELS'li araçlar yine kurulur ve ışıksız sürülebilir; ELS'li olmayan polis araçları oyunun kendi siren ve ışıklarıyla çalışır."
+    "elsNote": "ELS bu oyun sürümünde (3889) ışıkları yakamıyor: ayarlar okunuyor, tuşlar tıklıyor ama ışık yanmıyor. ELS'li araçlar yine kurulur ve ışıksız sürülebilir; ELS'li olmayan polis araçları oyunun kendi siren ve ışıklarıyla çalışır.",
+    "dropHint": "Resmî sayfadan indirdiğin zip'i açmadan Kurulum ekranına bırak; GTAForge doğru yere kurar.",
+    "toInstall": "Kurulum'u aç"
   },
   "system": {
     "title": "RPF kütüphanesi ve oyun",
@@ -750,7 +786,7 @@
       "no": "Hayır, orijinal kalsın",
       "yes": "Evet, yamayı uygula",
       "chosen": "Seçildi: kurulumda yamalı kopya yazılacak.",
-      "notChosen": "Varsayılan: orijinal dosya kurulur.",
+      "notChosen": "Şu an: orijinal dosya kurulur.",
       "refused": {
         "notDotNet": ".NET derlemesi değil",
         "nothingToDo": "eski başvuru yok",
@@ -815,7 +851,8 @@
       "els_vcf": "ELS ışık ayar dosyaları (VCF) şu araçlar için: {{a0}}",
       "replace_named_by_docs": "Modun kendi talimatı bu oyun dosyalarını arşivleriyle birlikte adıyla anıyor: {{a0}}. Oyundaki aynı adlı dosyanın yerine geçer (LML).",
       "update_of": "Kurulu bir modun dosyasını güncelliyor ({{a0}}): {{a1}}. Eski sürüm yedeklenir; bu mod kaldırılınca geri gelir.",
-      "replace_player_named": "Modun adı ya da dosyaları bir hikâye karakterini anıyor ({{a0}})."
+      "replace_player_named": "Modun adı ya da dosyaları bir hikâye karakterini anıyor ({{a0}}).",
+      "ped_pack_found": "Hazır ped paketi (dlc.rpf, peds.meta): {{a0}}"
     },
     "warning": {
       "name_text_missing": "{{a0}}: görünen ad metni pakette yok (oyunda ad görünmez)",
@@ -855,7 +892,8 @@
       "replace_game_file_untested": "Bu tür dosyaların (.ycd animasyon, .gfx web sayfası) LML ile değiştirilmesi henüz oyunda denenmedi. Oyunda yeni olan bir ad (ör. yeni bir web sayfası) eklenmez, yalnızca var olanın yerine geçer.",
       "oiv_skip_mount": "Oyunun şifreli extratitleupdatedata.meta dosyasına eklenen yeni yama bağlantısı yapılmaz (oyun dosyasına dokunulmaz): {{a1}}",
       "oiv_skip_needs_mount": "{{a0}} dosya kurulmaz: yalnızca yapılmayan o yama bağlantısıyla okunurdu (bu DLC'nin araçları eski renkleriyle kalır): {{a1}}",
-      "replace_new_web_page": "Modun kendi web sitesi ({{a0}}) oyunda açılmaz: oyuna yeni bir web sayfası eklenemiyor, sayfa bembeyaz kalır. Mod kısmen çalışır (sitedeki işlemler, ör. satın alma, yapılamaz); Eyefind listesindeki bağlantı görünür."
+      "replace_new_web_page": "Modun kendi web sitesi ({{a0}}) oyunda açılmaz: oyuna yeni bir web sayfası eklenemiyor, sayfa bembeyaz kalır. Mod kısmen çalışır (sitedeki işlemler, ör. satın alma, yapılamaz); Eyefind listesindeki bağlantı görünür.",
+      "ped_names_missing": "Ped paketinde adı ve modeli eşleşen karakter bulunamadı: {{a0}}"
     },
     "blocker": {
       "pack_encrypted": "Paket şifreli, kurulamaz: {{a0}}",
@@ -957,7 +995,8 @@
       "els_vcf_place": "Bu dosyalar oyun klasöründeki ELS/pack_default klasörüne gider; mod kaldırılınca onlar da gider. ELS bu oyun sürümünde (3889) ışıkları yakamıyor: ayarlar okunuyor, tuşlar tıklıyor ama ışık yanmıyor. ELS'li araçlar yine kurulur ve ışıksız sürülebilir; ELS'li olmayan polis araçları oyunun kendi siren ve ışıklarıyla çalışır.",
       "update_of": "Kurulu bir modun dosyasını güncelliyor ({{a0}}): {{a1}}. Eski sürüm yedeklenir; bu mod kaldırılınca geri gelir.",
       "ragecoop_server_guide": "Sunucuyu GTAForge kurmaz ve çalıştırmaz. Sunucuyu nasıl açarım: resmî RAGECOOP-V sayfasından sunucu zip’ini indir, oyun klasörünün dışında bir klasöre aç ve RageCoop.Server.exe’yi çalıştır; Windows Güvenlik Duvarı sorarsa özel ağlara izin ver. Herkes aynı Radmin VPN ağına girsin; oyunda RAGECOOP menüsünde sunucu adresi olarak sunucuyu açan kişinin Radmin IP’sini yazın. Sunucu hiçbir hata göstermeden hemen kapanıyorsa Microsoft’un .NET 6 Runtime’ı gerekebilir.",
-      "compat_patch_methods_advised": "{{a0}}, oyundaki SHVDN nightly'de taşınmış yöntemleri çağırıyor: uyumluluk yaması olmadan açılır açılmaz durur. Aşağıdan “Evet, yamayı uygula”yı seç."
+      "compat_patch_methods_advised": "{{a0}}, oyundaki SHVDN nightly'de taşınmış yöntemleri çağırıyor: uyumluluk yaması olmadan açılır açılmaz durur. Aşağıdan “Evet, yamayı uygula”yı seç.",
+      "ped_pack_spawn_name": "Ped paketi olduğu gibi, kendi paketi olarak kurulur. Spawn adı: {{a0}}"
     },
     "confidence": {
       "high": "{{kind}} olarak tanındı",
@@ -1160,7 +1199,9 @@
     "sounds_one": "{{count}} ses",
     "sounds_other": "{{count}} ses",
     "waitingChoice_one": "{{count}} mod seçim bekliyor",
-    "waitingChoice_other": "{{count}} mod seçim bekliyor"
+    "waitingChoice_other": "{{count}} mod seçim bekliyor",
+    "deps_one": "{{count}} bağımlılık",
+    "deps_other": "{{count}} bağımlılık"
   },
   "shutter": {
     "starting": "Kurulum başlıyor…",
@@ -1189,7 +1230,7 @@
     "handling": {
       "raiseAdvised": "Araç sınırı: gameconfig’teki chandlingobject {{current}}. Kurulu ve yeni araçlarla ({{items}} handling kaydı) önerilen değer {{needed}}; şimdiki değer ölçülen ihtiyacı karşılıyor ama güvenlik payı yok.",
       "raiseNeeded": "Araç sınırı aşılabilir: chandlingobject {{current}}, en az {{needed}} olmalı ({{items}} handling kaydı). Bu değer yükseltilmezse oyun hikâye modu yüklenirken çökebilir.",
-      "noGameconfig": "Oyunda gameconfig modu bulunamadı. Birkaç add-on araçtan fazlası onsuz çöker; Doctor → Gerekli Bağımlılıklar’dan kur.",
+      "noGameconfig": "Oyunda gameconfig modu yok. Add-on araçlar onsuz oyunu yükleme ekranında kapatır. LML gameconfig paketini indirip zip'i buraya bırak.",
       "unknownBuild": "Bu oyun sürümü için ölçülmüş sınır değerleri yok; limit danışmanı öneri vermiyor."
     },
     "archives": {

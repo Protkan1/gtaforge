@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { AnalysisStrip } from "@/components/AnalysisStrip";
+import { DroppedDeps } from "@/components/DroppedDeps";
 import { Dropzone } from "@/components/Dropzone";
 import { LargeModDialog } from "@/components/LargeModDialog";
 import { ManifestRow } from "@/components/Manifest";
@@ -24,6 +25,7 @@ import {
   type BatchReport,
   compatPatchKey,
   type Conflict,
+  type DepDone,
   inTauri,
   isOff,
   type LimitAdvice,
@@ -33,6 +35,7 @@ import {
   type Precheck,
   QK,
 } from "@/lib/api";
+import { type DepPick, depsToInstall } from "@/lib/droppedDeps";
 import { reportHtml, reportJson } from "@/lib/exportReport";
 import { formatBytes } from "@/lib/format";
 import { useMotionOff } from "@/lib/motion";
@@ -140,13 +143,17 @@ function SummaryBar({
   onInstall,
   chosen,
   packName,
+  depCount,
 }: {
   /** M7a: an open mod pack's name; the report belongs to it. */
   packName?: string | null;
   report: BatchReport;
   busy: boolean;
   onCancel: () => void;
-  onInstall: () => void;
+  /** `mods`: the ticked mods have something to install. */
+  onInstall: (mods: boolean) => void;
+  /** Ticked dependency downloads. */
+  depCount: number;
   /** Mod ids the user ticked (M3.5). */
   chosen: Set<string>;
 }) {
@@ -243,7 +250,8 @@ function SummaryBar({
             oivs > 0 ? t("summary.oiv", { count: oivs }) : null,
             // Nothing installable: say so, not "0 cars" (owner, Lara).
             waiting > 0 ? t("summary.waitingChoice", { count: waiting }) : null,
-            cars + others + files + waiting === 0 ? t("summary.nothing") : null,
+            depCount > 0 ? t("summary.deps", { count: depCount }) : null,
+            cars + others + files + waiting + depCount === 0 ? t("summary.nothing") : null,
           ]
             .filter((p): p is string => p !== null)
             .join(" · ")}
@@ -280,18 +288,25 @@ function SummaryBar({
         <Button variant="ghost" disabled={busy} onClick={onCancel}>
           {t("common.cancel")}
         </Button>
-        <Button disabled={busy || (parts === 0 && files === 0)} onClick={onInstall}>
-          {cars > 0 && cars === parts
-            ? t("install.installCars", { count: cars })
-            : peds > 0 && peds === parts
-              ? t("install.installPeds", { count: peds })
-              : parts === 0 && pedsPending > 0
-                ? t("install.choiceFirst")
-                : parts > 0
-                  ? t("install.installParts", { count: parts })
-                  : files > 0
-                    ? t("install.installFiles", { count: files })
-                    : t("install.nothing")}
+        <Button
+          disabled={busy || (parts === 0 && files === 0 && depCount === 0)}
+          onClick={() => {
+            onInstall(parts > 0 || files > 0);
+          }}
+        >
+          {parts === 0 && files === 0 && depCount > 0
+            ? t("install.installDeps", { count: depCount })
+            : cars > 0 && cars === parts
+              ? t("install.installCars", { count: cars })
+              : peds > 0 && peds === parts
+                ? t("install.installPeds", { count: peds })
+                : parts === 0 && pedsPending > 0
+                  ? t("install.choiceFirst")
+                  : parts > 0
+                    ? t("install.installParts", { count: parts })
+                    : files > 0
+                      ? t("install.installFiles", { count: files })
+                      : t("install.nothing")}
         </Button>
       </div>
     </div>
@@ -299,7 +314,16 @@ function SummaryBar({
 }
 
 /** The limit advisor's verdict for installed + planned cars (A24). */
-function LimitNotes({ advice, managed }: { advice: LimitAdvice; managed: boolean }) {
+function LimitNotes({
+  advice,
+  managed,
+  gameconfigComing,
+}: {
+  advice: LimitAdvice;
+  managed: boolean;
+  /** The gameconfig package is in the same drop and ticked. */
+  gameconfigComing: boolean;
+}) {
   const { t } = useTranslation();
   const params = {
     current: advice.chandlingobject ?? "—",
@@ -312,8 +336,23 @@ function LimitNotes({ advice, managed }: { advice: LimitAdvice; managed: boolean
   const a = advice.archiveStatus;
   return (
     <div className="mb-3 space-y-2" data-testid="limit-notes">
-      {!managed && h !== "ok" && (
-        <NoteBox level={h === "raiseNeeded" || h === "noGameconfig" ? "warning" : "info"}>
+      {!managed && h !== "ok" && !(h === "noGameconfig" && gameconfigComing) && (
+        <NoteBox
+          level={h === "raiseNeeded" || h === "noGameconfig" ? "warning" : "info"}
+          action={
+            h === "noGameconfig" && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  void api.depsOpenPage("gameconfig-lml").catch(() => undefined);
+                }}
+              >
+                {t("deps.actions.openPage")}
+              </Button>
+            )
+          }
+        >
           {t(`limits.handling.${h}`, params)}
         </NoteBox>
       )}
@@ -650,6 +689,7 @@ export function InstallPage() {
         done: null,
         report: null,
         items: [],
+        depPicks: {},
         elapsed: null,
         runs: st.runs + 1,
         startedAt: Date.now(),
@@ -672,18 +712,41 @@ export function InstallPage() {
   });
   const install = useMutation({
     // Ticked mods that are already installed are installed again.
-    mutationFn: (exclude: string[]) => {
+    // Dependencies of the drop go first (LML before the mods it loads).
+    mutationFn: async ({ exclude, mods }: { exclude: string[]; mods: boolean }) => {
+      const st = useInstallSession.getState();
+      const picks = depsToInstall(st.report, st.depPicks);
+      let deps: DepDone[] = [];
+      if (picks.length > 0) {
+        deps = await api.depsInstallDropped(picks);
+        const ids = deps.map((d) => d.id);
+        // If the mods fail now, the report no longer offers these.
+        put("report", (r) =>
+          r
+            ? {
+                ...r,
+                deps: (r.deps ?? []).filter((d) => !ids.includes(d.depId)),
+                lmlMissing: r.lmlMissing === true && !ids.includes("lml"),
+              }
+            : r,
+        );
+      }
+      if (!mods) return { outcome: null, deps };
       const again = (useInstallSession.getState().report?.mods ?? [])
         .filter((m) => m.installedAs && !exclude.includes(m.analysis.modId))
         .map((m) => m.analysis.modId);
-      return again.length > 0 ? api.modsInstall(exclude, again) : api.modsInstall(exclude);
+      const outcome = await (again.length > 0
+        ? api.modsInstall(exclude, again)
+        : api.modsInstall(exclude));
+      return { outcome, deps };
     },
     onMutate: () => {
       useInstallSession.setState({ installProgress: null, installing: true, installError: null });
     },
-    onSuccess: (out, exclude) => {
+    onSuccess: ({ outcome, deps }, { exclude: left, mods }) => {
       // Only what was installed: unticked mods stay out of the result (M3.5).
       const st = useInstallSession.getState();
+      const exclude = mods ? left : (st.report?.mods ?? []).map((m) => m.analysis.modId);
       // M7a: installed pack mods show as installed in the pack list.
       const doneIds = new Set(
         (st.report?.mods ?? [])
@@ -699,7 +762,8 @@ export function InstallPage() {
         pack: null,
         packPaths: [],
         done: {
-          outcome: out,
+          outcome,
+          deps,
           mods: (st.report?.mods ?? []).filter((m) => !exclude.includes(m.analysis.modId)),
           conflicts: st.report?.conflicts ?? [],
           ...(pack
@@ -721,6 +785,8 @@ export function InstallPage() {
       useInstallSession.setState({ installError: e });
     },
     onSettled: () => {
+      for (const key of [QK.deps, QK.doctor, QK.firstRun])
+        void qc.invalidateQueries({ queryKey: key });
       useInstallSession.setState({ installing: false });
     },
   });
@@ -804,6 +870,8 @@ export function InstallPage() {
     },
   });
 
+  const depPicks = depsToInstall(report, session.depPicks);
+  const depCount = depPicks.length;
   const failedItems = items.filter((it) => it.stage === "failed");
   const analyzing = session.analyzing;
   const installing = session.installing;
@@ -959,12 +1027,23 @@ export function InstallPage() {
       )}
 
       {done && (
-        <InstalledCards
-          mods={done.mods}
-          conflicts={done.conflicts}
-          outcome={done.outcome}
-          pack={done.pack}
-        />
+        <>
+          {(done.deps ?? []).length > 0 && (
+            <p className="mt-4 text-success" data-testid="deps-done">
+              {t("install.deps.done", {
+                names: (done.deps ?? []).map((d) => d.name).join(", "),
+              })}
+            </p>
+          )}
+          {done.outcome && (
+            <InstalledCards
+              mods={done.mods}
+              conflicts={done.conflicts}
+              outcome={done.outcome}
+              pack={done.pack}
+            />
+          )}
+        </>
       )}
 
       {early.length > 0 && (
@@ -981,13 +1060,14 @@ export function InstallPage() {
             packName={session.pack?.name ?? null}
             report={report}
             chosen={chosen}
+            depCount={depCount}
             busy={busy}
             onCancel={() => {
               setReport(null);
               put("items", []);
               void api.modsDiscard().catch(() => undefined);
             }}
-            onInstall={() => {
+            onInstall={(mods) => {
               // The mods left out (not ticked).
               const ids = report.mods.map((m) => m.analysis.modId).filter((id) => !chosen.has(id));
               // A patch offered and not chosen: ask once, plainly.
@@ -995,11 +1075,25 @@ export function InstallPage() {
                 (m) =>
                   chosen.has(m.analysis.modId) && patchesNotChosen(m.analysis.claims).length > 0,
               );
-              if (unpatched.length > 0) setPatchAsk({ ids, mods: unpatched });
-              else install.mutate(ids);
+              if (mods && unpatched.length > 0) setPatchAsk({ ids, mods: unpatched });
+              else install.mutate({ exclude: ids, mods });
             }}
           />
-          {report.limits && <LimitNotes advice={report.limits} managed={report.limitsManaged} />}
+          <DroppedDeps
+            report={report}
+            picks={session.depPicks}
+            busy={busy}
+            onPick={(id, pick: DepPick) => {
+              put("depPicks", (p) => ({ ...p, [id]: pick }));
+            }}
+          />
+          {report.limits && report.mods.length > 0 && (
+            <LimitNotes
+              advice={report.limits}
+              managed={report.limitsManaged}
+              gameconfigComing={depPicks.some((d) => d.id === "gameconfig-lml")}
+            />
+          )}
           <ScriptNeeds needs={report.scriptNeeds} />
           <ReplaceConflicts
             conflicts={report.replaceConflicts ?? []}
@@ -1061,7 +1155,7 @@ export function InstallPage() {
               onClick={() => {
                 const ids = patchAsk?.ids ?? [];
                 setPatchAsk(null);
-                install.mutate(ids);
+                install.mutate({ exclude: ids, mods: true });
               }}
             >
               {t("install.patchAsk.without")}
@@ -1081,7 +1175,7 @@ export function InstallPage() {
                       });
                     }
                   }
-                  install.mutate(ask.ids);
+                  install.mutate({ exclude: ask.ids, mods: true });
                 })().catch(() => undefined);
               }}
             >

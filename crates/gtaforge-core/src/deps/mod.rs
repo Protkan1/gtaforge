@@ -7,6 +7,7 @@
 
 pub mod archive;
 pub mod download;
+pub mod dropped;
 pub mod install;
 pub mod manifest;
 pub mod status;

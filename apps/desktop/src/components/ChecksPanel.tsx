@@ -50,6 +50,12 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
       void qc.invalidateQueries({ queryKey: key });
   };
   const ack = useMutation({ mutationFn: api.ackBuildChange, onSuccess: refreshAll });
+  // The Enhanced ASI loader in a Legacy folder: aside (true) or back.
+  const moveLoader = useMutation({
+    mutationFn: (aside: boolean) =>
+      aside ? api.enhancedLoaderAside() : api.enhancedLoaderRestore(),
+    onSettled: refreshAll,
+  });
   const moveReShade = useMutation({ mutationFn: api.reshadeMoveToAsi, onSettled: refreshAll });
   const prepare = useMutation({
     mutationFn: api.prepareModsFolder,
@@ -141,6 +147,22 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
             {t("doctor.fix.moveReShadeToAsi")}
           </Button>
         );
+      case "putEnhancedLoaderAside":
+      case "restoreEnhancedLoader": {
+        const fix = c.fix;
+        return (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={moveLoader.isPending}
+            onClick={() => {
+              moveLoader.mutate(fix === "putEnhancedLoaderAside");
+            }}
+          >
+            {t(`doctor.fix.${fix}`)}
+          </Button>
+        );
+      }
       case "acknowledgeBuildChange":
         return (
           <Button
@@ -188,7 +210,13 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
     }
   };
 
-  const error = report.error ?? prepare.error ?? ack.error ?? openOrphans.error ?? clean.error;
+  const error =
+    moveLoader.error ??
+    report.error ??
+    prepare.error ??
+    ack.error ??
+    openOrphans.error ??
+    clean.error;
 
   return (
     <Card>

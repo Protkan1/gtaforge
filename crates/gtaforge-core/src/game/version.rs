@@ -87,6 +87,22 @@ impl VersionReader for PeVersionReader {
     }
 }
 
+/// ProductName and file version of a DLL / ASI (`None` when it has none).
+pub fn pe_product(path: &Path) -> Option<(String, FileVersion)> {
+    let map = pelite::FileMap::open(path).ok()?;
+    let file = pelite::PeFile::from_bytes(&map).ok()?;
+    let info = file.resources().ok()?.version_info().ok()?;
+    let f = info.fixed()?.dwFileVersion;
+    let product = info
+        .translation()
+        .iter()
+        .find_map(|l| info.value(*l, "ProductName"))?;
+    Some((
+        product.trim_end_matches('\0').trim().to_string(),
+        FileVersion::new(f.Major, f.Minor, f.Patch, f.Build),
+    ))
+}
+
 /// Test reader: returns fixed versions by file name (case-insensitive).
 #[derive(Debug, Default, Clone)]
 pub struct FakeVersionReader {

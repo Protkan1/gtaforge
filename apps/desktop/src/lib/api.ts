@@ -46,7 +46,9 @@ export type Fix =
   | "removeOrphanFolders"
   | "changeBackupLocation"
   | "changeStoreLocation"
-  | "moveReShadeToAsi";
+  | "moveReShadeToAsi"
+  | "putEnhancedLoaderAside"
+  | "restoreEnhancedLoader";
 
 /** The two folders that can move to another disk (A43, A46). */
 export type FolderWhich = "backups" | "store";
@@ -165,6 +167,7 @@ export type DepReason =
   | "shvdnTooOld"
   | "shvBuildMismatch"
   | "newerRelease"
+  | "versionUnknown"
   | "managedByGtaforge";
 
 export interface DepStatus {
@@ -183,6 +186,8 @@ export interface DepStatus {
   canDownload: boolean;
   canInstallFromFile: boolean;
   canUninstall: boolean;
+  /** Installed by dropping the download on the Install screen. */
+  dropInstall?: boolean;
   manualGuide: boolean;
   privacyNote: boolean;
 }
@@ -577,8 +582,35 @@ export interface ItemProgress {
   ratio?: number | null;
 }
 
+/** A dependency download recognised in the drop. */
+export interface DroppedDep {
+  depId: string;
+  name: string;
+  /** "?" when the download does not say. */
+  version: string;
+  known: boolean;
+  state: "new" | "alreadyInstalled" | "update" | "otherPresent";
+  canInstall: boolean;
+  items: { path: string; replaces: boolean }[];
+  options: { id: "args" | "trainer"; file: string; defaultOn: boolean }[];
+  leftOut: { file: string; reason: string }[];
+  notes: { code: string; args: string[] }[];
+}
+
+export interface DepDone {
+  id: string;
+  name: string;
+  version: string;
+}
+
 export interface BatchReport {
   mods: ModReport[];
+  /** LML, Script Hook V, gameconfig downloads of the drop. */
+  deps?: DroppedDep[];
+  /** A lone gameconfig.xml was dropped. */
+  bareGameconfig?: boolean;
+  /** A mod of the batch loads through LML and LML is missing. */
+  lmlMissing?: boolean;
   conflicts: Conflict[];
   failures: { path: string; code: string; message: string }[];
   installable: number;
@@ -851,6 +883,10 @@ export const api = {
   doctorRun: () => call<DoctorReport>("doctor_run"),
   ackBuildChange: () => call<null>("ack_build_change"),
   reshadeMoveToAsi: () => call<string>("reshade_move_to_asi"),
+  enhancedLoaderAside: () => call<null>("enhanced_loader_aside"),
+  enhancedLoaderRestore: () => call<null>("enhanced_loader_restore"),
+  depsInstallDropped: (picks: { id: string; choices: { args: boolean; trainer: boolean } }[]) =>
+    call<DepDone[]>("deps_install_dropped", { picks }),
   reshadeAutoFix: () => call<boolean>("reshade_auto_fix"),
   reshadeAutoSetting: () => call<boolean>("reshade_auto_setting"),
   reshadeSetAuto: (on: boolean) => call<boolean>("reshade_set_auto", { on }),

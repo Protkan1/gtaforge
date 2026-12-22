@@ -11,7 +11,8 @@
       "officialPage": "https://www.lcpdfr.com/downloads/gta5mods/misc/25437-lennys-mod-loader/",
       "install": "pageOnly",
       "directDownload": false,
-      "directDownloadReason": "Owner decision 2026-11-29: GTAForge never installs LML. Its user agreement forbids copying or transferring any part of it; GTAForge only detects it and guides the user. The pinned hash and file list document the tested release.",
+      "dropInstall": true,
+      "directDownloadReason": "GTAForge never downloads or ships LML (its user agreement forbids distributing it). Owner decision 2026-12-22: the user downloads the official zip and drops it on the Install screen; GTAForge puts its files in the game folder (docs/licenses.md).",
       "manualGuide": true,
       "privacyNote": true,
       "detect": { "anyOf": ["vfs.dll"], "verified": true },
@@ -113,12 +114,13 @@
     {
       "id": "gameconfig-lml",
       "name": "Gameconfig.xml for LML (RDE team, PNWParksFan, Jax765)",
-      "requirement": "optional",
-      "requirementNote": "Raises pool limits for many add-ons through an LML FileReplacement of update:/common/data/gameconfig.xml; update.rpf is not touched. Becomes required if the LML backend is adopted (T4).",
-      "officialPage": "https://github.com/pnwparksfan/gameconfig",
+      "requirement": "required",
+      "requirementNote": "Raises pool limits for many add-ons through an LML FileReplacement of update:/common/data/gameconfig.xml; update.rpf is not touched. Required: add-on cars crash the loading screen without it (T4, field tests 2026-12-22).",
+      "officialPage": "https://www.lcpdfr.com/downloads/gta5mods/misc/24718-gameconfigxml-for-lml/",
       "install": "pageOnly",
       "directDownload": false,
-      "directDownloadReason": "The GitHub release asset is only the XML; GTAForge would also have to write the LML install.xml, which is not implemented yet. Repo has no LICENSE file; README permits redistribution with credit if all commented lines stay intact.",
+      "dropInstall": true,
+      "directDownloadReason": "The LML package is on an LCPDFR page (login may be needed); the user drops the zip on the Install screen (owner, 2026-12-22). The GitHub release asset is only the XML, which LML cannot load by itself.",
       "detect": { "anyOf": ["lml/gameconfig/install.xml"], "verified": false },
       "releases": [
         {
@@ -141,7 +143,8 @@
       "officialPage": "http://www.dev-c.com/gtav/scripthookv/",
       "install": "pageOnly",
       "directDownload": false,
-      "directDownloadReason": "Owner decision 2026-11-30 (M3 answer 2): detect only and send the user to the official page. No checksum is published, nothing is pinned.",
+      "dropInstall": true,
+      "directDownloadReason": "No checksum is published and the terms do not mention automated downloads. Owner decision 2026-12-22: the user drops the official zip on the Install screen; it is recognised by the DLL's own version data.",
       "detect": { "anyOf": ["ScriptHookV.dll"], "verified": true },
       "releases": [
         {

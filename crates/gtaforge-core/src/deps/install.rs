@@ -37,6 +37,8 @@ pub enum InstallError {
     MissingFile(String),
     #[error("{0}")]
     Ambiguous(String),
+    #[error("another gameconfig mod is already in the game")]
+    OtherGameconfig,
     #[error("{0} is not installed by GTAForge")]
     NotInstalled(String),
     #[error(transparent)]
@@ -63,6 +65,7 @@ impl InstallError {
             InstallError::NotInstallable(_) => "E_NOT_INSTALLABLE",
             InstallError::MissingFile(_) => "E_FILE_NOT_IN_ARCHIVE",
             InstallError::Ambiguous(_) => "E_ARCHIVE_AMBIGUOUS",
+            InstallError::OtherGameconfig => "E_OTHER_GAMECONFIG",
             InstallError::NotInstalled(_) => "E_NOT_INSTALLED",
             InstallError::Archive(e) => e.code(),
             InstallError::Journal(e) => e.code(),
@@ -230,6 +233,44 @@ pub fn uninstall(
     db.conn
         .execute("DELETE FROM installed_dep WHERE dep_id = ?1", [dep_id])?;
     Ok(revert_tx)
+}
+
+/// Files (lower case) this dependency's transaction wrote, when all of them
+/// are still as GTAForge wrote them or gone. When the user changed one, the
+/// record is dropped: the files are theirs now, and nothing is removed.
+pub fn own_files(
+    journal: &Journal<'_>,
+    db: &Db,
+    game_root: &Path,
+    dep_id: &str,
+) -> Result<std::collections::HashSet<String>, InstallError> {
+    let Some((_, tx)) = installed_deps(db)?.remove(dep_id) else {
+        return Ok(Default::default());
+    };
+    let mut out = std::collections::HashSet::new();
+    for (rel, sha) in journal.written_files(&tx)? {
+        let target = game_root.join(&rel);
+        if target.is_file() && sha256_file(&target).ok() != sha {
+            tracing::info!(dep = dep_id, file = %rel, "changed since GTAForge installed it; record dropped");
+            db.conn
+                .execute("DELETE FROM installed_dep WHERE dep_id = ?1", [dep_id])?;
+            return Ok(Default::default());
+        }
+        out.insert(rel.to_ascii_lowercase());
+    }
+    Ok(out)
+}
+
+/// Dependencies GTAForge installed, newest first: undone in this order, a
+/// file one of them replaced comes back right.
+pub fn newest_first(db: &Db) -> Result<Vec<(String, i64)>, InstallError> {
+    let mut stmt = db.conn.prepare(
+        "SELECT dep_id, installed_at FROM installed_dep ORDER BY installed_at DESC, rowid DESC",
+    )?;
+    let rows = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    Ok(rows)
 }
 
 pub fn installed_deps(db: &Db) -> Result<InstalledMap, InstallError> {

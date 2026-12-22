@@ -21,8 +21,10 @@ orijinal dosyalarına dokunulmaz.
    "Windows kişisel bilgisayarınızı korudu" diyebilir:
    **Ek bilgi → Yine de çalıştır**.
 3. GTAForge'u aç; oyunu kendisi bulur. **Bağımlılıklar** sayfasından
-   gerekenleri kur (Script Hook V, ScriptHookVDotNet, LML…), sonra mod
-   arşivlerini **Kurulum** sayfasına bırak.
+   eksikleri gör. Script Hook V, LML ve LML gameconfig paketini resmî
+   sayfalarından indirip zip'leri açmadan **Kurulum** sayfasına bırak;
+   mod arşivlerini de aynı yere bırakabilirsin. Araç modları için LML ve
+   gameconfig gereklidir.
 
 Şu an erken test aşamasındadır; bilinen sorunlar:
 [`data/known-issues.json`](data/known-issues.json) ve
@@ -52,9 +54,11 @@ Every change can be undone; original game files are never modified.
    [Releases](https://github.com/Protkan1/gtaforge/releases).
 2. Run it. The installer is not signed yet, so Windows may show "Windows
    protected your PC": **More info → Run anyway**.
-3. Open GTAForge; it finds the game itself. Install what you need from the
-   **Dependencies** page (Script Hook V, ScriptHookVDotNet, LML…), then drop
-   mod archives on the **Install** page.
+3. Open GTAForge; it finds the game itself. The **Dependencies** page
+   shows what is missing. Download Script Hook V, LML and the gameconfig
+   package for LML from their official pages and drop the zips, unopened, on
+   the **Install** page; mod archives go to the same place. Car mods need LML
+   and the gameconfig.
 
 This is an early test build; known issues:
 [`data/known-issues.json`](data/known-issues.json) and

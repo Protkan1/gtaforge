@@ -12,8 +12,9 @@
 //!   and other refused files only get an info note).
 //!
 //! The answer is stored per mod (`compat_patch:<target>` = `yes` / `no`);
-//! no answer means no. It is not a blocking question: the part installs
-//! either way, the default being the original file.
+//! no answer means no, except for files whose patched copy passed an owner
+//! game test ([`verified`], owner 2026-12-22). It is not a blocking
+//! question: the part installs either way.
 
 use std::path::Path;
 
@@ -102,15 +103,24 @@ pub fn forbidden(sha256: &str) -> bool {
             .any(|e| e.no_patch && e.sha256.eq_ignore_ascii_case(sha256))
 }
 
+/// Whether the patched copy of the file with this hash worked in an owner
+/// game test (`patchFixes` in the known-issues data).
+pub fn verified(sha256: &str) -> bool {
+    crate::compat::known_issues()
+        .iter()
+        .any(|i| i.patch_fixes && !i.no_patch && i.sha256.eq_ignore_ascii_case(sha256))
+}
+
 /// The patch state of one script DLL of `tree`, `None` when it has no
-/// legacy reference (or cannot be read). `forbid` is [`forbidden`] (a
-/// parameter for tests).
+/// legacy reference (or cannot be read). `forbid` is [`forbidden`] and
+/// `verified` is [`verified`] (parameters for tests).
 pub fn offer(
     tree: &ModTree,
     rel: &str,
     target: &str,
     answers: &std::collections::BTreeMap<String, String>,
     forbid: &dyn Fn(&str) -> bool,
+    verified: &dyn Fn(&str) -> bool,
     moves: &[crate::member_patch::Move],
 ) -> Option<CompatPatch> {
     let data = std::fs::read(tree.path(rel)).ok()?;
@@ -155,7 +165,12 @@ pub fn offer(
     } else if let Err(r) = make(&data, moves) {
         p.state = PatchState::Refused;
         p.refusal = Some(r.code().to_string());
-    } else if answers.get(&p.key()).map(String::as_str) == Some(YES) {
+    } else if match answers.get(&p.key()).map(String::as_str) {
+        Some(a) => a == YES,
+        // No answer: yes only for a file whose patched copy passed an owner
+        // game test (owner, 2026-12-22).
+        None => verified(&p.sha256),
+    } {
         p.state = PatchState::On;
     }
     Some(p)
@@ -294,6 +309,7 @@ mod tests {
             "scripts/Shop.dll",
             &none,
             &never,
+            &never,
             &[],
         )
         .expect("offer");
@@ -311,6 +327,7 @@ mod tests {
             "scripts/Shop.dll",
             &yes,
             &never,
+            &never,
             &[],
         )
         .expect("on");
@@ -324,12 +341,29 @@ mod tests {
                 "scripts/Shop.dll",
                 &no,
                 &never,
+                &never,
                 &[]
             )
             .expect("no")
             .state,
             PatchState::Off
         );
+        // A file whose patch passed a game test: yes, unless the user says no.
+        let state = |answers: &BTreeMap<String, String>| {
+            offer(
+                &tr,
+                "scripts/Shop.dll",
+                "scripts/Shop.dll",
+                answers,
+                &never,
+                &|s: &str| s == sha,
+                &[],
+            )
+            .expect("verified")
+            .state
+        };
+        assert_eq!(state(&none), PatchState::On);
+        assert_eq!(state(&no), PatchState::Off);
         let forbid = |s: &str| s == sha;
         let f = offer(
             &tr,
@@ -337,6 +371,7 @@ mod tests {
             "scripts/Shop.dll",
             &yes,
             &forbid,
+            &never,
             &[],
         )
         .expect("f");
@@ -347,6 +382,7 @@ mod tests {
                 "scripts/New.dll",
                 "scripts/New.dll",
                 &none,
+                &never,
                 &never,
                 &[]
             )
@@ -375,6 +411,7 @@ mod tests {
             "scripts/Shop.dll",
             &BTreeMap::new(),
             &|_| false,
+            &|_| true,
             &[],
         )
         .expect("offer");
@@ -386,5 +423,15 @@ mod tests {
     #[test]
     fn the_embedded_data_forbids_nothing_by_default() {
         assert!(!forbidden(&"0".repeat(64)));
+    }
+
+    #[test]
+    fn only_files_whose_patch_passed_a_game_test_are_verified() {
+        assert!(!verified(&"0".repeat(64)));
+        let issues = crate::compat::known_issues();
+        assert!(issues.iter().any(|i| i.patch_fixes));
+        for i in issues {
+            assert_eq!(verified(&i.sha256), i.patch_fixes && !i.no_patch);
+        }
     }
 }

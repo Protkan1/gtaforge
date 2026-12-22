@@ -34,6 +34,25 @@ The sources and terms behind that file are in `docs/licenses.md`.
 8. **First run:** if a required dependency is missing or incompatible, the app
    opens Doctor → Dependencies once. The user can dismiss the prompt.
 
+9. **Dropping the official zip on the Install screen** (`dropInstall`, owner
+   2026-12-21 / 2026-12-22): Script Hook V, LML and the gameconfig package
+   for LML. The user downloads the zip from the official page and drops it
+   unopened, alone or together with mods. It is recognised by its content,
+   installed before the mods, each as its own transaction, and never enters
+   the mod store or a `.gfpack` (packs name dependencies by name, version
+   and official link only). An unknown version is installed with a note.
+   On Legacy the Enhanced loader `xinput1_4.dll` is left out; `args.txt`
+   (turns BattlEye off) is a box that starts on, `NativeTrainer.asi` one
+   that starts off.
+
+### Which way for which dependency
+
+| Way | Dependencies | Why |
+|---|---|---|
+| Downloaded by GTAForge ("İndir") | Ultimate ASI Loader, ScriptHookVDotNet, NativeUI | GitHub release assets with a pinned hash |
+| "İndirdiğim dosyayı seç…" | HeapAdjuster, Packfile Limit Adjuster | On gta5-mods pages, whose terms do not mention automated downloads; `directDownload` is false. The user downloads, picks the file, GTAForge checks the pinned hash and installs it. There is no automatic download for these two |
+| Drop on the Install screen | Script Hook V, LML, gameconfig for LML | See rule 9 |
+
 ## States
 
 | State | Meaning |
@@ -42,7 +61,7 @@ The sources and terms behind that file are in `docs/licenses.md`.
 | Eksik (Missing) | None of the detect files exist |
 | Güncel değil (Outdated) | GTAForge installed an older release than the newest listed one |
 | Bu build ile uyumsuz (Incompatible) | A rule matches. ScriptHookVDotNet ≤ 3.6.0 on build ≥ 3258 (SHVDN README). Script Hook V whose FileVersion major ≠ game build |
-| Doğrulanamadı (Unverified) | Present, but the detection is an assumption (LML), or the release does not list the current build (HeapAdjuster, Packfile Limit Adjuster on 3889) |
+| Doğrulanamadı (Unverified) | Present, but its version is not a listed one (LML, gameconfig), or the release does not list the current build (HeapAdjuster, Packfile Limit Adjuster on 3889) |
 
 Versions of files the user installed are shown but not compared for
 "outdated". Third-party PE versions do not reliably match release names: the
@@ -52,11 +71,12 @@ ASI loader shipped with Script Hook V reports `1.0.0.1`, for example.
 
 | Dependency | Required | Install | Auto download | Hash |
 |---|---|---|---|---|
-| Lenny's Mod Loader | yes (LML backend) | copyFiles | no (LCPDFR page) | not known; file layout not known (owner test T1) |
+| Lenny's Mod Loader | yes (LML backend) | drop (2026-12-22) | no (LCPDFR page) | owner's download pinned; other versions by layout |
+| Gameconfig for LML | yes (2026-12-22: cars crash without it) | drop | no (LCPDFR page) | `gameconfig.xml` pinned per version |
 | Ultimate ASI Loader | yes | copyFiles | **yes** (GitHub v10.0.5 x64) | GitHub digest |
 | HeapAdjuster | yes | copyFiles | no (gta5-mods page) | VirusTotal link on the page (unverified) |
 | Packfile Limit Adjuster | yes | copyFiles | no (gta5-mods page) | VirusTotal link on the page (unverified) |
-| Script Hook V | optional | copyFiles | no | not known |
+| Script Hook V | optional | drop (2026-12-22) | no | none published; recognised by the DLL's version data |
 | ScriptHookVDotNet | optional | copyFiles | **yes** (GitHub nightly.206) | GitHub digest |
 | RAGE Plugin Hook | optional | pageOnly (2026-12-19, A120) | no; ships inside the LSPDFR download | none; the dropped archive installs as a mod |
 | LSPDFR | optional | pageOnly (A120, A121) | no (lcpdfr.com page) | none; the dropped archive installs as a mod |
@@ -86,5 +106,8 @@ ASI loader shipped with Script Hook V reports `1.0.0.1`, for example.
 - `displayName` (new, optional) is the name shown to the user; versions
   are shown without the word "nightly" (`3.7.0-nightly.206` → `3.7.0.206`,
   the nightly number is the assembly revision).
-- Script Hook V is `pageOnly` (owner answer 2): detected, the build check
-  stays, the user is sent to the official page.
+- Script Hook V is `pageOnly` (owner answer 2): the build check stays, the
+  user is sent to the official page; since 2026-12-22 the downloaded zip is
+  dropped on the Install screen (rule 9).
+- Nothing without a matching hash is downloaded, picked or executed; a
+  dropped zip (rule 9) may be an unknown version and is then marked so.

@@ -16,14 +16,18 @@
 //! male (A106) peds have a template; streamed peds are blocked, not guessed.
 //! A model's alternative texture in a sub-folder of its own folder
 //! (`Homecoming/Closed Eyes/<model>.ytd`) is offered as a tick box.
+//!
+//! A ready add-on ped pack (a `dlc.rpf` with its own `peds.meta`, A146) is
+//! installed unchanged as its own LML pack.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::engine::{Choice, Claim, Handler, Note, PartDetail, PartKind, Question};
+use crate::engine::{Choice, Claim, Handler, Ignored, Note, PartDetail, PartKind, Question};
 use crate::handlers::map::{BuildEntry, MapDetail};
 use crate::modtree::{FileKind, ModFile, ModTree};
 
 const SCORE: u8 = 95;
+const SCORE_INCOMPLETE: u8 = 50;
 /// Largest ReadMe read for the ped settings.
 const MAX_README: u64 = 256 << 10;
 /// The four files of a ped model.
@@ -404,7 +408,27 @@ impl Handler for PedHandler {
     }
 
     fn detect(&self, tree: &ModTree) -> Vec<Claim> {
-        let peds = addon_peds(tree);
+        let packs = self.pack_claims(tree);
+        // The same model loose next to its ready pack (for the AddonPeds
+        // editor) is the same ped: the pack is used.
+        let packed: BTreeSet<String> = packs
+            .iter()
+            .filter_map(|c| match &c.detail {
+                PartDetail::Map(d) => Some(d.peds.iter().map(|p| p.to_ascii_lowercase())),
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        let mut claims = self.loose_claims(tree, &packed);
+        claims.extend(packs);
+        claims
+    }
+}
+
+impl PedHandler {
+    fn loose_claims(&self, tree: &ModTree, packed: &BTreeSet<String>) -> Vec<Claim> {
+        let mut peds = addon_peds(tree);
+        peds.retain(|(_, model, _)| !packed.contains(&model.to_ascii_lowercase()));
         let streamed = streamed_peds(tree);
         if peds.is_empty() && streamed.is_empty() {
             return Vec::new();
@@ -518,6 +542,69 @@ impl Handler for PedHandler {
                 answered: None,
                 question,
                 blocker,
+                detail: PartDetail::Map(Box::new(d)),
+            });
+        }
+        claims
+    }
+
+    /// Ready add-on ped packs (`dlc.rpf` with its own `peds.meta`):
+    /// installed unchanged as their own LML pack, like weapon packs.
+    fn pack_claims(&self, tree: &ModTree) -> Vec<Claim> {
+        let excluded = crate::handlers::vehicle::variant_roots(tree);
+        let mut claims: Vec<Claim> = Vec::new();
+        for f in &tree.files {
+            if excluded
+                .iter()
+                .any(|(d, _)| d.is_empty() || f.rel.starts_with(&format!("{d}/")))
+            {
+                continue;
+            }
+            let Some(d) = crate::handlers::map::ped_pack_facts(tree, f) else {
+                continue;
+            };
+            // The report's tick box is named after the model.
+            let title = d.peds.first().or(d.dlc_name.as_ref()).cloned();
+            let title = title.unwrap_or_else(|| "dlc".into());
+            if let Some(first) = claims.iter_mut().find(|c| c.title == title) {
+                let reason = Note::new("variant_alternative", &[f.dir(), &first.files[0]]);
+                first.ignored.push(Ignored {
+                    rel: f.rel.clone(),
+                    reason,
+                });
+                continue;
+            }
+            let mut warnings = Vec::new();
+            if d.dlc_name.is_none() || d.device.is_none() {
+                warnings.push(Note::new("setup2_missing", &[&f.rel]));
+            }
+            if d.peds.is_empty() {
+                warnings.push(Note::new("ped_names_missing", &[&f.rel]));
+            }
+            let names = d.peds.join(", ");
+            let mut infos = vec![Note::new("ped_pack_spawn_name", &[&names])];
+            let off_key = format!("{OFF_PREFIX}{}", title.to_ascii_lowercase());
+            if self.choices.get(&off_key).is_some_and(|v| v == "skip") {
+                infos.push(Note::new(crate::engine::PART_OFF, &[&title]));
+            }
+            claims.push(Claim {
+                handler: "ped".into(),
+                kind: PartKind::PedAddon,
+                title,
+                files: vec![f.rel.clone()],
+                ignored: Vec::new(),
+                score: if warnings.is_empty() {
+                    SCORE
+                } else {
+                    SCORE_INCOMPLETE
+                },
+                evidence: vec![Note::new("ped_pack_found", &[&names])],
+                warnings,
+                infos,
+                needs: vec!["lml".into()],
+                answered: None,
+                question: None,
+                blocker: None,
                 detail: PartDetail::Map(Box::new(d)),
             });
         }

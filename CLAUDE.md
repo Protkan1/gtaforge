@@ -192,7 +192,7 @@ builds unsigned installers on `v*` tags and on manual runs.
 |---|---|
 | `docs/architecture.md` | Module map, current state, history |
 | `docs/release-blockers.md` | Release blockers ("Yayın öncesi kapatılacaklar"): fixed or cause explained before the first public release; add new items here |
-| `docs/assumptions.md` | Every assumption and decision (A1–A144); status D/V/O/X |
+| `docs/assumptions.md` | Every assumption and decision (A1–A146); status D/V/O/X |
 | `docs/rpf-format.md` | Clean-room rules, disclosure, sources, RPF roadmap (a)/(b)/(c) |
 | `docs/rpf-options.md` | RPF-b research: LML can load dlcpacks and replace gameconfig without touching update.rpf; owner test plan T1–T8 |
 | `docs/dependencies.md` | Dependencies screen rules and states |
@@ -220,8 +220,9 @@ builds unsigned installers on `v*` tags and on manual runs.
 - **M0** (skeleton, CI) and **M1** (game detection, Doctor, Dependencies screen)
   are done. **RPF-a** (OPEN read/write) is done and verified in the game (A2).
 - Owner tests on Legacy 3889 (`docs/manual-tests/`): LML is the default
-  backend (T1–T5); GTAForge never installs LML itself (licence), it detects
-  it and guides the user. 500 add-on cars load with LML + the community
+  backend (T1–T5); GTAForge never downloads, ships or stores LML (licence);
+  the user drops the official zip on the Install screen (2026-12-22).
+  500 add-on cars load with LML + the community
   gameconfig with `chandlingobject` raised + Heap Adjuster + PLA (T8).
   The car limit is `chandlingobject` (A24, limit-advisor rule).
 - Prototypes for M2: `gtaforge-core::vehicle_rename` (conflict renaming),

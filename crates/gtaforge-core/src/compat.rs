@@ -1044,6 +1044,7 @@ mod tests {
             Some("mpheist")
         );
         assert_eq!(other_pack("DLC_MYCAR:/data/vehicles.meta", own), None);
+        assert_eq!(other_pack("dlc_mycarCRC:/data/peds.meta", own), None);
         assert_eq!(other_pack("platform:/data/x.meta", own), None);
         assert_eq!(other_pack("update:/x64/y.rpf", own), None);
         assert_eq!(other_pack("no device", own), None);

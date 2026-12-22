@@ -230,6 +230,12 @@ pub struct ImportFailure {
 #[serde(rename_all = "camelCase")]
 pub struct BatchReport {
     pub mods: Vec<ModReport>,
+    /// Dependency downloads of the drop (LML, Script Hook V, gameconfig).
+    pub deps: Vec<gtaforge_core::deps::dropped::DropReport>,
+    /// A lone `gameconfig.xml` was dropped; LML needs the package.
+    pub bare_gameconfig: bool,
+    /// A mod of the batch loads through LML and LML is not in the game.
+    pub lml_missing: bool,
     pub conflicts: Vec<Conflict>,
     pub failures: Vec<ImportFailure>,
     /// Number of vehicle parts that would be installed.
@@ -936,6 +942,11 @@ pub(crate) fn analyze_paths(
             gtaforge_core::db::keys::PENDING_ANALYSIS,
             &serde_json::to_string(&paths).unwrap_or_default(),
         );
+        // Dependency downloads go their own way; the store never sees them.
+        let paths = crate::dropped::take(state, paths)?;
+        if paths.is_empty() && lock(&state.dropped).deps.is_empty() {
+            lock(&state.db).delete_meta(gtaforge_core::db::keys::PENDING_ANALYSIS)?;
+        }
         let store = crate::commands::store(&lock(&state.db), state);
         let thumbs = state.paths.thumbs();
         std::fs::create_dir_all(&store).map_err(|e| CommandError::new("E_IO", e))?;
@@ -1276,9 +1287,27 @@ fn batch_report(
     let limits = game.as_ref().map(|g| {
         gtaforge_core::limits::advise(g.build, &g.root, installed, mod_install::batch_usage(batch))
     });
-    let script_needs = match &game {
+    let mut lml_missing = false;
+    let dropped = match &game {
+        Some(g) => crate::dropped::reports(state, g)?,
+        None => Vec::new(),
+    };
+    let bare_gameconfig = lock(&state.dropped).bare_gameconfig;
+    let mut script_needs = match &game {
         Some(g) => {
             let deps = crate::commands::dep_statuses(state, g)?;
+            lml_missing = deps.iter().any(|d| {
+                d.id == gtaforge_core::deps::dropped::LML
+                    && d.state == gtaforge_core::deps::DepState::Missing
+            }) && batch.iter().any(|m| {
+                m.analysis.claims.iter().any(|c| {
+                    c.blocker.is_none()
+                        && !c.is_off()
+                        && c.needs
+                            .iter()
+                            .any(|n| n == gtaforge_core::deps::dropped::LML)
+                })
+            });
             let mods: Vec<(&str, &engine::Analysis)> = batch
                 .iter()
                 .map(|m| (m.analysis.mod_name.as_str(), &m.analysis))
@@ -1293,6 +1322,23 @@ fn batch_report(
         }
         None => Vec::new(),
     };
+    // Script Hook V of the same drop is installed first (it brings an ASI
+    // loader too), when it is for this game build.
+    let brings_shv = dropped.iter().any(|d| {
+        d.dep_id == gtaforge_core::deps::dropped::SHV
+            && d.can_install
+            && !d.notes.iter().any(|n| n.code == "buildMismatch")
+    });
+    if brings_shv {
+        use gtaforge_core::script_needs::NeedState;
+        for n in &mut script_needs {
+            if (n.id == gtaforge_core::deps::dropped::SHV || n.id == "asi-loader")
+                && matches!(n.state, NeedState::Missing | NeedState::Incompatible)
+            {
+                n.state = NeedState::InBatch;
+            }
+        }
+    }
     let issues = gtaforge_core::compat::known_issues();
     // Only files of the sizes the entries name are hashed (M4 close).
     let issue_sizes = gtaforge_core::compat::sizes_of(issues.iter().map(|i| i.size));
@@ -1378,6 +1424,9 @@ fn batch_report(
                 r
             })
             .collect(),
+        deps: dropped,
+        bare_gameconfig,
+        lml_missing,
         conflicts,
         failures,
         installable: batch.iter().map(|m| installable(&m.analysis)).sum(),
@@ -1755,7 +1804,7 @@ pub async fn mods_current(app: AppHandle) -> CmdResult<Option<BatchReport>> {
     blocking(app, move |_, state| {
         let thumbs = state.paths.thumbs();
         let mut batch = lock(&state.batch);
-        if batch.is_empty() {
+        if batch.is_empty() && lock(&state.dropped).deps.is_empty() {
             return Ok(None);
         }
         check_scripts(state, &mut batch)?;
@@ -1789,6 +1838,7 @@ pub async fn mods_pending(app: AppHandle) -> CmdResult<Vec<String>> {
 pub async fn mods_discard(app: AppHandle) -> CmdResult<()> {
     blocking(app, move |_, state| {
         lock(&state.batch).clear();
+        crate::dropped::clear(state);
         lock(&state.db).delete_meta(gtaforge_core::db::keys::PENDING_ANALYSIS)?;
         clean_store(state, &[]);
         Ok(())
@@ -3084,6 +3134,13 @@ pub async fn rollback_preview(app: AppHandle) -> CmdResult<RollbackPreview> {
             ),
             None => (Vec::new(), None),
         };
+        // A dependency installed after the last mods is undone first.
+        let (last, last_at) = match crate::dropped::last_dependency(state, &db)? {
+            Some((id, name, at)) if last_at.is_none_or(|t| at > t) => {
+                (vec![RollbackMod { id, name }], Some(at))
+            }
+            _ => (last, last_at),
+        };
         let gameconfig = gtaforge_core::gameconfig::installed(&db)
             .map_err(|e| CommandError::new(e.code(), e))?;
         let deps = gtaforge_core::deps::install::installed_deps(&db)?
@@ -3126,9 +3183,19 @@ pub(crate) fn rollback_last_in(
 ) -> CmdResult<usize> {
     ensure_game_closed()?;
     let game = current_game(state)?;
-    let ids = mod_install::last_install(&lock(&state.db))?
-        .map(|(_, _, ids)| ids)
-        .unwrap_or_default();
+    let last = mod_install::last_install(&lock(&state.db))?;
+    {
+        let db = lock(&state.db);
+        if let Some((id, _, at)) = crate::dropped::last_dependency(state, &db)?
+            && last.as_ref().is_none_or(|(_, t, _)| at > *t)
+        {
+            let journal = Journal::new(&db, crate::commands::backups(&db, state));
+            gtaforge_core::deps::install::uninstall(&journal, &db, &id, false)?;
+            tracing::info!(dep = %id, "last install undone");
+            return Ok(1);
+        }
+    }
+    let ids = last.map(|(_, _, ids)| ids).unwrap_or_default();
     uninstall_many(state, &game.root, &ids, send)?;
     tracing::info!(mods = ids.len(), "last install undone");
     Ok(ids.len())
@@ -3179,7 +3246,7 @@ pub(crate) fn rollback_all_in(
             .map_err(|e| CommandError::new(e.code(), e))?;
     let mut deps = 0;
     if include_deps {
-        for id in gtaforge_core::deps::install::installed_deps(&db)?.into_keys() {
+        for (id, _) in gtaforge_core::deps::install::newest_first(&db)? {
             gtaforge_core::deps::install::uninstall(&journal, &db, &id, false)?;
             deps += 1;
         }
@@ -3269,7 +3336,7 @@ pub async fn mods_pick_folder(app: AppHandle) -> CmdResult<Vec<String>> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::{
         PICK_EXTS, analyze_paths, dedupe_paths, install_batch, natural_cmp, rollback_all_in,
         sort_natural,
@@ -3325,7 +3392,7 @@ mod tests {
     }
 
     /// A small add-on car pack (same shape as the core fixtures).
-    fn car_pack(model: &str) -> Vec<u8> {
+    pub(crate) fn car_pack(model: &str) -> Vec<u8> {
         use gtaforge_core::rpf::Builder;
         let rsc = |version: u32, payload: &[u8]| {
             let mut v = b"RSC7".to_vec();

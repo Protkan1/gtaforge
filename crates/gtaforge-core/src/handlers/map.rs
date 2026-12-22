@@ -1247,6 +1247,104 @@ pub fn weapon_facts(tree: &ModTree, f: &ModFile) -> Option<MapDetail> {
     Some(d)
 }
 
+/// A ready add-on ped pack (field test 2026-12-22): an OPEN `dlc.rpf` whose
+/// `content.xml` lists a `PED_METADATA_FILE` and no cars, weapons or map
+/// files. Its peds are the `CPedModelInfo` names whose model is in the
+/// pack; a `peds.meta` may name others (left-overs of the author).
+pub fn ped_pack_facts(tree: &ModTree, f: &ModFile) -> Option<MapDetail> {
+    if !is_pack_file(f) {
+        return None;
+    }
+    let file = std::fs::File::open(tree.path(&f.rel)).ok()?;
+    let mut a = Archive::open(file).ok()?;
+    let content = parse_in(&mut a, "content.xml")?;
+    let items: Vec<(String, String)> = content
+        .child("dataFiles")
+        .map(|df| {
+            df.children_named("Item")
+                .filter_map(|i| {
+                    Some((
+                        i.text_at("filename")?.trim().to_string(),
+                        i.text_at("fileType")?.trim().to_ascii_uppercase(),
+                    ))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if !items.iter().any(|(_, k)| k == "PED_METADATA_FILE")
+        || items
+            .iter()
+            .any(|(_, k)| k == "VEHICLE_METADATA_FILE" || k == "WEAPONINFO_FILE")
+    {
+        return None;
+    }
+    let mut d = MapDetail {
+        rel: f.rel.clone(),
+        archives: 1,
+        ..MapDetail::default()
+    };
+    scan(&mut a, &mut d, 0);
+    if d.ymaps > 0 || d.ytyps > 0 {
+        return None;
+    }
+    if let Some(setup) = parse_in(&mut a, "setup2.xml") {
+        d.dlc_name = setup.text_at("nameHash").map(|s| s.trim().to_string());
+        d.device = setup
+            .text_at("deviceName")
+            .map(|s| s.trim().to_ascii_lowercase());
+    }
+    let mut models = BTreeSet::new();
+    model_names(&mut a, &mut models, 0);
+    for (name, kind) in &items {
+        if kind != "PED_METADATA_FILE" {
+            continue;
+        }
+        let path =
+            slash(name.split_once(":/").map_or(name, |(_, p)| p)).replace("%PLATFORM%", "x64");
+        let Some(doc) = parse_in(&mut a, &path) else {
+            continue;
+        };
+        for item in doc
+            .child("InitDatas")
+            .map(|i| i.children_named("Item").collect::<Vec<_>>())
+            .unwrap_or_default()
+        {
+            if let Some(n) = item.text_at("Name").map(str::trim)
+                && models.contains(&n.to_ascii_lowercase())
+                && !d.peds.iter().any(|p| p.eq_ignore_ascii_case(n))
+            {
+                d.peds.push(n.to_string());
+            }
+        }
+    }
+    let refs: BTreeSet<String> = items
+        .iter()
+        .filter_map(|(n, _)| crate::handlers::vehicle::other_pack(n, d.device.as_deref()))
+        .collect();
+    d.pack_refs = refs.into_iter().collect();
+    Some(d)
+}
+
+/// Names (without `.yft`, lower case) of the models anywhere in the pack.
+fn model_names<R: Read + Seek>(a: &mut Archive<R>, out: &mut BTreeSet<String>, nesting: u32) {
+    let items: Vec<_> = a
+        .list()
+        .into_iter()
+        .map(|(id, e)| (id, e.name.to_ascii_lowercase(), e.kind))
+        .collect();
+    for (id, name, kind) in items {
+        if let Some(stem) = name.strip_suffix(".yft") {
+            out.insert(stem.to_string());
+        } else if name.ends_with(".rpf")
+            && nesting < 4
+            && matches!(kind, EntryKind::Binary { .. })
+            && let Ok(mut n) = a.open_nested(id)
+        {
+            model_names(&mut n, out, nesting + 1);
+        }
+    }
+}
+
 /// `Item type="CWeaponInfo"` names anywhere below `e`.
 fn collect_weapons(e: &xmldom::Element, out: &mut Vec<String>) {
     for c in &e.children {

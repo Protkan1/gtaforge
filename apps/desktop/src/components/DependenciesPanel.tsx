@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, ExternalLink, FileUp, FolderOpen, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -119,6 +120,11 @@ function DependencyRow({
           </ol>
         </div>
       )}
+      {dep.dropInstall && !present && !dep.manualGuide && (
+        <p className="text-xs" data-testid={`drop-${dep.id}`}>
+          {t("deps.dropHint")}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {dep.canDownload && !present && (
           <Button size="sm" onClick={onDownload} disabled={busy}>
@@ -130,6 +136,11 @@ function DependencyRow({
           <ExternalLink aria-hidden />
           {t("deps.actions.openPage")}
         </Button>
+        {dep.dropInstall && !present && (
+          <Button asChild size="sm" variant="secondary">
+            <Link to="/">{t("deps.toInstall")}</Link>
+          </Button>
+        )}
         {dep.manualGuide && (
           <Button size="sm" variant="secondary" onClick={onOpenFolder} disabled={busy}>
             <FolderOpen aria-hidden />

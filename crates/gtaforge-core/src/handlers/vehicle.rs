@@ -202,6 +202,7 @@ impl Handler for VehicleHandler {
                     || crate::handlers::map::is_unreadable_pack(f)
                     || crate::handlers::weapon::is_weapon_pack(tree, f)
                     || crate::handlers::sound::is_sound_pack(tree, f)
+                    || crate::handlers::map::ped_pack_facts(tree, f).is_some()
                 {
                     map_dirs.push(f.dir().to_string());
                     continue;
@@ -451,7 +452,9 @@ pub fn other_pack(filename: &str, own_device: Option<&str>) -> Option<String> {
     let (device, _) = filename.trim().split_once(":/")?;
     let device = device.to_ascii_lowercase();
     let name = device.strip_prefix("dlc_")?;
-    if name.is_empty() || own_device.is_some_and(|o| o == device) {
+    // `dlc_<name>CRC:` is the pack's own second device (A146).
+    let own = own_device.is_some_and(|o| o == device || device.strip_suffix("crc") == Some(o));
+    if name.is_empty() || own {
         return None;
     }
     Some(name.to_string())

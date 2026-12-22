@@ -3,12 +3,14 @@ import {
   api,
   type BatchReport,
   type Conflict,
+  type DepDone,
   type InstallProgress,
   type ItemProgress,
   type ModReport,
   type ModsInstallOutcome,
   type PackView,
 } from "@/lib/api";
+import type { DepPick } from "@/lib/droppedDeps";
 
 /** What the Kurulum page shows, kept outside the page: an analysis or an
  * install that runs on while the user looks at another page lands here,
@@ -16,7 +18,9 @@ import {
 export interface InstallSession {
   report: BatchReport | null;
   done: {
-    outcome: ModsInstallOutcome;
+    /** `null` when only dependencies were installed. */
+    outcome: ModsInstallOutcome | null;
+    deps?: DepDone[];
     mods: ModReport[];
     conflicts: Conflict[];
     /** M7a: the pack these mods came from, with its installed / total. */
@@ -29,6 +33,8 @@ export interface InstallSession {
   elapsed: number | null;
   pending: string[];
   picks: Record<string, boolean>;
+  /** Boxes of the dropped dependency downloads. */
+  depPicks: Record<string, DepPick>;
   analyzing: boolean;
   installing: boolean;
   analyzeError: unknown;
@@ -48,6 +54,7 @@ const initial: InstallSession = {
   elapsed: null,
   pending: [],
   picks: {},
+  depPicks: {},
   analyzing: false,
   installing: false,
   analyzeError: null,

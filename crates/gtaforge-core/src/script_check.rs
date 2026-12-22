@@ -362,6 +362,7 @@ fn compat_patches(
                         &f.target,
                         &given,
                         &crate::compat_patch::forbidden,
+                        &crate::compat_patch::verified,
                         &moves,
                     )
                 })

@@ -3,6 +3,7 @@
 //! core.
 
 mod commands;
+mod dropped;
 #[cfg(test)]
 mod m2final;
 mod mods;
@@ -30,6 +31,9 @@ pub struct AppState {
     pub pending: Mutex<HashMap<String, Prepared>>,
     /// The analysed mods waiting on the Install screen.
     pub batch: Mutex<Vec<gtaforge_core::mod_install::BatchMod>>,
+    /// Dependency downloads of the last drop (LML, Script Hook V, the
+    /// gameconfig package); they never enter the mod store.
+    pub dropped: Mutex<dropped::DroppedBatch>,
     /// Set by `mods_cancel` to stop a running analysis.
     pub cancel: std::sync::atomic::AtomicBool,
     /// Set while `mods_analyze` runs; a second call is refused (the mod
@@ -60,6 +64,7 @@ impl AppState {
             game: Mutex::new(game),
             pending: Mutex::new(HashMap::new()),
             batch: Mutex::new(Vec::new()),
+            dropped: Mutex::default(),
             cancel: std::sync::atomic::AtomicBool::new(false),
             analysing: std::sync::atomic::AtomicBool::new(false),
             settings_dir: None,
@@ -146,6 +151,7 @@ fn setup_state(app: &tauri::App) -> Result<AppState, Box<dyn std::error::Error>>
         game: Mutex::new(game),
         pending: Mutex::new(HashMap::new()),
         batch: Mutex::new(Vec::new()),
+        dropped: Mutex::default(),
         cancel: std::sync::atomic::AtomicBool::new(false),
         analysing: std::sync::atomic::AtomicBool::new(false),
         settings_dir: app
@@ -251,6 +257,9 @@ pub fn run() {
             commands::limits_set_managed,
             mods::mods_pick_files,
             mods::mods_pick_folder,
+            dropped::deps_install_dropped,
+            dropped::enhanced_loader_aside,
+            dropped::enhanced_loader_restore,
             commands::deps_download,
             commands::deps_pick_file,
             commands::deps_confirm_install,

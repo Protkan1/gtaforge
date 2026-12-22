@@ -162,6 +162,9 @@ const ALLOWED_ROOT_EXT: &[&str] = &["asi", "dll", "ini"];
 /// A120: RAGE Plugin Hook's own root files that are not `.asi/.dll/.ini`
 /// (its program and two UI images), allowed by name only.
 pub const RAGE_ROOT_FILES: &[&str] = &["ragepluginhook.exe", "cursor_32_2.png", "defaultskin.png"];
+/// Script Hook V's `args.txt` (turns BattlEye off; owner, 2026-12-22): the
+/// only text file allowed in the game root, by name.
+pub const SHV_ARGS: &str = "args.txt";
 /// A120: folders of RAGE Plugin Hook and LSPDFR.
 /// Also ELS's folder: vehicle light settings (VCF) of ELS cars (A127),
 /// and ELS V2's, which reads the same files from `ELSV2/vehicles` (A130).
@@ -197,8 +200,8 @@ pub fn check_write(rel: &RelPath, exists: bool, expected_replace: bool) -> Resul
             return Err(PolicyError::Protected(rel.to_string()));
         }
         let ext = lower.rsplit('.').next().unwrap_or_default();
-        let rage = RAGE_ROOT_FILES.contains(&lower.as_str());
-        if !rage && (!lower.contains('.') || !ALLOWED_ROOT_EXT.contains(&ext)) {
+        let by_name = RAGE_ROOT_FILES.contains(&lower.as_str()) || lower == SHV_ARGS;
+        if !by_name && (!lower.contains('.') || !ALLOWED_ROOT_EXT.contains(&ext)) {
             return Err(PolicyError::OutsideAllowedArea(rel.to_string()));
         }
         if exists && !expected_replace {
@@ -291,6 +294,15 @@ mod tests {
         }
         assert!(check_write(&ok("RAGEPluginHook.exe"), true, false).is_err());
         for p in ["plugins/evil.exe", "lspdfr/x.exe", "Other.exe", "other.png"] {
+            assert!(check_write(&ok(p), false, true).is_err(), "{p}");
+        }
+    }
+
+    #[test]
+    fn args_txt_is_the_only_root_text_file() {
+        assert!(check_write(&ok("args.txt"), false, false).is_ok());
+        assert!(check_write(&ok("args.txt"), true, false).is_err());
+        for p in ["commandline.txt", "args.txt.txt", "x64/args.txt"] {
             assert!(check_write(&ok(p), false, true).is_err(), "{p}");
         }
     }

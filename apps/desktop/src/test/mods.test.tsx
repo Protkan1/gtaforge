@@ -5,6 +5,7 @@ import type {
   ReplaceCategory,
   BatchReport,
   DiskUsage,
+  DroppedDep,
   InstalledMod,
   ItemProgress,
   Precheck,
@@ -25,6 +26,8 @@ const api = vi.hoisted(() => ({
   openGameFolder: vi.fn(),
   modsUninstall: vi.fn(),
   modsReplaced: vi.fn(),
+  depsInstallDropped: vi.fn(),
+  depsOpenPage: vi.fn(),
   modsReplaceWinner: vi.fn(),
   modsPickFiles: vi.fn(),
   modsPickFolder: vi.fn(),
@@ -1260,7 +1263,7 @@ describe("install screen", () => {
     expect(box).toHaveTextContent("Uyumluluk yaması: Shop.dll");
     expect(box).toHaveTextContent("0.0.0.0 → 2.8.0.0");
     expect(box).toHaveTextContent("GTAForge'daki asıl dosya aynen kalır");
-    expect(box).toHaveTextContent("Varsayılan: orijinal dosya kurulur.");
+    expect(box).toHaveTextContent("Şu an: orijinal dosya kurulur.");
     expect(within(box).getByRole("button", { name: "Hayır, orijinal kalsın" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -1741,6 +1744,120 @@ describe("install screen", () => {
   });
 });
 
+describe("dependency downloads in the drop (release-blockers 34, 35, 43)", () => {
+  const shv: DroppedDep = {
+    depId: "scripthookv",
+    name: "Script Hook V",
+    version: "3889.0",
+    known: true,
+    state: "new",
+    canInstall: true,
+    items: [{ path: "ScriptHookV.dll", replaces: false }],
+    options: [
+      { id: "args", file: "args.txt", defaultOn: true },
+      { id: "trainer", file: "NativeTrainer.asi", defaultOn: false },
+    ],
+    leftOut: [{ file: "xinput1_4.dll", reason: "enhancedOnly" }],
+    notes: [],
+  };
+  const lml: DroppedDep = {
+    ...shv,
+    depId: "lml",
+    name: "Lenny's Mod Loader (LML)",
+    version: "0.4",
+    options: [],
+    leftOut: [],
+  };
+  const none: BatchReport = { ...report, mods: [], conflicts: [], installable: 0 };
+
+  it("installs only dependencies, with the boxes the user left", async () => {
+    api.modsCurrent.mockResolvedValue({ ...none, deps: [lml, shv] });
+    api.depsInstallDropped.mockResolvedValue([
+      { id: "lml", name: "LML", version: "0.4" },
+      { id: "scripthookv", name: "Script Hook V", version: "3889.0" },
+    ]);
+    renderAt("/");
+    const row = await screen.findByTestId("dep-scripthookv");
+    expect(row).toHaveTextContent("Kurulacak");
+    expect(row).toHaveTextContent("Enhanced için, Legacy'de gerekmez.");
+    const [on, args, trainer] = within(row).getAllByRole("checkbox");
+    expect(on).toBeChecked();
+    expect(args).toBeChecked();
+    expect(trainer).not.toBeChecked();
+    fireEvent.click(args as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: "2 bağımlılığı kur" }));
+    expect(await screen.findByTestId("deps-done")).toHaveTextContent("Kuruldu: LML, Script Hook V");
+    expect(api.depsInstallDropped).toHaveBeenCalledWith([
+      { id: "lml", choices: { args: true, trainer: false } },
+      { id: "scripthookv", choices: { args: false, trainer: false } },
+    ]);
+    expect(api.modsInstall).not.toHaveBeenCalled();
+  });
+
+  it("one already installed is said so and there is nothing to install", async () => {
+    api.modsCurrent.mockResolvedValue({
+      ...none,
+      deps: [{ ...lml, state: "alreadyInstalled", canInstall: false }],
+    });
+    renderAt("/");
+    const row = await screen.findByTestId("dep-lml");
+    expect(row).toHaveTextContent("Zaten kurulu");
+    expect(within(row).getByRole("checkbox")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /bağımlılığı kur/ })).toBeNull();
+  });
+
+  it("dependencies go in before the mods; if one fails no mod is installed", async () => {
+    api.modsCurrent.mockResolvedValue({ ...report, deps: [lml], lmlMissing: true });
+    api.depsInstallDropped.mockRejectedValue({ code: "E_GAME_RUNNING", message: "x" });
+    renderAt("/");
+    // LML is in the same drop: no "LML first" warning.
+    await screen.findByTestId("dep-lml");
+    expect(screen.queryByTestId("lml-first")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "1 aracı kur" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(api.modsInstall).not.toHaveBeenCalled();
+
+    api.depsInstallDropped.mockResolvedValue([{ id: "lml", name: "LML", version: "0.4" }]);
+    api.modsInstall.mockResolvedValue({ txId: "t", packs: ["p"], skipped: [], kept: [] });
+    fireEvent.click(screen.getByRole("button", { name: "1 aracı kur" }));
+    expect(await screen.findByTestId("install-done")).toBeInTheDocument();
+    expect(screen.getByTestId("deps-done")).toHaveTextContent("LML");
+    expect(api.depsInstallDropped.mock.invocationCallOrder[1]).toBeLessThan(
+      api.modsInstall.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it("without LML, and with a lone gameconfig.xml, says what to download", async () => {
+    api.modsCurrent.mockResolvedValue({ ...report, lmlMissing: true, bareGameconfig: true });
+    api.depsOpenPage.mockResolvedValue(null);
+    renderAt("/");
+    const first = await screen.findByTestId("lml-first");
+    expect(first).toHaveTextContent("Önce LML gerekli");
+    fireEvent.click(within(first).getByRole("button"));
+    expect(api.depsOpenPage).toHaveBeenCalledWith("lml");
+    const bare = screen.getByTestId("bare-gameconfig");
+    expect(bare).toHaveTextContent("LML için yetmez, LML paketini indir");
+    fireEvent.click(within(bare).getByRole("button"));
+    expect(api.depsOpenPage).toHaveBeenLastCalledWith("gameconfig-lml");
+  });
+
+  it("cars without a gameconfig are warned about, unless its package is in the drop", async () => {
+    if (!report.limits) throw new Error("fixture");
+    const limits = { ...report.limits, handlingStatus: "noGameconfig" as const };
+    const cars = { ...report, limits, limitsManaged: false };
+    api.modsCurrent.mockResolvedValue(cars);
+    renderAt("/");
+    expect(await screen.findByTestId("limit-notes")).toHaveTextContent(
+      "Oyunda gameconfig modu yok",
+    );
+    cleanup();
+    useInstallSession.getState().reset();
+    api.modsCurrent.mockResolvedValue({ ...cars, deps: [{ ...lml, depId: "gameconfig-lml" }] });
+    renderAt("/");
+    expect(await screen.findByTestId("limit-notes")).not.toHaveTextContent("gameconfig modu yok");
+  });
+});
+
 describe("install progress", () => {
   it("shows each archive's stage, finished cards early, errors per archive and cancel", async () => {
     let push: (p: ItemProgress) => void = () => undefined;
@@ -2057,6 +2174,38 @@ describe("add-on peds (A105)", () => {
     await waitFor(() => {
       expect(api.modsAnswer).toHaveBeenCalledWith("mai", "variant:ped-alt:mai", "on");
     });
+  });
+
+  it("a ready ped pack shows its spawn name and asks no female / male question", async () => {
+    const pack = {
+      ...ped("jdoe_ped", false),
+      evidence: [{ code: "ped_pack_found", args: ["jdoe_ped"] }],
+      infos: [{ code: "ped_pack_spawn_name", args: ["jdoe_ped"] }],
+    };
+    api.modsCurrent.mockResolvedValue({
+      ...report,
+      conflicts: [],
+      installable: 0,
+      installableMaps: 1,
+      mods: [
+        {
+          ...first,
+          installable: 0,
+          installableMaps: 1,
+          analysis: {
+            ...first.analysis,
+            modId: "pack",
+            claims: [{ ...pack, detail: { ...pack.detail, pedMale: false, pedAlt: null } }],
+          },
+        },
+      ],
+    });
+    renderAt("/");
+    const row = await screen.findByTestId("mod-report");
+    expect(within(row).getByTestId("ped-tick")).toHaveTextContent("Spawn adı: jdoe_ped");
+    expect(within(row).queryByTestId("ped-gender")).toBeNull();
+    expect(within(row).queryByTestId("ped-gender-change")).toBeNull();
+    expect(screen.getByTestId("summary-bar")).toHaveTextContent("1 karakter (ped)");
   });
 
   it("offers a streamed ped's alternative parts by plain name, one of a clash (A114)", async () => {

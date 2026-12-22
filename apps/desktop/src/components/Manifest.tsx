@@ -859,12 +859,7 @@ function PedGenderBox({
 }) {
   const { t } = useTranslation();
   // Outfits whose female / male comes from the user (not the ReadMe).
-  const peds = claims.filter(
-    (c) =>
-      c.kind === "pedAddon" &&
-      c.blocker === null &&
-      !c.evidence.some((n) => n.code === "ped_readme_settings"),
-  );
+  const peds = claims.filter((c) => c.kind === "pedAddon" && c.blocker === null && !pedSettled(c));
   if (peds.length === 0) return null;
   const asked = peds.some((c) => c.question?.code === "ped_gender");
   const males = peds.map((c) => (c.detail.type === "map" ? c.detail.pedMale : undefined));
@@ -905,6 +900,11 @@ function PedGenderBox({
   );
 }
 
+/** Female / male comes with the mod: its ReadMe, or a ready pack's own
+ * `peds.meta`. */
+const pedSettled = (c: Claim) =>
+  c.evidence.some((n) => n.code === "ped_readme_settings" || n.code === "ped_pack_found");
+
 /** One tick box per add-on ped (A105, owner: each outfit chosen on its
  * own), on the closed card. */
 function PedTicks({
@@ -936,10 +936,12 @@ function PedTicks({
         const alt = c.detail.type === "map" ? (c.detail.pedAlt ?? null) : null;
         const parts = c.detail.type === "map" ? (c.detail.pedParts ?? []) : [];
         const altOn = c.infos.some((n) => n.code === "ped_alt_on");
+        // A ready pack may hold several peds.
+        const peds = c.detail.type === "map" ? (c.detail.peds ?? []) : [];
+        const spawn = peds.length > 1 ? peds.join(", ") : c.title;
         // Female / male chosen by the user (not the ReadMe): changeable here.
         const male = c.detail.type === "map" ? c.detail.pedMale : undefined;
-        const fromReadme = c.evidence.some((n) => n.code === "ped_readme_settings");
-        const changeable = c.question === null && !fromReadme && male !== undefined;
+        const changeable = c.question === null && !pedSettled(c) && male !== undefined;
         return (
           <div key={c.title}>
             <label
@@ -966,7 +968,7 @@ function PedTicks({
               <span className="min-w-0">
                 <span className="block truncate">{label ?? c.title}</span>
                 <span className="block text-xs text-muted-foreground">
-                  {t("report.pedSpawn", { name: c.title })}
+                  {t("report.pedSpawn", { name: spawn })}
                   {changeable && (
                     <>
                       {" · "}

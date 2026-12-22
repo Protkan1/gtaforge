@@ -145,7 +145,37 @@
     "doneSounds_one": "{{count}} sound installed",
     "doneSounds_other": "{{count}} sounds installed",
     "doneEls_one": "ELS settings of {{count}} car installed",
-    "doneEls_other": "ELS settings of {{count}} cars installed"
+    "doneEls_other": "ELS settings of {{count}} cars installed",
+    "installDeps_one": "Install {{count}} dependency",
+    "installDeps_other": "Install {{count}} dependencies",
+    "deps": {
+      "title": "These files are not mods; mods need them to work. They are installed first.",
+      "done": "Installed: {{names}}",
+      "lmlFirst": "LML is needed first: it loads these mods into the game, and the game does not have it. Download the LML zip from the official page and drop it here together with the mods.",
+      "bareGameconfig": "This single file (gameconfig.xml) is not enough for LML; download the LML package. Drop the zip here without unpacking it.",
+      "state": {
+        "new": "Will be installed",
+        "alreadyInstalled": "Already installed",
+        "update": "Will be updated",
+        "otherPresent": "Another gameconfig is present"
+      },
+      "option": {
+        "args": "Turns BattlEye off; mods need this. BattlEye comes back on when you remove it.",
+        "trainer": "Script Hook V's own trainer menu. Optional."
+      },
+      "leftOut": {
+        "enhancedOnly": "not installed. It is for Enhanced; Legacy does not need it.",
+        "optionalTool": "not installed. LML's separate manager program; not needed with GTAForge.",
+        "loaderKept": "the ASI loader in the game stays as it is.",
+        "argsKept": "your file in the game stays as it is. Add -nobattleye to it to turn BattlEye off."
+      },
+      "note": {
+        "versionUnknown": "This version was not tested with GTAForge.",
+        "buildMismatch": "This file is for game build {{a}}; yours is {{b}}. It may not work; download the version for your game.",
+        "gameconfigManaged": "GTAForge uses its own gameconfig.",
+        "gameconfigOther": "The game has another gameconfig mod: {{a}}. The two do not work together; remove that one first."
+      }
+    }
   },
   "installed": {
     "preset": "ReShade preset:",
@@ -401,7 +431,8 @@
         "unknown": "Free space on the mod store's disk could not be read."
       },
       "enhancedAsiLoader": {
-        "found": "The Legacy game folder has the Enhanced edition's ASI loader: {{files}}. Legacy does not need it; two ASI loaders now run side by side. Consider removing it after a backup (GTAForge does not touch this file)."
+        "found": "The Legacy game folder has the Enhanced edition's ASI loader: {{files}}. Legacy does not need it, and it can make the game close at start-up. Putting it aside does not delete it; it stays with the backups.",
+        "aside": "The Enhanced edition's ASI loader was put aside; the file is with the backups."
       },
       "reshade": {
         "proxyIgnored": "ReShade is not loaded: this game version does not read {{files}} from the root folder. Move ReShade to an ASI; if its menu key is Home it becomes End (Home opens the Rockstar menu).",
@@ -417,7 +448,9 @@
       "cleanEmptyFolders": "Clean up",
       "removeOrphanFolders": "Remove",
       "changeBackupLocation": "Change backup location",
-      "changeStoreLocation": "Change mod store location"
+      "changeStoreLocation": "Change mod store location",
+      "putEnhancedLoaderAside": "Put aside",
+      "restoreEnhancedLoader": "Put back"
     },
     "prepareConfirm": "The original update/update.rpf will be copied to mods/update/update.rpf. The original is not touched and this can be undone. Continue?",
     "prepareDone": "mods/update/update.rpf prepared.",
@@ -458,7 +491,8 @@
       "shvdnTooOld": "ScriptHookVDotNet 3.6.0 and older do not work with this game version; install the one for your game version.",
       "shvBuildMismatch": "The installed Script Hook V is for a different game build.",
       "newerRelease": "A newer release is available.",
-      "managedByGtaforge": "GTAForge uses and manages its own gameconfig (Settings → Advanced)."
+      "managedByGtaforge": "GTAForge uses and manages its own gameconfig (Settings → Advanced).",
+      "versionUnknown": "The version could not be told; it is not the file tested with this game build."
     },
     "purpose": {
       "nibshdotnet": "Runs JulioNIB's script mods (.ndll); works next to ScriptHookVDotNet. JulioNIB's mods may now and then close the game on the first start; starting it again fixes it.",
@@ -499,12 +533,12 @@
       "uninstalled": "{{name}} uninstalled."
     },
     "guide": {
-      "title": "Manual install (GTAForge does not install this itself)",
+      "title": "How to install",
       "lml": {
         "step1": "Download LML from the official page (an LCPDFR account may be needed).",
-        "step2": "Unzip it. Copy the contents of the ModLoader folder into the game folder: vfs.dll and version.dll must sit next to GTA5.exe.",
-        "step3": "The ModManager folder is optional; it does not need to go into the game folder.",
-        "step4": "Keep the game closed and come back to GTAForge: LML should show as \"Installed\"."
+        "step2": "Drop the zip on the Install screen without unpacking it.",
+        "step3": "Install it when the report shows LML; GTAForge puts the files in the right place.",
+        "step4": "Come back to this page: LML should show \"Installed\"."
       },
       "openFolder": "Open game folder"
     },
@@ -512,7 +546,9 @@
       "lml": "LML may send system data for license verification (per the LML license)."
     },
     "battleyeNote": "Note: it does not run while BattlEye is on; turn it off in the Rockstar Games Launcher.",
-    "elsNote": "ELS cannot light the lamps on this game version (3889): settings load and the keys click, but no light comes on. ELS cars still install and can be driven without lights; police cars without ELS use the game's own sirens and lights."
+    "elsNote": "ELS cannot light the lamps on this game version (3889): settings load and the keys click, but no light comes on. ELS cars still install and can be driven without lights; police cars without ELS use the game's own sirens and lights.",
+    "dropHint": "Drop the zip you downloaded from the official page on the Install screen without unpacking it; GTAForge puts it in the right place.",
+    "toInstall": "Open Install"
   },
   "system": {
     "title": "RPF library and game",
@@ -750,7 +786,7 @@
       "no": "No, keep the original",
       "yes": "Yes, apply the patch",
       "chosen": "Chosen: the patched copy will be installed.",
-      "notChosen": "Default: the original file is installed.",
+      "notChosen": "Now: the original file is installed.",
       "refused": {
         "notDotNet": "not a .NET assembly",
         "nothingToDo": "no legacy reference",
@@ -815,7 +851,8 @@
       "els_vcf": "ELS light settings (VCF) for these cars: {{a0}}",
       "replace_named_by_docs": "The mod's own instructions name these game files with their archives: {{a0}}. They replace the game's files of the same name (LML).",
       "update_of": "Updates a file of an installed mod ({{a0}}): {{a1}}. The old build is backed up and comes back when this mod goes.",
-      "replace_player_named": "The mod's name or files name a story character ({{a0}})."
+      "replace_player_named": "The mod's name or files name a story character ({{a0}}).",
+      "ped_pack_found": "Ready add-on ped pack (dlc.rpf, peds.meta): {{a0}}"
     },
     "warning": {
       "name_text_missing": "{{a0}}: no display-name text in the pack (no name in game)",
@@ -855,7 +892,8 @@
       "replace_game_file_untested": "Replacing these kinds of files (.ycd animations, .gfx web pages) through LML is not tested in the game yet. A name new to the game (e.g. a new web page) is not added; only an existing one is replaced.",
       "oiv_skip_mount": "The new patch mount added to the game's encrypted extratitleupdatedata.meta is not made (game files are not touched): {{a1}}",
       "oiv_skip_needs_mount": "{{a0}} file(s) not installed: only that mount, which is not made, would load them (that DLC's cars keep their old colours): {{a1}}",
-      "replace_new_web_page": "The mod's own web site ({{a0}}) does not open in the game: a new web page cannot be added, it stays blank. The mod works in part (what the site does, e.g. buying, is not available); the link in the Eyefind list shows."
+      "replace_new_web_page": "The mod's own web site ({{a0}}) does not open in the game: a new web page cannot be added, it stays blank. The mod works in part (what the site does, e.g. buying, is not available); the link in the Eyefind list shows.",
+      "ped_names_missing": "No ped with both a name and a model was found in the pack: {{a0}}"
     },
     "blocker": {
       "pack_encrypted": "Pack is encrypted and cannot be installed: {{a0}}",
@@ -957,7 +995,8 @@
       "els_vcf_place": "These files go to ELS/pack_default in the game folder and go with the mod. ELS cannot light the lamps on this game version (3889): settings load and the keys click, but no light comes on. ELS cars still install and can be driven without lights; police cars without ELS use the game's own sirens and lights.",
       "update_of": "Updates a file of an installed mod ({{a0}}): {{a1}}. The old build is backed up and comes back when this mod goes.",
       "ragecoop_server_guide": "GTAForge does not install or run the server. How to open the server: download the server zip from the official RAGECOOP-V page, extract it to a folder outside the game folder and run RageCoop.Server.exe; if Windows Firewall asks, allow private networks. Everyone joins the same Radmin VPN network; in the game’s RAGECOOP menu, enter the Radmin IP of the person hosting as the server address. If the server closes at once without an error, Microsoft’s .NET 6 Runtime may be needed.",
-      "compat_patch_methods_advised": "{{a0}} calls methods the game's SHVDN nightly moved: without the compatibility patch it stops right after starting. Choose “Yes, apply the patch” below."
+      "compat_patch_methods_advised": "{{a0}} calls methods the game's SHVDN nightly moved: without the compatibility patch it stops right after starting. Choose “Yes, apply the patch” below.",
+      "ped_pack_spawn_name": "The ped pack is installed unchanged as its own pack. Spawn name: {{a0}}"
     },
     "confidence": {
       "high": "Recognised as {{kind}}",
@@ -1160,7 +1199,9 @@
     "sounds_one": "{{count}} sound",
     "sounds_other": "{{count}} sounds",
     "waitingChoice_one": "{{count}} mod waits for a choice",
-    "waitingChoice_other": "{{count}} mods wait for a choice"
+    "waitingChoice_other": "{{count}} mods wait for a choice",
+    "deps_one": "{{count}} dependency",
+    "deps_other": "{{count}} dependencies"
   },
   "shutter": {
     "starting": "Starting the install…",
@@ -1189,7 +1230,7 @@
     "handling": {
       "raiseAdvised": "Car limit: chandlingobject in the gameconfig is {{current}}. With the installed and new cars ({{items}} handling entries) the advised value is {{needed}}; the current one covers the measured need but leaves no margin.",
       "raiseNeeded": "The car limit may be exceeded: chandlingobject is {{current}} and should be at least {{needed}} ({{items}} handling entries). Unless it is raised, the game may crash while story mode loads.",
-      "noGameconfig": "No gameconfig mod found in the game. More than a few add-on cars crash without one; install it from Doctor → Required dependencies.",
+      "noGameconfig": "The game has no gameconfig mod. Add-on cars make the game close on the loading screen without one. Download the LML gameconfig package and drop the zip here.",
       "unknownBuild": "No measured limits for this game build; the limit advisor gives no advice."
     },
     "archives": {

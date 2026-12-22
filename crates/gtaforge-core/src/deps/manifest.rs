@@ -136,6 +136,10 @@ pub struct Dependency {
     /// (`deps.guide.<id>.*`) and an "open game folder" button.
     #[serde(default)]
     pub manual_guide: bool,
+    /// The downloaded archive is dropped on the Install screen
+    /// (`deps::dropped`).
+    #[serde(default)]
+    pub drop_install: bool,
     /// The UI shows a privacy note (`deps.privacy.<id>`).
     #[serde(default)]
     pub privacy_note: bool,

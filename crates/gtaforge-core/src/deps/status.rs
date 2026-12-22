@@ -38,6 +38,8 @@ pub enum Reason {
     ShvdnTooOld,
     ShvBuildMismatch,
     NewerRelease,
+    /// Installed from a download whose version is not known.
+    VersionUnknown,
     /// GTAForge provides it itself (its own gameconfig, A32).
     ManagedByGtaforge,
 }
@@ -61,6 +63,8 @@ pub struct DepStatus {
     pub can_install_from_file: bool,
     pub can_uninstall: bool,
     pub manual_guide: bool,
+    /// Installed by dropping the download on the Install screen.
+    pub drop_install: bool,
     pub privacy_note: bool,
 }
 
@@ -153,6 +157,10 @@ fn status_of(
         }
         if incompatible {
             DepState::Incompatible
+        } else if ours.is_some_and(|(v, _)| version_key(v).is_empty()) {
+            // An LML of unknown version, recognised by its layout only.
+            reasons.push(Reason::VersionUnknown);
+            DepState::Unverified
         } else if let (Some((v, _)), Some(l)) = (ours, latest)
             && version_key(v) < version_key(&l.version)
         {
@@ -213,8 +221,43 @@ fn status_of(
             },
         can_uninstall: ours.is_some(),
         manual_guide: d.manual_guide,
+        drop_install: d.drop_install,
         privacy_note: d.privacy_note,
     }
+}
+
+/// The gameconfig entry from what LML would load, whatever the folder is
+/// called (release blocker 43): `managed` is GTAForge's own gameconfig
+/// (its `chandlingobject`, A32), `others` the other gameconfig mods found
+/// by the content of their `install.xml`.
+pub fn with_gameconfig(
+    list: &mut [DepStatus],
+    managed: Option<u32>,
+    others: &[crate::gameconfig::OtherMod],
+) {
+    let Some(d) = list.iter_mut().find(|d| d.id == super::dropped::GAMECONFIG) else {
+        return;
+    };
+    if let Some(value) = managed {
+        d.state = DepState::Installed;
+        d.reasons = vec![Reason::ManagedByGtaforge];
+        d.installed_version = Some(format!("GTAForge, chandlingobject {value}"));
+        // Its files are put aside while GTAForge's gameconfig is used.
+        d.can_uninstall = false;
+        return;
+    }
+    d.detected_files = others.iter().map(|o| o.folder.clone()).collect();
+    d.reasons = Vec::new();
+    d.state = if others.is_empty() {
+        d.installed_version = None;
+        DepState::Missing
+    } else if others.iter().any(|o| o.pinned) {
+        d.installed_version = d.latest_version.clone();
+        DepState::Installed
+    } else {
+        d.reasons.push(Reason::VersionUnknown);
+        DepState::Unverified
+    };
 }
 
 /// Is any required dependency not in a usable state?
@@ -266,7 +309,8 @@ mod tests {
                 "lml",
                 "asi-loader",
                 "heap-adjuster",
-                "packfile-limit-adjuster"
+                "packfile-limit-adjuster",
+                "gameconfig-lml"
             ]
         );
     }
@@ -411,6 +455,43 @@ mod tests {
         assert!(a.can_uninstall && a.installed_by_gtaforge);
     }
 
+    /// Field test 2026-12-22: the package was in a folder with its own name
+    /// and Doctor said "missing".
+    #[test]
+    fn a_gameconfig_mod_is_found_whatever_its_folder_is_called() {
+        let base = || {
+            statuses(
+                &m(),
+                &MemGameFs::new(),
+                &FakeVersionReader::default(),
+                Some(3889),
+                &InstalledMap::new(),
+            )
+        };
+        let other = |pinned| crate::gameconfig::OtherMod {
+            folder: "lml/GTA V Gameconfig LML v3889".into(),
+            name: None,
+            file: "x".into(),
+            pinned,
+            files: 1,
+            bytes: 1,
+        };
+        let mut s = base();
+        with_gameconfig(&mut s, None, &[]);
+        assert_eq!(find(&s, "gameconfig-lml").state, DepState::Missing);
+        with_gameconfig(&mut s, None, &[other(true)]);
+        let g = find(&s, "gameconfig-lml");
+        assert_eq!((g.state, g.reasons.len()), (DepState::Installed, 0));
+        assert_eq!(g.detected_files, ["lml/GTA V Gameconfig LML v3889"]);
+        let mut s = base();
+        with_gameconfig(&mut s, None, &[other(false)]);
+        assert_eq!(find(&s, "gameconfig-lml").state, DepState::Unverified);
+        with_gameconfig(&mut s, Some(2000), &[]);
+        let g = find(&s, "gameconfig-lml");
+        assert_eq!(g.reasons, vec![Reason::ManagedByGtaforge]);
+        assert!(!g.can_uninstall);
+    }
+
     #[test]
     fn action_flags_follow_the_manifest() {
         let s = statuses(
@@ -423,10 +504,14 @@ mod tests {
         assert!(find(&s, "asi-loader").can_download);
         assert!(find(&s, "shvdn").can_download);
         assert!(!find(&s, "scripthookv").can_download, "no pinned hash");
-        // Owner decision 2026-11-29: GTAForge never installs LML itself.
+        // Owner decision 2026-12-22: the user drops the official zip on the
+        // Install screen; GTAForge never downloads LML.
         let lml = find(&s, "lml");
         assert!(!lml.can_install_from_file && !lml.can_download);
         assert!(lml.manual_guide && lml.privacy_note);
+        for id in ["lml", "scripthookv", "gameconfig-lml"] {
+            assert!(find(&s, id).drop_install, "{id}");
+        }
         assert!(!find(&s, "menyoo").can_install_from_file, "page only");
         assert!(find(&s, "heap-adjuster").can_install_from_file);
         assert!(!find(&s, "openiv").can_install_from_file);

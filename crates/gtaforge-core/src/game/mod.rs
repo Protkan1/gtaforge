@@ -17,7 +17,7 @@ pub use discovery::{DiscoveryEnv, GameInstall, InstallSource, discover, inspect}
 pub use edition::{EditionLayout, GameEdition, detect_edition};
 pub use fs::{GameFs, MemGameFs, RealGameFs};
 pub use registry::{FakeRegistry, Hive, Registry, SystemRegistry};
-pub use version::{FakeVersionReader, FileVersion, PeVersionReader, VersionReader};
+pub use version::{FakeVersionReader, FileVersion, PeVersionReader, VersionReader, pe_product};
 
 /// Errors from game detection.
 #[derive(Debug, thiserror::Error)]

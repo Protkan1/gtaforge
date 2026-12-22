@@ -47,7 +47,7 @@ would mean NG decryption (RPF roadmap step (c)) is never needed.
 | Version and build | 0.4 Build 9692. The changelog says "Improved compatibility with build 3889" [src 9]. Enhanced support: not stated. |
 | OpenIV.asi | **Verified not needed (T2/T5, 2026-11-29):** LML loaded a user-made OPEN `dlc.rpf` with no OpenIV.asi installed, contrary to the author comment that user-made RPFs need OpenIV.asi unless re-encrypted [src 9]. |
 | How it is launched | **Verified (T1):** through `version.dll` (a proxy DLL in the game root), automatically with the game. Not an ASI, no launcher, no RAGE Plugin Hook. Removing `version.dll` disables it. Files: `ModLoader\*` into the game root; LML creates `lml\mods.xml` and its own logs. |
-| License and terms | `license.txt` in the zip: personal non-commercial use, no copying/distribution/transfer, no reverse engineering, may send system data for license verification. **Owner decision:** GTAForge never installs LML, it only detects it and guides the user (`docs/licenses.md`). |
+| License and terms | `license.txt` in the zip: personal non-commercial use, no copying/distribution/transfer, no reverse engineering, may send system data for license verification. **Owner decision:** GTAForge never downloads or ships LML; since 2026-12-22 it installs the official zip the user drops (`docs/licenses.md`). |
 | Known problems | All are reported by users and still unresolved in the captured text: crashes with multi-car DLCs, an incompatibility with ScriptHookVDotNet (a `TypeInitializationException`), and antivirus false positives on `ModManagerUI.exe` [src 9]. Replacements cannot be loaded while the game runs [src 11]. The software is labelled early access [src 13]. |
 
 **Implication for GTAForge** (inference):

@@ -251,17 +251,21 @@ pub(crate) fn dep_statuses(state: &AppState, game: &GameInstall) -> CmdResult<Ve
         game.build,
         &installed,
     );
-    // A32: while GTAForge provides its own gameconfig, the community one
-    // is not "missing".
-    if let Ok(Some(gc)) = gtaforge_core::gameconfig::installed(&lock(&state.db))
-        && let Some(d) = list.iter_mut().find(|d| d.id == "gameconfig-lml")
-    {
-        d.state = deps::DepState::Installed;
-        d.reasons = vec![deps::Reason::ManagedByGtaforge];
-        d.installed_version = Some(format!("GTAForge, chandlingobject {}", gc.chandlingobject));
-        d.can_download = false;
-        d.can_install_from_file = false;
-    }
+    // What LML would load, whatever the folder is called; GTAForge's own
+    // gameconfig counts too (A32).
+    let managed = gtaforge_core::gameconfig::installed(&lock(&state.db))
+        .ok()
+        .flatten()
+        .map(|g| g.chandlingobject);
+    let pin = game
+        .build
+        .and_then(gtaforge_core::limits::for_build)
+        .map(|l| l.gameconfig_sha256);
+    deps::status::with_gameconfig(
+        &mut list,
+        managed,
+        &gtaforge_core::gameconfig::other_mods(&game.root, pin.as_deref()),
+    );
     Ok(list)
 }
 
@@ -350,6 +354,10 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
             ) {
                 checks.push(gtaforge_core::backup_location::doctor_check(&info));
             }
+        }
+        let aside = crate::dropped::loader_aside(&lock(&state.db)).is_some();
+        if aside && !checks.iter().any(|c| c.id == "enhancedAsiLoader") {
+            checks.push(doctor::enhanced_loader_aside());
         }
         Ok(DoctorReport {
             game: Some(game),

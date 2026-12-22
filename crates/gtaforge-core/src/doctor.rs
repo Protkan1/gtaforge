@@ -39,6 +39,11 @@ pub enum Fix {
     ChangeStoreLocation,
     /// Rename ReShade's proxy DLL to `ReShade.asi` (journal, undoable; A72).
     MoveReShadeToAsi,
+    /// Take the Enhanced edition's ASI loader out of the Legacy folder
+    /// (journal; it stays with the backups).
+    PutEnhancedLoaderAside,
+    /// Put it back.
+    RestoreEnhancedLoader,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -372,7 +377,8 @@ pub fn run(input: &DoctorInput<'_>, procs: &dyn ProcessProbe, disks: &dyn DiskPr
         if !found.is_empty() {
             out.push(
                 check("enhancedAsiLoader", "found", Severity::Warning)
-                    .param("files", found.join(", ")),
+                    .param("files", found.join(", "))
+                    .fix(Fix::PutEnhancedLoaderAside),
             );
         }
     }
@@ -430,6 +436,11 @@ pub fn enhanced_asi_loaders(fs: &dyn GameFs) -> Vec<String> {
         })
         .map(|n| (*n).to_string())
         .collect()
+}
+
+/// The Enhanced ASI loader was put aside; it can be put back.
+pub fn enhanced_loader_aside() -> Check {
+    check("enhancedAsiLoader", "aside", Severity::Info).fix(Fix::RestoreEnhancedLoader)
 }
 
 /// "1.2 GB", "340 MB", "12 KB".
@@ -764,6 +775,7 @@ mod tests {
             .with_file("GTA5.exe", b"x")
             .with_file("dinput8.dll", b"x")
             .with_file("vfs.dll", b"x")
+            .with_file("lml/gameconfig/install.xml", b"x")
             .with_file("HeapAdjuster.asi", b"x")
             .with_file("PackfileLimitAdjuster.asi", b"x");
         let c = run_with(
@@ -953,6 +965,7 @@ mod tests {
         );
         let w = by_id(&c, "enhancedAsiLoader");
         assert_eq!((w.code, w.severity), ("found", Severity::Warning));
+        assert_eq!(w.fix, Some(Fix::PutEnhancedLoaderAside));
         assert_eq!(w.params["files"], "xinput1_4.dll");
     }
 

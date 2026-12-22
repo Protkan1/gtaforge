@@ -78,6 +78,8 @@ const api = vi.hoisted(() => ({
   detectGames: vi.fn(),
   ackBuildChange: vi.fn(),
   reshadeMoveToAsi: vi.fn(),
+  enhancedLoaderAside: vi.fn(),
+  enhancedLoaderRestore: vi.fn(),
   reshadeAutoFix: vi.fn(),
   reshadeAutoSetting: vi.fn(),
   reshadeSetAuto: vi.fn(),
@@ -221,7 +223,7 @@ describe("dependencies tab", () => {
   });
 });
 
-describe("LML (manual install only)", () => {
+describe("LML (dropped on the Install screen)", () => {
   const lml: DepStatus = {
     ...base,
     id: "lml",
@@ -229,17 +231,18 @@ describe("LML (manual install only)", () => {
     requirement: "required",
     state: "missing",
     installKind: "pageOnly",
+    dropInstall: true,
     manualGuide: true,
     privacyNote: true,
   };
 
-  it("shows the guide, the privacy note and an open-folder button, but no install", async () => {
+  it("shows the drop guide, the privacy note and an open-folder button, but no download", async () => {
     api.depsStatus.mockResolvedValue([lml]);
     api.openGameFolder.mockResolvedValue(null);
     renderAt("/doctor?tab=deps");
     const guide = await screen.findByTestId("guide-lml");
     expect(within(guide).getAllByRole("listitem")).toHaveLength(4);
-    expect(within(guide).getByText(/ModLoader klasörünün içindekileri/)).toBeInTheDocument();
+    expect(within(guide).getByText(/zip'i açmadan Kurulum ekranına bırak/)).toBeInTheDocument();
     expect(screen.getByTestId("privacy-lml")).toHaveTextContent(
       "LML, lisans doğrulaması için sistem verisi gönderebilir (LML lisansına göre).",
     );
@@ -452,5 +455,40 @@ describe("doctor clean-up of GTAForge folders", () => {
       expect.stringContaining("Devre dışı bırakılan: Gameconfig 3889"),
     );
     expect(screen.queryByRole("button", { name: /Gameconfig/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("the Enhanced ASI loader in a Legacy folder", () => {
+  const check = (code: "found" | "aside") => ({
+    game: null,
+    checks: [
+      {
+        id: "enhancedAsiLoader",
+        code,
+        severity: code === "found" ? "warning" : "info",
+        params: { files: "xinput1_4.dll" },
+        fix: code === "found" ? "putEnhancedLoaderAside" : "restoreEnhancedLoader",
+      },
+    ],
+  });
+
+  it("is put aside with one click", async () => {
+    api.doctorRun.mockResolvedValue(check("found"));
+    api.enhancedLoaderAside.mockResolvedValue(null);
+    renderAt("/doctor");
+    fireEvent.click(await screen.findByRole("button", { name: "Kenara al" }));
+    await waitFor(() => {
+      expect(api.enhancedLoaderAside).toHaveBeenCalledTimes(1);
+    });
+    expect(api.enhancedLoaderRestore).not.toHaveBeenCalled();
+  });
+
+  it("can be put back, and a refusal is shown", async () => {
+    api.doctorRun.mockResolvedValue(check("aside"));
+    api.enhancedLoaderRestore.mockRejectedValue({ code: "E_GAME_RUNNING", message: "x" });
+    renderAt("/doctor");
+    fireEvent.click(await screen.findByRole("button", { name: "Geri koy" }));
+    expect(await screen.findByText(/Önce oyunu kapat/)).toHaveAttribute("role", "alert");
+    expect(api.enhancedLoaderAside).not.toHaveBeenCalled();
   });
 });

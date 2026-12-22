@@ -697,6 +697,16 @@ impl<'a> Journal<'a> {
         Ok(rows)
     }
 
+    /// The files `tx` wrote (game-relative) with the sha256 it wrote.
+    pub fn written_files(&self, tx: &str) -> Result<Vec<(String, Option<String>)>, JournalError> {
+        Ok(self
+            .steps(tx)?
+            .into_iter()
+            .filter(|s| s.op == "put" && s.state == "done")
+            .map(|s| (s.rel, s.new_sha))
+            .collect())
+    }
+
     /// Undo every started step of `tx`, newest first, then remove the folders
     /// it created if they are empty.
     fn rollback(&self, tx: &str, root: &Path) -> Result<(), JournalError> {

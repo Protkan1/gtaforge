@@ -3322,6 +3322,23 @@ it when Offline Mod is switched on again.
   ReadFloat → MemDataMarshal.ReadFloat) runs on Legacy 3889 with
   ScriptHookVDotNet 3.7.0.211: menu, connection to a local server and to a
   public server, chat, 15 minutes without a crash. Known issue entry with
-  `patchFixes`. The patch question stays default No for now (owner rule
-  M4); a default Yes for hashes whose fix is game-tested is an open owner
-  decision. Two-player test pending.
+  `patchFixes`. **Owner decision 2026-12-22:** with no answer the patch is
+  now on for files whose hash is a known issue with `patchFixes` (fix seen
+  in the game); every other file keeps the default No. The user can still
+  say No. Two-player test pending.
+
+## A146 — Ready add-on ped packs (`dlc.rpf` with `peds.meta`), status O
+
+- Facts from one released pack (read locally, 2026-12-22): `content.xml`
+  lists `common/data/peds.meta` as `PED_METADATA_FILE` and one archive as
+  `PEDSTREAM_FILE`; the archive holds `<model>.yft/.ydd/.ytd/.ymt`. The
+  author's ReadMe says to add the pack to `dlclist.xml` and to spawn the
+  model by name in a trainer.
+- `peds.meta` is listed through the device `dlc_<name>CRC:` while
+  `setup2.xml` names `dlc_<name>`. Taken as the pack's own second device,
+  not as a reference to another pack (A35).
+- `peds.meta` also named a ped with no model in the pack. Only names whose
+  `.yft` is in the pack are shown as spawn names.
+- Assumption: LML loads such a pack unchanged from its own folder, as it
+  does for ped packs GTAForge builds (A105, same file types). The owner's
+  game test decides.

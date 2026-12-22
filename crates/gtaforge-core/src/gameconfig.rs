@@ -107,6 +107,13 @@ fn replacement_of(game_root: &Path, folder: &str) -> Option<(String, Option<Stri
     Some((format!("{folder}/{inner}"), name))
 }
 
+/// An LML `install.xml` that replaces the game's gameconfig.
+pub fn replaces_gameconfig(install_xml: &str) -> bool {
+    install_xml
+        .to_ascii_lowercase()
+        .contains(&format!("{GAME_PATH}</gamepath>"))
+}
+
 /// LML mods other than GTAForge's that replace the game's gameconfig.
 pub fn other_mods(game_root: &Path, pinned_sha: Option<&str>) -> Vec<OtherMod> {
     let Ok(entries) = fs::read_dir(game_root.join("lml")) else {
