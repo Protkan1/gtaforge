@@ -1068,7 +1068,8 @@ export const api = {
   appUpdateSettings: () => call<AppUpdateSettings>("app_update_settings"),
   appUpdateSetAuto: (on: boolean) => call<AppUpdateSettings>("app_update_set_auto", { on }),
   appUpdateCheck: (byUser: boolean) => call<AppUpdateAnswer>("app_update_check", { byUser }),
-  appUpdateDownload: (version: string) => call<null>("app_update_download", { version }),
+  appUpdateDownload: (version: string, language: string) =>
+    call<null>("app_update_download", { version, language }),
   appUpdateInstall: (version: string) => call<null>("app_update_install", { version }),
   dismissDepsPrompt: () => call<null>("dismiss_deps_prompt"),
   backupInfo: (which: FolderWhich = "backups") => call<BackupInfo>("backup_info", { which }),

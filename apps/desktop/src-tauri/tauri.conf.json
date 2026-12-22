@@ -17,7 +17,8 @@
         "height": 780,
         "minWidth": 960,
         "minHeight": 640,
-        "theme": "Dark"
+        "theme": "Dark",
+        "backgroundColor": "#1a1d23"
       }
     ],
     "security": {
@@ -39,7 +40,12 @@
     "shortDescription": "One-click mod installer for GTA V Legacy (story mode)",
     "windows": {
       "nsis": {
-        "languages": ["Turkish", "English"],
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "headerImage": "installer/header.bmp",
+        "sidebarImage": "installer/sidebar.bmp",
+        "installerHooks": "installer/hooks.nsh",
+        "languages": ["English", "Turkish"],
         "displayLanguageSelector": true,
         "customLanguageFiles": {
           "Turkish": "installer/Turkish.nsh",

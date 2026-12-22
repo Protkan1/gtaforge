@@ -61,7 +61,7 @@ it("shows the window once it is downloaded and installs only on the button", asy
   api.appUpdateInstall.mockRejectedValue({ code: "E_GAME_RUNNING", message: "GTA5.exe" });
   show();
   await waitFor(() => {
-    expect(api.appUpdateDownload).toHaveBeenCalledWith("9.9.9");
+    expect(api.appUpdateDownload).toHaveBeenCalledWith("9.9.9", "tr");
   });
   expect(api.appUpdateCheck).toHaveBeenCalledWith(false);
   await pause();

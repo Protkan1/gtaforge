@@ -206,14 +206,29 @@ pub async fn app_update_check(app: AppHandle, by_user: bool) -> CmdResult<Answer
     }
 }
 
-/// Downloads `version` and checks its signature. Installs nothing.
+/// The installer's window during an update speaks the language of the app
+/// (read by `installer/hooks.nsh`).
+#[cfg_attr(not(feature = "updater"), allow(dead_code))]
+fn installer_language(language: &str) -> &'static str {
+    match language {
+        "en" => "/LANGUAGE=1033",
+        _ => "/LANGUAGE=1055",
+    }
+}
+
+/// Downloads `version` and checks its signature. Installs nothing. `language`
+/// is the one of the app, for the installer.
 #[tauri::command]
-pub async fn app_update_download(app: AppHandle, version: String) -> CmdResult<()> {
+pub async fn app_update_download(
+    app: AppHandle,
+    version: String,
+    language: String,
+) -> CmdResult<()> {
     #[cfg(feature = "updater")]
-    return on::download(&app, &version).await;
+    return on::download(&app, &version, &language).await;
     #[cfg(not(feature = "updater"))]
     {
-        let _ = (app, version);
+        let _ = (app, version, language);
         Err(CommandError::new("E_APP_UPDATE", "switched off"))
     }
 }
@@ -240,7 +255,10 @@ pub(crate) mod on {
     use tauri::{AppHandle, Manager};
     use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
-    use super::{Answer, AppUpdate, Downloads, News, channel_address, may_ask, may_update};
+    use super::{
+        Answer, AppUpdate, Downloads, News, channel_address, installer_language, may_ask,
+        may_update,
+    };
     use crate::AppState;
     use crate::commands::{CmdResult, CommandError, blocking, ensure_game_closed, lock};
 
@@ -265,9 +283,12 @@ pub(crate) mod on {
         Downloads(app.state::<AppState>().paths.app_updates())
     }
 
-    async fn find(app: &AppHandle) -> Result<Option<Update>, Error> {
+    async fn find(app: &AppHandle, language: &str) -> Result<Option<Update>, Error> {
         // The time limit is for this question only, not for the download.
-        let mut builder = app.updater_builder().timeout(Duration::from_secs(10));
+        let mut builder = app
+            .updater_builder()
+            .timeout(Duration::from_secs(10))
+            .installer_arg(installer_language(language));
         let channel = std::env::var("GTAFORGE_UPDATE_CHANNEL").ok();
         let address = app.config().plugins.0["updater"]["endpoints"][0]
             .as_str()
@@ -287,7 +308,7 @@ pub(crate) mod on {
         if !configured(app) || !ask.await? {
             return Ok(Answer::Off);
         }
-        let answer = match find(app).await {
+        let answer = match find(app, "").await {
             Ok(Some(u)) => Answer::Found {
                 update: AppUpdate {
                     news: News::read(&u.raw_json),
@@ -323,7 +344,7 @@ pub(crate) mod on {
         }
     }
 
-    pub(super) async fn download(app: &AppHandle, version: &str) -> CmdResult<()> {
+    pub(super) async fn download(app: &AppHandle, version: &str, language: &str) -> CmdResult<()> {
         let ready = app.state::<Ready>();
         if matches!(&*lock(&ready.0), Some((u, _)) if u.version == version) {
             return Ok(());
@@ -331,7 +352,7 @@ pub(crate) mod on {
         if !configured(app) {
             return Err(CommandError::new("E_APP_UPDATE", "switched off"));
         }
-        let mut update = find(app)
+        let mut update = find(app, language)
             .await
             .map_err(failed)?
             .filter(|u| u.version == version)
@@ -397,6 +418,17 @@ mod tests {
             channel_address(address, Some("test")).as_deref(),
             Some("https://raw.githubusercontent.com/Protkan1/gtaforge/updates/latest-test.json")
         );
+    }
+
+    #[test]
+    fn the_installer_reads_the_language_it_is_given() {
+        let hooks = include_str!("../installer/hooks.nsh");
+        for language in ["tr", "en"] {
+            let arg = installer_language(language);
+            let (name, id) = arg.split_at("/LANGUAGE=".len());
+            assert!(hooks.contains(&format!("\"{name}\"")), "{name}");
+            assert!(hooks.contains(&format!("\"{id}\"")), "{id}");
+        }
     }
 
     #[test]

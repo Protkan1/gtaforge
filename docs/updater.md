@@ -13,6 +13,7 @@ development builds hold no updater code.
 | Never in the way | The window waits while mods are analysed, reviewed or installed, during any other change, the first-run guide, the "Oyun açılmıyor" helper, or while any window or menu is open |
 | No answer: say nothing at the start | It is only written to the log. The button "Güncellemeleri denetle" in the settings says "Güncelsin", "Yeni sürüm var", "İnternete ulaşılamadı" or "Güncelleme alınamadı" |
 | Not while the game runs | Same check as every install (`E_GAME_RUNNING`), before the installer starts |
+| Installer window | `apps/desktop/src-tauri/installer/hooks.nsh`: during an update only the progress, no buttons, in the language of the app (`/LANGUAGE=1055` or `1033`, passed since 0.1.5; the update from 0.1.4 uses the language of the last installation). A first installation takes the language of Windows, English when it is neither Turkish nor English, without asking |
 | Not during an install or any other work | Every command holds `AppState::work` for reading; the update needs it for writing and does not wait (`E_APP_UPDATE_BUSY`). While it holds it, no new work starts. |
 | Only our own releases | The plugin checks the signature of the installer with the public key in the app; `requireSignedVersion` also binds the version number, so an old release cannot be passed off as new |
 

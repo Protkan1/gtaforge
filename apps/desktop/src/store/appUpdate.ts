@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import i18n from "@/i18n";
 import { api, isCommandError, type AppUpdate } from "@/lib/api";
 
 /** Where the update of GTAForge itself stands (docs/updater.md). */
@@ -57,7 +58,7 @@ export const useAppUpdate = create<AppUpdateState>()((set, get) => {
       if (!update || busy()) return;
       set({ phase: "downloading" });
       try {
-        await api.appUpdateDownload(update.version);
+        await api.appUpdateDownload(update.version, i18n.language);
         set({ phase: "ready" });
       } catch (e) {
         const offline = isCommandError(e) && e.code === "E_APP_UPDATE_OFFLINE";
