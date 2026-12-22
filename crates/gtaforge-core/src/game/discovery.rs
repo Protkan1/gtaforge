@@ -18,6 +18,8 @@ pub enum InstallSource {
     Steam,
     Epic,
     Rockstar,
+    /// Found on a disk; no launcher record names it.
+    Disk,
     Manual,
 }
 
@@ -43,22 +45,6 @@ impl GameInstall {
     }
 }
 
-/// Machine-specific inputs for discovery (fakeable in tests).
-pub struct DiscoveryEnv<'a> {
-    pub registry: &'a dyn Registry,
-    pub versions: &'a dyn VersionReader,
-    /// `%ProgramData%`, where the Epic launcher keeps its manifests.
-    pub program_data: Option<PathBuf>,
-}
-
-impl std::fmt::Debug for DiscoveryEnv<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("DiscoveryEnv")
-            .field("program_data", &self.program_data)
-            .finish_non_exhaustive()
-    }
-}
-
 /// Check a folder and describe the game in it.
 pub fn inspect(
     root: &Path,
@@ -79,46 +65,7 @@ pub fn inspect(
     })
 }
 
-/// Find every install the launchers know about. Each result is a verified game
-/// folder (Legacy or Enhanced); duplicates found by several sources are merged.
-pub fn discover(env: &DiscoveryEnv<'_>) -> Vec<GameInstall> {
-    let mut candidates: Vec<(PathBuf, InstallSource)> = Vec::new();
-    candidates.extend(
-        steam_candidates(env.registry)
-            .into_iter()
-            .map(|p| (p, InstallSource::Steam)),
-    );
-    if let Some(pd) = &env.program_data {
-        candidates.extend(
-            epic_candidates(pd)
-                .into_iter()
-                .map(|p| (p, InstallSource::Epic)),
-        );
-    }
-    candidates.extend(
-        rockstar_candidates(env.registry)
-            .into_iter()
-            .map(|p| (p, InstallSource::Rockstar)),
-    );
-
-    let mut found: Vec<GameInstall> = Vec::new();
-    for (root, source) in candidates {
-        let key = path_key(&root);
-        if let Some(existing) = found.iter_mut().find(|g| path_key(&g.root) == key) {
-            if !existing.sources.contains(&source) {
-                existing.sources.push(source);
-            }
-            continue;
-        }
-        match inspect(&root, env.versions, source) {
-            Ok(g) => found.push(g),
-            Err(e) => tracing::debug!(root = %root.display(), error = %e, "candidate rejected"),
-        }
-    }
-    found
-}
-
-fn path_key(p: &Path) -> String {
+pub(super) fn path_key(p: &Path) -> String {
     p.to_string_lossy()
         .replace('/', "\\")
         .trim_end_matches('\\')
@@ -133,114 +80,169 @@ fn read_small(path: &Path) -> Option<String> {
     if !meta.is_file() || meta.len() > MAX_LAUNCHER_FILE {
         return None;
     }
-    std::fs::read_to_string(path).ok()
+    decode(&std::fs::read(path).ok()?)
 }
 
-fn steam_candidates(reg: &dyn Registry) -> Vec<PathBuf> {
-    let steam_roots: Vec<String> = [
+/// Launchers write UTF-8, with or without a byte order mark, or UTF-16.
+fn decode(bytes: &[u8]) -> Option<String> {
+    let wide = |b: &[u8], read: fn([u8; 2]) -> u16| {
+        let units: Vec<u16> = b.as_chunks::<2>().0.iter().map(|c| read(*c)).collect();
+        String::from_utf16(&units).ok()
+    };
+    match bytes {
+        [0xEF, 0xBB, 0xBF, rest @ ..] => String::from_utf8(rest.to_vec()).ok(),
+        [0xFF, 0xFE, rest @ ..] => wide(rest, u16::from_le_bytes),
+        [0xFE, 0xFF, rest @ ..] => wide(rest, u16::from_be_bytes),
+        _ => String::from_utf8(bytes.to_vec()).ok(),
+    }
+}
+
+/// Steam's library folders. They may lie on several disks, so what is in
+/// them is read separately ([`steam_library`]).
+pub(super) fn steam_libraries(reg: &dyn Registry) -> Vec<PathBuf> {
+    let roots = [
         reg.read_string(Hive::CurrentUser, r"Software\Valve\Steam", "SteamPath"),
         reg.read_string(
             Hive::LocalMachine,
             r"SOFTWARE\WOW6432Node\Valve\Steam",
             "InstallPath",
         ),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-
+    ];
     let mut libraries: Vec<PathBuf> = Vec::new();
-    for root in &steam_roots {
-        let root = PathBuf::from(root);
-        libraries.push(root.clone());
+    for root in roots.into_iter().flatten().map(PathBuf::from) {
         if let Some(text) = read_small(&root.join("steamapps").join("libraryfolders.vdf"))
             && let Ok(doc) = vdf::parse(&text)
         {
             libraries.extend(vdf::library_paths(&doc).into_iter().map(PathBuf::from));
         }
+        libraries.push(root);
     }
+    libraries
+}
 
+/// The game folders one Steam library names.
+pub(super) fn steam_library(lib: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
-    for lib in libraries {
-        for app_id in [LEGACY.steam_app_id, ENHANCED.steam_app_id] {
-            let manifest = lib
-                .join("steamapps")
-                .join(format!("appmanifest_{app_id}.acf"));
-            let Some(text) = read_small(&manifest) else {
-                continue;
-            };
-            let Ok(doc) = vdf::parse(&text) else { continue };
-            let Some(dir) = doc
-                .get("AppState")
-                .and_then(|s| s.get("installdir"))
-                .and_then(vdf::Node::as_str)
-            else {
-                continue;
-            };
-            // `installdir` is a folder name; reject anything that could escape
-            // `steamapps/common`.
-            if dir.is_empty() || dir.contains(['/', '\\', ':']) || dir == ".." {
-                continue;
-            }
-            out.push(lib.join("steamapps").join("common").join(dir));
+    for app_id in [LEGACY.steam_app_id, ENHANCED.steam_app_id] {
+        let manifest = lib
+            .join("steamapps")
+            .join(format!("appmanifest_{app_id}.acf"));
+        let Some(text) = read_small(&manifest) else {
+            continue;
+        };
+        let Ok(doc) = vdf::parse(&text) else { continue };
+        let Some(dir) = doc
+            .get("AppState")
+            .and_then(|s| s.get("installdir"))
+            .and_then(vdf::Node::as_str)
+        else {
+            continue;
+        };
+        // `installdir` is a folder name; reject anything that could escape
+        // `steamapps/common`.
+        if dir.is_empty() || dir.contains(['/', '\\', ':']) || dir == ".." {
+            continue;
         }
+        out.push(lib.join("steamapps").join("common").join(dir));
     }
     out
 }
 
-fn epic_candidates(program_data: &Path) -> Vec<PathBuf> {
-    let dir = program_data
-        .join("Epic")
+/// A folder a launcher names. `named` is true when the record itself says it
+/// is GTA V; otherwise only the exe in the folder can tell.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Record {
+    pub path: PathBuf,
+    pub source: InstallSource,
+    pub named: bool,
+}
+
+/// Every install folder the Epic launcher knows: one `.item` per game, and
+/// the list in `LauncherInstalled.dat`.
+pub(super) fn epic_records(program_data: &Path) -> Vec<Record> {
+    let epic = program_data.join("Epic");
+    let manifests = epic
         .join("EpicGamesLauncher")
         .join("Data")
         .join("Manifests");
-    let Ok(entries) = std::fs::read_dir(&dir) else {
-        return Vec::new();
-    };
     let mut out = Vec::new();
-    for entry in entries.flatten() {
+    let mut add = |v: &serde_json::Value| {
+        let field = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or_default();
+        let location = field("InstallLocation");
+        if !location.is_empty() {
+            let exe = field("LaunchExecutable").to_ascii_lowercase();
+            out.push(Record {
+                path: PathBuf::from(location.replace('/', "\\")),
+                source: InstallSource::Epic,
+                named: field("DisplayName").contains("Grand Theft Auto V")
+                    || ["gta5.exe", "playgtav.exe", "gta5_enhanced.exe"]
+                        .iter()
+                        .any(|e| exe.ends_with(e)),
+            });
+        }
+    };
+    let json = |p: &Path| serde_json::from_str::<serde_json::Value>(&read_small(p)?).ok();
+    for entry in std::fs::read_dir(&manifests)
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
         let path = entry.path();
-        if !path
+        if path
             .extension()
             .is_some_and(|e| e.eq_ignore_ascii_case("item"))
+            && let Some(v) = json(&path)
         {
-            continue;
+            add(&v);
         }
-        let Some(text) = read_small(&path) else {
-            continue;
-        };
-        let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else {
-            continue;
-        };
-        let field = |k: &str| json.get(k).and_then(|v| v.as_str()).unwrap_or_default();
-        let exe = field("LaunchExecutable").to_ascii_lowercase();
-        let is_gta = field("DisplayName").contains("Grand Theft Auto V")
-            || ["gta5.exe", "playgtav.exe", "gta5_enhanced.exe"]
-                .iter()
-                .any(|e| exe.ends_with(e));
-        let location = field("InstallLocation");
-        if is_gta && !location.is_empty() {
-            out.push(PathBuf::from(location));
+    }
+    let list = epic
+        .join("UnrealEngineLauncher")
+        .join("LauncherInstalled.dat");
+    if let Some(v) = json(&list) {
+        for e in v
+            .get("InstallationList")
+            .and_then(|l| l.as_array())
+            .into_iter()
+            .flatten()
+        {
+            add(e);
         }
     }
     out
 }
 
-fn rockstar_candidates(reg: &dyn Registry) -> Vec<PathBuf> {
+/// The folders under Rockstar's own keys. The value's name depends on the
+/// store (`InstallFolder`, `InstallFolderSteam` seen), so every value that
+/// starts with `InstallFolder` counts; the exe decides in the end.
+pub(super) fn rockstar_records(reg: &dyn Registry) -> Vec<Record> {
     [
         r"SOFTWARE\WOW6432Node\Rockstar Games\Grand Theft Auto V",
+        r"SOFTWARE\WOW6432Node\Rockstar Games\GTA V Enhanced",
         r"SOFTWARE\WOW6432Node\Rockstar Games\GTAV Enhanced",
     ]
     .into_iter()
-    .filter_map(|key| reg.read_string(Hive::LocalMachine, key, "InstallFolder"))
-    .map(PathBuf::from)
+    .flat_map(|key| reg.strings(Hive::LocalMachine, key))
+    .filter_map(|(name, data)| {
+        let store = name.to_ascii_lowercase();
+        let store = store.strip_prefix("installfolder")?;
+        Some(Record {
+            path: PathBuf::from(data.trim_end_matches(['\\', '/'])),
+            source: match store {
+                "steam" => InstallSource::Steam,
+                "epic" => InstallSource::Epic,
+                _ => InstallSource::Rockstar,
+            },
+            named: true,
+        })
+    })
+    .filter(|r| !r.path.as_os_str().is_empty())
     .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::registry::FakeRegistry;
     use crate::game::version::FakeVersionReader;
 
     fn make_game(dir: &Path, exe: &str) {
@@ -252,132 +254,6 @@ mod tests {
         FakeVersionReader::default()
             .with("GTA5.exe", FileVersion::new(1, 0, 3889, 0))
             .with("GTA5_Enhanced.exe", FileVersion::new(1, 0, 1158, 13))
-    }
-
-    fn s(p: &Path) -> String {
-        p.to_string_lossy().into_owned()
-    }
-
-    #[test]
-    fn finds_steam_install_in_secondary_library() {
-        let tmp = tempfile::tempdir().expect("tmp");
-        let steam = tmp.path().join("Steam");
-        let lib = tmp.path().join("Lib2");
-        std::fs::create_dir_all(steam.join("steamapps")).expect("mkdir");
-        std::fs::create_dir_all(lib.join("steamapps")).expect("mkdir");
-        std::fs::write(
-            steam.join("steamapps").join("libraryfolders.vdf"),
-            format!(
-                "\"libraryfolders\" {{ \"0\" {{ \"path\" \"{}\" }} \"1\" {{ \"path\" \"{}\" }} }}",
-                s(&steam).replace('\\', "\\\\"),
-                s(&lib).replace('\\', "\\\\")
-            ),
-        )
-        .expect("vdf");
-        std::fs::write(
-            lib.join("steamapps").join("appmanifest_271590.acf"),
-            "\"AppState\" { \"appid\" \"271590\" \"installdir\" \"Grand Theft Auto V\" }",
-        )
-        .expect("acf");
-        let game = lib
-            .join("steamapps")
-            .join("common")
-            .join("Grand Theft Auto V");
-        make_game(&game, "GTA5.exe");
-
-        let reg = FakeRegistry::default().with(
-            Hive::CurrentUser,
-            r"Software\Valve\Steam",
-            "SteamPath",
-            &s(&steam),
-        );
-        let v = versions();
-        let found = discover(&DiscoveryEnv {
-            registry: &reg,
-            versions: &v,
-            program_data: None,
-        });
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].root, game);
-        assert_eq!(found[0].edition, GameEdition::Legacy);
-        assert_eq!(found[0].build, Some(3889));
-        assert_eq!(found[0].sources, vec![InstallSource::Steam]);
-    }
-
-    #[test]
-    fn steam_installdir_cannot_escape_common() {
-        let tmp = tempfile::tempdir().expect("tmp");
-        let steam = tmp.path().join("Steam");
-        std::fs::create_dir_all(steam.join("steamapps")).expect("mkdir");
-        std::fs::write(
-            steam.join("steamapps").join("appmanifest_271590.acf"),
-            "\"AppState\" { \"installdir\" \"..\\\\..\\\\Evil\" }",
-        )
-        .expect("acf");
-        make_game(&tmp.path().join("Evil"), "GTA5.exe");
-        let reg = FakeRegistry::default().with(
-            Hive::CurrentUser,
-            r"Software\Valve\Steam",
-            "SteamPath",
-            &s(&steam),
-        );
-        let v = versions();
-        assert!(
-            discover(&DiscoveryEnv {
-                registry: &reg,
-                versions: &v,
-                program_data: None
-            })
-            .is_empty()
-        );
-    }
-
-    #[test]
-    fn finds_epic_install_and_merges_duplicate_rockstar_entry() {
-        let tmp = tempfile::tempdir().expect("tmp");
-        let game = tmp.path().join("Epic Games").join("GTAV");
-        make_game(&game, "GTA5.exe");
-        let manifests = tmp
-            .path()
-            .join("Epic")
-            .join("EpicGamesLauncher")
-            .join("Data")
-            .join("Manifests");
-        std::fs::create_dir_all(&manifests).expect("mkdir");
-        std::fs::write(
-            manifests.join("abc.item"),
-            serde_json::json!({
-                "DisplayName": "Grand Theft Auto V",
-                "InstallLocation": s(&game),
-                "LaunchExecutable": "PlayGTAV.exe"
-            })
-            .to_string(),
-        )
-        .expect("item");
-        std::fs::write(
-            manifests.join("other.item"),
-            r#"{"DisplayName":"Fortnite","InstallLocation":"C:\\x"}"#,
-        )
-        .expect("item");
-        std::fs::write(manifests.join("broken.item"), "{not json").expect("item");
-
-        let reg = FakeRegistry::default().with(
-            Hive::LocalMachine,
-            r"SOFTWARE\WOW6432Node\Rockstar Games\Grand Theft Auto V",
-            "InstallFolder",
-            &format!("{}\\", s(&game)),
-        );
-        let v = versions();
-        let found = discover(&DiscoveryEnv {
-            registry: &reg,
-            versions: &v,
-            program_data: Some(tmp.path().to_path_buf()),
-        });
-        assert_eq!(found.len(), 1, "{found:?}");
-        assert_eq!(
-            found[0].sources,
-            vec![InstallSource::Epic, InstallSource::Rockstar]
-        );
     }
 
     #[test]
@@ -397,14 +273,18 @@ mod tests {
     }
 
     #[test]
-    fn missing_registry_and_folders_find_nothing() {
-        let reg = FakeRegistry::default();
-        let v = versions();
-        let found = discover(&DiscoveryEnv {
-            registry: &reg,
-            versions: &v,
-            program_data: Some(PathBuf::from(r"Z:\does\not\exist")),
-        });
-        assert!(found.is_empty());
+    fn launcher_files_are_read_in_every_encoding() {
+        let text = "{\"a\":\"ü\"}";
+        let mut le = vec![0xFF, 0xFE];
+        let mut be = vec![0xFE, 0xFF];
+        for u in text.encode_utf16() {
+            le.extend(u.to_le_bytes());
+            be.extend(u.to_be_bytes());
+        }
+        let bom = [&[0xEF, 0xBB, 0xBF], text.as_bytes()].concat();
+        for b in [text.as_bytes().to_vec(), bom, le, be] {
+            assert_eq!(decode(&b).as_deref(), Some(text));
+        }
+        assert_eq!(decode(&[0xC3, 0x28]), None);
     }
 }

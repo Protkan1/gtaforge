@@ -11,8 +11,8 @@ use gtaforge_core::deps::install::{self, Prepared, Preview};
 use gtaforge_core::deps::{self, DepStatus, download};
 use gtaforge_core::doctor::{self, Check, DoctorInput, GAME_PROCESSES, ProcessProbe, SystemProbes};
 use gtaforge_core::game::{
-    DiscoveryEnv, GameInstall, InstallSource, PeVersionReader, RealGameFs, SystemRegistry,
-    discover, inspect,
+    GameInstall, InstallSource, PeVersionReader, RealGameFs, SearchEnv, SearchResult, disk_present,
+    inspect,
 };
 use gtaforge_core::journal::Journal;
 use gtaforge_core::rpf::Capabilities;
@@ -125,9 +125,60 @@ pub(crate) fn store(db: &gtaforge_core::db::Db, state: &AppState) -> PathBuf {
 }
 
 pub(crate) fn current_game(state: &AppState) -> CmdResult<GameInstall> {
-    lock(&state.game)
-        .clone()
-        .ok_or_else(|| CommandError::new("E_NO_GAME", "no game selected"))
+    game_now(state).ok_or_else(|| {
+        // `try_lock`: a caller may hold the database.
+        let known = lock(&state.game).as_ref().map(|g| g.root.clone());
+        let known = known.or_else(|| {
+            let db = state.db.try_lock().ok()?;
+            db.get_meta(keys::SELECTED_GAME).ok()?.map(PathBuf::from)
+        });
+        if known.is_some_and(|root| !disk_present(&root)) {
+            CommandError::new("E_GAME_OFFLINE", "the game's disk is not attached")
+        } else {
+            CommandError::new("E_NO_GAME", "no game selected")
+        }
+    })
+}
+
+/// The selected game, while its disk is attached. Without the disk it is as
+/// if no game were selected: nothing is checked, reported missing or
+/// forgotten.
+pub(crate) fn game_now(state: &AppState) -> Option<GameInstall> {
+    lock(&state.game).clone().filter(|g| disk_present(&g.root))
+}
+
+/// The selected game's folder when it cannot be reached now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnreachableGame {
+    root: String,
+    /// The whole disk is not there; otherwise only the folder is missing.
+    disk_missing: bool,
+}
+
+pub(crate) fn offline_game(state: &AppState) -> Option<UnreachableGame> {
+    if game_now(state).is_some() {
+        return None;
+    }
+    let root = lock(&state.db).get_meta(keys::SELECTED_GAME).ok()??;
+    let disk_missing = !disk_present(Path::new(&root));
+    Some(UnreachableGame { root, disk_missing })
+}
+
+/// Picks up the selected game again when its disk came back (or answered
+/// too late at the start).
+fn reconnect(state: &AppState) {
+    if lock(&state.game).is_some() {
+        return;
+    }
+    let root = lock(&state.db).get_meta(keys::SELECTED_GAME);
+    if let Ok(Some(root)) = root
+        && let Ok(g) = inspect(Path::new(&root), &PeVersionReader, InstallSource::Manual)
+        && g.require_legacy().is_ok()
+    {
+        tracing::info!(build = ?g.build, "the selected game can be reached again");
+        *lock(&state.game) = Some(g);
+    }
 }
 
 pub(crate) fn ensure_game_closed() -> CmdResult<()> {
@@ -156,13 +207,15 @@ pub struct SystemInfo {
     rpf_version: &'static str,
     rpf_capabilities: Capabilities,
     game: Option<GameInstall>,
+    unreachable_game: Option<UnreachableGame>,
     build_change: Option<BuildChange>,
 }
 
 #[tauri::command]
 pub async fn system_info(app: AppHandle) -> CmdResult<SystemInfo> {
     blocking(app, |_, state| {
-        let game = lock(&state.game).clone();
+        reconnect(state);
+        let game = game_now(state);
         let build_change = match game.as_ref().and_then(|g| g.build) {
             Some(b) => {
                 doctor::track_build(&lock(&state.db), b)?.map(|(from, to)| BuildChange { from, to })
@@ -175,6 +228,7 @@ pub async fn system_info(app: AppHandle) -> CmdResult<SystemInfo> {
             rpf_version: gtaforge_core::rpf::VERSION,
             rpf_capabilities: gtaforge_core::rpf::capabilities(),
             game,
+            unreachable_game: offline_game(state),
             build_change,
         })
     })
@@ -184,16 +238,26 @@ pub async fn system_info(app: AppHandle) -> CmdResult<SystemInfo> {
 // ---------------------------------------------------------------- game
 
 #[tauri::command]
-pub async fn detect_games(app: AppHandle) -> CmdResult<Vec<GameInstall>> {
-    blocking(app, |_, _| {
-        let env = DiscoveryEnv {
-            registry: &SystemRegistry,
-            versions: &PeVersionReader,
-            program_data: std::env::var_os("ProgramData").map(PathBuf::from),
-        };
-        Ok(discover(&env))
+pub async fn detect_games(app: AppHandle) -> CmdResult<SearchResult> {
+    blocking(app, |_, state| {
+        state
+            .find_cancel
+            .store(false, std::sync::atomic::Ordering::Relaxed);
+        Ok(gtaforge_core::game::search(
+            &SearchEnv::system(),
+            &state.find_cancel,
+        ))
     })
     .await
+}
+
+/// Stops [`detect_games`].
+#[tauri::command]
+pub async fn cancel_detect_games(app: AppHandle) -> CmdResult<()> {
+    app.state::<AppState>()
+        .find_cancel
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    Ok(())
 }
 
 fn select(state: &AppState, root: &Path) -> CmdResult<GameInstall> {
@@ -276,7 +340,7 @@ pub(crate) fn dep_statuses(state: &AppState, game: &GameInstall) -> CmdResult<Ve
 #[tauri::command]
 pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
     blocking(app, |_, state| {
-        let Some(game) = lock(&state.game).clone() else {
+        let Some(game) = game_now(state) else {
             return Ok(DoctorReport {
                 game: None,
                 checks: Vec::new(),
@@ -479,7 +543,7 @@ fn prepare_and_hold(state: &AppState, id: &str, file: &Path) -> CmdResult<Previe
 pub async fn deps_download(app: AppHandle, id: String) -> CmdResult<Preview> {
     blocking(app, move |app, state| {
         let dep = dependency(state, &id)?;
-        let build = lock(&state.game).as_ref().and_then(|g| g.build);
+        let build = game_now(state).as_ref().and_then(|g| g.build);
         if id == deps::dropped::GAMECONFIG {
             // Checked before anything is downloaded.
             install::gameconfig_release(dep, build)?;
@@ -619,7 +683,7 @@ pub struct FirstRun {
 #[tauri::command]
 pub async fn first_run_check(app: AppHandle) -> CmdResult<FirstRun> {
     blocking(app, |_, state| {
-        let Some(game) = lock(&state.game).clone() else {
+        let Some(game) = game_now(state) else {
             return Ok(FirstRun {
                 has_game: false,
                 missing_required: Vec::new(),
@@ -697,7 +761,7 @@ pub async fn reshade_move_to_asi(app: AppHandle) -> CmdResult<String> {
 /// closed, and the move is safe (`reshade::can_move`); otherwise nothing.
 /// Called at start-up and on every Doctor run (A75). The transaction id.
 pub(crate) fn reshade_auto_fix_now(state: &AppState) -> Option<String> {
-    let game = lock(&state.game).clone()?;
+    let game = game_now(state)?;
     if game.edition != gtaforge_core::game::GameEdition::Legacy
         || !gtaforge_core::reshade::auto_fix(&lock(&state.db))
         || !gtaforge_core::reshade::can_move(&gtaforge_core::reshade::state(&RealGameFs::new(
@@ -826,7 +890,7 @@ pub async fn limits_set_managed(app: AppHandle, managed: bool) -> CmdResult<Limi
 
 /// The work of [`limits_set_managed`] (also used by tests and the M2-final run).
 pub(crate) fn set_limits_managed(state: &AppState, managed: bool) -> CmdResult<LimitsSetting> {
-    let game = lock(&state.game).clone();
+    let game = game_now(state);
     let db = lock(&state.db);
     let err = |e: gtaforge_core::gameconfig::GameconfigError| CommandError::new(e.code(), e);
     if let Some(game) = &game {
@@ -932,7 +996,7 @@ pub(crate) fn plan_backup_move(
             "close the report before moving the mod store",
         ));
     }
-    let game = lock(&state.game).clone();
+    let game = game_now(state);
     gtaforge_core::backup_location::plan_move_of(
         which,
         &lock(&state.db),
@@ -1052,4 +1116,65 @@ pub async fn backup_move(
         Ok(bl::info_of(which, &db, &state.paths, &SystemProbes)?)
     })
     .await
+}
+
+#[cfg(test)]
+mod game_disk_tests {
+    use super::*;
+    use gtaforge_core::game::GameEdition;
+
+    #[cfg(windows)]
+    #[test]
+    fn a_missing_game_disk_is_said_and_nothing_is_forgotten() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let root = ('A'..='Z')
+            .rev()
+            .map(|c| PathBuf::from(format!("{c}:\\Games\\GTAV")))
+            .find(|p| !disk_present(p))
+            .expect("a free letter");
+        let game = GameInstall {
+            root: root.clone(),
+            edition: GameEdition::Legacy,
+            sources: vec![InstallSource::Manual],
+            exe_version: None,
+            build: Some(3889),
+        };
+        // Unplugged while the app runs, and unplugged since the start.
+        for selected in [Some(game), None] {
+            let state = AppState::for_test(tmp.path(), selected);
+            assert_eq!(offline_game(&state), None);
+            let text = root.display().to_string();
+            lock(&state.db)
+                .set_meta(keys::SELECTED_GAME, &text)
+                .expect("meta");
+            reconnect(&state);
+            assert!(game_now(&state).is_none());
+            assert_eq!(
+                current_game(&state).expect_err("offline").code,
+                "E_GAME_OFFLINE"
+            );
+            let want = UnreachableGame {
+                root: text.clone(),
+                disk_missing: true,
+            };
+            assert_eq!(offline_game(&state), Some(want));
+            let kept = lock(&state.db).get_meta(keys::SELECTED_GAME).expect("meta");
+            assert_eq!(kept, Some(text));
+        }
+    }
+
+    #[test]
+    fn the_game_is_picked_up_again_only_when_it_is_really_there() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let state = AppState::for_test(tmp.path(), None);
+        assert_eq!(current_game(&state).expect_err("none").code, "E_NO_GAME");
+        let root = tmp.path().join("GTAV");
+        let text = root.display().to_string();
+        lock(&state.db)
+            .set_meta(keys::SELECTED_GAME, &text)
+            .expect("meta");
+        reconnect(&state);
+        assert!(!offline_game(&state).expect("folder missing").disk_missing);
+        assert_eq!(current_game(&state).expect_err("none").code, "E_NO_GAME");
+    }
 }

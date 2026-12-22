@@ -378,7 +378,10 @@ fn ready(a: &Analysis, kind: impl Fn(&PartDetail) -> bool) -> usize {
 /// Compares the script parts of the batch with the game (M3 3.4): files
 /// that exist, the same target twice, files of installed mods.
 fn check_scripts(state: &AppState, batch: &mut [BatchMod]) -> CmdResult<()> {
-    let Some(root) = lock(&state.game).as_ref().map(|g| g.root.clone()) else {
+    let Some(root) = crate::commands::game_now(state)
+        .as_ref()
+        .map(|g| g.root.clone())
+    else {
         return Ok(());
     };
     gtaforge_core::script_check::annotate(&lock(&state.db), &root, batch)?;
@@ -428,7 +431,9 @@ fn conflict_parts(state: &AppState, batch: &[BatchMod]) -> CmdResult<ConflictPar
     let again: Vec<String> = batch.iter().map(|m| m.analysis.mod_id.clone()).collect();
     let mut installed = mod_install::installed_index_except(&lock(&state.db), &again)?;
     // The game's own packs (M4): a map pack may not take one of their names.
-    let game_root = lock(&state.game).as_ref().map(|g| g.root.clone());
+    let game_root = crate::commands::game_now(state)
+        .as_ref()
+        .map(|g| g.root.clone());
     if let Some(root) = game_root {
         for name in gtaforge_core::compat::game_packs(&root) {
             let d = gtaforge_core::handlers::map::MapDetail {
@@ -880,7 +885,7 @@ pub(crate) fn precheck(state: &AppState, paths: Vec<String>) -> Precheck {
         .sum::<u64>()
         + intake::SPACE_MARGIN;
     let large = items.iter().any(|i| i.needs_confirm);
-    let game = lock(&state.game).clone();
+    let game = crate::commands::game_now(state);
     let same_disk_suggestion = game.filter(|_| large).and_then(|g| {
         gtaforge_core::backup_location::other_volume_folder(
             &probe,
@@ -1279,7 +1284,7 @@ fn batch_report(
     // Every lock below is taken and released in its own statement: a guard
     // kept by a temporary until the end of a long expression and taken again
     // inside it deadlocks (M2-final A1).
-    let game = lock(&state.game).clone();
+    let game = crate::commands::game_now(state);
     let conflicts = conflicts_of(state, batch)?;
     let replace_conflicts = replace_conflicts_of(state, batch)?;
     let limits_managed = game
@@ -1958,7 +1963,7 @@ fn disabled_risk(
     d: &mod_install::DisabledMod,
 ) -> Option<gtaforge_core::compat::Compat> {
     use gtaforge_core::compat::{self, CompatLabel};
-    let build = lock(&state.game).as_ref()?.build?;
+    let build = crate::commands::game_now(state).as_ref()?.build?;
     let issues = compat::known_issues();
     let tree = stored_tree(&d.snapshot.id, &d.snapshot.name, Path::new(&d.store_dir)).ok()?;
     compat::known_issue_for(&issues, build, &|sz| compat::tree_hashes_sized(&tree, sz))
@@ -1971,7 +1976,7 @@ pub(crate) fn installed_risks(
     use gtaforge_core::compat::{self, CompatLabel};
     use gtaforge_core::script_needs::NeedState;
     let mut out = std::collections::BTreeMap::new();
-    let Some(game) = lock(&state.game).clone() else {
+    let Some(game) = crate::commands::game_now(state) else {
         return out;
     };
     let issues = compat::known_issues();
@@ -2380,7 +2385,9 @@ pub async fn mods_installed(app: AppHandle) -> CmdResult<Vec<InstalledView>> {
         let risks = installed_risks(state);
         let t_risks = t.elapsed();
         let links = mod_install::update_links(&lock(&state.db)).unwrap_or_default();
-        let root = lock(&state.game).as_ref().map(|g| g.root.clone());
+        let root = crate::commands::game_now(state)
+            .as_ref()
+            .map(|g| g.root.clone());
         let clashes = root
             .as_deref()
             .map(gtaforge_core::script_needs::installed_key_conflicts)
@@ -3040,7 +3047,9 @@ fn remove_mods(
     let bytes_total = *cumulative.last().unwrap_or(&0);
     // Never lowered on removal; only keeps it up (e.g. a gameconfig mod
     // that appeared since is disabled), A32.
-    let build = lock(&state.game).as_ref().and_then(|g| g.build);
+    let build = crate::commands::game_now(state)
+        .as_ref()
+        .and_then(|g| g.build);
     let gameconfig = gtaforge_core::gameconfig::auto(
         &db,
         game_root,
@@ -3148,7 +3157,7 @@ pub async fn rollback_preview(app: AppHandle) -> CmdResult<RollbackPreview> {
         let deps = gtaforge_core::deps::install::installed_deps(&db)?
             .into_keys()
             .collect();
-        let orphans = match lock(&state.game).as_ref() {
+        let orphans = match crate::commands::game_now(state).as_ref() {
             Some(g) => mod_install::orphan_folders(&db, &g.root)?
                 .into_iter()
                 .map(|o| o.folder)
@@ -3289,7 +3298,7 @@ pub(crate) fn rollback_all_in(
 
 /// A report may not be saved inside the game folder.
 pub(crate) fn export_target_ok(state: &AppState, path: &Path) -> CmdResult<()> {
-    match lock(&state.game).as_ref() {
+    match crate::commands::game_now(state).as_ref() {
         Some(game) if path.starts_with(&game.root) => Err(CommandError::new(
             "E_EXPORT_GAME_DIR",
             "not inside the game folder",

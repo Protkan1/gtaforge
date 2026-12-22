@@ -41,7 +41,7 @@ fn pinned_gameconfig(game: &GameInstall) -> Option<String> {
 /// Takes the dependency downloads out of a drop, before anything reaches
 /// the mod store; returns the paths that are mods.
 pub(crate) fn take(state: &AppState, paths: Vec<String>) -> CmdResult<Vec<String>> {
-    let game = lock(&state.game).clone();
+    let game = crate::commands::game_now(state);
     let pin = game.as_ref().and_then(pinned_gameconfig);
     let root = staging(state);
     let mut out = DroppedBatch::default();

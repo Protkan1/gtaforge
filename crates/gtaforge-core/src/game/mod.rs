@@ -10,13 +10,17 @@ mod discovery;
 mod edition;
 mod fs;
 mod registry;
+mod search;
 mod vdf;
 mod version;
 
-pub use discovery::{DiscoveryEnv, GameInstall, InstallSource, discover, inspect};
+pub use discovery::{GameInstall, InstallSource, inspect};
 pub use edition::{EditionLayout, GameEdition, detect_edition};
 pub use fs::{GameFs, MemGameFs, RealGameFs};
 pub use registry::{FakeRegistry, Hive, Registry, SystemRegistry};
+pub use search::{
+    OfflineGame, SearchEnv, SearchResult, disk_present, inspect_within, search, store_of,
+};
 pub use version::{FakeVersionReader, FileVersion, PeVersionReader, VersionReader, pe_product};
 
 /// Errors from game detection.

@@ -362,7 +362,7 @@
       "none": "Henüz oyun seçilmedi.",
       "detect": "Kurulumları bul",
       "detected": "Bulunan kurulumlar",
-      "noneFound": "Otomatik olarak kurulum bulunamadı. Klasörü elle seçebilirsin.",
+      "noneFound": "Oyunu bulamadım, klasörü sen seç.",
       "select": "Bunu kullan",
       "selected": "Seçili",
       "pickFolder": "Klasör seç…",
@@ -372,8 +372,17 @@
         "steam": "Steam",
         "epic": "Epic Games",
         "rockstar": "Rockstar Launcher",
+        "disk": "Diskte bulundu",
         "manual": "Elle seçildi"
-      }
+      },
+      "searching": "Aranıyor…",
+      "cancel": "İptal",
+      "cancelled": "Arama iptal edildi.",
+      "diskMissing": "Oyunun diski takılı değil, takıp yeniden dene. Mod kayıtların duruyor.",
+      "folderMissing": "Oyunun klasörü yerinde yok. Taşıdıysan yeni yerini seç; başka bir diskteyse o diski takıp yeniden dene. Mod kayıtların duruyor.",
+      "retry": "Yeniden dene",
+      "offline": "{{store}} oyunu şurada gösteriyor ama o disk takılı değil: {{root}}. Diski takıp yeniden ara.",
+      "slow": "Şu diskler zamanında cevap vermedi: {{disks}}. Uyuyor olabilir; biraz bekleyip yeniden ara."
     },
     "check": {
       "game": {
@@ -672,6 +681,7 @@
   "errors": {
     "E_NO_TAURI": "Bu özellik yalnızca masaüstü uygulamasında çalışır.",
     "E_NO_GAME": "Önce oyun klasörünü seç.",
+    "E_GAME_OFFLINE": "Oyunun diski takılı değil, takıp yeniden dene.",
     "E_GAME_NOT_FOUND": "Bu klasörde GTA V bulunamadı (GTA5.exe yok).",
     "E_GAME_NOT_LEGACY": "Bu GTA V Enhanced. Şimdilik sadece Legacy destekleniyor.",
     "E_GAME_VERSION": "GTA5.exe sürüm bilgisi okunamadı.",

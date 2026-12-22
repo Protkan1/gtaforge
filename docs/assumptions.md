@@ -86,8 +86,9 @@ clean-room, from public documentation only. The rules and the disclosure are in
 
 - Steam app id **3240220** for Enhanced was confirmed on the owner's machine
   (2026-11-28). Discovery found and rejected the Enhanced install.
-- The Rockstar Launcher key `SOFTWARE\WOW6432Node\Rockstar Games\GTAV Enhanced`
-  is still an assumption. The Legacy key `...\Grand Theft Auto V` is the
+- Seen on the test machine (2026-12-22): the Enhanced key is `...\GTA V Enhanced`,
+  and on Steam installs the value is `InstallFolderSteam`. The key
+  `...\GTAV Enhanced` was an assumption and is still tried. The Legacy key `...\Grand Theft Auto V` is the
   well-known one.
 - The Epic manifest match uses `DisplayName` / `LaunchExecutable` and is not
   yet verified on a real Epic install.
@@ -3343,3 +3344,11 @@ it when Offline Mod is switched on again.
   does for ped packs GTAForge builds (A105, same file types). **Verified in
   the game** (owner, 3889, 2026-12-22): recognised as an add-on ped,
   installed, and spawned by name in Menyoo; model and textures fine.
+
+## A147 — Store of a game folder · O (2026-12-22)
+
+- A folder below `steamapps\common` is shown as Steam, one with a `.egstore`
+  folder as Epic. The second is common knowledge about the Epic launcher, not
+  seen by us on a GTA V install yet. It only chooses the store name shown.
+- The Rockstar value name `InstallFolderEpic` is likely, not seen. Every
+  `InstallFolder*` value is read, so nothing depends on it.

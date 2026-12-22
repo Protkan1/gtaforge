@@ -117,7 +117,7 @@ pub async fn pack_set_link(
 }
 
 fn deps_of(state: &AppState) -> BTreeMap<String, String> {
-    let Some(game) = lock(&state.game).clone() else {
+    let Some(game) = crate::commands::game_now(state) else {
         return BTreeMap::new();
     };
     crate::commands::dep_statuses(state, &game)
@@ -128,7 +128,7 @@ fn deps_of(state: &AppState) -> BTreeMap<String, String> {
 }
 
 pub(crate) fn build_pack(state: &AppState, name: &str, ids: &[String]) -> CmdResult<Pack> {
-    let (edition, build) = lock(&state.game)
+    let (edition, build) = crate::commands::game_now(state)
         .as_ref()
         .map(|g| (format!("{:?}", g.edition).to_ascii_lowercase(), g.build))
         .unwrap_or_else(|| ("legacy".into(), None));
@@ -304,7 +304,9 @@ pub(crate) fn open_pack(state: &AppState, path: &Path) -> CmdResult<PackView> {
     pack_list::remember(&db, path, &pack.name, pack.mods.len(), false)?;
     let have = garage_ids(&db)?;
     drop(db);
-    let here = lock(&state.game).as_ref().and_then(|g| g.build);
+    let here = crate::commands::game_now(state)
+        .as_ref()
+        .and_then(|g| g.build);
     Ok(PackView {
         build_differs: pack.build.is_some() && here.is_some() && pack.build != here,
         name: pack.name,

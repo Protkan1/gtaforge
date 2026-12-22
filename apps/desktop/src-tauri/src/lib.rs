@@ -16,7 +16,7 @@ use std::sync::Mutex;
 use gtaforge_core::db::{Db, keys};
 use gtaforge_core::deps::Manifest;
 use gtaforge_core::deps::install::Prepared;
-use gtaforge_core::game::{GameInstall, InstallSource, PeVersionReader, inspect};
+use gtaforge_core::game::{GameInstall, inspect_within};
 use gtaforge_core::journal::Journal;
 use gtaforge_core::paths::AppPaths;
 use tauri::Manager;
@@ -40,6 +40,8 @@ pub struct AppState {
     /// Set while `mods_analyze` runs; a second call is refused (the mod
     /// store is shared, two runs would trip over each other's files).
     pub analysing: std::sync::atomic::AtomicBool,
+    /// Set to stop the search for the game.
+    pub find_cancel: std::sync::atomic::AtomicBool,
     /// Held for reading by every running command, for writing while an update
     /// of the app is installed (`app_update`).
     pub work: std::sync::RwLock<()>,
@@ -71,6 +73,7 @@ impl AppState {
             dropped: Mutex::default(),
             cancel: std::sync::atomic::AtomicBool::new(false),
             analysing: std::sync::atomic::AtomicBool::new(false),
+            find_cancel: std::sync::atomic::AtomicBool::new(false),
             work: std::sync::RwLock::default(),
             settings_dir: None,
             _log_guard: None,
@@ -134,13 +137,13 @@ fn setup_state(app: &tauri::App) -> Result<AppState, Box<dyn std::error::Error>>
 
     let manifest = Manifest::embedded().map_err(|e| format!("dependencies.json: {e}"))?;
 
+    // A sleeping game disk must not hold the window back; `system_info`
+    // tries again without a limit.
     let game = db.get_meta(keys::SELECTED_GAME)?.and_then(|root| {
-        inspect(
+        inspect_within(
             std::path::Path::new(&root),
-            &PeVersionReader,
-            InstallSource::Manual,
+            std::time::Duration::from_secs(3),
         )
-        .ok()
     });
     if let Some(g) = &game
         && let Some(b) = g.build
@@ -159,6 +162,7 @@ fn setup_state(app: &tauri::App) -> Result<AppState, Box<dyn std::error::Error>>
         dropped: Mutex::default(),
         cancel: std::sync::atomic::AtomicBool::new(false),
         analysing: std::sync::atomic::AtomicBool::new(false),
+        find_cancel: std::sync::atomic::AtomicBool::new(false),
         work: std::sync::RwLock::default(),
         settings_dir: app
             .path()
@@ -202,6 +206,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::system_info,
             commands::detect_games,
+            commands::cancel_detect_games,
             commands::select_game,
             commands::pick_game_folder,
             commands::doctor_run,

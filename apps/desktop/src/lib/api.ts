@@ -10,7 +10,7 @@ export interface RpfCapabilities {
 }
 
 export type GameEdition = "legacy" | "enhanced";
-export type InstallSource = "steam" | "epic" | "rockstar" | "manual";
+export type InstallSource = "steam" | "epic" | "rockstar" | "disk" | "manual";
 
 export interface FileVersion {
   major: number;
@@ -27,12 +27,23 @@ export interface GameInstall {
   build: number | null;
 }
 
+export interface GameSearch {
+  games: GameInstall[];
+  /** Named by a launcher, on a disk that is not attached. */
+  offline: { root: string; source: InstallSource }[];
+  /** Disks that did not answer in time. */
+  slow: string[];
+  cancelled: boolean;
+}
+
 export interface SystemInfo {
   appVersion: string;
   coreVersion: string;
   rpfVersion: string;
   rpfCapabilities: RpfCapabilities;
   game: GameInstall | null;
+  /** The selected game when its disk or folder cannot be reached now. */
+  unreachableGame?: { root: string; diskMissing: boolean } | null;
   buildChange: { from: number; to: number } | null;
 }
 
@@ -900,7 +911,8 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
 
 export const api = {
   systemInfo: () => call<SystemInfo>("system_info"),
-  detectGames: () => call<GameInstall[]>("detect_games"),
+  detectGames: () => call<GameSearch>("detect_games"),
+  cancelDetectGames: () => call<null>("cancel_detect_games"),
   selectGame: (root: string) => call<GameInstall>("select_game", { root }),
   pickGameFolder: () => call<GameInstall | null>("pick_game_folder"),
   doctorRun: () => call<DoctorReport>("doctor_run"),

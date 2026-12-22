@@ -14,6 +14,8 @@ pub trait Registry: Send + Sync {
     fn read_string(&self, hive: Hive, key: &str, value: &str) -> Option<String>;
     /// Read a REG_DWORD value.
     fn read_u32(&self, hive: Hive, key: &str, value: &str) -> Option<u32>;
+    /// Every string value of a key as (name, data).
+    fn strings(&self, hive: Hive, key: &str) -> Vec<(String, String)>;
 }
 
 /// The real Windows registry, read through the safe `winreg` crate.
@@ -21,17 +23,19 @@ pub trait Registry: Send + Sync {
 pub struct SystemRegistry;
 
 #[cfg(windows)]
-fn read<T: winreg::types::FromRegValue>(hive: Hive, key: &str, value: &str) -> Option<T> {
+fn open(hive: Hive, key: &str) -> Option<winreg::RegKey> {
     use winreg::RegKey;
     use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
     let root = RegKey::predef(match hive {
         Hive::CurrentUser => HKEY_CURRENT_USER,
         Hive::LocalMachine => HKEY_LOCAL_MACHINE,
     });
-    root.open_subkey_with_flags(key, KEY_READ)
-        .ok()?
-        .get_value(value)
-        .ok()
+    root.open_subkey_with_flags(key, KEY_READ).ok()
+}
+
+#[cfg(windows)]
+fn read<T: winreg::types::FromRegValue>(hive: Hive, key: &str, value: &str) -> Option<T> {
+    open(hive, key)?.get_value(value).ok()
 }
 
 impl Registry for SystemRegistry {
@@ -43,6 +47,22 @@ impl Registry for SystemRegistry {
     #[cfg(windows)]
     fn read_u32(&self, hive: Hive, key: &str, value: &str) -> Option<u32> {
         read(hive, key, value)
+    }
+
+    #[cfg(windows)]
+    fn strings(&self, hive: Hive, key: &str) -> Vec<(String, String)> {
+        let Some(k) = open(hive, key) else {
+            return Vec::new();
+        };
+        k.enum_values()
+            .flatten()
+            .filter_map(|(name, _)| Some((name.clone(), k.get_value(&name).ok()?)))
+            .collect()
+    }
+
+    #[cfg(not(windows))]
+    fn strings(&self, _hive: Hive, _key: &str) -> Vec<(String, String)> {
+        Vec::new()
     }
 
     #[cfg(not(windows))]
@@ -78,6 +98,18 @@ impl Registry for FakeRegistry {
         self.values
             .get(&(hive, key.to_ascii_lowercase(), value.to_ascii_lowercase()))
             .cloned()
+    }
+
+    fn strings(&self, hive: Hive, key: &str) -> Vec<(String, String)> {
+        let key = key.to_ascii_lowercase();
+        let mut out: Vec<(String, String)> = self
+            .values
+            .iter()
+            .filter(|((h, k, _), _)| *h == hive && *k == key)
+            .map(|((_, _, name), data)| (name.clone(), data.clone()))
+            .collect();
+        out.sort();
+        out
     }
 
     /// The fake keeps numbers as text.

@@ -362,7 +362,7 @@
       "none": "No game selected yet.",
       "detect": "Find installs",
       "detected": "Installs found",
-      "noneFound": "No install was found automatically. You can pick the folder yourself.",
+      "noneFound": "I could not find the game; choose the folder yourself.",
       "select": "Use this",
       "selected": "Selected",
       "pickFolder": "Pick folder…",
@@ -372,8 +372,17 @@
         "steam": "Steam",
         "epic": "Epic Games",
         "rockstar": "Rockstar Launcher",
+        "disk": "Found on disk",
         "manual": "Picked manually"
-      }
+      },
+      "searching": "Searching…",
+      "cancel": "Cancel",
+      "cancelled": "Search cancelled.",
+      "diskMissing": "The game's disk is not attached. Attach it and try again. Your mod records are kept.",
+      "folderMissing": "The game's folder is not there. If you moved it, choose its new place; if it is on another disk, attach that disk and try again. Your mod records are kept.",
+      "retry": "Try again",
+      "offline": "{{store}} says the game is here, but that disk is not attached: {{root}}. Attach the disk and search again.",
+      "slow": "These disks did not answer in time: {{disks}}. They may be asleep; wait a moment and search again."
     },
     "check": {
       "game": {
@@ -672,6 +681,7 @@
   "errors": {
     "E_NO_TAURI": "This feature only works inside the desktop app.",
     "E_NO_GAME": "Select the game folder first.",
+    "E_GAME_OFFLINE": "The game's disk is not attached. Attach it and try again.",
     "E_GAME_NOT_FOUND": "No GTA V found in this folder (GTA5.exe missing).",
     "E_GAME_NOT_LEGACY": "This is GTA V Enhanced. Only Legacy is supported for now.",
     "E_GAME_VERSION": "Could not read GTA5.exe version information.",
