@@ -112,10 +112,15 @@ pub struct KnownIssue {
     /// What still differs with the fix (shown as a hint).
     #[serde(default)]
     pub note: Option<String>,
+    #[serde(default)]
+    pub note_en: Option<String>,
     pub builds: BuildRange,
     #[serde(default)]
     pub verdict: Verdict,
+    /// What the user reads, in Turkish; `issue_en` in English.
     pub issue: String,
+    #[serde(default)]
+    pub issue_en: Option<String>,
     pub source: String,
     /// The entry is about one add-on ped outfit of a mod, not the whole
     /// mod (A110): only that outfit is warned about and starts unticked.
@@ -127,12 +132,24 @@ pub struct KnownIssue {
     pub package: bool,
 }
 
+impl KnownIssue {
+    /// The English text, or the Turkish one while there is none.
+    #[must_use]
+    pub fn english(&self) -> &str {
+        self.issue_en.as_deref().unwrap_or(&self.issue)
+    }
+
+    fn note_hint(&self) -> Option<Note> {
+        let note = self.note.as_deref()?;
+        let en = self.note_en.as_deref().unwrap_or(note);
+        Some(Note::new("known_issue_note", &[note, en]))
+    }
+}
+
 /// The label a matched entry gives.
 fn verdict_compat(hit: &KnownIssue, hints: Vec<Note>) -> Compat {
     let mut hints = hints;
-    if let Some(n) = &hit.note {
-        hints.push(Note::new("known_issue_note", &[n]));
-    }
+    hints.extend(hit.note_hint());
     let (label, code, default_install) = match hit.verdict {
         Verdict::Works => (CompatLabel::Compatible, "tested_works", true),
         Verdict::Partial => (CompatLabel::KnownIssue, "tested_partial", true),
@@ -141,7 +158,7 @@ fn verdict_compat(hit: &KnownIssue, hints: Vec<Note>) -> Compat {
     };
     Compat {
         label,
-        reasons: vec![Note::new(code, &[&hit.issue, &hit.source])],
+        reasons: vec![Note::new(code, &[&hit.issue, &hit.source, hit.english()])],
         hints,
         default_install,
     }
@@ -536,10 +553,8 @@ pub fn with_compat_patch(
     }
     c.label = CompatLabel::Patched;
     c.default_install = true;
-    c.reasons = vec![Note::new("compat_patched", &[&hit.issue])];
-    if let Some(n) = &hit.note {
-        c.hints.push(Note::new("known_issue_note", &[n]));
-    }
+    c.reasons = vec![Note::new("compat_patched", &[&hit.issue, hit.english()])];
+    c.hints.extend(hit.note_hint());
     c
 }
 
@@ -797,6 +812,8 @@ mod tests {
             patch_fixes: false,
             verdict: Verdict::Broken,
             note: None,
+            note_en: None,
+            issue_en: None,
             builds: BuildRange {
                 min: Some(3400),
                 max: None,
@@ -878,7 +895,11 @@ mod tests {
         let p = with_compat_patch(c.clone(), &issues, Some(3889), &[sha.to_uppercase()]);
         assert_eq!((p.label, p.default_install), (CompatLabel::Patched, true));
         assert_eq!(p.reasons[0].code, "compat_patched");
-        assert!(p.hints.iter().any(|n| n.args == ["cashiers inside"]));
+        assert!(
+            p.hints
+                .iter()
+                .any(|n| n.args.first().is_some_and(|a| a == "cashiers inside"))
+        );
         // An issue the patch does not fix keeps its warning.
         let mut other = fixed;
         other.patch_fixes = false;
@@ -949,7 +970,10 @@ mod tests {
             (hit.label, hit.default_install),
             (CompatLabel::KnownIssue, false)
         );
-        assert_eq!(hit.reasons[0].args, ["crash on load", "owner test"]);
+        assert_eq!(
+            hit.reasons[0].args,
+            ["crash on load", "owner test", "crash on load"]
+        );
         assert_eq!(
             evaluate(&analysis(false), &[], Some(3889), &issues, &other, &[]).label,
             CompatLabel::Unknown,
@@ -1065,7 +1089,20 @@ mod tests {
 
     #[test]
     fn embedded_data_is_valid_and_pack_references_are_on() {
-        assert!(parse_known_issues(KNOWN_ISSUES_JSON).is_ok());
+        let all = parse_known_issues(KNOWN_ISSUES_JSON).expect("list");
+        for e in &all {
+            // Every warning exists in both languages; the app adds the stop.
+            let texts = [Some(&e.issue), e.issue_en.as_ref()];
+            assert!(
+                e.verdict == Verdict::Works || texts[1].is_some(),
+                "{}",
+                e.name
+            );
+            assert_eq!(e.note.is_some(), e.note_en.is_some(), "{}", e.name);
+            for t in texts.into_iter().flatten() {
+                assert!(!t.ends_with('.') && !t.contains("nightly"), "{t}");
+            }
+        }
         assert!(pack_references_enabled(), "A35 approved by the owner");
         let bad = r#"{"entries":[{"sha256":"x","name":"n","builds":{},"issue":"i","source":"s"}]}"#;
         assert!(parse_known_issues(bad).is_err());

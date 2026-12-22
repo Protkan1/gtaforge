@@ -41,7 +41,24 @@ GTAForge ilk açılışta bu adımları sırayla gösterir; sonradan **Doctor �
 Sonra mod arşivlerini **Kurulum** sayfasına bırak. Dosyaları oyun klasörüne
 elle kopyalama; GTAForge doğru yere koyar ve geri alabilir.
 
-Şu an erken test aşamasındadır; bilinen sorunlar:
+### Bilinen sorunlar
+
+Bunlar modların kendisinden ya da oyunun 3889 sürümünden gelir. GTAForge
+kurulumdan önce raporda uyarır; karar senindir.
+
+- **Superman V2:** oyun bazen açılmıyor, bazen oynarken kapanıyor. Ek eşya
+  paketi de yükleme sırasında oyunu kapatıyor.
+- **Improved Spider-Man:** maskesiz (Unmasked) kostümler oyunu yüklemede
+  donduruyor ya da kapatıyor. Diğer kostümler etkilenmiyor.
+- **Liberty City V Remix:** 3889'da çalışmıyor; yükleme ekranında kalabilir.
+- **LSPDFR ile JulioNIB modları (Thor, Superman):** birlikte çalışmıyor,
+  göreve çıkarken oyun donuyor. Birini Garaj'dan kapat.
+- **RAGE Plugin Hook ve ELS:** ELS araçlarının ışıkları yanmıyor. RAGE Plugin
+  Hook açıkken Menyoo'nun model adı kutusu ve LSPDFR'ın polis bilgisayarı (Q)
+  oyunu dondurabiliyor.
+- **GTAO Diamond Casino in SP 3.2:** oyun açılışta siyah ekranda kalıyor.
+
+GTAForge erken test aşamasındadır. Tüm liste:
 [`data/known-issues.json`](data/known-issues.json) ve
 [`docs/release-blockers.md`](docs/release-blockers.md).
 
@@ -94,7 +111,26 @@ GTAForge shows these steps on its first start; open them again with
 Then drop mod archives on the **Install** page. Do not copy files into the
 game folder by hand; GTAForge puts them in the right place and can undo it.
 
-This is an early test build; known issues:
+### Known issues
+
+These come from the mods themselves or from game version 3889. GTAForge warns
+in the report before anything is installed; the choice is yours.
+
+- **Superman V2:** the game sometimes does not start and sometimes closes
+  while you play. Its extra props package closes the game while it loads.
+- **Improved Spider-Man:** the Unmasked outfits freeze or close the game while
+  it loads. The other outfits are not affected.
+- **Liberty City V Remix:** does not work on 3889; the game may stay on the
+  loading screen.
+- **LSPDFR with JulioNIB's mods (Thor, Superman):** do not work together, the
+  game freezes when going on duty. Switch one of them off in the Garage.
+- **RAGE Plugin Hook and ELS:** ELS cars show no lights. While RAGE Plugin
+  Hook runs, Menyoo's model name box and LSPDFR's police computer (Q) can
+  freeze the game.
+- **GTAO Diamond Casino in SP 3.2:** the game stays on a black screen while it
+  starts.
+
+GTAForge is in early testing. The full list:
 [`data/known-issues.json`](data/known-issues.json) and
 [`docs/release-blockers.md`](docs/release-blockers.md).
 

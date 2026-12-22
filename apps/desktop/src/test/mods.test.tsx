@@ -1988,6 +1988,11 @@ describe("compatibility (M3.5)", () => {
     expect(within(second).getByTestId("compat")).toHaveTextContent(
       "⚠ Bu sürümle sorun çıkardığı biliniyor",
     );
+    // The reason is on the card, not only on hover.
+    expect(within(second).getByTestId("known-problems")).toHaveTextContent(
+      "Bilinen sorun: crash on load.",
+    );
+    expect(within(first_).queryByTestId("known-problems")).toBeNull();
     const box = within(second).getByRole("checkbox", { name: "Old Map kurulsun" });
     expect(box).not.toBeChecked();
     expect(screen.getByTestId("summary-bar")).toHaveTextContent("1 araç");

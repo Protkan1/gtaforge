@@ -484,6 +484,8 @@ fn an_outfit_entry_finds_only_that_outfit() {
         no_patch: false,
         patch_fixes: false,
         note: None,
+        note_en: None,
+        issue_en: None,
         builds: serde_json::from_str(r#"{"listed":[3889]}"#).expect("builds"),
         verdict: compat::Verdict::default(),
         issue: "hangs".into(),

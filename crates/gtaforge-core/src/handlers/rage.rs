@@ -223,6 +223,8 @@ impl Handler for RageHandler {
             c.infos.push(Note::new("rage_battleye", &[]));
             if has_rph {
                 c.infos.push(Note::new("rage_start", &[]));
+                // A128: said before the install, not only in the Garage.
+                c.warnings.push(Note::new("rage_known_issues", &[]));
             }
             out.push(c);
             if let Some(f) = library {
@@ -311,6 +313,7 @@ fn els_vcfs(tree: &ModTree) -> Vec<Claim> {
     );
     c.evidence.push(Note::new("els_vcf", &[&list]));
     c.infos.push(Note::new("els_vcf_place", &[]));
+    c.warnings.push(Note::new("els_no_lights", &[]));
     vec![c]
 }
 
@@ -375,6 +378,7 @@ mod tests {
         );
         assert_eq!(main.ignored.len(), 2);
         assert!(main.infos.iter().any(|n| n.code == "rage_battleye"));
+        assert!(main.warnings.iter().any(|n| n.code == "rage_known_issues"));
         // XInput is its own part.
         assert_eq!(targets(&claims[1]), ["XInput1_4.dll"]);
         assert!(claims[1].infos.iter().any(|n| n.code == "rage_xinput"));

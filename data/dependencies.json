@@ -55,6 +55,7 @@
           "archive": "zip",
           "sha256": "0da70825976f4b051e45de10adffcea35e952b8ac58bfda4f5b9e4bef1d9ba4b",
           "sha256Source": "GitHub release asset digest",
+          "fileVersion": "10.0.5.0",
           "files": [{ "match": "dinput8.dll", "to": "dinput8.dll" }]
         }
       ]

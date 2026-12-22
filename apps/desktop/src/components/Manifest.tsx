@@ -1234,6 +1234,35 @@ function CompatChip({ compat }: { compat: Compat }) {
   );
 }
 
+/** What a known problem is, in words, on the card itself (owner,
+ * 2026-12-22): read before the install, without opening or hovering. */
+const CARD_WARNINGS = new Set(["package_known_issue", "rage_known_issues", "els_no_lights"]);
+
+function KnownProblems({ mod }: { mod: ModReport }) {
+  const note = useNote();
+  const texts = [
+    ...(mod.compat?.label === "knownIssue"
+      ? [
+          ...mod.compat.reasons.map((n) => note("compatReason", n)),
+          ...mod.compat.hints.map((n) => note("compatHint", n)),
+        ]
+      : []),
+    ...mod.analysis.claims.flatMap((c) =>
+      c.warnings.filter((n) => CARD_WARNINGS.has(n.code)).map((n) => note("warning", n)),
+    ),
+  ];
+  if (texts.length === 0) return null;
+  return (
+    <div className="px-3 pb-3" data-testid="known-problems">
+      <NoteBox level="warning">
+        {[...new Set(texts)].map((x) => (
+          <p key={x}>{x}</p>
+        ))}
+      </NoteBox>
+    </div>
+  );
+}
+
 export function ManifestRow({
   mod,
   conflicts,
@@ -1412,6 +1441,7 @@ export function ManifestRow({
           />
         </button>
       </div>
+      <KnownProblems mod={mod} />
       {mod.installedAs && (
         <div className="px-3 pb-3" data-testid="already-installed">
           <NoteBox level="info">

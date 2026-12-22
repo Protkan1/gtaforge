@@ -109,8 +109,10 @@ pub fn statuses(
 }
 
 const ASI_LOADER: &str = "asi-loader";
-/// `ProductName` of the two loaders that come as `dinput8.dll`.
-const UAL_PRODUCT: &str = "Ultimate ASI Loader";
+/// `ProductName` of the two loaders that come as `dinput8.dll`. Ultimate ASI
+/// Loader: read from the official zips (4.68 to 9.7.3 with `-x64`, 10.0.4 to
+/// 10.1.4 without; 2026-12-22).
+const UAL_PRODUCTS: [&str; 2] = ["Ultimate-ASI-Loader", "Ultimate-ASI-Loader-x64"];
 const SHV_LOADER_PRODUCT: &str = "GTA V Asi loader";
 
 /// Whether one of the detected files is exactly the file with this hash.
@@ -151,6 +153,16 @@ fn status_of(
         .map(|(v, _)| v.clone())
         .or_else(|| file_version.map(|v| v.to_string()));
     let latest = d.for_build(build);
+    // Which loader a `dinput8.dll` is; only Ultimate ASI Loader's own
+    // version may be compared with its releases (release blocker 37).
+    let product = detected
+        .first()
+        .filter(|_| d.id == ASI_LOADER && ours.is_none())
+        .and_then(|p| versions.product_name(&fs.abs(p)));
+    let comparable = d.id != ASI_LOADER
+        || product
+            .as_deref()
+            .is_some_and(|p| UAL_PRODUCTS.contains(&p));
 
     let mut reasons = Vec::new();
     let state = if detected.is_empty() {
@@ -192,7 +204,8 @@ fn status_of(
             ours,
             file_version,
             latest.and_then(|l| l.file_version.as_deref()),
-        ) && version_key(&fv.to_string()) < version_key(lfv)
+        ) && comparable
+            && version_key(&fv.to_string()) < version_key(lfv)
         {
             // A copy GTAForge did not install (a mod brought it, or by
             // hand) that is older than the release (owner, M4 test).
@@ -219,11 +232,8 @@ fn status_of(
                 }
             }
             if d.id == ASI_LOADER && ours.is_none() {
-                let product = detected
-                    .first()
-                    .and_then(|p| versions.product_name(&fs.abs(p)));
                 match product.as_deref() {
-                    Some(UAL_PRODUCT) => {}
+                    Some(p) if UAL_PRODUCTS.contains(&p) => {}
                     Some(SHV_LOADER_PRODUCT) => reasons.push(Reason::ScriptHookVLoader),
                     _ => {
                         reasons.push(Reason::OtherLoader);
@@ -372,7 +382,7 @@ mod tests {
         let s = statuses(
             &m(),
             &fs,
-            &FakeVersionReader::default().with_product("dinput8.dll", UAL_PRODUCT),
+            &FakeVersionReader::default().with_product("dinput8.dll", UAL_PRODUCTS[0]),
             Some(3889),
             &InstalledMap::new(),
         );
@@ -553,7 +563,7 @@ mod tests {
             (d.state, d.reasons.clone())
         };
         assert_eq!(
-            state(Some("Ultimate ASI Loader")),
+            state(Some("Ultimate-ASI-Loader")),
             (DepState::Installed, vec![])
         );
         assert_eq!(
@@ -566,6 +576,32 @@ mod tests {
                 (DepState::Unverified, vec![Reason::OtherLoader])
             );
         }
+    }
+
+    #[test]
+    fn only_an_old_ultimate_asi_loader_is_offered_an_update() {
+        let state = |product: &str, v: [u16; 4]| {
+            let reader = FakeVersionReader::default()
+                .with("dinput8.dll", FileVersion::new(v[0], v[1], v[2], v[3]))
+                .with_product("dinput8.dll", product);
+            let fs = MemGameFs::new().with_file("dinput8.dll", b"x");
+            let s = statuses(&m(), &fs, &reader, Some(3889), &InstalledMap::new());
+            let d = find(&s, "asi-loader");
+            assert!(d.can_download);
+            (d.state, d.reasons.clone())
+        };
+        let old = (DepState::Outdated, vec![Reason::NewerRelease]);
+        // 4.68 says 1.2.0.0 about itself.
+        assert_eq!(state("Ultimate-ASI-Loader-x64", [1, 2, 0, 0]), old);
+        assert_eq!(state("Ultimate-ASI-Loader-x64", [9, 7, 3, 0]), old);
+        let fine = (DepState::Installed, vec![]);
+        assert_eq!(state("Ultimate-ASI-Loader", [10, 0, 5, 0]), fine);
+        assert_eq!(state("Ultimate-ASI-Loader", [10, 1, 4, 0]), fine);
+        // Script Hook V's own loader has another numbering.
+        assert_eq!(
+            state("GTA V Asi loader", [1, 0, 0, 1]),
+            (DepState::Installed, vec![Reason::ScriptHookVLoader])
+        );
     }
 
     #[test]

@@ -1240,28 +1240,30 @@ fn analyse(state: &AppState, tree: &ModTree) -> engine::Analysis {
                 .push(engine::Note::new("optional_dismemberment", &[]));
         }
     }
-    let hits: Vec<(usize, String)> = gtaforge_core::compat::outfit_hits(tree, &a, &issues)
+    let hits: Vec<(usize, [String; 2])> = gtaforge_core::compat::outfit_hits(tree, &a, &issues)
         .into_iter()
-        .map(|(i, _, e)| (i, e.issue.clone()))
+        .map(|(i, _, e)| (i, [e.issue.clone(), e.english().to_owned()]))
         .collect();
     for (i, issue) in hits {
         if let Some(c) = a.claims.get_mut(i) {
-            c.warnings
-                .push(engine::Note::new("ped_known_issue", &[issue.as_str()]));
+            c.warnings.push(engine::Note::new(
+                "ped_known_issue",
+                &issue.each_ref().map(String::as_str),
+            ));
         }
     }
     // A113: a replace package the owner found broken installs switched
     // off (the Garage switches it on) and carries a warning.
     let packages = gtaforge_core::compat::package_known_issues();
-    let hits: Vec<(usize, String)> = gtaforge_core::compat::package_hits(tree, &a, &packages)
+    let hits: Vec<(usize, [String; 2])> = gtaforge_core::compat::package_hits(tree, &a, &packages)
         .into_iter()
-        .map(|(i, e)| (i, e.issue.clone()))
+        .map(|(i, e)| (i, [e.issue.clone(), e.english().to_owned()]))
         .collect();
     for (i, issue) in hits {
         if let Some(c) = a.claims.get_mut(i) {
             c.warnings.push(engine::Note::new(
                 gtaforge_core::oiv_files::PACKAGE_KNOWN_ISSUE,
-                &[issue.as_str()],
+                &issue.each_ref().map(String::as_str),
             ));
         }
     }
@@ -3765,6 +3767,8 @@ pub(crate) mod tests {
             no_patch: false,
             patch_fixes: false,
             note: None,
+            note_en: None,
+            issue_en: None,
             builds: serde_json::from_str(r#"{"listed":[3889]}"#).expect("builds"),
             verdict: gtaforge_core::compat::Verdict::default(),
             issue: "hangs".into(),

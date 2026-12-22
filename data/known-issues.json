@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "notes": "Mods known to cause problems on some game builds. Only entries the owner added or approved (M3.5). Matched by sha256 of a mod's file, never by name. Each entry has the file's size, so only files of that size are hashed. Since M5d an entry may carry a verdict: works (tested in game, labelled compatible), partial (works in part, issue says what not), broken (default).",
+  "notes": "Mods known to cause problems on some game builds. Only entries the owner added or approved (M3.5). Matched by sha256 of a mod's file, never by name. Each entry has the file's size, so only files of that size are hashed. Since M5d an entry may carry a verdict: works (tested in game, labelled compatible), partial (works in part, issue says what not), broken (default). issue / issueEn: what the user reads (Turkish / English), plain words, no full stop at the end; test references go into source.",
   "entries": [
     {
       "sha256": "c99e4c8cd21471ceda1147f6517b17a8099818fb08c4cd261a72d74a05ee7e8a",
@@ -9,7 +9,8 @@
       "builds": {
         "min": 2545
       },
-      "issue": "Bu pist yeni oyun sürümlerinde (b2545+) zemin çarpışmasını kaybediyor",
+      "issue": "Bu pist yeni oyun sürümlerinde (2545 ve sonrası) zemini tutmuyor: araçla üstünde durulamıyor, aşağı düşülüyor",
+      "issueEn": "On newer game versions (2545 and later) this track has no solid ground: you fall through it",
       "source": "Owner test H6, Legacy 3889, 2026-12-01 (track drawn, no collision; GTAForge's pack matched the package byte for byte)"
     },
     {
@@ -19,7 +20,8 @@
       "builds": {
         "min": 3258
       },
-      "issue": "Şu anki SHVDN nightly ile yüklenmiyor (eski ScriptHookVDotNet başvurusu)",
+      "issue": "Şu anki ScriptHookVDotNet ile açılmıyor: mod eski bir sürümü için yazılmış",
+      "issueEn": "Does not load with the current ScriptHookVDotNet: the mod was written for an old version of it",
       "patchFixes": true,
       "source": "Owner tests W / E, Legacy 3889, SHVDN 3.7.0-nightly.206 and .211, 2026-12-01: ScriptHookVDotNet.log shows ReflectionTypeLoadException (A42). Compatibility patch: loads and works, owner test step 0, 2026-12-03."
     },
@@ -30,9 +32,11 @@
       "builds": {
         "min": 3258
       },
-      "issue": "Şu anki SHVDN nightly ile yüklenmiyor (eski ScriptHookVDotNet başvurusu); uyumluluk yamasıyla çalışıyor",
+      "issue": "Şu anki ScriptHookVDotNet ile açılmıyor: mod eski bir sürümü için yazılmış. GTAForge'un uyumluluk yamasıyla çalışıyor",
+      "issueEn": "Does not load with the current ScriptHookVDotNet: the mod was written for an old version of it. It works with GTAForge's compatibility patch",
       "patchFixes": true,
       "note": "Kulüpte bazı dokular arada değişiyor (modun kendi davranışı, 2018)",
+      "noteEn": "Some textures in the club flicker now and then (the mod's own behaviour, 2018)",
       "source": "Owner game test M6, Legacy 3889, 2026-12-15: unpatched, ScriptHookVDotNet.log shows ReflectionTypeLoadException (A42); patched and with its empty Audio folder, the club, DJ, dancing and lights work."
     },
     {
@@ -42,9 +46,11 @@
       "builds": {
         "min": 3258
       },
-      "issue": "Şu anki SHVDN nightly ile yüklenmiyor (eski ScriptHookVDotNet başvurusu)",
+      "issue": "Şu anki ScriptHookVDotNet ile açılmıyor: mod eski bir sürümü için yazılmış",
+      "issueEn": "Does not load with the current ScriptHookVDotNet: the mod was written for an old version of it",
       "patchFixes": true,
-      "note": "Kasiyerler dışarıdan görünüyor, içeri girince kayboluyor; menü kasiyersiz çalışıyor (modun kendi davranışı, SHVDN günlüğünde hata yok)",
+      "note": "Kasiyerler dışarıdan görünüyor, içeri girince kayboluyor; menü kasiyersiz çalışıyor (modun kendi davranışı)",
+      "noteEn": "The cashiers can be seen from outside and vanish when you go in; the menu works without them (the mod's own behaviour)",
       "source": "Owner tests W / E, Legacy 3889, SHVDN 3.7.0-nightly.206 and .211, 2026-12-01: ScriptHookVDotNet.log shows ReflectionTypeLoadException (A42). Compatibility patch: loads and the menu works, owner test step 0, 2026-12-03; cashiers vanish inside (no error in the SHVDN log)."
     },
     {
@@ -57,7 +63,7 @@
         ]
       },
       "verdict": "works",
-      "issue": "Oyunda test edildi: havuzun yerinde otopark var, üstünde durulabiliyor",
+      "issue": "Havuzun yerinde otopark var, üstünde durulabiliyor",
       "source": "Owner test M5d, Legacy 3889, 2026-12-12 (M1' and the app test)"
     },
     {
@@ -70,7 +76,7 @@
         ]
       },
       "verdict": "works",
-      "issue": "Oyunda test edildi: su 12 m yükseliyor (Vespucci sular altında)",
+      "issue": "Su 12 m yükseliyor (Vespucci sular altında)",
       "source": "Owner test M5d, Legacy 3889, 2026-12-12 (M3 and the app test)"
     },
     {
@@ -84,6 +90,7 @@
       },
       "verdict": "partial",
       "issue": "Eşyalar yerinde ve üstlerinde durulabiliyor, ama iç mekân zemini yok: modun kendi çarpışma dosyasında zemin yok, oyuncu düşüyor",
+      "issueEn": "The furniture is there and solid, but the interior has no floor: the mod's own collision file has none, so the player falls through",
       "source": "Owner test M5d, Legacy 3889, 2026-12-12 (M2c and the app test)"
     },
     {
@@ -95,6 +102,7 @@
       },
       "verdict": "broken",
       "issue": "Hikâye modunda etkisi yok: yalnızca çevrim içi harita dosyaları (hei_) içeriyor",
+      "issueEn": "Does nothing in story mode: it only holds files of the online map (hei_)",
       "source": "Owner test M5d, Legacy 3889, 2026-12-12 (M1, rounds A to C, A78)"
     },
     {
@@ -107,8 +115,9 @@
         ]
       },
       "verdict": "works",
-      "issue": "Oyunda test edildi: duraklatma haritası genişliyor",
+      "issue": "Duraklatma haritası genişliyor",
       "note": "Eski, düşük çözünürlüklü dokular; haritanın doğu kısmı siyah (modun kendi dokuları)",
+      "noteEn": "Old, low resolution textures; the eastern part of the map is black (the mod's own textures)",
       "source": "Owner test M5d round 1 split, Legacy 3889, 2026-12-12"
     },
     {
@@ -121,7 +130,7 @@
         ]
       },
       "verdict": "works",
-      "issue": "Oyunda test edildi: trafik biraz daha hızlı; dosyalar tek tek kurulursa çalışıyor (bütün arşiv olarak oyun çöküyordu, GTAForge tek tek kurar)",
+      "issue": "Trafik biraz daha hızlı; dosyalar tek tek kurulursa çalışıyor (bütün arşiv olarak oyun çöküyordu, GTAForge tek tek kurar)",
       "source": "Owner test M5d round 1 split, Legacy 3889, 2026-12-12 (whole archive: ERR_GEN_ZLIB_2; 274 nodes*.ynd by name: works)"
     },
     {
@@ -134,8 +143,9 @@
         ]
       },
       "verdict": "works",
-      "issue": "Oyunda test edildi: çalışıyor; eklentilerle ve tüm mod düzeniyle birlikte de",
-      "note": "Önerilen: modun kendi ReShade'i, oyunun MSAA'sı kapalı, logo videosu kurulmadan. v_clouds.rpf kurulmaz (içi şifreli).",
+      "issue": "Çalışıyor; eklentilerle ve tüm mod düzeniyle birlikte de",
+      "note": "Önerilen: modun kendi ReShade'i, oyunun MSAA'sı kapalı, logo videosu kurulmadan. v_clouds.rpf kurulmaz (içi şifreli)",
+      "noteEn": "Recommended: the mod's own ReShade, the game's MSAA off, installed without the logo video. v_clouds.rpf is not installed (it is encrypted inside)",
       "source": "Owner tests M6a T1–T5, Legacy 3889, 2026-12-13/14 (T3+T4 with White Street Lights, Darker Nights, Parallax Roads, More Trash Density; T5 with the full mod setup)"
     },
     {
@@ -148,7 +158,8 @@
         ]
       },
       "verdict": "warn",
-      "issue": "Liberty City V Remix: oyunun 3889 sürümüyle uyumsuz (script'leri 3095 için). Kurulursa hikâye modu sonsuz yüklemede kalabilir. Mod yapımcısının güncellemesi gerekiyor.",
+      "issue": "Bu mod oyunun 3889 sürümünde çalışmıyor (3095 sürümü için yapılmış). Kurarsan hikâye modu yükleme ekranında sonsuza kadar kalabilir. Yapımcısının güncellemesi gerekiyor",
+      "issueEn": "This mod does not work on game version 3889 (it was made for 3095). If you install it, story mode may stay on the loading screen forever. Its author has to update it",
       "source": "Owner tests M4.5b 1-4, Legacy 3889, 2026-12-14: with the scripts on, story mode loads endlessly; with them off the game starts but the city has no collision and missing textures. The package's last update targets build 3095."
     },
     {
@@ -161,7 +172,8 @@
         ]
       },
       "verdict": "warn",
-      "issue": "Liberty City V Remix: oyunun 3889 sürümüyle uyumsuz (script'leri 3095 için). Kurulursa hikâye modu sonsuz yüklemede kalabilir. Mod yapımcısının güncellemesi gerekiyor.",
+      "issue": "Bu mod oyunun 3889 sürümünde çalışmıyor (3095 sürümü için yapılmış). Kurarsan hikâye modu yükleme ekranında sonsuza kadar kalabilir. Yapımcısının güncellemesi gerekiyor",
+      "issueEn": "This mod does not work on game version 3889 (it was made for 3095). If you install it, story mode may stay on the loading screen forever. Its author has to update it",
       "source": "Owner tests M4.5b 1-4, Legacy 3889, 2026-12-14: with the scripts on, story mode loads endlessly; with them off the game starts but the city has no collision and missing textures. The package's last update targets build 3095."
     },
     {
@@ -174,7 +186,7 @@
         ]
       },
       "verdict": "works",
-      "issue": "Oyunda test edildi: Redux çalışıyor, dokular daha kaliteli, FPS kaybı yok",
+      "issue": "Redux çalışıyor, dokular daha kaliteli, FPS kaybı yok",
       "source": "Owner game test M6, Legacy 3889, 2026-12-14 (installed by GTAForge; gameconfig, logo video and sounds left out)"
     },
     {
@@ -187,7 +199,7 @@
         ]
       },
       "verdict": "works",
-      "issue": "Oyunda test edildi: Mai, MaiS ve MaiT add-on ped olarak çağrılıyor; modeller ve dokular tam",
+      "issue": "Mai, MaiS ve MaiT add-on ped olarak çağrılıyor; modeller ve dokular tam",
       "source": "Owner game test M6, Legacy 3889, 2026-12-15 (GTAForge's own ped packs, A105; textures of 16 MiB or more written by GTAForge, A19)"
     },
     {
@@ -200,7 +212,7 @@
         ]
       },
       "verdict": "works",
-      "issue": "Oyunda test edildi: çalışıyor; silah çarkında ikon yok (modun kendisinden, GTAForge ile ilgisi yok)",
+      "issue": "Çalışıyor; silah çarkında ikon yok (modun kendisinden, GTAForge ile ilgisi yok)",
       "source": "Owner game test M6, Legacy 3889, 2026-12-16 (WEAPON_AUTOMATICPISTOL given with Menyoo, all 8 tints work; installed as shipped in its own LML pack)"
     },
     {
@@ -213,7 +225,7 @@
         ]
       },
       "verdict": "works",
-      "issue": "Oyunda test edildi: Homecoming kostümü tek başına çalışıyor; model ve dokular tam, erkek gibi yürüyor/koşuyor. Yedi kostüm birlikte kurulunca oyun çöktü (A110, inceleniyor)",
+      "issue": "Homecoming kostümü çalışıyor; model ve dokular tam",
       "source": "Owner game test M6, Legacy 3889, 2026-12-17 (only Homecoming, male add-on ped entry A106, GTAForge's own ped pack)"
     },
     {
@@ -226,7 +238,8 @@
           3889
         ]
       },
-      "issue": "Spider-Man Unmasked kostümleri oyunu takıyor (yedi kostümle ZLIB çökmesi, dört kostümle sonsuz yükleme)",
+      "issue": "Maskesiz (Unmasked) Spider-Man kostümleri oyunu yükleme ekranında donduruyor ya da kapatıyor. Diğer kostümler etkilenmiyor",
+      "issueEn": "The Unmasked Spider-Man outfits freeze or close the game while it loads. The other outfits are not affected",
       "source": "Owner game tests M6, Legacy 3889, 2026-12-17 (A110: Homecoming + Web Wings works; adding both Unmasked outfits hangs; their own model file, not GTAForge)"
     },
     {
@@ -239,7 +252,8 @@
           3889
         ]
       },
-      "issue": "Bu prop'lar 3889'da hikâye yüklenirken oyunu çökertiyor (ERR_GEN_ZLIB_2); güçler prop'suz çalışıyor",
+      "issue": "Bu ek eşya paketi, hikâye modu yüklenirken oyunu kapatıyor (ERR_GEN_ZLIB_2 hatası). Superman'in güçleri bu paket olmadan da çalışıyor",
+      "issueEn": "This extra props package closes the game while story mode loads (error ERR_GEN_ZLIB_2). Superman's powers work without it",
       "source": "Owner game test M6, Legacy 3889, 2026-12-17 (A113: props on → ERR_GEN_ZLIB_2 entering story mode; props switched off in the Garage → loads, flight and HUD work)"
     },
     {
@@ -251,7 +265,8 @@
           3889
         ]
       },
-      "issue": "Bu mod oyunun açılmasını rastgele bozuyor (sessiz kapanma, ERR_GEN_ZLIB_2, siyah ekran) ve oyun içinde rastgele çöküyor. 3889'da önerilmez. Varsayılan olarak işaretsiz gelir; istersen yine de kurabilirsin. LSPDFR ile birlikte çalışmıyor: göreve çıkarken oyun donuyor; LSPDFR oynayacaksan bu modu Garaj'dan geçici olarak kapat.",
+      "issue": "Bu mod oyunu rastgele bozuyor: oyun bazen açılmıyor, bazen oynarken kapanıyor. Önerilmez; bu yüzden işaretsiz gelir, istersen yine de kurabilirsin. LSPDFR ile birlikte de çalışmıyor: göreve çıkarken oyun donuyor",
+      "issueEn": "This mod breaks the game at random: sometimes it does not start, sometimes it closes while you play. Not recommended, so it starts unticked; you can still install it. It also does not work with LSPDFR: the game freezes when going on duty",
       "source": "Owner game tests M6 / Stability, Legacy 3889, 2026-12-18 and 2026-12-19 (props off: after 10-15 minutes the game closes without a message; with the mod on, 1 start in 3 reaches story mode (silent close, ERR_GEN_ZLIB_2, black loading screen), Windows log shows a stack overflow in the .NET layer; mod switched off in the Garage: 3 starts in 3, a little faster; NIBSHDotNet stays on without trouble)"
     },
     {
@@ -264,8 +279,9 @@
         ]
       },
       "verdict": "works",
-      "issue": "Oyunda test edildi: LaraX çağrılıyor, yürüyor; Menyoo kıyafetleri ve parçalar doğru",
-      "note": "Bilgin olsun: ilk açılışta bir kez yükleme hatası (ERR_GEN_ZLIB_2) görüldü; o sırada Superman V2 de kuruluydu, muhtemelen ondan",
+      "issue": "LaraX çağrılıyor, yürüyor; Menyoo kıyafetleri ve parçalar doğru",
+      "note": "İlk açılışta bir kez yükleme hatası (ERR_GEN_ZLIB_2) görüldü; o sırada Superman V2 de kuruluydu, büyük olasılıkla ondan",
+      "noteEn": "The first start once ended with a loading error (ERR_GEN_ZLIB_2); Superman V2 was installed at that time and is the likely cause",
       "source": "Owner game test M6, Legacy 3889, 2026-12-18 (A114 closed: spawn, walk, no T-pose, Menyoo outfits load; one ERR_GEN_ZLIB_2 on the first start, the second start loaded fine)"
     },
     {
@@ -278,8 +294,9 @@
         ]
       },
       "verdict": "works",
-      "issue": "Oyunda test edildi: Thor çalışıyor (3 açılışta 30 dakika oynandı)",
-      "note": "Çalışıyor; ara sıra ilk açılışta kapanabilir, tekrar açınca düzelir. LSPDFR ile birlikte çalışmıyor: göreve çıkarken oyun donuyor; LSPDFR oynayacaksan bu modu Garaj'dan geçici olarak kapat.",
+      "issue": "Thor çalışıyor (3 açılışta 30 dakika oynandı)",
+      "note": "Ara sıra ilk açılışta kapanabilir, tekrar açınca düzelir. LSPDFR ile birlikte çalışmıyor: göreve çıkarken oyun donuyor; LSPDFR oynayacaksan bu modu Garaj'dan geçici olarak kapat",
+      "noteEn": "May now and then close on the first start; starting again fixes it. Does not work with LSPDFR: the game freezes when going on duty; to play LSPDFR, switch this mod off in the Garage for the time being",
       "source": "Owner game test Stability, Legacy 3889, 2026-12-19 (Thor alone, Superman V2 off: start 1 closed silently on the black screen after story mode loaded, Windows log shows the same .NET stack overflow as Superman V2; starts 2 and 3 fine, 15 minutes each)"
     },
     {
@@ -292,7 +309,8 @@
         ]
       },
       "verdict": "partial",
-      "issue": "ELS bu oyun sürümünde ışıkları yakamıyor: araçların ayar dosyaları okunuyor, tuşlar tıklıyor ama ışık yanmıyor. ELS'li araçlar yine kurulur ve ışıksız sürülebilir. ELS'li olmayan polis araçları oyunun kendi siren ve ışıklarıyla çalışır.",
+      "issue": "ELS bu oyun sürümünde (3889) polis araçlarının ışıklarını yakamıyor. ELS'li araçlar yine kurulur ve ışıksız sürülür. ELS'siz polis araçlarının siren ve ışıkları çalışır",
+      "issueEn": "ELS cannot light the lamps of police cars on this game version (3889). ELS cars still install and drive, without lights. Police cars without ELS keep their siren and lights",
       "source": "Owner game test M6.5, Legacy 3889, 2026-12-20 (SFPD Pack: ELS.log loads all 5 VCFs, ALL CLEAR; J only gives the ELS button click, no lights; AdvancedHookV 0.1 logs only 'Service requested from ELS'. Likely AdvancedHookV not fitting 3889 (the site's separate fix is for 3258-3521); the car's readme also asks for SSLA, not installed. Not proven, A123/A127)"
     },
     {
@@ -304,7 +322,8 @@
           3889
         ]
       },
-      "issue": "Bu mod 3889'da oyunun açılışını kilitliyor: kara ekranda \"Entering Online\" yazısıyla takılı kalıyor. 3889'da önerilmez. Varsayılan olarak işaretsiz gelir; istersen yine de kurabilirsin.",
+      "issue": "Bu mod oyunun 3889 sürümünü açılışta kilitliyor: siyah ekranda \"Entering Online\" yazısıyla kalıyor. Önerilmez; bu yüzden işaretsiz gelir, istersen yine de kurabilirsin",
+      "issueEn": "This mod locks game version 3889 while it starts: it stays on a black screen saying \"Entering Online\". Not recommended, so it starts unticked; you can still install it",
       "source": "Owner game tests Gap round, Legacy 3889, 2026-12-20 (all 414 files installed: black 'Entering Online' screen for 15 minutes, the last log opens the multiplayer map archives; Casino alone switched off in the Garage, ELS V2 and SFPD on: the game loads; A133)"
     },
     {
@@ -317,7 +336,8 @@
         ]
       },
       "verdict": "partial",
-      "issue": "ELS V2 bu oyun sürümünde siren ve menüyle çalışıyor ama eski ELS araçlarının (ör. SFPD Pack) ışıklarını yakamıyor: ışıklar 3889'da çalışmıyor, siren çalışıyor.",
+      "issue": "ELS V2 bu oyun sürümünde (3889) sireni çalıştırıyor ama eski ELS araçlarının (ör. SFPD Pack) ışıklarını yakamıyor",
+      "issueEn": "On this game version (3889) ELS V2 runs the siren but cannot light the lamps of older ELS cars (e.g. SFPD Pack)",
       "source": "Owner game test Gap round, Legacy 3889, 2026-12-20 (SFPD sfpd23chgr: ELSV2.log loads 5/5 VCFs and follows stage 3 and the siren; G siren works; J changes the panel only, no lamp; F7 editor shows patterns 0. The SFPD VCFs mark extras 1-10 as not ELS-controlled and the readme asks for SSLA (not installed). Second ELS test without lights after ELS 1.05: closed by rule 10, A133)"
     },
     {
@@ -327,7 +347,8 @@
       "builds": {
         "min": 3258
       },
-      "issue": "Bu mod oyunun genel hareket animasyonlarını değiştiriyor; oyunun yükleme sistemini tıkadığı için kurulmaz",
+      "issue": "Bu mod oyunun genel hareket animasyonlarını değiştiriyor. Oyunun yüklemesini tıkadığı için kurulmaz",
+      "issueEn": "This mod changes the game's general movement animations. It blocks the game's loading, so it is not installed",
       "source": "Owner test, Legacy 3889, 2026-12-20: far textures, the pause map, car spawns, entering cars and car collisions all stalled; back to normal with only this mod disabled (A138)"
     },
     {
@@ -337,7 +358,8 @@
       "builds": {
         "min": 3258
       },
-      "issue": "Bu oyun sürümünde yüklenmiyor: mod, buradaki ScriptHookVDotNet'te olmayan bir bildirim metodunu (Enhanced için güncellenmiş sürüm) kullanıyor",
+      "issue": "Bu mod açılmıyor: ScriptHookVDotNet'in buradaki sürümünde olmayan bir özelliği kullanıyor",
+      "issueEn": "This mod does not load: it uses a feature this version of ScriptHookVDotNet does not have",
       "source": "Owner test Gap round, Legacy 3889, SHVDN 3.7.0, 2026-12-20: ScriptHookVDotNet.log shows MissingMethodException for Notification.PostTicker returning FeedPost in the script constructor; the script never starts (A143)"
     },
     {
@@ -347,7 +369,8 @@
       "builds": {
         "min": 3258
       },
-      "issue": "Şu anki SHVDN nightly'de açılır açılmaz duruyor (taşınmış SHVDN yöntemlerini çağırıyor); uyumluluk yamasıyla çalışıyor",
+      "issue": "Şu anki ScriptHookVDotNet ile açılır açılmaz duruyor. GTAForge'un uyumluluk yamasıyla çalışıyor",
+      "issueEn": "Stops right after it starts with the current ScriptHookVDotNet. It works with GTAForge's compatibility patch",
       "patchFixes": true,
       "source": "Owner test C1, Legacy 3889, SHVDN 3.7.0.211, 2026-12-21: unpatched, ScriptHookVDotNet.log shows MissingMethodException (NativeMemory.FindPattern); patched (A145), menu, connect to a local server and to a public 32-player server, chat, 15 minutes without a crash."
     }
