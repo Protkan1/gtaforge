@@ -35,10 +35,12 @@ export function DoctorPage() {
   return (
     <>
       <PageHeader title={t("doctor.title")} description={t("doctor.description")}>
-        <SupportReportButton />
-        <Button asChild size="sm" variant="secondary">
-          <Link to="/setup">{t("setup.reopen")}</Link>
-        </Button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <SupportReportButton />
+          <Button asChild size="sm" variant="secondary">
+            <Link to="/setup">{t("setup.reopen")}</Link>
+          </Button>
+        </div>
       </PageHeader>
 
       <div role="tablist" aria-label={t("doctor.title")} className="mb-4 flex gap-1 border-b">

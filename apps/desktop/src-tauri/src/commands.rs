@@ -97,14 +97,22 @@ where
 {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        let _work = state
-            .work
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        f(&app, &state)
+        in_state(&state, |s| f(&app, s))
     })
     .await
     .map_err(|e| CommandError::new("E_INTERNAL", e))?
+}
+
+/// Runs one command. The selected game is picked up again before every
+/// command: the page asks several things at once when the game's disk is
+/// back, and none of them may still see "no game".
+fn in_state<T>(state: &AppState, f: impl FnOnce(&AppState) -> T) -> T {
+    let _work = state
+        .work
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    reconnect(state);
+    f(state)
 }
 
 /// The folder the journal backs files up into (the user's choice, or the
@@ -213,7 +221,6 @@ pub struct SystemInfo {
 #[tauri::command]
 pub async fn system_info(app: AppHandle) -> CmdResult<SystemInfo> {
     blocking(app, |_, state| {
-        reconnect(state);
         let game = game_now(state);
         let build_change = match game.as_ref().and_then(|g| g.build) {
             Some(b) => {
@@ -1259,5 +1266,11 @@ mod game_disk_tests {
         reconnect(&state);
         assert!(!offline_game(&state).expect("folder missing").disk_missing);
         assert_eq!(current_game(&state).expect_err("none").code, "E_NO_GAME");
+        // The disk is back: the first command sees the game, whichever it is.
+        std::fs::create_dir_all(&root).expect("mkdir");
+        let exe = std::env::current_exe().expect("test exe");
+        std::fs::copy(exe, root.join("GTA5.exe")).expect("exe");
+        let seen = in_state(&state, |s| current_game(s).map(|g| g.root));
+        assert_eq!(seen.expect("game"), root);
     }
 }
