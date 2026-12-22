@@ -99,9 +99,19 @@ async function withApp(body) {
 const call = (js, cmd, args = {}) =>
   js(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(args)})`);
 
+/** The Garage's list. Since 0.1.5 the fields read from the stored mods (risk,
+ * location, settings, leftOut) come from a second command; the page puts them
+ * together, and so does this. Older versions do not know that command. */
+async function garage(js) {
+  const mods = await call(js, "mods_installed");
+  if ("risk" in (mods[0] ?? {})) return mods;
+  const checks = await call(js, "mods_installed_checks");
+  return mods.map((m) => ({ ...m, ...checks[m.id] }));
+}
+
 /** What the user sees: mods, packs, game, settings. */
 const seen = async (js) => ({
-  mods: await call(js, "mods_installed"),
+  mods: await garage(js),
   packs: await call(js, "packs_list"),
   game: (await call(js, "system_info")).game,
   backups: (await call(js, "backup_info", { which: "backups" })).path,
