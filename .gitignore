@@ -25,6 +25,9 @@ Thumbs.db
 !fixtures/**/*.rpf.placeholder
 gtav_*keys*.dat
 
+# Written by every release build (apps/desktop/scripts/license-texts.mjs)
+THIRD_PARTY_LICENSES.txt
+
 # Tauri generated schemas
 apps/desktop/src-tauri/gen/
 

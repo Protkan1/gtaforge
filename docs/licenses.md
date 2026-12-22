@@ -16,9 +16,9 @@ unchanged text from gnu.org; copyright line "GTAForge contributors").
   it to `THIRD_PARTY_NOTICES.md` and `licenses.ts`.
 - Do not use code from other RPF tools in `gtaforge-rpf`; it is clean-room (see
   `docs/rpf-format.md`).
-- For a release, generate the full transitive dependency list
-  (`cargo about generate`, `npx license-checker --production`). This is planned
-  for M7.
+- Release builds collect the full license texts of all bundled packages
+  (`apps/desktop/scripts/license-texts.mjs`) into `THIRD_PARTY_LICENSES.txt`;
+  a package without a text stops the build.
 
 ## Decisions
 

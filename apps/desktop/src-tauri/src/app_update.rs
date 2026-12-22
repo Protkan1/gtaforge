@@ -37,6 +37,14 @@ fn may_update<'a>(
     Ok(guard)
 }
 
+/// The owner tries an update before everybody gets it: with
+/// `GTAFORGE_UPDATE_CHANNEL=test` in the environment the app reads
+/// `latest-test.json` beside the usual file. The signature rules stay.
+#[cfg_attr(not(feature = "updater"), allow(dead_code))]
+fn channel_address(address: &str, channel: Option<&str>) -> Option<String> {
+    (channel == Some("test")).then(|| address.replace("/latest.json", "/latest-test.json"))
+}
+
 /// Asked once at every start. Offline, a server error or a switched-off
 /// updater all answer `None`: the user is not told.
 #[tauri::command]
@@ -70,7 +78,7 @@ pub(crate) mod on {
     use tauri::{AppHandle, Manager};
     use tauri_plugin_updater::{Update, UpdaterExt};
 
-    use super::{AppUpdate, may_update};
+    use super::{AppUpdate, channel_address, may_update};
     use crate::AppState;
     use crate::commands::{CmdResult, CommandError, ensure_game_closed};
 
@@ -91,11 +99,17 @@ pub(crate) mod on {
             return Ok(None);
         }
         // The time limit is for this question only, not for the download.
-        app.updater_builder()
-            .timeout(Duration::from_secs(10))
-            .build()?
-            .check()
-            .await
+        let mut builder = app.updater_builder().timeout(Duration::from_secs(10));
+        let channel = std::env::var("GTAFORGE_UPDATE_CHANNEL").ok();
+        let address = app.config().plugins.0["updater"]["endpoints"][0]
+            .as_str()
+            .and_then(|a| channel_address(a, channel.as_deref()))
+            .and_then(|a| tauri::Url::parse(&a).ok());
+        if let Some(address) = address {
+            tracing::info!("looking for updates on the test channel");
+            builder = builder.endpoints(vec![address])?;
+        }
+        builder.build()?.check().await
     }
 
     pub(super) async fn check(app: &AppHandle) -> Option<AppUpdate> {
@@ -136,6 +150,22 @@ mod tests {
 
     fn closed() -> CmdResult<()> {
         Ok(())
+    }
+
+    #[test]
+    fn only_the_test_channel_reads_another_file() {
+        let config = include_str!("../tauri.release.conf.json");
+        let config: serde_json::Value = serde_json::from_str(config).expect("config");
+        let address = config["plugins"]["updater"]["endpoints"][0]
+            .as_str()
+            .expect("address");
+        for other in [None, Some(""), Some("1")] {
+            assert_eq!(channel_address(address, other), None);
+        }
+        assert_eq!(
+            channel_address(address, Some("test")).as_deref(),
+            Some("https://raw.githubusercontent.com/Protkan1/gtaforge/updates/latest-test.json")
+        );
     }
 
     #[test]

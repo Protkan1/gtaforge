@@ -1,18 +1,25 @@
 name: Update channel
 
-# The updater reads one fixed address (docs/updater.md): `latest.json` on the
-# branch `updates`. GitHub's own "latest release" skips pre-releases, and the
-# test releases are pre-releases. The file is copied there only when the owner
-# publishes a release; a draft reaches nobody.
+# The updater reads fixed addresses (docs/updater.md) on the branch
+# `updates`. GitHub's own "latest release" skips pre-releases, and the test
+# releases are pre-releases.
+#   latest-test.json  written when a release is published: only PCs with
+#                     GTAFORGE_UPDATE_CHANNEL=test are offered it
+#   latest.json       everybody; only by hand (Run workflow), after the
+#                     owner has tried the update
 on:
   release:
     types: [published]
-  # Again by hand for a published release, if the run above failed.
   workflow_dispatch:
     inputs:
       tag:
         description: Published release (for example v0.1.3-test)
         required: true
+      audience:
+        description: Who is offered this version
+        type: choice
+        options: [test, everybody]
+        default: test
 
 permissions:
   contents: write
@@ -22,33 +29,42 @@ concurrency:
 
 jobs:
   publish:
-    name: latest.json
+    name: ${{ inputs.audience || 'test' }}
     if: startsWith(github.event.release.tag_name || inputs.tag, 'v')
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      AUDIENCE: ${{ inputs.audience || 'test' }}
     steps:
-      - name: Copy latest.json to the branch updates
+      - name: Copy the release's latest.json to the branch updates
         run: |
           set -eu
           [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = false ]
-          mkdir new && cd new
           gh release download "$TAG" --pattern latest.json
           new=$(jq -er .version latest.json)
           curl -sfIL "$(jq -er '.platforms["windows-x86_64-nsis"].url' latest.json)" > /dev/null
-          old=$(gh api "repos/$GH_REPO/contents/latest.json?ref=updates" \
-            -H "Accept: application/vnd.github.raw+json" --jq .version 2> /dev/null) || old=0.0.0
-          # Never back to an older version.
-          if [ "$(printf '%s\n%s\n' "$old" "$new" | sort -V | tail -1)" != "$new" ]; then
-            echo "channel is at $old, $new is older; nothing to do"
-            exit 0
-          fi
-          git init -q -b updates
-          git add latest.json
+          remote="https://x-access-token:$GH_TOKEN@github.com/$GH_REPO.git"
+          git clone -q --depth 1 --branch updates "$remote" channel 2> /dev/null ||
+            git init -q -b updates channel
+          files=latest-test.json
+          if [ "$AUDIENCE" = everybody ]; then files="latest-test.json latest.json"; fi
+          for f in $files; do
+            old=0.0.0
+            if [ -f "channel/$f" ]; then old=$(jq -er .version "channel/$f"); fi
+            # Never back to an older version.
+            if [ "$(printf '%s\n%s\n' "$old" "$new" | sort -V | tail -1)" = "$new" ]; then
+              cp latest.json "channel/$f"
+              echo "$f: $old -> $new"
+            else
+              echo "$f stays at $old, $new is older"
+            fi
+          done
+          cd channel
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to change"; exit 0; fi
           git -c user.name='github-actions[bot]' \
             -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -qm "$TAG"
-          git push -q --force "https://x-access-token:$GH_TOKEN@github.com/$GH_REPO.git" updates
-          echo "channel: $old -> $new"
+            commit -qm "$TAG: $AUDIENCE"
+          git push -q "$remote" updates

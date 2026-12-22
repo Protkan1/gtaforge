@@ -115,6 +115,9 @@ jobs:
           cache-dependency-path: apps/desktop/package-lock.json
       - run: npm ci
         working-directory: apps/desktop
+      - name: Collect the license texts of bundled packages
+        run: node scripts/license-texts.mjs
+        working-directory: apps/desktop
       # No Windows code signature yet (SignPath). The updater is on here only.
       - name: Build installers (NSIS + MSI)
         run: npx tauri build --features updater --config src-tauri/tauri.release.conf.json

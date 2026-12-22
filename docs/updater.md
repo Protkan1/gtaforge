@@ -48,17 +48,17 @@ made and kept by the owner only: never in the repo, a chat, a log or an issue.
    wrong key stops the build here.
 4. The tag's **draft** release gets the installer and `latest.json`. Nobody
    is offered it yet.
-5. When the owner **publishes** the release, `update-channel.yml` copies
-   `latest.json` to the branch `updates`, which holds only that file. The app
-   reads
-   `https://raw.githubusercontent.com/Protkan1/gtaforge/updates/latest.json`.
-   GitHub's `releases/latest` is not used, because it skips pre-releases and
-   the test releases are pre-releases. An older version never replaces a
-   newer one there. If the run fails: Actions → Update channel → Run
-   workflow, with the tag.
+5. When the owner **publishes** the release, `update-channel.yml` copies its
+   `latest.json` to `latest-test.json` on the branch `updates`. Only PCs with
+   the environment variable `GTAFORGE_UPDATE_CHANNEL=test` read that file.
+6. After the owner has tried the update: Actions → Update channel → Run
+   workflow, with the tag and **everybody**. Now
+   `https://raw.githubusercontent.com/Protkan1/gtaforge/updates/latest.json`
+   names the new version and every copy is offered it. GitHub caches that
+   address for a few minutes. An older version never replaces a newer one.
 
-Every published `v*` release is offered to everybody, so do not publish a
-build that only some people should get.
+GitHub's `releases/latest` is not used: it skips pre-releases, and the test
+releases are pre-releases.
 
 ## Limits
 
@@ -73,5 +73,33 @@ build that only some people should get.
 - `tests/signed_update.rs` in `src-tauri` (ignored, needs a signed
   build from CI in `GTAFORGE_SIGNED_BUILD`): the updater library accepts the
   build and refuses it under another version number.
-- Open: a real update from 0.1.3 to the next version, also offline, with the
-  game running and during an install.
+- `upgrade-test.yml` (by hand, before every release; needs the CI run id of
+  the new installer): installs the previous release on a throw-away machine,
+  fills it with a made-up game, mod, pack list and settings, installs the new
+  one over it in three ways (over it, uninstall first, as the updater does)
+  and compares app data, database and what the app shows; then removes the
+  old mod with the new version.
+
+## Test plan: 0.1.3 → 0.1.4 (owner's PC first)
+
+The published v0.1.3-test does **not** know the test channel (it was written
+after it), so it only reads `latest.json`, like everybody else. The owner's PC
+therefore first gets a CI build of 0.1.3 that has the channel; the updater
+library, the key and the installer way are the same, only the address differs.
+
+Before it: the upgrade test above is green for 0.1.4, the owner has approved
+publishing. The other PCs see nothing until step 7.
+
+| # | Step | Expected |
+|---|---|---|
+| 0 | Owner's PC: install the 0.1.3 channel build from Actions (artifact `installers`) over 0.1.3, "do not uninstall" | Mods and settings stay |
+| 1 | Owner's PC, once, in PowerShell: `setx GTAFORGE_UPDATE_CHANNEL test`; sign out of Windows and in again | Only this PC reads the test channel |
+| 2 | v0.1.4 is published as a pre-release. Note the number of mods in the Garage and the packs, then start GTAForge | Banner "GTAForge 0.1.4 çıktı"; nothing installs by itself |
+| 3 | Start the game, press "Güncelle" | "Oyun çalışıyor… Önce oyunu kapat"; nothing downloaded or closed |
+| 4 | Game closed, internet off, start GTAForge | No banner, no error, the app works |
+| 5 | Internet on, start GTAForge, press "Güncelle" | Download, the app closes, a progress bar, 0.1.4 opens (Hakkında shows 0.1.4) |
+| 6 | Garage, Packs, Settings, then one mod off and on, then start the game | Same mods, packs and settings as in step 2; the game runs |
+| 7 | All good: Claude offers it to everybody, on the owner's word | Another PC with the published 0.1.3 gets the banner and updates |
+
+If step 5 or 6 fails: step 7 is not done, nobody else is affected; 0.1.3 can
+be installed by hand over it (mods are kept).

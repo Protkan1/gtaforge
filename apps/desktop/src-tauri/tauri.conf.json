@@ -40,7 +40,11 @@
     "windows": {
       "nsis": {
         "languages": ["Turkish", "English"],
-        "displayLanguageSelector": true
+        "displayLanguageSelector": true,
+        "customLanguageFiles": {
+          "Turkish": "installer/Turkish.nsh",
+          "English": "installer/English.nsh"
+        }
       }
     }
   }

@@ -46,9 +46,9 @@ Grand Theft Auto and related marks belong to their respective owners.
 GTAForge never installs Lenny's Mod Loader; it only detects it (its user
 agreement forbids copying or transferring the software).
 
-A complete, machine-generated list of transitive Rust and npm dependencies will
-be produced at release time (`cargo about` / `license-checker`); this is tracked
-in `docs/licenses.md`.
+The full license texts of every bundled Rust and npm package are in
+`THIRD_PARTY_LICENSES.txt`, installed next to the app; each release build
+collects them from the packages themselves.
 
 ## rar-reader license
 

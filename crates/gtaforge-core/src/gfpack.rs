@@ -423,6 +423,11 @@ mod tests {
         );
         write(&p, &pack).expect("write");
         assert_eq!(read(&p).expect("read"), pack);
+        // The list is all there is: no mod file ever goes in (A121,
+        // release-blockers 26).
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(&p).expect("open")).expect("zip");
+        assert_eq!(zip.len(), 1);
+        assert!(zip.by_name(MANIFEST).is_ok());
 
         let mut twice = pack.clone();
         twice.mods.push(pack_mod('a', "again.zip"));
