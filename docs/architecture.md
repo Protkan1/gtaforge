@@ -47,7 +47,6 @@ from M0 was removed after M0 (see "History" below).
 | Backup location | `crates/gtaforge-core/src/backup_location.rs` | where the journal backs up (default AppData or the user's folder, `meta.backup_dir`); crash-safe move (copy + verify, switch, delete; `resume` at startup before journal recovery; the journal refuses writes while a move is recorded); free-space check and suggestion (A43) |
 | Disk usage | `crates/gtaforge-core/src/disk_usage.rs` | install size of a mod (files of its installable parts; shown in the report and kept as the Garage size for new installs; mods installed earlier keep their old size, the whole unpacked tree); disk use view: each installed mod's game files (latest committed writer of each path; a batch transaction shared by the mods' sizes), grouped by part kind, plus the store, backups and the game's `lml` folder (overlaps the mods, not in the total). Real use counts a file the journal hard-linked from the store (`store_link`) once, in the store; apparent size counts it twice. A scan is cached in `meta.disk_usage`; only Refresh scans again (owner, 2026-12-12) |
 | Compatibility patch | `crates/gtaforge-core/src/dotnet_patch.rs`, `compat_patch.rs` | A42: renames the legacy `ScriptHookVDotNet` reference of SHVDN v2 script DLLs to `ScriptHookVDotNet2` (2.8.0.0 below 2.9) in the installed copy only; offered on the SHVDN 3.7 nightly layout, default no, refusals (signed, mixed-mode, heap limit…), re-read check, `noPatch` data; installed through the journal |
-| mods folder | `crates/gtaforge-core/src/mods_folder.rs` | copy `update.rpf` → `mods/update/update.rpf` (OpenIV backend) |
 | Path masking | `crates/gtaforge-core/src/mask.rs` | used by bug reports |
 | Logging | `crates/gtaforge-core/src/logging.rs` | daily rolling files, 14 kept, `GTAFORGE_LOG` filter |
 | App data layout | `crates/gtaforge-core/src/paths.rs` | `%APPDATA%\app.gtaforge.desktop\{logs,cache,backups,gtaforge.sqlite}` |
@@ -58,8 +57,8 @@ from M0 was removed after M0 (see "History" below).
 
 - **M2+:** a `ModHandler` trait, one handler per mod type, each following
   `detect → analyze → plan`. A plan becomes a `journal::Plan`.
-- **Install backend:** LML (`lml/<mod>/install.xml`) or the OpenIV `mods/`
-  folder, as decided in `docs/rpf-options.md`.
+- **Install backend:** LML only (`lml/<mod>/install.xml`). The unused OpenIV
+  `mods/` backend was removed on 2026-12-22 (release-blockers 42).
 - **M2 (approved):** see `docs/milestones/M2.md`: intake → `ModTree` →
   handlers → resolver → report → one journal transaction; merged packs and
   the limit advisor for vehicles.

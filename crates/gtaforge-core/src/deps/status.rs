@@ -624,6 +624,5 @@ mod tests {
         }
         assert!(!find(&s, "menyoo").can_install_from_file, "page only");
         assert!(find(&s, "heap-adjuster").can_install_from_file);
-        assert!(!find(&s, "openiv").can_install_from_file);
     }
 }

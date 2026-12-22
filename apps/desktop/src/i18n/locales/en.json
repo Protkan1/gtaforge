@@ -398,11 +398,6 @@
         "ok": "Required dependencies are installed.",
         "missing": "Missing required dependencies: {{names}}."
       },
-      "openivBackend": {
-        "ready": "OpenIV method ready (OpenIV.asi and mods/update/update.rpf present).",
-        "noModsCopy": "OpenIV.asi is present but mods/update/update.rpf is not. I can prepare it if you use the OpenIV method.",
-        "notInstalled": "OpenIV method not set up (not needed for the LML method)."
-      },
       "gtaforgeFolders": {
         "ok": "Every GTAForge folder in lml\\ belongs to an installed mod.",
         "orphans": "GTAForge folders that belong to no installed mod: {{folders}}. The game still loads their cars, but GTAForge cannot remove them."
@@ -472,7 +467,6 @@
     "fix": {
       "closeGame": "Close the game, then press Refresh.",
       "openDependencies": "Go to dependencies",
-      "prepareModsFolder": "Prepare mods/update/update.rpf",
       "acknowledgeBuildChange": "Got it",
       "moveReShadeToAsi": "Move to ASI",
       "cleanEmptyFolders": "Clean up",
@@ -482,8 +476,6 @@
       "putEnhancedLoaderAside": "Put aside",
       "restoreEnhancedLoader": "Put back"
     },
-    "prepareConfirm": "The original update/update.rpf will be copied to mods/update/update.rpf. The original is not touched and this can be undone. Continue?",
-    "prepareDone": "mods/update/update.rpf prepared.",
     "orphans": {
       "cleanTitle": "Delete the empty folders?",
       "cleanText": "These empty GTAForge folders will be deleted. They hold no files; this can be undone.",
@@ -531,12 +523,11 @@
     "purpose": {
       "nibshdotnet": "Runs JulioNIB's script mods (.ndll); works next to ScriptHookVDotNet. JulioNIB's mods may now and then close the game on the first start; starting it again fixes it.",
       "lml": "Loads mods into the game without editing RPF files or dlclist.xml.",
-      "asi-loader": "Loads .asi plugins (limit adjusters, OpenIV.asi).",
+      "asi-loader": "Loads .asi plugins (limit adjusters).",
       "heap-adjuster": "Enlarges the game's memory heap to prevent crashes with many add-ons.",
       "packfile-limit-adjuster": "Removes the limit on loaded RPF files (ERR_FIL_PACK_1).",
       "scripthookv": "Lets script mods call game functions.",
       "shvdn": "Runs script mods written in .NET.",
-      "openiv": "Provides OpenIV.asi for OpenIV's mods-folder method (later).",
       "menyoo": "Trainer for spawning vehicles in story mode (used in tests; not needed by GTAForge).",
       "gameconfig-lml": "Needed for car mods: it raises the game's limits. GTAForge can download it from its official GitHub page and install it.",
       "ragepluginhook": "Needed by LSPDFR and RAGE Plugin Hook plugins. It comes inside the LSPDFR download; drop the LSPDFR archive into the Install screen.",
@@ -703,8 +694,6 @@
     "E_POLICY_PROTECTED": "Original game files are never modified.",
     "E_POLICY_AREA": "Writing to this location is not allowed.",
     "E_POLICY_OVERWRITE": "An existing file is not overwritten without permission.",
-    "E_ALREADY_PREPARED": "mods/update/update.rpf already exists.",
-    "E_ORIGINAL_MISSING": "The original update/update.rpf is missing; the game install may be incomplete.",
     "E_OPEN_URL": "Could not open the browser.",
     "E_IO": "File operation failed: {{message}}",
     "E_DB": "Database error: {{message}}",

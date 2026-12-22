@@ -40,7 +40,6 @@ export type Severity = "ok" | "info" | "warning" | "error";
 export type Fix =
   | "closeGame"
   | "openDependencies"
-  | "prepareModsFolder"
   | "acknowledgeBuildChange"
   | "cleanEmptyFolders"
   | "removeOrphanFolders"
@@ -909,7 +908,6 @@ export const api = {
   reshadeAutoFix: () => call<boolean>("reshade_auto_fix"),
   reshadeAutoSetting: () => call<boolean>("reshade_auto_setting"),
   reshadeSetAuto: (on: boolean) => call<boolean>("reshade_set_auto", { on }),
-  prepareModsFolder: () => call<string>("prepare_mods_folder"),
   depsStatus: () => call<DepStatus[]>("deps_status"),
   depsOpenPage: (id: string) => call<null>("deps_open_page", { id }),
   openGameFolder: () => call<null>("open_game_folder"),

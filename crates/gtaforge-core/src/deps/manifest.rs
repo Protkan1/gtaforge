@@ -294,7 +294,6 @@ mod tests {
             "shvdn",
             "menyoo",
             "gameconfig-lml",
-            "openiv",
         ] {
             assert!(m.get(id).is_some(), "{id} missing");
         }

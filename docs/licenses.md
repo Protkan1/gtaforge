@@ -59,12 +59,10 @@ Terms checked 2026-11-28 (official pages; "not stated" means the page says nothi
 | Vanilla ped and weapon model names (`data/vanilla-peds.json`, `data/vanilla-weapons.json`, M5a) | Same source and terms as the vehicle names: FiveM documentation pages "Ped Models" and "Weapon Models" (`citizenfx/fivem-docs`, no LICENSE file). **Only the model names** were copied (860 peds, 110 weapons), nothing else | One-time extraction 2026-12-05 (blob sha in each JSON file) | — | Used to recognise replace mods (M5a). **Accepted by the owner 2026-12-05**: model names only, technical identifiers; the source stays recorded here |
 | Vanilla vehicle model names (`data/vanilla-vehicles.json`) | Source: FiveM documentation page "Vehicle Models" (repo `citizenfx/fivem-docs`, no LICENSE file; GitHub reports none). We copied **only the model names** (916 facts), no display names, hashes, images or text | One-time extraction 2026-11-29 (blob sha in the JSON file) | — | Used for clash warnings (spec §5, M2 2.3b). **Accepted by the owner 2026-12-21**: model names are facts (technical identifiers); kept with the source recorded here and in the JSON file's `source` field |
 | Base-game road car classes (`data/vanilla-sounds.json`) | Same FiveM page and repo as above; **only the class headings** with the model names below them (599 facts, 11 classes), no other text | One-time extraction 2026-12-18 (commit sha in the JSON file) | — | The "Oyunun kendi sesleri" list of the sound picker (A118). **Accepted by the owner 2026-12-21**, same terms as the row above; source in the JSON file's `source` field |
-| OpenIV | not checked: openiv.com was unreachable (DNS) on 2026-11-28 | — | — | Page only (own installer); re-check terms later |
 
 Open items:
 - Hashes for Script Hook V and LML can only be pinned after someone downloads
   the official file once, with owner approval.
-- The OpenIV terms still need to be read.
 
 ## Upcoming (checked when added)
 

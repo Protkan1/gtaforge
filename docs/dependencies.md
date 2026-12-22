@@ -83,7 +83,6 @@ ASI loader shipped with Script Hook V reports `1.0.0.1`, for example.
 | LSPDFR | optional | pageOnly (A120, A121) | no (lcpdfr.com page) | none; the dropped archive installs as a mod |
 | ELS | optional | pageOnly (A123) | no (lcpdfr.com page) | none; the dropped archive installs as a mod |
 | NativeUI | optional | copyFiles (`scripts/NativeUI.dll`) | **yes** (GitHub 1.9.1 `Release.zip`) | owner's download of the official asset (size matches the API; GitHub gives no digest), MIT |
-| OpenIV | optional | ownInstaller | no | not known (site unreachable when checked) |
 
 ## Updating the data
 

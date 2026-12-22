@@ -36,7 +36,6 @@ fixtures/                synthetic test data only
   - `db` — SQLite with migrations
   - `deps` — required third-party tools
   - `doctor` — environment checks
-  - `mods_folder` — prepares `mods/update/update.rpf`
   - `backup_location` — where backups live, safe move to another disk
   - `disk_usage` — install sizes, disk use view (real vs apparent; hard
     links counted once), last scan cached in the database
@@ -247,5 +246,4 @@ builds unsigned installers on `v*` tags and on manual runs.
   reproducible; its safety rule stays (`docs/manual-tests/A36-palisade.md`). Push only with
   `sh tools/push-via-ci.sh <topic>` (rule 7).
 - Open items for the owner: A18 (compression default), A19 (resources of
-  16 MiB or more, no sample yet), A20 (sources derived from CodeWalker),
-  OpenIV terms.
+  16 MiB or more, no sample yet), A20 (sources derived from CodeWalker).

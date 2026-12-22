@@ -198,7 +198,6 @@ pub fn run() {
             commands::pick_game_folder,
             commands::doctor_run,
             commands::ack_build_change,
-            commands::prepare_mods_folder,
             commands::deps_status,
             commands::deps_open_page,
             commands::runtime_open_page,

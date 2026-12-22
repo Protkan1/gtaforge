@@ -39,7 +39,6 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
     },
     retry: false,
   });
-  const [confirmPrepare, setConfirmPrepare] = useState(false);
   const [orphans, setOrphans] = useState<{
     mode: "clean" | "remove";
     folders: OrphanFolder[];
@@ -58,14 +57,6 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
   });
   const openRuntime = useMutation({ mutationFn: api.runtimeOpenPage });
   const moveReShade = useMutation({ mutationFn: api.reshadeMoveToAsi, onSettled: refreshAll });
-  const prepare = useMutation({
-    mutationFn: api.prepareModsFolder,
-    onSettled: () => {
-      setConfirmPrepare(false);
-      refreshAll();
-    },
-  });
-
   const openOrphans = useMutation({
     mutationFn: async (mode: "clean" | "remove") => {
       const all = await api.doctorOrphans();
@@ -121,18 +112,6 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
         return (
           <Button size="sm" variant="secondary" onClick={onOpenDependencies}>
             {t("doctor.fix.openDependencies")}
-          </Button>
-        );
-      case "prepareModsFolder":
-        return (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              setConfirmPrepare(true);
-            }}
-          >
-            {t("doctor.fix.prepareModsFolder")}
           </Button>
         );
       case "moveReShadeToAsi":
@@ -230,7 +209,6 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
     moveLoader.error ??
     openRuntime.error ??
     report.error ??
-    prepare.error ??
     ack.error ??
     openOrphans.error ??
     clean.error;
@@ -287,9 +265,6 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
             );
           })}
         </ul>
-        {prepare.isSuccess && (
-          <p className="mt-3 text-sm text-success">{t("doctor.prepareDone")}</p>
-        )}
         {error && (
           <p role="alert" className="mt-3 text-sm text-destructive">
             {errorText(error)}
@@ -297,35 +272,6 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
         )}
       </CardContent>
 
-      <Dialog
-        open={confirmPrepare}
-        title={t("doctor.fix.prepareModsFolder")}
-        onClose={() => {
-          setConfirmPrepare(false);
-        }}
-        footer={
-          <>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setConfirmPrepare(false);
-              }}
-            >
-              {t("common.cancel")}
-            </Button>
-            <Button
-              onClick={() => {
-                prepare.mutate();
-              }}
-              disabled={prepare.isPending}
-            >
-              {prepare.isPending ? t("common.working") : t("doctor.fix.prepareModsFolder")}
-            </Button>
-          </>
-        }
-      >
-        {t("doctor.prepareConfirm")}
-      </Dialog>
       <Dialog
         open={orphans !== null}
         title={

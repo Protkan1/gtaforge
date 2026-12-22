@@ -27,7 +27,6 @@ pub enum Severity {
 pub enum Fix {
     CloseGame,
     OpenDependencies,
-    PrepareModsFolder,
     AcknowledgeBuildChange,
     /// Delete empty left-over GTAForge folders (journal).
     CleanEmptyFolders,
@@ -461,10 +460,6 @@ pub fn run(input: &DoctorInput<'_>, procs: &dyn ProcessProbe, disks: &dyn DiskPr
         }
     }
 
-    if SHOW_OPENIV_BACKEND {
-        out.push(openiv_backend_check(input, g));
-    }
-
     out
 }
 
@@ -516,24 +511,6 @@ pub fn human_bytes(n: u64) -> String {
         format!("{n} B")
     } else {
         format!("{v:.1} {}", UNITS[u])
-    }
-}
-
-/// LML is the default backend (owner, 2026-11-29); the OpenIV mods-folder
-/// check confused users, so it is hidden until an OpenIV backend exists.
-pub const SHOW_OPENIV_BACKEND: bool = false;
-
-/// OpenIV mods-folder backend (optional; LML does not need it).
-pub fn openiv_backend_check(input: &DoctorInput<'_>, g: &GameInstall) -> Check {
-    let layout = g.edition.layout();
-    let has_openiv = input.fs.is_file("OpenIV.asi");
-    let has_mods_rpf = input.fs.is_file(layout.mods_update_rpf);
-    match (has_openiv, has_mods_rpf) {
-        (true, true) => check("openivBackend", "ready", Severity::Ok),
-        (true, false) => {
-            check("openivBackend", "noModsCopy", Severity::Info).fix(Fix::PrepareModsFolder)
-        }
-        (false, _) => check("openivBackend", "notInstalled", Severity::Info),
     }
 }
 
@@ -881,17 +858,11 @@ mod tests {
         for id in ["game", "gameRunning", "disk", "dependencies"] {
             assert_eq!(by_id(&c, id).severity, Severity::Ok, "{id}");
         }
-        assert!(
-            !c.iter().any(|x| x.id == "openivBackend"),
-            "hidden while LML is the backend"
-        );
     }
 
     #[test]
     fn problems_are_reported_with_fixes() {
-        let fs = MemGameFs::new()
-            .with_file("GTA5.exe", b"x")
-            .with_file("OpenIV.asi", b"x");
+        let fs = MemGameFs::new().with_file("GTA5.exe", b"x");
         let c = run_with(
             &fs,
             &game(GameEdition::Legacy, Some(3889)),
@@ -903,38 +874,6 @@ mod tests {
         assert_eq!(by_id(&c, "disk").code, "low");
         assert_eq!(by_id(&c, "dependencies").fix, Some(Fix::OpenDependencies));
         assert!(by_id(&c, "dependencies").params["names"].contains("Lenny"));
-        assert!(!c.iter().any(|x| x.id == "openivBackend"));
-    }
-
-    #[test]
-    fn hidden_openiv_check_still_works() {
-        let g = game(GameEdition::Legacy, Some(3889));
-        let input = |fs: &MemGameFs| {
-            openiv_backend_check(
-                &DoctorInput {
-                    game: &g,
-                    fs,
-                    deps: &[],
-                    build_change: None,
-                    orphans: &[],
-                    limits: None,
-                    gameconfig: None,
-                    limits_managed: false,
-                    gameconfig_source: false,
-                    risky_mods: 0,
-                    disabled_mods: (0, 0),
-                    data_files: &[],
-                    reshade_auto: false,
-                },
-                &g,
-            )
-            .code
-        };
-        assert_eq!(input(&MemGameFs::new()), "notInstalled");
-        assert_eq!(
-            input(&MemGameFs::new().with_file("OpenIV.asi", b"x")),
-            "noModsCopy"
-        );
     }
 
     #[test]

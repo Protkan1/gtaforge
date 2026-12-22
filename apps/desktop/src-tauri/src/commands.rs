@@ -57,7 +57,6 @@ from_coded!(
     gtaforge_core::backup_location::MoveError,
     gtaforge_core::game::GameError,
     gtaforge_core::journal::JournalError,
-    gtaforge_core::mods_folder::ModsFolderError,
     install::InstallError,
     download::DownloadError
 );
@@ -377,20 +376,6 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
 pub async fn ack_build_change(app: AppHandle) -> CmdResult<()> {
     blocking(app, |_, state| {
         Ok(doctor::acknowledge_build_change(&lock(&state.db))?)
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn prepare_mods_folder(app: AppHandle) -> CmdResult<String> {
-    blocking(app, |_, state| {
-        ensure_game_closed()?;
-        let game = current_game(state)?;
-        let db = lock(&state.db);
-        let journal = Journal::new(&db, crate::commands::backups(&db, state));
-        Ok(gtaforge_core::mods_folder::prepare_mods_update_rpf(
-            &journal, &game.root,
-        )?)
     })
     .await
 }

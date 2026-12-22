@@ -398,11 +398,6 @@
         "ok": "Zorunlu bağımlılıklar kurulu.",
         "missing": "Eksik zorunlu bağımlılıklar: {{names}}."
       },
-      "openivBackend": {
-        "ready": "OpenIV yöntemi hazır (OpenIV.asi ve mods/update/update.rpf var).",
-        "noModsCopy": "OpenIV.asi var ama mods/update/update.rpf yok. OpenIV yöntemini kullanacaksan hazırlayabilirim.",
-        "notInstalled": "OpenIV yöntemi kurulu değil (LML yöntemi için gerekmez)."
-      },
       "gtaforgeFolders": {
         "ok": "lml\\ içindeki GTAForge klasörlerinin hepsi kurulu modlara ait.",
         "orphans": "Hiçbir kurulu moda ait olmayan GTAForge klasörleri var: {{folders}}. İçlerindeki araçlar oyunda yüklenmeye devam eder ama GTAForge onları kaldıramaz."
@@ -472,7 +467,6 @@
     "fix": {
       "closeGame": "Oyunu kapattıktan sonra Yenile'ye bas.",
       "openDependencies": "Bağımlılıklara git",
-      "prepareModsFolder": "mods/update/update.rpf'yi hazırla",
       "acknowledgeBuildChange": "Anladım",
       "moveReShadeToAsi": "ASI olarak taşı",
       "cleanEmptyFolders": "Temizle",
@@ -482,8 +476,6 @@
       "putEnhancedLoaderAside": "Kenara al",
       "restoreEnhancedLoader": "Geri koy"
     },
-    "prepareConfirm": "Orijinal update/update.rpf, mods/update/update.rpf olarak kopyalanacak. Orijinal dosyaya dokunulmaz, işlem geri alınabilir. Devam edilsin mi?",
-    "prepareDone": "mods/update/update.rpf hazırlandı.",
     "orphans": {
       "cleanTitle": "Boş klasörler silinsin mi?",
       "cleanText": "Şu boş GTAForge klasörleri silinecek. İçlerinde dosya yok; işlem geri alınabilir.",
@@ -531,12 +523,11 @@
     "purpose": {
       "nibshdotnet": "JulioNIB'in script modlarını (.ndll) çalıştırır; ScriptHookVDotNet'in yanında çalışır. JulioNIB modları ara sıra ilk açılışta oyunu kapatabilir; tekrar açınca düzelir.",
       "lml": "Modları RPF dosyalarını ve dlclist.xml'i düzenlemeden oyuna yükler.",
-      "asi-loader": ".asi eklentilerinin (limit ayarlayıcılar, OpenIV.asi) yüklenmesini sağlar.",
+      "asi-loader": ".asi eklentilerinin (limit ayarlayıcılar) yüklenmesini sağlar.",
       "heap-adjuster": "Oyunun bellek yığınını büyütür; çok sayıda add-on ile çökmeleri önler.",
       "packfile-limit-adjuster": "Yüklenebilecek RPF sayısı sınırını kaldırır (ERR_FIL_PACK_1 hatası).",
       "scripthookv": "Script modlarının oyun fonksiyonlarını çağırmasını sağlar.",
       "shvdn": ".NET ile yazılmış script modlarını çalıştırır.",
-      "openiv": "OpenIV'nin mods klasörü yöntemi için OpenIV.asi'yi sağlar (ileride).",
       "menyoo": "Hikâye modunda araç spawn etmek için trainer (testlerde kullanılır; GTAForge için gerekmez).",
       "gameconfig-lml": "Araç modları için gerekir: oyunun sınırlarını büyütür. GTAForge onu GitHub'daki resmî sayfasından indirip kurabilir.",
       "ragepluginhook": "LSPDFR ve RAGE Plugin Hook eklentileri için gerekir. LSPDFR indirmesinin içinde gelir; LSPDFR arşivini Kurulum ekranına bırakman yeterli.",
@@ -703,8 +694,6 @@
     "E_POLICY_PROTECTED": "Orijinal oyun dosyasına dokunulmaz.",
     "E_POLICY_AREA": "Bu konuma yazmaya izin verilmiyor.",
     "E_POLICY_OVERWRITE": "Var olan bir dosyanın üzerine izinsiz yazılmaz.",
-    "E_ALREADY_PREPARED": "mods/update/update.rpf zaten var.",
-    "E_ORIGINAL_MISSING": "Orijinal update/update.rpf bulunamadı; oyun kurulumu eksik olabilir.",
     "E_OPEN_URL": "Tarayıcı açılamadı.",
     "E_IO": "Dosya işlemi başarısız: {{message}}",
     "E_DB": "Veritabanı hatası: {{message}}",

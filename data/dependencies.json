@@ -41,7 +41,7 @@
       "id": "asi-loader",
       "name": "Ultimate ASI Loader",
       "requirement": "required",
-      "requirementNote": "Loads .asi plugins (Heap Adjuster, Packfile Limit Adjuster, OpenIV.asi).",
+      "requirementNote": "Loads .asi plugins (Heap Adjuster, Packfile Limit Adjuster).",
       "officialPage": "https://github.com/ThirteenAG/Ultimate-ASI-Loader",
       "install": "copyFiles",
       "directDownload": true,
@@ -266,18 +266,6 @@
           "files": [{ "match": "Menyoo.asi", "to": "Menyoo.asi" }]
         }
       ]
-    },
-    {
-      "id": "openiv",
-      "name": "OpenIV (OpenIV.asi)",
-      "requirement": "optional",
-      "requirementNote": "Only for the future OpenIV mods-folder backend. OpenIV.asi is installed from inside OpenIV.",
-      "officialPage": "https://openiv.com/",
-      "install": "ownInstaller",
-      "directDownload": false,
-      "directDownloadReason": "openiv.com was unreachable (DNS) on 2026-11-28; terms not checked. Page only.",
-      "detect": { "anyOf": ["OpenIV.asi"], "verified": true },
-      "releases": []
     },
     {
       "id": "nibshdotnet",
