@@ -90,6 +90,7 @@ Each must be settled (V / D / X) or its limit explained to the user.
 | 47 | **Uninstalling with "delete application data" ticked deletes the backups** and the mod store: the mods stay in the game and can no longer be undone. The installer offers "uninstall first" when a newer version is installed by hand. The updater does not go through this page. **Built 2026-12-22 (0.1.4):** the box now says that the backups go too, and the page says that uninstalling is not needed. Copies up to 0.1.3 still have the old text. | found 2026-12-22 (upgrade test) | done |
 | 48 | **Full licence texts of all bundled packages** in the installer (BSD / MIT / Apache ask for them; today only a summary table and the rar-reader text). **Built 2026-12-22 (0.1.4):** `THIRD_PARTY_LICENSES.txt` is written by every release build and installed next to the app. | `docs/licenses.md` | done |
 | 49 | **Windows code signature** (SignPath): without it Windows warns about the installer. The application needs the owner. | `docs/licenses.md` | open |
+| 50 | **Under investigation: one install closes while story mode loads** (field report, 2026-12-22; Legacy 3889, Epic, game on an external disk). **The cause is not known.** Three Steam installs do not have it; that is not evidence against the store or the disk. The user also picked a gameconfig version by hand from the gameconfig package. A similar open report is [scripthookvdotnet #1805](https://github.com/scripthookvdotnet/scripthookvdotnet/issues/1805) (read 2026-12-22): 3889 closes while story mode loads when `ScriptHookVDotNet.asi` is present, with an empty log; reported on Epic and on the Rockstar Launcher, not reproduced by the maintainers on every Epic install, at times by chance. Two people there name Windows compatibility mode on the game, a maintainer saw it together with the regional format; switching it off did not help everybody. To try, one at a time: the game without `ScriptHookVDotNet.asi`; compatibility mode off; one gameconfig only. | field report | open (under investigation) |
 
 ## Left for 0.9.0-beta (2026-12-22)
 
@@ -97,6 +98,7 @@ Each must be settled (V / D / X) or its limit explained to the user.
 |---|---|---|---|---|
 | 46 | One real update, 0.1.3 to 0.1.4 (`docs/updater.md`) | both | yes | easy |
 | 22 | Co-op: passenger key G and C3–C7. Passed: ships in the beta labelled "experimental" (owner, 2026-12-22); not passed: later | owner (test), then Claude (label) | yes, if co-op ships | medium |
+| 50 | Crash while story mode loads on one install: find the cause | both | yes | not known |
 | 49 | Windows signature: apply to SignPath | owner, then Claude | no, recommended | medium, waiting time |
 | 17, 23 | Ped replace by game model name; hear the RB26 sound | owner (game test) | no | easy |
 
