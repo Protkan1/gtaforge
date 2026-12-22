@@ -201,6 +201,7 @@ pub fn run() {
             commands::prepare_mods_folder,
             commands::deps_status,
             commands::deps_open_page,
+            commands::runtime_open_page,
             commands::open_game_folder,
             mods::mods_analyze,
             mods::mods_precheck,

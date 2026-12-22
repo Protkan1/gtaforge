@@ -437,6 +437,17 @@
       "reshade": {
         "proxyIgnored": "ReShade is not loaded: this game version does not read {{files}} from the root folder. Move ReShade to an ASI; if its menu key is Home it becomes End (Home opens the Rockstar menu).",
         "noAsiLoader": "ReShade.asi is there but the ASI loader (dinput8.dll) is missing, so ReShade is not loaded. Install ASI Loader from the Dependencies screen."
+      },
+      "vcRedist": {
+        "ok": "Visual C++ 2015–2022 (x64) is installed ({{version}}).",
+        "missing": "Visual C++ 2015–2022 (x64) is not installed. Script Hook V, LML and .asi mods may not load without it. Download the x64 version from Microsoft's page and install it."
+      },
+      "dotnet48": {
+        "ok": ".NET Framework 4.8 or newer is installed.",
+        "missing": "The .NET Framework 4.8 is not installed. ScriptHookVDotNet mods do not work without it. Download the Runtime from Microsoft's page and install it."
+      },
+      "scriptHookV": {
+        "missingForShvdn": "{{file}} is there but ScriptHookV.dll is missing. ScriptHookVDotNet does not load without it (the game may show \"Error: 126\" at start-up). Download the Script Hook V zip from the official page and drop it on the Install screen."
       }
     },
     "fix": {

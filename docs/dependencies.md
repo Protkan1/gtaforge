@@ -111,3 +111,13 @@ ASI loader shipped with Script Hook V reports `1.0.0.1`, for example.
   dropped on the Install screen (rule 9).
 - Nothing without a matching hash is downloaded, picked or executed; a
   dropped zip (rule 9) may be an unknown version and is then marked so.
+
+## Windows runtimes (Doctor, 2026-12-22)
+
+Doctor only checks these and opens Microsoft's page; nothing is downloaded.
+Sources read 2026-12-22 on learn.microsoft.com / dotnet.microsoft.com.
+
+| Runtime | Registry (HKLM) | Page opened |
+|---|---|---|
+| Visual C++ 2015-2022 x64 | `SOFTWARE\Wow6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x64`, `Version` ("Redistributing Visual C++ Files"); the same key without `Wow6432Node` is also accepted (seen on the test machine) | `learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist` |
+| .NET Framework 4.8 | `SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full`, `Release` >= 528040 ("Determine which .NET Framework versions are installed") | `dotnet.microsoft.com/en-us/download/dotnet-framework/net48` |

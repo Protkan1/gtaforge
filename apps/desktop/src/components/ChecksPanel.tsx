@@ -56,6 +56,7 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
       aside ? api.enhancedLoaderAside() : api.enhancedLoaderRestore(),
     onSettled: refreshAll,
   });
+  const openRuntime = useMutation({ mutationFn: api.runtimeOpenPage });
   const moveReShade = useMutation({ mutationFn: api.reshadeMoveToAsi, onSettled: refreshAll });
   const prepare = useMutation({
     mutationFn: api.prepareModsFolder,
@@ -163,6 +164,21 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
           </Button>
         );
       }
+      case "openVcRedistPage":
+      case "openDotnetPage": {
+        const which = c.fix === "openVcRedistPage" ? "vcRedist" : "dotnet48";
+        return (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              openRuntime.mutate(which);
+            }}
+          >
+            {t("deps.actions.openPage")}
+          </Button>
+        );
+      }
       case "acknowledgeBuildChange":
         return (
           <Button
@@ -212,6 +228,7 @@ export function ChecksPanel({ onOpenDependencies }: { onOpenDependencies: () => 
 
   const error =
     moveLoader.error ??
+    openRuntime.error ??
     report.error ??
     prepare.error ??
     ack.error ??

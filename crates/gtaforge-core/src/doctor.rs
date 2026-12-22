@@ -44,6 +44,10 @@ pub enum Fix {
     PutEnhancedLoaderAside,
     /// Put it back.
     RestoreEnhancedLoader,
+    /// Open Microsoft's download page ([`VC_REDIST_PAGE`]).
+    OpenVcRedistPage,
+    /// Open Microsoft's download page ([`DOTNET_48_PAGE`]).
+    OpenDotnetPage,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -191,6 +195,62 @@ impl std::fmt::Debug for dyn GameFs + '_ {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "GameFs({})", self.root().display())
     }
+}
+
+/// Microsoft's "Latest supported Visual C++ Redistributable downloads".
+pub const VC_REDIST_PAGE: &str =
+    "https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist";
+/// Microsoft's .NET Framework 4.8 download page.
+pub const DOTNET_48_PAGE: &str =
+    "https://dotnet.microsoft.com/en-us/download/dotnet-framework/net48";
+/// Smallest `Release` value of .NET Framework 4.8 (Microsoft docs).
+const DOTNET_48_RELEASE: u32 = 528_040;
+
+/// What script mods need from Windows and next to each other
+/// (release-blockers 36). Registry keys: `docs/dependencies.md`.
+pub fn runtime_checks(fs: &dyn GameFs, reg: &dyn crate::game::Registry) -> Vec<Check> {
+    use crate::game::Hive::LocalMachine;
+    // Microsoft documents the first key; 64-bit installs write both.
+    let vc = [
+        r"SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x64",
+        r"SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64",
+    ]
+    .iter()
+    .find_map(|k| reg.read_string(LocalMachine, k, "Version"));
+    let dotnet = reg
+        .read_u32(
+            LocalMachine,
+            r"SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full",
+            "Release",
+        )
+        .is_some_and(|r| r >= DOTNET_48_RELEASE);
+    let mut out = vec![
+        match vc {
+            Some(v) => check("vcRedist", "ok", Severity::Ok)
+                .param("version", v.trim_start_matches(['v', 'V'])),
+            None => check("vcRedist", "missing", Severity::Warning).fix(Fix::OpenVcRedistPage),
+        },
+        if dotnet {
+            check("dotnet48", "ok", Severity::Ok)
+        } else {
+            check("dotnet48", "missing", Severity::Warning).fix(Fix::OpenDotnetPage)
+        },
+    ];
+    // SHVDN's loader needs ScriptHookV.dll: without it Windows reports error
+    // 126 for the loader, which looks like a missing Visual C++ (field test).
+    let shvdn = ["ScriptHookVDotNet.asi", "ScriptHookVDotNet-Loader.asi"]
+        .into_iter()
+        .find(|f| fs.is_file(f));
+    if let Some(file) = shvdn
+        && !fs.is_file("ScriptHookV.dll")
+    {
+        out.push(
+            check("scriptHookV", "missingForShvdn", Severity::Error)
+                .param("file", file)
+                .fix(Fix::OpenDependencies),
+        );
+    }
+    out
 }
 
 /// Run all checks. Order = display order.
@@ -767,6 +827,39 @@ mod tests {
         // Nothing to build it from: the real state is shown.
         let c = managed(&a, None, false);
         assert_eq!(by_id(&c, "limits").code, "needed");
+    }
+
+    #[test]
+    fn runtimes_are_checked_with_microsofts_keys() {
+        use crate::game::{FakeRegistry, Hive::LocalMachine};
+        const VC: &str = r"SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64";
+        const VC_WOW: &str = r"SOFTWARE\WOW6432Node\Microsoft\VisualStudio\14.0\VC\Runtimes\x64";
+        const NET: &str = r"SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full";
+        let fs = MemGameFs::new().with_file("GTA5.exe", b"x");
+        let c = runtime_checks(&fs, &FakeRegistry::default());
+        assert_eq!(by_id(&c, "vcRedist").fix, Some(Fix::OpenVcRedistPage));
+        assert_eq!(by_id(&c, "dotnet48").fix, Some(Fix::OpenDotnetPage));
+        for (key, release, ok) in [(VC, "528040", true), (VC_WOW, "528039", false)] {
+            let reg = FakeRegistry::default()
+                .with(LocalMachine, key, "Version", "v14.40.1.00")
+                .with(LocalMachine, NET, "Release", release);
+            let c = runtime_checks(&fs, &reg);
+            assert_eq!(by_id(&c, "vcRedist").params["version"], "14.40.1.00");
+            assert_eq!(by_id(&c, "dotnet48").severity == Severity::Ok, ok);
+        }
+    }
+
+    #[test]
+    fn shvdn_without_script_hook_v_is_named() {
+        let reg = crate::game::FakeRegistry::default();
+        for loader in ["ScriptHookVDotNet.asi", "ScriptHookVDotNet-Loader.asi"] {
+            let fs = MemGameFs::new().with_file(loader, b"x");
+            let c = runtime_checks(&fs, &reg);
+            assert_eq!(by_id(&c, "scriptHookV").params["file"], loader);
+            let fs = fs.with_file("ScriptHookV.dll", b"x");
+            let c = runtime_checks(&fs, &reg);
+            assert!(!c.iter().any(|x| x.id == "scriptHookV"));
+        }
     }
 
     #[test]

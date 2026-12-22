@@ -12,25 +12,42 @@ pub trait Registry: Send + Sync {
     /// Read a string value. `key` uses `\` separators, e.g.
     /// `SOFTWARE\WOW6432Node\Rockstar Games\Grand Theft Auto V`.
     fn read_string(&self, hive: Hive, key: &str, value: &str) -> Option<String>;
+    /// Read a REG_DWORD value.
+    fn read_u32(&self, hive: Hive, key: &str, value: &str) -> Option<u32>;
 }
 
 /// The real Windows registry, read through the safe `winreg` crate.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct SystemRegistry;
 
+#[cfg(windows)]
+fn read<T: winreg::types::FromRegValue>(hive: Hive, key: &str, value: &str) -> Option<T> {
+    use winreg::RegKey;
+    use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
+    let root = RegKey::predef(match hive {
+        Hive::CurrentUser => HKEY_CURRENT_USER,
+        Hive::LocalMachine => HKEY_LOCAL_MACHINE,
+    });
+    root.open_subkey_with_flags(key, KEY_READ)
+        .ok()?
+        .get_value(value)
+        .ok()
+}
+
 impl Registry for SystemRegistry {
     #[cfg(windows)]
     fn read_string(&self, hive: Hive, key: &str, value: &str) -> Option<String> {
-        use winreg::RegKey;
-        use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
-        let root = RegKey::predef(match hive {
-            Hive::CurrentUser => HKEY_CURRENT_USER,
-            Hive::LocalMachine => HKEY_LOCAL_MACHINE,
-        });
-        root.open_subkey_with_flags(key, KEY_READ)
-            .ok()?
-            .get_value::<String, _>(value)
-            .ok()
+        read(hive, key, value)
+    }
+
+    #[cfg(windows)]
+    fn read_u32(&self, hive: Hive, key: &str, value: &str) -> Option<u32> {
+        read(hive, key, value)
+    }
+
+    #[cfg(not(windows))]
+    fn read_u32(&self, _hive: Hive, _key: &str, _value: &str) -> Option<u32> {
+        None
     }
 
     #[cfg(not(windows))]
@@ -61,6 +78,11 @@ impl Registry for FakeRegistry {
         self.values
             .get(&(hive, key.to_ascii_lowercase(), value.to_ascii_lowercase()))
             .cloned()
+    }
+
+    /// The fake keeps numbers as text.
+    fn read_u32(&self, hive: Hive, key: &str, value: &str) -> Option<u32> {
+        self.read_string(hive, key, value)?.parse().ok()
     }
 }
 

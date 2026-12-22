@@ -342,6 +342,10 @@ pub async fn doctor_run(app: AppHandle) -> CmdResult<DoctorReport> {
             &SystemProbes,
         );
         let mut checks = checks;
+        checks.extend(doctor::runtime_checks(
+            &fs,
+            &gtaforge_core::game::SystemRegistry,
+        ));
         for which in [
             gtaforge_core::backup_location::Which::Backups,
             gtaforge_core::backup_location::Which::Store,
@@ -402,6 +406,22 @@ fn dependency<'a>(state: &'a AppState, id: &str) -> CmdResult<&'a deps::Dependen
         .manifest
         .get(id)
         .ok_or_else(|| CommandError::new("E_UNKNOWN_DEP", id))
+}
+
+/// Opens Microsoft's download page of a runtime Doctor found missing.
+#[tauri::command]
+pub async fn runtime_open_page(app: AppHandle, which: String) -> CmdResult<()> {
+    blocking(app, move |app, _| {
+        let url = match which.as_str() {
+            "vcRedist" => doctor::VC_REDIST_PAGE,
+            "dotnet48" => doctor::DOTNET_48_PAGE,
+            _ => return Err(CommandError::new("E_OPEN_URL", which)),
+        };
+        app.opener()
+            .open_url(url, None::<&str>)
+            .map_err(|e| CommandError::new("E_OPEN_URL", e))
+    })
+    .await
 }
 
 /// Only opens the official page listed in the manifest, never an arbitrary URL.

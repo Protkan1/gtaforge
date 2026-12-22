@@ -437,6 +437,17 @@
       "reshade": {
         "proxyIgnored": "ReShade yüklenmiyor: oyunun bu sürümü kök klasördeki {{files}} dosyasını okumuyor. ReShade'i ASI olarak taşı; menü tuşu Home ise End yapılır (Home Rockstar menüsünü açar).",
         "noAsiLoader": "ReShade.asi var ama ASI yükleyici (dinput8.dll) yok, bu yüzden ReShade yüklenmiyor. Bağımlılıklar ekranından ASI Loader'ı kur."
+      },
+      "vcRedist": {
+        "ok": "Visual C++ 2015–2022 (x64) kurulu ({{version}}).",
+        "missing": "Visual C++ 2015–2022 (x64) kurulu değil. Script Hook V, LML ve .asi modlar onsuz açılmayabilir. Microsoft sayfasından x64 sürümünü indirip kur."
+      },
+      "dotnet48": {
+        "ok": ".NET Framework 4.8 veya yenisi kurulu.",
+        "missing": ".NET Framework 4.8 kurulu değil. ScriptHookVDotNet modları onsuz çalışmaz. Microsoft sayfasından Runtime sürümünü indirip kur."
+      },
+      "scriptHookV": {
+        "missingForShvdn": "{{file}} var ama ScriptHookV.dll yok. ScriptHookVDotNet onsuz yüklenmez (oyun açılırken \"Error: 126\" görünebilir). Script Hook V zip'ini resmî sayfadan indirip Kurulum ekranına bırak."
       }
     },
     "fix": {

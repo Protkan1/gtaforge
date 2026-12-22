@@ -79,6 +79,7 @@ const api = vi.hoisted(() => ({
   ackBuildChange: vi.fn(),
   reshadeMoveToAsi: vi.fn(),
   enhancedLoaderAside: vi.fn(),
+  runtimeOpenPage: vi.fn(),
   enhancedLoaderRestore: vi.fn(),
   reshadeAutoFix: vi.fn(),
   reshadeAutoSetting: vi.fn(),
@@ -490,5 +491,37 @@ describe("the Enhanced ASI loader in a Legacy folder", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Geri koy" }));
     expect(await screen.findByText(/Önce oyunu kapat/)).toHaveAttribute("role", "alert");
     expect(api.enhancedLoaderAside).not.toHaveBeenCalled();
+  });
+});
+
+describe("Windows runtimes (release-blockers 36)", () => {
+  it("a missing one opens Microsoft's page", async () => {
+    api.runtimeOpenPage.mockResolvedValue(null);
+    api.doctorRun.mockResolvedValue({
+      game: null,
+      checks: [
+        {
+          id: "vcRedist",
+          code: "ok",
+          severity: "ok",
+          params: { version: "14.40.1.00" },
+          fix: null,
+        },
+        {
+          id: "dotnet48",
+          code: "missing",
+          severity: "warning",
+          params: {},
+          fix: "openDotnetPage",
+        },
+      ],
+    });
+    renderAt("/doctor");
+    expect(await screen.findByText(/Visual C\+\+ 2015–2022 \(x64\) kurulu/)).toBeInTheDocument();
+    expect(screen.getByText(/\.NET Framework 4\.8 kurulu değil/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Resmî sayfayı aç" }));
+    await waitFor(() => {
+      expect(api.runtimeOpenPage.mock.calls[0]?.[0]).toBe("dotnet48");
+    });
   });
 });

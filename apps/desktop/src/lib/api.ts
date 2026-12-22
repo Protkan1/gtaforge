@@ -48,7 +48,9 @@ export type Fix =
   | "changeStoreLocation"
   | "moveReShadeToAsi"
   | "putEnhancedLoaderAside"
-  | "restoreEnhancedLoader";
+  | "restoreEnhancedLoader"
+  | "openVcRedistPage"
+  | "openDotnetPage";
 
 /** The two folders that can move to another disk (A43, A46). */
 export type FolderWhich = "backups" | "store";
@@ -883,6 +885,7 @@ export const api = {
   doctorRun: () => call<DoctorReport>("doctor_run"),
   ackBuildChange: () => call<null>("ack_build_change"),
   reshadeMoveToAsi: () => call<string>("reshade_move_to_asi"),
+  runtimeOpenPage: (which: "vcRedist" | "dotnet48") => call<null>("runtime_open_page", { which }),
   enhancedLoaderAside: () => call<null>("enhanced_loader_aside"),
   enhancedLoaderRestore: () => call<null>("enhanced_loader_restore"),
   depsInstallDropped: (picks: { id: string; choices: { args: boolean; trainer: boolean } }[]) =>
