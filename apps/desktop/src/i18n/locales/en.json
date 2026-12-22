@@ -503,7 +503,10 @@
       "shvBuildMismatch": "The installed Script Hook V is for a different game build.",
       "newerRelease": "A newer release is available.",
       "managedByGtaforge": "GTAForge uses and manages its own gameconfig (Settings → Advanced).",
-      "versionUnknown": "The version could not be told; it is not the file tested with this game build."
+      "versionUnknown": "The version could not be told; it is not the file tested with this game build.",
+      "testedByGtaforge": "Tested on this version (GTAForge).",
+      "scriptHookVLoader": "This is Script Hook V's own ASI loader; it is enough for .asi mods.",
+      "otherLoader": "dinput8.dll is not a known ASI loader; .asi mods may not load."
     },
     "purpose": {
       "nibshdotnet": "Runs JulioNIB's script mods (.ndll); works next to ScriptHookVDotNet. JulioNIB's mods may now and then close the game on the first start; starting it again fixes it.",

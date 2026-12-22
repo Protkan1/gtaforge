@@ -40,6 +40,13 @@ pub enum Reason {
     NewerRelease,
     /// Installed from a download whose version is not known.
     VersionUnknown,
+    /// This very file was run on this game build by GTAForge's owner.
+    TestedByGtaforge,
+    /// `dinput8.dll` is the loader Script Hook V ships; it loads `.asi`
+    /// plugins too, so nothing is missing.
+    ScriptHookVLoader,
+    /// `dinput8.dll` is neither known loader.
+    OtherLoader,
     /// GTAForge provides it itself (its own gameconfig, A32).
     ManagedByGtaforge,
 }
@@ -97,6 +104,19 @@ pub fn statuses(
         .iter()
         .map(|d| status_of(d, fs, versions, build, installed))
         .collect()
+}
+
+const ASI_LOADER: &str = "asi-loader";
+/// `ProductName` of the two loaders that come as `dinput8.dll`.
+const UAL_PRODUCT: &str = "Ultimate ASI Loader";
+const SHV_LOADER_PRODUCT: &str = "GTA V Asi loader";
+
+/// Whether one of the detected files is exactly the file with this hash.
+fn has_hash_of(fs: &dyn GameFs, files: &[String], sha256: &str) -> bool {
+    files.iter().any(|f| {
+        fs.read(f)
+            .is_ok_and(|d| crate::hash::sha256_bytes(&d).eq_ignore_ascii_case(sha256))
+    })
 }
 
 fn status_of(
@@ -186,8 +206,28 @@ fn status_of(
             if let (Some(r), Some(b)) = (release, build)
                 && !r.builds.fits(b)
             {
-                reasons.push(Reason::BuildNotListed);
-                unverified = true;
+                if r.tested
+                    .as_ref()
+                    .is_some_and(|t| t.build == b && has_hash_of(fs, &detected, &t.sha256))
+                {
+                    reasons.push(Reason::TestedByGtaforge);
+                } else {
+                    reasons.push(Reason::BuildNotListed);
+                    unverified = true;
+                }
+            }
+            if d.id == ASI_LOADER && ours.is_none() {
+                let product = detected
+                    .first()
+                    .and_then(|p| versions.product_name(&fs.abs(p)));
+                match product.as_deref() {
+                    Some(UAL_PRODUCT) => {}
+                    Some(SHV_LOADER_PRODUCT) => reasons.push(Reason::ScriptHookVLoader),
+                    _ => {
+                        reasons.push(Reason::OtherLoader);
+                        unverified = true;
+                    }
+                }
             }
             if unverified {
                 DepState::Unverified
@@ -324,7 +364,7 @@ mod tests {
         let s = statuses(
             &m(),
             &fs,
-            &FakeVersionReader::default(),
+            &FakeVersionReader::default().with_product("dinput8.dll", UAL_PRODUCT),
             Some(3889),
             &InstalledMap::new(),
         );
@@ -490,6 +530,68 @@ mod tests {
         let g = find(&s, "gameconfig-lml");
         assert_eq!(g.reasons, vec![Reason::ManagedByGtaforge]);
         assert!(!g.can_uninstall);
+    }
+
+    #[test]
+    fn the_asi_loader_is_told_by_its_product_name() {
+        let state = |product: Option<&str>| {
+            let mut v = FakeVersionReader::default();
+            if let Some(p) = product {
+                v = v.with_product("dinput8.dll", p);
+            }
+            let fs = MemGameFs::new().with_file("dinput8.dll", b"x");
+            let s = statuses(&m(), &fs, &v, Some(3889), &InstalledMap::new());
+            let d = find(&s, "asi-loader");
+            (d.state, d.reasons.clone())
+        };
+        assert_eq!(
+            state(Some("Ultimate ASI Loader")),
+            (DepState::Installed, vec![])
+        );
+        assert_eq!(
+            state(Some("GTA V Asi loader")),
+            (DepState::Installed, vec![Reason::ScriptHookVLoader])
+        );
+        for other in [Some("Something"), None] {
+            assert_eq!(
+                state(other),
+                (DepState::Unverified, vec![Reason::OtherLoader])
+            );
+        }
+    }
+
+    #[test]
+    fn a_file_tested_on_this_build_is_installed_not_unverified() {
+        let mut manifest = m();
+        for d in &mut manifest.dependencies {
+            for r in &mut d.releases {
+                if let Some(t) = &mut r.tested {
+                    assert_eq!(t.build, 3889);
+                    t.sha256 = crate::hash::sha256_bytes(b"tested");
+                }
+            }
+        }
+        let state = |data: &[u8], build| {
+            let fs = MemGameFs::new()
+                .with_file("HeapAdjuster.asi", data)
+                .with_file("PackfileLimitAdjuster.asi", data);
+            let s = statuses(
+                &manifest,
+                &fs,
+                &FakeVersionReader::default(),
+                Some(build),
+                &InstalledMap::new(),
+            );
+            ["heap-adjuster", "packfile-limit-adjuster"].map(|id| {
+                let d = find(&s, id);
+                (d.state, d.reasons.clone())
+            })
+        };
+        let tested = (DepState::Installed, vec![Reason::TestedByGtaforge]);
+        let not = (DepState::Unverified, vec![Reason::BuildNotListed]);
+        assert_eq!(state(b"tested", 3889), [tested.clone(), tested]);
+        assert_eq!(state(b"other", 3889), [not.clone(), not.clone()]);
+        assert_eq!(state(b"tested", 3999), [not.clone(), not]);
     }
 
     #[test]

@@ -170,6 +170,9 @@ export type DepReason =
   | "shvBuildMismatch"
   | "newerRelease"
   | "versionUnknown"
+  | "testedByGtaforge"
+  | "scriptHookVLoader"
+  | "otherLoader"
   | "managedByGtaforge";
 
 export interface DepStatus {

@@ -98,6 +98,18 @@ pub struct Release {
     /// file version is "outdated", even when GTAForge did not install it.
     #[serde(default)]
     pub file_version: Option<String>,
+    /// A file of this release GTAForge's owner ran on a game build the
+    /// author does not list.
+    #[serde(default)]
+    pub tested: Option<Tested>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Tested {
+    pub build: u32,
+    /// The detected file (`detect.anyOf`) with this hash.
+    pub sha256: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]

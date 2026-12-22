@@ -503,7 +503,10 @@
       "shvBuildMismatch": "Kurulu Script Hook V başka bir oyun build'i için.",
       "newerRelease": "Daha yeni bir sürüm var.",
       "managedByGtaforge": "GTAForge kendi gameconfig’ini kullanıyor ve yönetiyor (Ayarlar → Gelişmiş).",
-      "versionUnknown": "Hangi sürüm olduğu anlaşılamadı; bu oyun sürümüyle denenmiş dosya değil."
+      "versionUnknown": "Hangi sürüm olduğu anlaşılamadı; bu oyun sürümüyle denenmiş dosya değil.",
+      "testedByGtaforge": "Bu sürümde test edildi (GTAForge).",
+      "scriptHookVLoader": "Bu, Script Hook V'nin kendi ASI yükleyicisi; .asi modları için yeterli.",
+      "otherLoader": "dinput8.dll tanınan bir ASI yükleyici değil; .asi modları yüklenmeyebilir."
     },
     "purpose": {
       "nibshdotnet": "JulioNIB'in script modlarını (.ndll) çalıştırır; ScriptHookVDotNet'in yanında çalışır. JulioNIB modları ara sıra ilk açılışta oyunu kapatabilir; tekrar açınca düzelir.",

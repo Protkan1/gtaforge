@@ -80,7 +80,12 @@ function DependencyRow({
         </p>
       )}
       {dep.reasons.map((r) => (
-        <p key={r} className="text-xs text-warning">
+        <p
+          key={r}
+          className={
+            dep.state === "installed" ? "text-xs text-muted-foreground" : "text-xs text-warning"
+          }
+        >
           {t(`deps.reason.${r}`)}
         </p>
       ))}

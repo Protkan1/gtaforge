@@ -77,6 +77,7 @@
           "downloadUrl": null,
           "archive": "zip",
           "sha256": "a7f8ca3d265305a6e42e80e29f5a072fd2c26446414042497a5d2d4c4a5f2524",
+          "tested": { "build": 3889, "sha256": "d8430bf1135fbac7bb7239b8b3c250a92b0dbb605d67ebb6739d5b912104a209" },
           "sha256Source": "VirusTotal link on the official page; matches the owner's download 225d5d-HeapAdjuster-ini.zip (2026-11-29)",
           "files": [
             { "match": "HeapAdjuster.asi", "to": "HeapAdjuster.asi" },
@@ -103,6 +104,7 @@
           "downloadUrl": null,
           "archive": "zip",
           "sha256": "b3d17fc935265e38a2567e77d9beebbde035558d4a5d1a81f951a4a1d2a05479",
+          "tested": { "build": 3889, "sha256": "1bfee400f9ef2d745c8fe4e7a5e507a72c12eb30cbadddfb9679f494abb1a4de" },
           "sha256Source": "VirusTotal link on the official page; matches the owner's download f817a9-PackfileLimitAdjuster.zip (2026-11-29)",
           "files": [
             { "match": "PackfileLimitAdjuster.asi", "to": "PackfileLimitAdjuster.asi" },

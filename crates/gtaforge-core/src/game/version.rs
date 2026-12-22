@@ -59,6 +59,8 @@ impl std::str::FromStr for FileVersion {
 /// Reads FileVersion from an executable or DLL.
 pub trait VersionReader: Send + Sync {
     fn file_version(&self, path: &Path) -> Result<Option<FileVersion>, String>;
+    /// ProductName, when the file has one.
+    fn product_name(&self, path: &Path) -> Option<String>;
 }
 
 /// Real reader. Parses the PE resource section with `pelite`, so our own code
@@ -85,6 +87,10 @@ impl VersionReader for PeVersionReader {
             FileVersion::new(v.Major, v.Minor, v.Patch, v.Build)
         }))
     }
+
+    fn product_name(&self, path: &Path) -> Option<String> {
+        pe_product(path).map(|(name, _)| name)
+    }
 }
 
 /// ProductName and file version of a DLL / ASI (`None` when it has none).
@@ -107,6 +113,7 @@ pub fn pe_product(path: &Path) -> Option<(String, FileVersion)> {
 #[derive(Debug, Default, Clone)]
 pub struct FakeVersionReader {
     versions: std::collections::HashMap<String, FileVersion>,
+    products: std::collections::HashMap<String, String>,
 }
 
 impl FakeVersionReader {
@@ -115,9 +122,21 @@ impl FakeVersionReader {
         self.versions.insert(file_name.to_ascii_lowercase(), v);
         self
     }
+
+    #[must_use]
+    pub fn with_product(mut self, file_name: &str, product: &str) -> Self {
+        self.products
+            .insert(file_name.to_ascii_lowercase(), product.to_owned());
+        self
+    }
 }
 
 impl VersionReader for FakeVersionReader {
+    fn product_name(&self, path: &Path) -> Option<String> {
+        let name = path.file_name()?.to_string_lossy().to_ascii_lowercase();
+        self.products.get(&name).cloned()
+    }
+
     fn file_version(&self, path: &Path) -> Result<Option<FileVersion>, String> {
         let name = path
             .file_name()
