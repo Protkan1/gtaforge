@@ -1,9 +1,27 @@
 {
-  "version": "0.1.4",
+  "version": "0.1.5",
+  "news": {
+    "tr": [
+      "Oyun daha çok yerde aranıyor; diski takılı değilse bunu söylüyor.",
+      "Doctor fazla ya da bozuk gameconfig'i bulup tek düğmeyle düzeltiyor.",
+      "\"Oyun açılmıyor\" yardımcısı, soruna yol açan aracı birlikte buluyor.",
+      "Sorun raporu tek düğmeyle kopyalanıyor; içinde kişisel bilgi yok.",
+      "GTAForge güncellemeleri arka planda iniyor; kurmak için sana soruyor.",
+      "Garaj çok modla da hemen açılıyor."
+    ],
+    "en": [
+      "The game is looked for in more places; a missing disk is named.",
+      "Doctor finds extra or broken gameconfigs and fixes them with one button.",
+      "The \"game does not start\" helper finds the tool behind the problem with you.",
+      "A problem report is copied with one button; it holds nothing personal.",
+      "GTAForge updates download in the background and ask before installing.",
+      "The Garage opens at once, also with many mods."
+    ]
+  },
   "platforms": {
     "windows-x86_64-nsis": {
-      "url": "https://github.com/Protkan1/gtaforge/releases/download/v0.1.4-test/GTAForge_0.1.4_x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTWThFUUlCUFMzdVRwS0w2aXpoTjNuR3dNNVhBTlByOUNvVEg2UDc3NDNnS1ZobVdLbVRZZW12N3dNWENueGZEbDNIUUE0T3Ztd0Ewb2YvQnl3UVZ2WXVsTnhJOWxMRmc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTQ5MzYyCWZpbGU6R1RBRm9yZ2VfMC4xLjRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS40ClMrMTlONkdwM0J5bkpKRVZyajlWcklJWGtiNXB4V1d5OGtBQUs5MVp6OGIzNmdScWFvRzlYeHRDOTNWSjl0WWp2QnA2VktnUGpEZS9MUk02b0tvbUNRPT0K"
+      "url": "https://github.com/Protkan1/gtaforge/releases/download/v0.1.5-test/GTAForge_0.1.5_x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTWThFUUlCUFMzdWJZdVh2T0IxS0tCSWFjekpSNml6OXN5Y2I3MmtvR2FTamRWVlYzQWlhTWlmSGtkRWxRblgxeWxneVM1Z3NnbGx0RTZCTEJOcWlCR2YvZE8ycEhJTWdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTY0Mzc3CWZpbGU6R1RBRm9yZ2VfMC4xLjVfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMS41CjFkUmJFci9aUmUwSjY3TDZsUXc4MXZmM1g5aFNKOHpyOTVoUEEwallzNEwvbGpWVUxxbm9QdlkxWG5IOFNuTVRPL3M5SXBUYlBoZTFXQkRybDlzV0FnPT0K"
     }
   }
 }
